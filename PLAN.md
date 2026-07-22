@@ -1,0 +1,157 @@
+# PLAN.md — Gestión de Grupos Pequeños (Prototipo)
+
+## Objetivo
+
+Primer prototipo funcional para gestionar la jerarquía **Red > Zona > Grupo Pequeño > Miembro**,
+con foco en un único caso de uso end-to-end: **tomar asistencia semanal** a las reuniones de
+un grupo pequeño, y que encargados de zona/red puedan ver un dashboard comparativo de asistencia.
+
+Interfaz: Phoenix LiveView. La API JSON:API (`ash_json_api_router.ex`) queda disponible pero
+fuera de alcance de este entregable.
+
+## Estado actual del proyecto (verificado)
+
+- Autenticación ya implementada con `AshAuthentication` + magic link (`SgAdmin.Accounts.User`,
+  `SgAdmin.Accounts.Token`). `User` solo tiene `:email` — sin nombre ni rol.
+- No existe todavía ningún dominio de negocio (grupos, zonas, redes, asistencia).
+
+## Modelo de dominio
+
+### Dominio `SgAdmin.Accounts` (extender)
+
+**`SgAdmin.Accounts.Profile`** (nuevo, 1:1 con `User`)
+- `name` (string, requerido)
+- `phone` (string, opcional)
+- `belongs_to :user`
+
+Roles y asignaciones no viven como un campo enum en `Profile`, sino como relaciones
+muchos-a-muchos explícitas (una persona puede tener varios roles/asignaciones a la vez):
+
+- `SgAdmin.Groups.GroupLeader` (join: profile ↔ group) — máx. 2 líderes por grupo (validación de negocio, no constraint duro)
+- `SgAdmin.Groups.ZoneLeader` (join: profile ↔ zone)
+- `SgAdmin.Groups.NetworkLeader` (join: profile ↔ network)
+- Flag simple `Profile.admin?` (boolean) para el rol de administrador global, sin tabla de asignación.
+
+### Dominio nuevo `SgAdmin.Groups`
+
+**`Network`**
+- `name` (string, requerido)
+- `has_many :zones`
+- `many_to_many :leaders, Profile, through: NetworkLeader`
+
+**`Zone`**
+- `name` (string, requerido)
+- `belongs_to :network` (**requerido** — según lo acordado, la jerarquía es obligatoria desde el inicio)
+- `has_many :groups`
+- `many_to_many :leaders, Profile, through: ZoneLeader`
+
+**`Group`** (grupo pequeño)
+- `name` (string, requerido)
+- `belongs_to :zone` (**requerido**)
+- `has_many :members`
+- `has_many :meetings`
+- `many_to_many :leaders, Profile, through: GroupLeader`
+
+**`Member`**
+- `name` (string, requerido)
+- `phone` (string, opcional)
+- `email` (string, opcional)
+- `active?` (boolean, default `true`)
+- `belongs_to :group`
+
+**`Meeting`** (reunión semanal)
+- `week_date` (date, requerido) — fecha del lunes/domingo de referencia de esa semana
+- `visitor_count` (integer, default `0`) — conteo simple de visitas, sin registrar identidad
+- `belongs_to :group`
+- `has_many :attendances`
+- Identidad única `[:group_id, :week_date]` — evita duplicar la reunión de una misma semana
+- Acción `get_or_create_current` (o similar): dado un `group_id`, busca la reunión de la semana
+  calendario actual o la crea si no existe. Es el mecanismo de "generación automática por semana".
+
+**`Attendance`**
+- `present?` (boolean, requerido)
+- `belongs_to :meeting`
+- `belongs_to :member`
+- Identidad única `[:meeting_id, :member_id]`
+- Al crear una `Meeting`, se generan automáticamente registros `Attendance` para cada `Member`
+  activo del grupo (default `present?: false`), de forma que la pantalla de captura solo
+  necesita marcar/desmarcar, no crear filas.
+
+## Autorización (Ash Policies)
+
+Jerarquía simple por rol, resuelta vía las relaciones `leaders` de arriba:
+
+- **Admin** (`Profile.admin? == true`): acceso total.
+- **Encargado de red**: acceso de lectura/escritura a su `Network` y, en cascada, a todas sus
+  `Zone` → `Group` → `Member`/`Meeting`/`Attendance`.
+- **Encargado de zona**: igual que el anterior pero acotado a su `Zone` → `Group`s.
+- **Líder de grupo**: acceso de lectura/escritura únicamente a su(s) `Group`(s): miembros,
+  reuniones y asistencia.
+
+Las políticas se implementan como checks Ash reutilizables (ej. `actor_leads_group?`,
+`actor_manages_zone?`, `actor_manages_network?`) que recorren la cadena de relaciones,
+en vez de duplicar lógica de "cascada" en cada recurso.
+
+## Flujos LiveView (alcance del prototipo)
+
+1. **Login** — ya existe (magic link).
+2. **Onboarding de Profile** — si el `User` autenticado no tiene `Profile`, se le pide nombre
+   antes de continuar (mínimo para no romper el flujo; alta de roles/asignaciones la hace un admin).
+3. **Home / selector de grupo** — si el actor lidera más de un grupo, elige cuál; si lidera uno solo, entra directo.
+4. **Tomar asistencia** (`/groups/:id/attendance`)
+   - Resuelve/crea la `Meeting` de la semana actual para ese grupo.
+   - Lista de miembros activos con checkbox presente/ausente.
+   - Campo numérico para `visitor_count`.
+   - Guardar actualiza los `Attendance` existentes (no crea filas nuevas).
+5. **Miembros del grupo** (`/groups/:id/members`) — CRUD simple: alta, edición, marcar inactivo.
+6. **Dashboard por zona/red** (`/zones/:id` y `/networks/:id`)
+   - % de asistencia por grupo en las últimas N semanas (tabla simple, sin gráficas elaboradas).
+   - Se calcula como `count(present) / count(attendances)` por `Meeting`, agregado por `Group`.
+7. **Administración de catálogo** (solo admin): CRUD de `Network`, `Zone`, `Group`, y asignación
+   de líderes/encargados (gestión de las tablas join).
+
+## Fuera de alcance (explícitamente pospuesto)
+
+- Notas de reunión / tema tratado.
+- Registro nominal de visitas (solo conteo).
+- Permisos por asignación explícita fuera de la jerarquía (ej. delegar un grupo puntual sin ser líder formal).
+- Exposición vía JSON:API del dominio de grupos.
+- Historial de cambios de grupo de un miembro, notas pastorales, reportes avanzados/gráficas.
+
+## Estrategia de testing
+
+Se requieren tests en cada paso, pero enfocados en lo que tiene lógica real —no cobertura
+exhaustiva de CRUD trivial, que Ash ya cubre por defecto:
+
+- **Characterization tests** sobre `User`/`Accounts` existente antes de extenderlo
+  (`sign_in_with_magic_link`, `get_by_email`, identidad única de `email`), para fijar el
+  comportamiento actual antes de tocar el dominio.
+- **Policies de jerarquía** (admin/red/zona/líder): tests por rol confirmando que cada actor
+  ve y edita exactamente lo que debe — es el área con más riesgo de bug de seguridad.
+- **Reglas de negocio no triviales**: generación automática de `Meeting`/`get_or_create_current`,
+  creación automática de `Attendance` al crear una `Meeting`, identidades únicas
+  (`[:group_id, :week_date]`, `[:meeting_id, :member_id]`).
+- **LiveView**: prueba manual en navegador de cada flujo nuevo; test automatizado de LiveView
+  reservado para el flujo crítico (tomar asistencia), no para cada pantalla de administración.
+- Disciplina general (según reglas de refactor del usuario): tests en verde antes de avanzar al
+  siguiente paso del plan; si un cambio deja la suite en rojo, revertir ese paso y reportar por qué.
+
+## Plan de implementación (pasos, cada uno commiteado y con suite verde)
+
+1. `Profile` + extensión de `Accounts` (migración, tests de characterization sobre `User` existente).
+2. Dominio `SgAdmin.Groups`: `Network`, `Zone`, `Group`, `Member` (CRUD básico, sin policies finas aún — bypass admin).
+3. Tablas join de liderazgo: `NetworkLeader`, `ZoneLeader`, `GroupLeader`.
+4. Políticas Ash de jerarquía (checks reutilizables + tests por rol).
+5. `Meeting` + `Attendance`, con acción `get_or_create_current` y generación automática de attendances.
+6. LiveView: tomar asistencia (flujo principal, probado en navegador).
+7. LiveView: CRUD de miembros.
+8. LiveView: dashboard de % asistencia por zona/red.
+9. LiveView: administración de catálogo (redes/zonas/grupos/asignación de líderes) para admin.
+
+Cada paso sigue la disciplina de characterization tests → refactor pequeño → suite verde →
+commit, con dry-run de migraciones antes de aplicarlas, según las reglas de este proyecto.
+
+## Decisiones abiertas para revisar después del prototipo
+
+- Si "semana calendario" se define lunes-domingo o domingo-sábado (relevante para `get_or_create_current`).
+- Si el límite de "máx. 2 líderes por grupo" debe ser una validación dura o solo una convención de UI.

@@ -106,6 +106,10 @@ defmodule SgAdmin.Accounts.User do
     end
   end
 
+  relationships do
+    has_one :profile, SgAdmin.Accounts.Profile
+  end
+
   identities do
     identity :unique_email, [:email]
   end
