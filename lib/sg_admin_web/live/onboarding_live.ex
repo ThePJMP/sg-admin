@@ -8,9 +8,8 @@ defmodule SgAdminWeb.OnboardingLive do
       {:ok, push_navigate(socket, to: ~p"/")}
     else
       form =
-        AshPhoenix.Form.for_create(SgAdmin.Accounts.Profile, :create,
-          actor: socket.assigns.current_user,
-          params: %{user_id: socket.assigns.current_user.id}
+        SgAdmin.Accounts.form_to_create_profile(socket.assigns.current_user.id,
+          actor: socket.assigns.current_user
         )
         |> to_form()
 
@@ -36,7 +35,7 @@ defmodule SgAdminWeb.OnboardingLive do
     ~H"""
     <div class="max-w-md mx-auto mt-16">
       <h1 class="text-xl font-semibold mb-4">Completa tu perfil</h1>
-      <.form for={@form} phx-change="validate" phx-submit="submit" class="space-y-4">
+      <.form for={@form} id="onboarding-form" phx-change="validate" phx-submit="submit" class="space-y-4">
         <.input field={@form[:name]} label="Nombre" required />
         <.input field={@form[:phone]} label="Teléfono (opcional)" />
         <.button variant="primary">Continuar</.button>
