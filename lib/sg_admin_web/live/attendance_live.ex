@@ -60,7 +60,10 @@ defmodule SgAdminWeb.AttendanceLive do
     ~H"""
     <div class="max-w-lg mx-auto mt-10">
       <h1 class="text-xl font-semibold">{@group.name}</h1>
-      <p class="text-sm opacity-70 mb-6">Semana del {@meeting.week_date}</p>
+      <p class="text-sm opacity-70 mb-2">Semana del {@meeting.week_date}</p>
+      <.link navigate={~p"/groups/#{@group.id}/members"} class="link text-sm">
+        Miembros del grupo
+      </.link>
 
       <ul class="divide-y">
         <li :for={attendance <- @attendances} class="flex items-center justify-between py-2">

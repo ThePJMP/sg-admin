@@ -161,7 +161,19 @@ exhaustiva de CRUD trivial, que Ash ya cubre por defecto:
    y quedaba denegada para actores no-admin; se agregó `Checks.ActorManagesGroupArgument`
    (un `SimpleCheck` que resuelve el liderazgo desde el argumento `group_id`, ya que no hay
    registro/changeset sobre el cual filtrar como en `ActorManagesVia`) — **siguiente paso**.
-7. LiveView: CRUD de miembros.
+7. ✅ LiveView: CRUD de miembros. Ruta `/groups/:id/members` (alta, edición inline, marcar
+   inactivo/reactivar); code interfaces con argumento fijo (`form_to_create_member(group_id, ...)`,
+   `form_to_update_member(member, ...)`) siguiendo el mismo patrón del fix de onboarding, para no
+   depender de params del cliente para `group_id`. Dos formularios `AshPhoenix.Form` en la misma
+   página (alta + edición) requieren `as:` distinto en cada uno para evitar ids duplicados —
+   importante: `as:` debe pasarse a `for_create`/`for_update` (o al code interface), no a
+   `to_form/2`, porque la implementación de `Phoenix.HTML.FormData` para `AshPhoenix.Form` ignora
+   `opts[:as]` y usa siempre `form.name`. Confirmado con tests que las políticas de escritura
+   (`ActorManagesVia`) se aplican también desde la LiveView y no solo a nivel de recurso: un líder
+   de otro grupo puede *ver* el roster (lectura abierta a cualquier actor autenticado) pero no
+   puede `toggle_active` sobre un miembro ajeno (`Ash.Error.Forbidden`, capturado en el test vía
+   `ExUnit.CaptureLog` + `catch_exit/1` ya que el error tumba el proceso LiveView en vez de
+   propagarse como raise directo al proceso de test).
 8. LiveView: dashboard de % asistencia por zona/red.
 9. LiveView: administración de catálogo (redes/zonas/grupos/asignación de líderes) para admin.
 

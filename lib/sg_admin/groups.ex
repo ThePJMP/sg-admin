@@ -1,6 +1,7 @@
 defmodule SgAdmin.Groups do
   use Ash.Domain,
-    otp_app: :sg_admin
+    otp_app: :sg_admin,
+    extensions: [AshPhoenix]
 
   resources do
     resource SgAdmin.Groups.Network
@@ -13,6 +14,9 @@ defmodule SgAdmin.Groups do
 
     resource SgAdmin.Groups.Member do
       define :list_group_members, action: :read
+      define :get_member, action: :read, get_by: :id
+      define :create_member, action: :create
+      define :update_member, action: :update
     end
 
     resource SgAdmin.Groups.NetworkLeader
@@ -28,5 +32,10 @@ defmodule SgAdmin.Groups do
       define :list_meeting_attendances, action: :read
       define :update_attendance, action: :update
     end
+  end
+
+  forms do
+    form :create_member, args: [:group_id]
+    form :update_member
   end
 end

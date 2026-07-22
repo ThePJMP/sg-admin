@@ -33,6 +33,7 @@ defmodule SgAdminWeb.Router do
       live "/", HomeLive, :index
       live "/onboarding", OnboardingLive, :index
       live "/groups/:id/attendance", AttendanceLive, :show
+      live "/groups/:id/members", MembersLive, :index
     end
   end
 
