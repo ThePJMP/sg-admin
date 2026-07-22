@@ -41,7 +41,9 @@ defmodule SgAdmin.Accounts.ProfileTest do
 
     assert {:error, _} =
              Profile
-             |> Ash.Changeset.for_create(:create, %{name: "Second", user_id: user.id}, actor: user)
+             |> Ash.Changeset.for_create(:create, %{name: "Second", user_id: user.id},
+               actor: user
+             )
              |> Ash.create()
   end
 end
