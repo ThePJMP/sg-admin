@@ -53,4 +53,13 @@ defmodule SgAdminWeb.LiveUserAuth do
       {:halt, Phoenix.LiveView.redirect(socket, to: ~p"/onboarding")}
     end
   end
+
+  # Requires `:ensure_profile` to have already run, so `current_profile` is assigned.
+  def on_mount(:ensure_admin, _params, _session, socket) do
+    if socket.assigns.current_profile.admin do
+      {:cont, socket}
+    else
+      {:halt, Phoenix.LiveView.redirect(socket, to: ~p"/")}
+    end
+  end
 end

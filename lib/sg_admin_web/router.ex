@@ -35,6 +35,15 @@ defmodule SgAdminWeb.Router do
       live "/groups/:id/attendance", AttendanceLive, :show
       live "/groups/:id/members", MembersLive, :index
     end
+
+    ash_authentication_live_session :admin_routes,
+      on_mount: [
+        {SgAdminWeb.LiveUserAuth, :live_user_required},
+        {SgAdminWeb.LiveUserAuth, :ensure_profile},
+        {SgAdminWeb.LiveUserAuth, :ensure_admin}
+      ] do
+      live "/admin/users", AdminUsersLive, :index
+    end
   end
 
   scope "/api/json" do

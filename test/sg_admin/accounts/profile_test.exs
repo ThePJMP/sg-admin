@@ -46,4 +46,34 @@ defmodule SgAdmin.Accounts.ProfileTest do
              )
              |> Ash.create()
   end
+
+  test "a user cannot update someone else's profile" do
+    owner = create_user("owner2@example.com")
+    intruder = create_user("intruder2@example.com")
+
+    profile = Ash.Seed.seed!(Profile, %{name: "Owner", user_id: owner.id})
+
+    assert {:error, %Ash.Error.Forbidden{}} =
+             profile
+             |> Ash.Changeset.for_update(:update, %{name: "Hijacked"}, actor: intruder)
+             |> Ash.update()
+  end
+
+  test "an admin can update any profile" do
+    admin_user = create_user("admin2@example.com")
+    Ash.Seed.seed!(Profile, %{name: "Admin", admin: true, user_id: admin_user.id})
+
+    other_user = create_user("other2@example.com")
+    profile = Ash.Seed.seed!(Profile, %{name: "Other", user_id: other_user.id})
+
+    assert {:ok, updated} =
+             profile
+             |> Ash.Changeset.for_update(:update, %{name: "Renamed", admin: true},
+               actor: admin_user
+             )
+             |> Ash.update()
+
+    assert updated.name == "Renamed"
+    assert updated.admin == true
+  end
 end

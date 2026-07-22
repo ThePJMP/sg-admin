@@ -174,8 +174,24 @@ exhaustiva de CRUD trivial, que Ash ya cubre por defecto:
    puede `toggle_active` sobre un miembro ajeno (`Ash.Error.Forbidden`, capturado en el test vía
    `ExUnit.CaptureLog` + `catch_exit/1` ya que el error tumba el proceso LiveView en vez de
    propagarse como raise directo al proceso de test).
-8. LiveView: dashboard de % asistencia por zona/red.
-9. LiveView: administración de catálogo (redes/zonas/grupos/asignación de líderes) para admin.
+8. ✅ LiveView: administración de usuarios y liderazgo (adelantado del paso 9 original). Ruta
+   `/admin/users`, solo accesible para admin (`on_mount :ensure_admin` en `LiveUserAuth`, nuevo
+   `live_session :admin_routes`). Edición de `Profile` (nombre, teléfono, flag `admin`) y
+   asignación/remoción de liderazgo sobre `Network`/`Zone`/`Group` con checkboxes inline por fila
+   de usuario (toggle create/destroy directo sobre `NetworkLeader`/`ZoneLeader`/`GroupLeader`,
+   sin `AshPhoenix.Form` — son mutaciones simples sin validación compleja). Se detectó y corrigió
+   un hueco de policy: `Profile`'s `[:create, :update, :destroy]` solo permitía
+   `relates_to_actor_via(:user)` (el dueño edita su propio perfil), lo que bloqueaba a un admin
+   editando el perfil de otro usuario; se agregó `bypass ActorIsAdmin` (reutilizando el check ya
+   existente en `Groups.Checks`, sin dependencia real del dominio `Groups`) — characterization
+   test añadido primero para confirmar el comportamiento previo antes del cambio. También se
+   detectó que `User.read` no tiene policy que lo autorice para ningún actor (solo hay un bypass
+   de `AshAuthenticationInteraction`, que no cubre lectura genérica); cargar `profile.user` para
+   mostrar el email requiere `Ash.load!(profile, :user, authorize?: false)`, mismo patrón ya usado
+   en `LiveUserAuth.on_mount(:ensure_profile, ...)`.
+9. LiveView: dashboard de % asistencia por zona/red.
+10. LiveView: resto de administración de catálogo (alta/edición de `Network`/`Zone`/`Group`
+    en sí, más allá de la asignación de líderes ya cubierta en el paso 8).
 
 Cada paso sigue la disciplina de characterization tests → refactor pequeño → suite verde →
 commit, con dry-run de migraciones antes de aplicarlas, según las reglas de este proyecto.

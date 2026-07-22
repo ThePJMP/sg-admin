@@ -20,6 +20,10 @@ defmodule SgAdmin.Accounts.Profile do
   end
 
   policies do
+    bypass SgAdmin.Groups.Checks.ActorIsAdmin do
+      authorize_if always()
+    end
+
     policy action_type(:read) do
       authorize_if always()
     end
