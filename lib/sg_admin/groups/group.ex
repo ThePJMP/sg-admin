@@ -24,7 +24,8 @@ defmodule SgAdmin.Groups.Group do
     end
 
     policy action_type([:update, :destroy]) do
-      authorize_if SgAdmin.Groups.Checks.ActorLeadsGroup
+      authorize_if {SgAdmin.Groups.Checks.ActorManagesVia,
+                    paths: [[:leaders], [:zone, :leaders], [:zone, :network, :leaders]]}
     end
   end
 
@@ -45,6 +46,7 @@ defmodule SgAdmin.Groups.Group do
     end
 
     has_many :members, SgAdmin.Groups.Member
+    has_many :meetings, SgAdmin.Groups.Meeting
 
     many_to_many :leaders, SgAdmin.Accounts.Profile do
       through SgAdmin.Groups.GroupLeader

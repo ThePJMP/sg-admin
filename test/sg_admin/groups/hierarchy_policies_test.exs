@@ -53,7 +53,9 @@ defmodule SgAdmin.Groups.HierarchyPoliciesTest do
 
   defp assign_zone_leader!(admin, zone, profile) do
     ZoneLeader
-    |> Ash.Changeset.for_create(:create, %{zone_id: zone.id, profile_id: profile.id}, actor: admin)
+    |> Ash.Changeset.for_create(:create, %{zone_id: zone.id, profile_id: profile.id},
+      actor: admin
+    )
     |> Ash.create!()
   end
 

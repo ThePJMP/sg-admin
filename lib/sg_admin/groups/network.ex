@@ -24,7 +24,7 @@ defmodule SgAdmin.Groups.Network do
     end
 
     policy action_type([:update, :destroy]) do
-      authorize_if SgAdmin.Groups.Checks.ActorManagesNetwork
+      authorize_if {SgAdmin.Groups.Checks.ActorManagesVia, paths: [[:leaders]]}
     end
   end
 

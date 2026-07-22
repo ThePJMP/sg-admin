@@ -29,7 +29,12 @@ defmodule SgAdmin.Groups.Member do
     end
 
     policy action_type([:create, :update, :destroy]) do
-      authorize_if SgAdmin.Groups.Checks.ActorManagesMember
+      authorize_if {SgAdmin.Groups.Checks.ActorManagesVia,
+                    paths: [
+                      [:group, :leaders],
+                      [:group, :zone, :leaders],
+                      [:group, :zone, :network, :leaders]
+                    ]}
     end
   end
 

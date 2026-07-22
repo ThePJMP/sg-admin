@@ -10,5 +10,7 @@ defmodule SgAdmin.Groups do
     resource SgAdmin.Groups.NetworkLeader
     resource SgAdmin.Groups.ZoneLeader
     resource SgAdmin.Groups.GroupLeader
+    resource SgAdmin.Groups.Meeting
+    resource SgAdmin.Groups.Attendance
   end
 end

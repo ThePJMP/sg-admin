@@ -142,12 +142,18 @@ exhaustiva de CRUD trivial, que Ash ya cubre por defecto:
 2. ✅ Dominio `SgAdmin.Groups`: `Network`, `Zone`, `Group`, `Member` (CRUD básico, sin policies finas aún — bypass admin).
 3. ✅ Tablas join de liderazgo: `NetworkLeader`, `ZoneLeader`, `GroupLeader` (`many_to_many :leaders` en
    `Network`/`Zone`/`Group`; sigue el mismo patrón bypass-admin de los demás recursos).
-4. ✅ Políticas Ash de jerarquía: checks reutilizables (`ActorManagesNetwork`, `ActorManagesZone`,
-   `ActorLeadsGroup`, `ActorManagesMember`) que cascadean red → zona → grupo → miembro; `create`
-   de `Network`/`Zone`/`Group` sigue restringido a admin (no hay liderazgo posible antes de que
-   exista el recurso); tests por rol confirmando acceso y ausencia de fugas entre ramas hermanas.
-5. `Meeting` + `Attendance`, con acción `get_or_create_current` y generación automática de attendances — **siguiente paso**.
-6. LiveView: tomar asistencia (flujo principal, probado en navegador).
+4. ✅ Políticas Ash de jerarquía: check reutilizable y parametrizado `SgAdmin.Groups.Checks.ActorManagesVia`
+   (recibe una lista de `paths` de relaciones hasta `leaders`, usa `exists/2` con path dinámico vía
+   pin — mismo patrón que el check built-in `RelatesToActorVia` de Ash) que cascadea
+   red → zona → grupo → miembro/reunión/asistencia; `create` de `Network`/`Zone`/`Group` sigue
+   restringido a admin (no hay liderazgo posible antes de que exista el recurso); tests por rol
+   confirmando acceso y ausencia de fugas entre ramas hermanas.
+5. ✅ `Meeting` + `Attendance`: identidades únicas `[:group_id, :week_date]` y `[:meeting_id, :member_id]`;
+   `SgAdmin.Groups.Changes.GenerateAttendances` crea automáticamente una `Attendance` por cada
+   `Member` activo del grupo al crear una `Meeting`; acción genérica `get_or_create_current`
+   (`SgAdmin.Groups.Actions.GetOrCreateCurrentMeeting`) resuelve la reunión de la semana ISO actual
+   (lunes-domingo) o la crea; policies reutilizan `ActorManagesVia` con paths vía `group`/`meeting.group`.
+6. LiveView: tomar asistencia (flujo principal, probado en navegador) — **siguiente paso**.
 7. LiveView: CRUD de miembros.
 8. LiveView: dashboard de % asistencia por zona/red.
 9. LiveView: administración de catálogo (redes/zonas/grupos/asignación de líderes) para admin.
@@ -157,4 +163,5 @@ commit, con dry-run de migraciones antes de aplicarlas, según las reglas de est
 
 ## Decisiones abiertas para revisar después del prototipo
 
-- Si "semana calendario" se define lunes-domingo o domingo-sábado (relevante para `get_or_create_current`).
+- ✅ "Semana calendario" = lunes a domingo (ISO 8601). `week_date` guarda el lunes de esa semana;
+  `get_or_create_current` usa `Date.beginning_of_week(Date.utc_today())`.
