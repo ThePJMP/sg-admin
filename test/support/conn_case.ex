@@ -35,4 +35,15 @@ defmodule SgAdminWeb.ConnCase do
     SgAdmin.DataCase.setup_sandbox(tags)
     {:ok, conn: Phoenix.ConnTest.build_conn()}
   end
+
+  def log_in_user(conn, user) do
+    {:ok, token, _claims} = AshAuthentication.Jwt.token_for_user(user)
+
+    conn
+    |> Plug.Test.init_test_session(%{})
+    |> AshAuthentication.Plug.Helpers.store_in_session(%{
+      user
+      | __metadata__: %{token: token}
+    })
+  end
 end

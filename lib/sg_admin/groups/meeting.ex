@@ -52,6 +52,10 @@ defmodule SgAdmin.Groups.Meeting do
                       [:group, :zone, :network, :leaders]
                     ]}
     end
+
+    policy action(:get_or_create_current) do
+      authorize_if SgAdmin.Groups.Checks.ActorManagesGroupArgument
+    end
   end
 
   attributes do

@@ -25,17 +25,14 @@ defmodule SgAdminWeb.Router do
   scope "/", SgAdminWeb do
     pipe_through :browser
 
-    ash_authentication_live_session :authenticated_routes do
-      # in each liveview, add one of the following at the top of the module:
-      #
-      # If an authenticated user must be present:
-      # on_mount {SgAdminWeb.LiveUserAuth, :live_user_required}
-      #
-      # If an authenticated user *may* be present:
-      # on_mount {SgAdminWeb.LiveUserAuth, :live_user_optional}
-      #
-      # If an authenticated user must *not* be present:
-      # on_mount {SgAdminWeb.LiveUserAuth, :live_no_user}
+    ash_authentication_live_session :authenticated_routes,
+      on_mount: [
+        {SgAdminWeb.LiveUserAuth, :live_user_required},
+        {SgAdminWeb.LiveUserAuth, :ensure_profile}
+      ] do
+      live "/", HomeLive, :index
+      live "/onboarding", OnboardingLive, :index
+      live "/groups/:id/attendance", AttendanceLive, :show
     end
   end
 
@@ -52,7 +49,6 @@ defmodule SgAdminWeb.Router do
   scope "/", SgAdminWeb do
     pipe_through :browser
 
-    get "/", PageController, :home
     auth_routes AuthController, SgAdmin.Accounts.User, path: "/auth"
     sign_out_route AuthController
 

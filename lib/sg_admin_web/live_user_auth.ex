@@ -36,4 +36,21 @@ defmodule SgAdminWeb.LiveUserAuth do
       {:cont, assign(socket, :current_user, nil)}
     end
   end
+
+  # Requires `:live_user_required` to have already run, so `current_user` is
+  # assigned. Redirects to onboarding until the user has a `Profile` (name),
+  # skipping the check on the onboarding page itself to avoid a loop.
+  def on_mount(:ensure_profile, _params, _session, %{view: SgAdminWeb.OnboardingLive} = socket) do
+    {:cont, socket}
+  end
+
+  def on_mount(:ensure_profile, _params, _session, socket) do
+    profile = Ash.load!(socket.assigns.current_user, :profile, authorize?: false).profile
+
+    if profile do
+      {:cont, assign(socket, :current_profile, profile)}
+    else
+      {:halt, Phoenix.LiveView.redirect(socket, to: ~p"/onboarding")}
+    end
+  end
 end

@@ -153,7 +153,14 @@ exhaustiva de CRUD trivial, que Ash ya cubre por defecto:
    `Member` activo del grupo al crear una `Meeting`; acción genérica `get_or_create_current`
    (`SgAdmin.Groups.Actions.GetOrCreateCurrentMeeting`) resuelve la reunión de la semana ISO actual
    (lunes-domingo) o la crea; policies reutilizan `ActorManagesVia` con paths vía `group`/`meeting.group`.
-6. LiveView: tomar asistencia (flujo principal, probado en navegador) — **siguiente paso**.
+6. ✅ LiveView: tomar asistencia (flujo principal, probado en navegador). Ruta `/groups/:id/attendance`,
+   con `HomeLive` (`/`) como selector de grupo y `OnboardingLive` (`/onboarding`) para crear el
+   `Profile` inicial; nuevo `on_mount :ensure_profile` en `LiveUserAuth` fuerza el onboarding.
+   Se detectó y corrigió un hueco de policy de paso 5: `get_or_create_current` es una acción
+   genérica (`action.type == :action`), no cae bajo `action_type([:create, :update, :destroy])`
+   y quedaba denegada para actores no-admin; se agregó `Checks.ActorManagesGroupArgument`
+   (un `SimpleCheck` que resuelve el liderazgo desde el argumento `group_id`, ya que no hay
+   registro/changeset sobre el cual filtrar como en `ActorManagesVia`) — **siguiente paso**.
 7. LiveView: CRUD de miembros.
 8. LiveView: dashboard de % asistencia por zona/red.
 9. LiveView: administración de catálogo (redes/zonas/grupos/asignación de líderes) para admin.

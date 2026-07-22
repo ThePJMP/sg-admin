@@ -5,6 +5,9 @@ defmodule SgAdmin.Accounts do
   resources do
     resource SgAdmin.Accounts.Token
     resource SgAdmin.Accounts.User
-    resource SgAdmin.Accounts.Profile
+
+    resource SgAdmin.Accounts.Profile do
+      define :create_profile, action: :create
+    end
   end
 end
