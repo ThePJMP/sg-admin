@@ -1,4 +1,8 @@
 import Config
+config :sg_admin, Oban, testing: :manual
+config :sg_admin, token_signing_secret: "3Xl/MZiBqLH5uo6GlvyUjp32IgTTnOmO"
+config :bcrypt_elixir, log_rounds: 1
+config :ash, policies: [show_policy_breakdowns?: true], disable_async?: true
 
 # Configure your database
 #

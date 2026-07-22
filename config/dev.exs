@@ -1,4 +1,5 @@
 import Config
+config :ash, policies: [show_policy_breakdowns?: true]
 
 # Configure your database
 config :sg_admin, SgAdmin.Repo,
@@ -53,7 +54,7 @@ config :sg_admin, SgAdminWeb.Endpoint,
 # different ports.
 
 # Enable dev routes for dashboard and mailbox
-config :sg_admin, dev_routes: true
+config :sg_admin, dev_routes: true, token_signing_secret: "cyPpOdTfo/8+JroBRSv1lK9c5KTDdKHX"
 
 # Do not include metadata nor timestamps in development logs
 config :logger, :default_formatter, format: "[$level] $message\n"

@@ -11,11 +11,17 @@ defmodule SgAdmin.Application do
       SgAdminWeb.Telemetry,
       SgAdmin.Repo,
       {DNSCluster, query: Application.get_env(:sg_admin, :dns_cluster_query) || :ignore},
+      {Oban,
+       AshOban.config(
+         Application.fetch_env!(:sg_admin, :ash_domains),
+         Application.fetch_env!(:sg_admin, Oban)
+       )},
       {Phoenix.PubSub, name: SgAdmin.PubSub},
       # Start a worker by calling: SgAdmin.Worker.start_link(arg)
       # {SgAdmin.Worker, arg},
       # Start to serve requests, typically the last entry
-      SgAdminWeb.Endpoint
+      SgAdminWeb.Endpoint,
+      {AshAuthentication.Supervisor, [otp_app: :sg_admin]}
     ]
 
     # See https://elixir.hexdocs.pm/Supervisor.html
