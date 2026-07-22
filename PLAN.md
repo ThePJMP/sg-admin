@@ -189,9 +189,34 @@ exhaustiva de CRUD trivial, que Ash ya cubre por defecto:
    de `AshAuthenticationInteraction`, que no cubre lectura genérica); cargar `profile.user` para
    mostrar el email requiere `Ash.load!(profile, :user, authorize?: false)`, mismo patrón ya usado
    en `LiveUserAuth.on_mount(:ensure_profile, ...)`.
-9. LiveView: dashboard de % asistencia por zona/red.
-10. LiveView: resto de administración de catálogo (alta/edición de `Network`/`Zone`/`Group`
-    en sí, más allá de la asignación de líderes ya cubierta en el paso 8).
+9. ✅ LiveView: dashboard de % asistencia por zona/red. Rutas `/zones/:id` y `/networks/:id`
+   (dentro de `authenticated_routes` — la lectura ya es abierta a cualquier actor autenticado
+   vía las policies existentes de `Zone`/`Network`/`Group`/`Meeting`/`Attendance`, no se necesitó
+   policy nueva). Cálculo extraído a `SgAdmin.Groups.AttendanceReport` (módulo plano, no recurso
+   Ash): para cada `Group` toma sus últimas N `Meeting` (`sort: [week_date: :desc], limit: N`,
+   default 8) con `load: [:attendances]` y calcula `% = present / total` en Elixir — se optó por
+   esto en vez de agregar `calculations`/`aggregates` a los recursos Ash por ser una tabla simple
+   de N semanas fijas, sin necesidad real de agregación a nivel de query. `ZoneDashboardLive`
+   muestra grupos × semanas + columna de promedio; `NetworkDashboardLive` muestra un promedio por
+   zona con link de "Ver detalle" hacia `/zones/:id` (agregado con drill-down, no todo en una
+   tabla). Nota: `Enum.sort_by(&1.week_date)` no ordena `Date` correctamente sin pasar el módulo
+   de comparación explícito — se necesita `Enum.sort_by(&1.week_date, Date)`.
+10. ✅ LiveView: resto de administración de catálogo (alta/edición/eliminación de
+    `Network`/`Zone`/`Group` en sí, más allá de la asignación de líderes ya cubierta en el
+    paso 8). Ruta `/admin/catalog`, solo admin (`on_mount :ensure_admin`, mismo `live_session
+    :admin_routes` de `AdminUsersLive`). `AdminCatalogLive` usa `<form>` HTML plano + llamadas
+    directas a Ash (sin `AshPhoenix.Form`): los campos son solo `name` (string requerido), sin
+    validación compleja que justifique el overhead, y además cada nivel necesita un formulario
+    de creación *por cada padre existente* ("nueva zona en {red}"), que no se lleva bien con una
+    sola instancia de `AshPhoenix.Form` compartida en el socket — mismo razonamiento que los
+    toggles de liderazgo del paso 8. `define`s nuevos en el dominio: `create_zone`/`create_group`
+    llevan `args: [:network_id]`/`args: [:zone_id]` como argumento fijo del padre (mismo patrón
+    de `create_member(group_id, ...)`), para no depender de params del cliente. Caso borde
+    confirmado manualmente: eliminar una `Network`/`Zone` con dependientes falla por la foreign
+    key de Postgres (sin `on_delete` explícito en la migración ⇒ `NO ACTION`) y hoy **tumba el
+    proceso LiveView** (`Ash.Error.Invalid` "would leave records behind") en vez de mostrar un
+    flash amigable — comportamiento aceptado tal cual para este prototipo, consistente con cómo
+    ya se maneja el `Ash.Error.Forbidden` en `MembersLive`.
 
 Cada paso sigue la disciplina de characterization tests → refactor pequeño → suite verde →
 commit, con dry-run de migraciones antes de aplicarlas, según las reglas de este proyecto.
@@ -200,3 +225,32 @@ commit, con dry-run de migraciones antes de aplicarlas, según las reglas de est
 
 - ✅ "Semana calendario" = lunes a domingo (ISO 8601). `week_date` guarda el lunes de esa semana;
   `get_or_create_current` usa `Date.beginning_of_week(Date.utc_today())`.
+
+## Visión futura: escalar a CMS de iglesia (discipulado, otras actividades, multi-tenant)
+
+No es parte del alcance de este prototipo, pero condiciona decisiones de diseño a tomar cuando
+se aborde:
+
+- **Generalizar `Group`/`Member`**: hoy `Member belongs_to :group` de forma fija. Para soportar
+  discipulado, ministerios u otras actividades sin duplicar el modelo, hace falta separar
+  "Persona" (probablemente fusionar con `Profile`) de "Membresía en una actividad" como relación
+  independiente — una persona debe poder pertenecer a varias actividades de distinto tipo a la vez.
+- **Generalizar `Meeting`/`Attendance`**: están modeladas específicamente para reunión semanal de
+  grupo pequeño (`week_date`, cascada fija desde `Group`). Un CMS general necesita algo tipo
+  `Activity` (con `type`: grupo pequeño, discipulado, evento) → `Session` genérico → `Attendance`,
+  reutilizable por cualquier tipo de actividad nueva.
+- **La jerarquía Red > Zona > Grupo es específica de grupos pequeños**; otras actividades
+  probablemente no calzan en esa misma cadena. La autorización debería poder expresar "actor
+  gestiona esta actividad" sin depender de esa jerarquía fija.
+- **Reutilizable tal cual**: `SgAdmin.Groups.Checks.ActorManagesVia` ya es genérico (cascadea por
+  cualquier cadena de relaciones `leaders` vía `paths`) — sirve para cualquier dominio nuevo, no
+  solo `Groups`. El patrón `Profile` separado de `User` + roles como joins many-to-many (no enum)
+  también es correcto para múltiples roles simultáneos en múltiples ministerios.
+- **Multi-tenant**: sin caso de uso concreto todavía (¿una iglesia con sedes? ¿SaaS multi-iglesia?
+  son decisiones de aislamiento muy distintas). No implementar aislamiento ahora, pero al diseñar
+  el dominio del CMS introducir una `Organization` (o `Church`) como raíz real de la jerarquía
+  (`Organization > Network > Zone > Group`) desde el día uno, aunque solo exista una fila — es
+  mucho más barato agregar esa FK ahora que migrar datos/relaciones después. Postergar la decisión
+  de estrategia de aislamiento (Ash attribute-based multitenancy vs. schemas por tenant en
+  Postgres) hasta conocer el caso de uso real; activarla luego es config sobre los resources, no
+  requiere reescribir el dominio.
