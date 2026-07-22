@@ -22,6 +22,10 @@ defmodule SgAdmin.Groups.Network do
     policy action_type(:read) do
       authorize_if always()
     end
+
+    policy action_type([:update, :destroy]) do
+      authorize_if SgAdmin.Groups.Checks.ActorManagesNetwork
+    end
   end
 
   attributes do

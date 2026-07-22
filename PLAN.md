@@ -142,8 +142,11 @@ exhaustiva de CRUD trivial, que Ash ya cubre por defecto:
 2. ✅ Dominio `SgAdmin.Groups`: `Network`, `Zone`, `Group`, `Member` (CRUD básico, sin policies finas aún — bypass admin).
 3. ✅ Tablas join de liderazgo: `NetworkLeader`, `ZoneLeader`, `GroupLeader` (`many_to_many :leaders` en
    `Network`/`Zone`/`Group`; sigue el mismo patrón bypass-admin de los demás recursos).
-4. Políticas Ash de jerarquía (checks reutilizables + tests por rol) — **siguiente paso**.
-5. `Meeting` + `Attendance`, con acción `get_or_create_current` y generación automática de attendances.
+4. ✅ Políticas Ash de jerarquía: checks reutilizables (`ActorManagesNetwork`, `ActorManagesZone`,
+   `ActorLeadsGroup`, `ActorManagesMember`) que cascadean red → zona → grupo → miembro; `create`
+   de `Network`/`Zone`/`Group` sigue restringido a admin (no hay liderazgo posible antes de que
+   exista el recurso); tests por rol confirmando acceso y ausencia de fugas entre ramas hermanas.
+5. `Meeting` + `Attendance`, con acción `get_or_create_current` y generación automática de attendances — **siguiente paso**.
 6. LiveView: tomar asistencia (flujo principal, probado en navegador).
 7. LiveView: CRUD de miembros.
 8. LiveView: dashboard de % asistencia por zona/red.

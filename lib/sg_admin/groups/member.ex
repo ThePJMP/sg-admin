@@ -27,6 +27,10 @@ defmodule SgAdmin.Groups.Member do
     policy action_type(:read) do
       authorize_if always()
     end
+
+    policy action_type([:create, :update, :destroy]) do
+      authorize_if SgAdmin.Groups.Checks.ActorManagesMember
+    end
   end
 
   attributes do
