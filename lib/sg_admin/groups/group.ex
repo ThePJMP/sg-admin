@@ -41,5 +41,11 @@ defmodule SgAdmin.Groups.Group do
     end
 
     has_many :members, SgAdmin.Groups.Member
+
+    many_to_many :leaders, SgAdmin.Accounts.Profile do
+      through SgAdmin.Groups.GroupLeader
+      source_attribute_on_join_resource :group_id
+      destination_attribute_on_join_resource :profile_id
+    end
   end
 end

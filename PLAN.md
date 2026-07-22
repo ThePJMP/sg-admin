@@ -27,7 +27,7 @@ fuera de alcance de este entregable.
 Roles y asignaciones no viven como un campo enum en `Profile`, sino como relaciones
 muchos-a-muchos explícitas (una persona puede tener varios roles/asignaciones a la vez):
 
-- `SgAdmin.Groups.GroupLeader` (join: profile ↔ group) — máx. 2 líderes por grupo (validación de negocio, no constraint duro)
+- `SgAdmin.Groups.GroupLeader` (join: profile ↔ group)
 - `SgAdmin.Groups.ZoneLeader` (join: profile ↔ zone)
 - `SgAdmin.Groups.NetworkLeader` (join: profile ↔ network)
 - Flag simple `Profile.admin?` (boolean) para el rol de administrador global, sin tabla de asignación.
@@ -138,10 +138,11 @@ exhaustiva de CRUD trivial, que Ash ya cubre por defecto:
 
 ## Plan de implementación (pasos, cada uno commiteado y con suite verde)
 
-1. `Profile` + extensión de `Accounts` (migración, tests de characterization sobre `User` existente).
-2. Dominio `SgAdmin.Groups`: `Network`, `Zone`, `Group`, `Member` (CRUD básico, sin policies finas aún — bypass admin).
-3. Tablas join de liderazgo: `NetworkLeader`, `ZoneLeader`, `GroupLeader`.
-4. Políticas Ash de jerarquía (checks reutilizables + tests por rol).
+1. ✅ `Profile` + extensión de `Accounts` (migración, tests de characterization sobre `User` existente).
+2. ✅ Dominio `SgAdmin.Groups`: `Network`, `Zone`, `Group`, `Member` (CRUD básico, sin policies finas aún — bypass admin).
+3. ✅ Tablas join de liderazgo: `NetworkLeader`, `ZoneLeader`, `GroupLeader` (`many_to_many :leaders` en
+   `Network`/`Zone`/`Group`; sigue el mismo patrón bypass-admin de los demás recursos).
+4. Políticas Ash de jerarquía (checks reutilizables + tests por rol) — **siguiente paso**.
 5. `Meeting` + `Attendance`, con acción `get_or_create_current` y generación automática de attendances.
 6. LiveView: tomar asistencia (flujo principal, probado en navegador).
 7. LiveView: CRUD de miembros.
@@ -154,4 +155,3 @@ commit, con dry-run de migraciones antes de aplicarlas, según las reglas de est
 ## Decisiones abiertas para revisar después del prototipo
 
 - Si "semana calendario" se define lunes-domingo o domingo-sábado (relevante para `get_or_create_current`).
-- Si el límite de "máx. 2 líderes por grupo" debe ser una validación dura o solo una convención de UI.

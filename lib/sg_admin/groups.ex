@@ -7,5 +7,8 @@ defmodule SgAdmin.Groups do
     resource SgAdmin.Groups.Zone
     resource SgAdmin.Groups.Group
     resource SgAdmin.Groups.Member
+    resource SgAdmin.Groups.NetworkLeader
+    resource SgAdmin.Groups.ZoneLeader
+    resource SgAdmin.Groups.GroupLeader
   end
 end

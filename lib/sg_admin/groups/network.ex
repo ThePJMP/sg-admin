@@ -37,5 +37,11 @@ defmodule SgAdmin.Groups.Network do
 
   relationships do
     has_many :zones, SgAdmin.Groups.Zone
+
+    many_to_many :leaders, SgAdmin.Accounts.Profile do
+      through SgAdmin.Groups.NetworkLeader
+      source_attribute_on_join_resource :network_id
+      destination_attribute_on_join_resource :profile_id
+    end
   end
 end
