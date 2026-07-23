@@ -14,7 +14,7 @@ defmodule SgAdmin.Groups.Member do
     defaults [
       :read,
       :destroy,
-      create: [:name, :phone, :email, :active, :group_id],
+      create: [:name, :phone, :email, :active, :activity_id],
       update: [:name, :phone, :email, :active]
     ]
   end
@@ -31,9 +31,9 @@ defmodule SgAdmin.Groups.Member do
     policy action_type([:create, :update, :destroy]) do
       authorize_if {SgAdmin.Groups.Checks.ActorManagesVia,
                     paths: [
-                      [:group, :leaders],
-                      [:group, :zone, :leaders],
-                      [:group, :zone, :network, :leaders]
+                      [:activity, :leaders],
+                      [:activity, :zone, :leaders],
+                      [:activity, :zone, :network, :leaders]
                     ]}
     end
   end
@@ -64,8 +64,10 @@ defmodule SgAdmin.Groups.Member do
   end
 
   relationships do
-    belongs_to :group, SgAdmin.Groups.Group do
+    belongs_to :activity, SgAdmin.Groups.Activity do
       allow_nil? false
+      source_attribute :activity_id
+      destination_attribute :id
     end
   end
 end

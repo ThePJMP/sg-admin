@@ -37,6 +37,15 @@ defmodule SgAdmin.Groups do
       define :destroy_group, action: :destroy
     end
 
+    resource SgAdmin.Groups.Activity do
+      define :get_activity, action: :read, get_by: :id
+      define :list_activities, action: :read
+      define :list_activities_led_by, action: :read
+      define :create_activity, action: :create, args: [:zone_id]
+      define :update_activity, action: :update
+      define :destroy_activity, action: :destroy
+    end
+
     resource SgAdmin.Groups.Member do
       define :list_group_members, action: :read
       define :get_member, action: :read, get_by: :id
@@ -89,5 +98,8 @@ defmodule SgAdmin.Groups do
 
     form :create_group, args: [:zone_id]
     form :update_group
+
+    form :create_activity, args: [:zone_id]
+    form :update_activity
   end
 end

@@ -7,7 +7,7 @@ defmodule SgAdmin.Groups.GroupsTest do
   use SgAdmin.DataCase, async: true
 
   alias SgAdmin.Accounts.{Profile, User}
-  alias SgAdmin.Groups.{Group, Member, Network, Organization, Zone}
+  alias SgAdmin.Groups.{Activity, Member, Network, Organization, Zone}
 
   defp admin_actor do
     user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
@@ -38,8 +38,8 @@ defmodule SgAdmin.Groups.GroupsTest do
     |> Ash.create!()
   end
 
-  defp create_group!(actor, zone) do
-    Group
+  defp create_activity!(actor, zone) do
+    Activity
     |> Ash.Changeset.for_create(:create, %{name: "Grupo A", zone_id: zone.id}, actor: actor)
     |> Ash.create!()
   end
@@ -48,11 +48,11 @@ defmodule SgAdmin.Groups.GroupsTest do
     actor = admin_actor()
     network = create_network!(actor)
     zone = create_zone!(actor, network)
-    group = create_group!(actor, zone)
+    activity = create_activity!(actor, zone)
 
     member =
       Member
-      |> Ash.Changeset.for_create(:create, %{name: "Juan Perez", group_id: group.id},
+      |> Ash.Changeset.for_create(:create, %{name: "Juan Perez", activity_id: activity.id},
         actor: actor
       )
       |> Ash.create!()
@@ -63,16 +63,16 @@ defmodule SgAdmin.Groups.GroupsTest do
     assert [%Zone{id: zone_id}] = loaded_network.zones
     assert zone_id == zone.id
 
-    loaded_group = Ash.load!(group, [:members], actor: actor)
-    assert [%Member{id: member_id}] = loaded_group.members
+    loaded_activity = Ash.load!(activity, [:members], actor: actor)
+    assert [%Member{id: member_id}] = loaded_activity.members
     assert member_id == member.id
   end
 
-  test "a group cannot be created without a zone" do
+  test "an activity cannot be created without a zone" do
     actor = admin_actor()
 
     assert {:error, %Ash.Error.Invalid{}} =
-             Group
+             Activity
              |> Ash.Changeset.for_create(:create, %{name: "Sin zona"}, actor: actor)
              |> Ash.create()
   end
