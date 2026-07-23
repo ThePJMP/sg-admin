@@ -1,16 +1,18 @@
 defmodule SgAdminWeb.MembersLiveTest do
   @moduledoc """
-  Covers the group members CRUD flow per PLAN.md step 5 (add, edit, mark
-  inactive) and confirms the existing hierarchy policies are enforced from
-  the LiveView, not just bypassed.
+  Covers the activity membership roster flow: adding an existing profile as
+  a member, toggling leader role and active status, and confirms the
+  existing hierarchy policies are enforced from the LiveView, not just
+  bypassed.
   """
   use SgAdminWeb.ConnCase, async: true
+  require Ash.Query
 
   import Phoenix.LiveViewTest
   import ExUnit.CaptureLog
 
   alias SgAdmin.Accounts.{Profile, User}
-  alias SgAdmin.Groups.{Group, GroupLeader, Member, Network, Zone}
+  alias SgAdmin.Groups.{Activity, Membership, Network, Organization, Zone}
 
   defp admin_actor do
     user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
@@ -19,9 +21,14 @@ defmodule SgAdminWeb.MembersLiveTest do
   end
 
   defp create_group!(actor, name \\ "Grupo A") do
+    org =
+      Organization
+      |> Ash.Changeset.for_create(:create, %{name: "Test Organization"}, actor: actor)
+      |> Ash.create!()
+
     network =
       Network
-      |> Ash.Changeset.for_create(:create, %{name: "Red Norte"}, actor: actor)
+      |> Ash.Changeset.for_create(:create, %{name: "Red Norte", organization_id: org.id}, actor: actor)
       |> Ash.create!()
 
     zone =
@@ -31,17 +38,31 @@ defmodule SgAdminWeb.MembersLiveTest do
       )
       |> Ash.create!()
 
-    Group
+    Activity
     |> Ash.Changeset.for_create(:create, %{name: name, zone_id: zone.id}, actor: actor)
     |> Ash.create!()
   end
 
-  defp create_member!(actor, group, opts) do
-    attrs = Map.merge(%{name: "Miembro", group_id: group.id}, Map.new(opts))
+  defp create_profile!(name \\ "Miembro") do
+    user = Ash.Seed.seed!(User, %{email: "profile-#{System.unique_integer()}@example.com"})
+    Ash.Seed.seed!(Profile, %{name: name, user_id: user.id})
+  end
 
-    Member
-    |> Ash.Changeset.for_create(:create, attrs, actor: actor)
-    |> Ash.create!()
+  defp create_member!(actor, group, opts) do
+    opts = Map.new(opts)
+    name = Map.get(opts, :name, "Miembro")
+    profile = create_profile!(name)
+
+    attrs =
+      %{profile_id: profile.id, activity_id: group.id}
+      |> Map.merge(Map.delete(opts, :name))
+
+    membership =
+      Membership
+      |> Ash.Changeset.for_create(:create, attrs, actor: actor)
+      |> Ash.create!()
+
+    %{membership | profile: profile}
   end
 
   defp leader_actor(group) do
@@ -49,8 +70,9 @@ defmodule SgAdminWeb.MembersLiveTest do
     user = Ash.Seed.seed!(User, %{email: "leader-#{System.unique_integer()}@example.com"})
     profile = Ash.Seed.seed!(Profile, %{name: "Lider", user_id: user.id})
 
-    GroupLeader
-    |> Ash.Changeset.for_create(:create, %{group_id: group.id, profile_id: profile.id},
+    Membership
+    |> Ash.Changeset.for_create(:create,
+      %{activity_id: group.id, profile_id: profile.id, role: :leader},
       actor: admin
     )
     |> Ash.create!()
@@ -58,10 +80,11 @@ defmodule SgAdminWeb.MembersLiveTest do
     user
   end
 
-  test "a group leader can add, edit, and deactivate a member", %{conn: conn} do
+  test "a group leader can add a member, make them leader, and deactivate them", %{conn: conn} do
     admin = admin_actor()
     group = create_group!(admin)
     leader = leader_actor(group)
+    profile = create_profile!("Ana Pérez")
 
     {:ok, view, _html} =
       conn
@@ -69,32 +92,31 @@ defmodule SgAdminWeb.MembersLiveTest do
       |> live(~p"/groups/#{group.id}/members")
 
     view
-    |> form("#new-member-form", new_member: %{name: "Ana Pérez", phone: "", email: ""})
+    |> form("form", %{"profile_id" => profile.id})
     |> render_submit()
 
     assert has_element?(view, "span", "Ana Pérez")
 
-    [member] = Member |> Ash.read!(actor: admin)
+    [membership] =
+      Membership
+      |> Ash.Query.filter(profile_id == ^profile.id)
+      |> Ash.read!(actor: admin)
 
     view
-    |> element("button[phx-click='edit'][phx-value-id='#{member.id}']")
+    |> element("button[phx-click='toggle_role'][phx-value-id='#{membership.id}']")
     |> render_click()
 
-    view
-    |> form("#edit-member-form", edit_member: %{name: "Ana P. Editado"})
-    |> render_submit()
-
-    assert has_element?(view, "span", "Ana P. Editado")
-    refute has_element?(view, "#edit-member-form")
+    updated = Ash.get!(Membership, membership.id, actor: admin)
+    assert updated.role == :leader
 
     view
-    |> element("button[phx-click='toggle_active'][phx-value-id='#{member.id}']")
+    |> element("button[phx-click='toggle_active'][phx-value-id='#{membership.id}']")
     |> render_click()
 
-    updated = Ash.get!(Member, member.id, actor: admin)
+    updated = Ash.get!(Membership, membership.id, actor: admin)
     refute updated.active
 
-    assert has_element?(view, "span.line-through", "Ana P. Editado")
+    assert has_element?(view, "span.line-through", "Ana Pérez")
   end
 
   test "a leader of a different group cannot edit another group's members", %{conn: conn} do
@@ -104,7 +126,7 @@ defmodule SgAdminWeb.MembersLiveTest do
     member_b = create_member!(admin, group_b, name: "Miembro B")
     leader_a = leader_actor(group_a)
 
-    # Reads are open to any authenticated actor (per Meeting/Member/Group
+    # Reads are open to any authenticated actor (per Meeting/Membership/Activity
     # `action_type(:read)` policies) — only writes are hierarchy-scoped —
     # so leader_a can see group_b's roster from its members page...
     {:ok, view, _html} =
@@ -112,10 +134,10 @@ defmodule SgAdminWeb.MembersLiveTest do
       |> log_in_user(leader_a)
       |> live(~p"/groups/#{group_b.id}/members")
 
-    assert has_element?(view, "span", member_b.name)
+    assert has_element?(view, "span", member_b.profile.name)
 
-    # ...but cannot toggle another group's member, since Member's
-    # [:update, :destroy] policy requires ActorManagesVia the group's
+    # ...but cannot toggle another group's member, since Membership's
+    # [:update, :destroy] policy requires ActorManagesVia the activity's
     # leaders/zone/network hierarchy. The LiveView process crashes on the
     # Forbidden error, which surfaces to the test as a logged EXIT rather
     # than a raise in the test process itself.

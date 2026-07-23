@@ -7,8 +7,8 @@ defmodule SgAdminWeb.ZoneDashboardLive do
   def mount(%{"id" => zone_id}, _session, socket) do
     actor = socket.assigns.current_user
     zone = Groups.get_zone!(zone_id, actor: actor)
-    groups = Groups.list_groups!(actor: actor, query: [filter: [zone_id: zone.id]])
-    rows = AttendanceReport.by_group(groups, actor)
+    activities = Groups.list_activities!(actor: actor, query: [filter: [zone_id: zone.id]])
+    rows = AttendanceReport.by_group(activities, actor)
 
     {:ok,
      assign(socket,
@@ -52,7 +52,7 @@ defmodule SgAdminWeb.ZoneDashboardLive do
           </thead>
           <tbody>
             <tr :for={row <- @rows}>
-              <td>{row.group.name}</td>
+              <td>{row.activity.name}</td>
               <td :for={week <- @weeks}>{format_percent(percent_for(row, week))}</td>
               <td class="font-semibold">{format_percent(row.average_percent)}</td>
             </tr>

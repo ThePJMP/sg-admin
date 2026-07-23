@@ -9,7 +9,7 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
   import ExUnit.CaptureLog
 
   alias SgAdmin.Accounts.{Profile, User}
-  alias SgAdmin.Groups.{Network, Zone}
+  alias SgAdmin.Groups.{Network, Organization, Zone}
 
   defp admin_actor do
     user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
@@ -23,9 +23,16 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
     user
   end
 
-  defp create_network!(actor, name \\ "Red Norte") do
-    Network
+  defp create_organization!(actor, name \\ "Test Organization") do
+    Organization
     |> Ash.Changeset.for_create(:create, %{name: name}, actor: actor)
+    |> Ash.create!()
+  end
+
+  defp create_network!(actor, name \\ "Red Norte", organization \\ nil) do
+    organization = organization || create_organization!(actor)
+    Network
+    |> Ash.Changeset.for_create(:create, %{name: name, organization_id: organization.id}, actor: actor)
     |> Ash.create!()
   end
 
@@ -44,7 +51,7 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
              |> live(~p"/admin/catalog")
   end
 
-  test "an admin can create a network, zone, and group", %{conn: conn} do
+  test "an admin can create an organization, network, zone, and group", %{conn: conn} do
     admin = admin_actor()
 
     {:ok, view, _html} =
@@ -53,12 +60,26 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
       |> live(~p"/admin/catalog")
 
     view
-    |> form("form[phx-submit='create_network']", %{"name" => "Red Sur"})
+    |> form("form[phx-submit='create_organization']", %{"name" => "Org Nueva"})
     |> render_submit()
+
+    assert has_element?(view, "span", "Org Nueva")
+
+    orgs = Ash.read!(Organization, actor: admin)
+    org = Enum.find(orgs, &(&1.name == "Org Nueva"))
+
+    # Re-render to get updated HTML with the new org form
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/admin/catalog")
+
+    render_submit(view, "create_network", %{"name" => "Red Sur", "organization_id" => org.id})
 
     assert has_element?(view, "span", "Red Sur")
 
-    [network] = Ash.read!(Network, actor: admin)
+    networks = Ash.read!(Network, actor: admin)
+    network = Enum.find(networks, &(&1.name == "Red Sur"))
 
     render_submit(view, "create_zone", %{"network_id" => network.id, "name" => "Zona Centro"})
 

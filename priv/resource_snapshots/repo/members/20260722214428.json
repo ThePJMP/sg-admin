@@ -122,6 +122,7 @@
   "create_table_options": null,
   "custom_indexes": [],
   "custom_statements": [],
+  "drop_table_opted_out": true,
   "has_create_action": true,
   "hash": "3763F13C011900900F88C72AC1A62F975DB3DF068944B4C3DA477B334AF945CB",
   "identities": [],

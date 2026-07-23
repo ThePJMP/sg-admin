@@ -86,6 +86,7 @@
   "create_table_options": null,
   "custom_indexes": [],
   "custom_statements": [],
+  "drop_table_opted_out": true,
   "has_create_action": true,
   "hash": "6F9C1D571DAEB8862C99BC0515AAD93CB18793C35AD07B4A8703FA0ADE3378CA",
   "identities": [],

@@ -1,25 +1,29 @@
 defmodule SgAdmin.Groups.Changes.GenerateAttendances do
   @moduledoc """
   After a `Meeting` is created, creates an `Attendance` row (default
-  `present?: false`) for every active `Member` of its group, so the
-  attendance-capture screen only needs to toggle existing rows, never
-  create them.
+  `status: :unmarked`) for every active `Membership` of its activity —
+  both `:member` and `:leader` roles — so the attendance-capture screen
+  only needs to toggle existing rows, never create them.
+
+  Behavior change from the old `Member`-only version: leaders who lead an
+  activity now get their own attendance row tracked too, since leadership
+  is just another `Membership` role rather than a separate table.
   """
   use Ash.Resource.Change
 
   @impl true
   def change(changeset, _opts, _context) do
     Ash.Changeset.after_action(changeset, fn changeset, meeting ->
-      group_id = Ash.Changeset.get_attribute(changeset, :group_id)
+      activity_id = Ash.Changeset.get_attribute(changeset, :activity_id)
 
-      SgAdmin.Groups.Member
-      |> Ash.Query.filter(group_id == ^group_id and active == true)
+      SgAdmin.Groups.Membership
+      |> Ash.Query.filter(activity_id == ^activity_id and active == true)
       |> Ash.read!(authorize?: false)
-      |> Enum.each(fn member ->
+      |> Enum.each(fn membership ->
         SgAdmin.Groups.Attendance
         |> Ash.Changeset.for_create(
           :create,
-          %{meeting_id: meeting.id, member_id: member.id},
+          %{meeting_id: meeting.id, membership_id: membership.id},
           authorize?: false
         )
         |> Ash.create!()

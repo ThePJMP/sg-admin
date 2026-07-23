@@ -1,14 +1,15 @@
 defmodule SgAdmin.Groups.LeadershipTest do
   @moduledoc """
-  Covers the leadership join resources (NetworkLeader, ZoneLeader,
-  GroupLeader): assigning leaders, loading them back through `leaders`,
-  the unique profile/group constraint, and the admin-only write policy
-  shared across the Groups domain.
+  Covers the leadership join resources (NetworkLeader, ZoneLeader, and
+  Membership with role: :leader for activities): assigning leaders,
+  loading them back through `leaders`, the unique profile/activity
+  constraint, and the admin-only write policy shared across the Groups
+  domain.
   """
   use SgAdmin.DataCase, async: true
 
   alias SgAdmin.Accounts.{Profile, User}
-  alias SgAdmin.Groups.{Group, GroupLeader, Network, NetworkLeader, Zone, ZoneLeader}
+  alias SgAdmin.Groups.{Activity, Membership, Network, NetworkLeader, Organization, Zone, ZoneLeader}
 
   defp admin_actor do
     user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
@@ -25,9 +26,16 @@ defmodule SgAdmin.Groups.LeadershipTest do
     Ash.Seed.seed!(Profile, %{name: name, user_id: user.id})
   end
 
+  defp create_organization!(actor) do
+    Organization
+    |> Ash.Changeset.for_create(:create, %{name: "Test Organization"}, actor: actor)
+    |> Ash.create!()
+  end
+
   defp create_network!(actor) do
+    org = create_organization!(actor)
     Network
-    |> Ash.Changeset.for_create(:create, %{name: "Red Norte"}, actor: actor)
+    |> Ash.Changeset.for_create(:create, %{name: "Red Norte", organization_id: org.id}, actor: actor)
     |> Ash.create!()
   end
 
@@ -38,7 +46,7 @@ defmodule SgAdmin.Groups.LeadershipTest do
   end
 
   defp create_group!(actor, zone) do
-    Group
+    Activity
     |> Ash.Changeset.for_create(:create, %{name: "Grupo A", zone_id: zone.id}, actor: actor)
     |> Ash.create!()
   end
@@ -85,10 +93,10 @@ defmodule SgAdmin.Groups.LeadershipTest do
     leader2 = profile!("Lider 2")
 
     for leader <- [leader1, leader2] do
-      GroupLeader
+      Membership
       |> Ash.Changeset.for_create(
         :create,
-        %{group_id: group.id, profile_id: leader.id},
+        %{activity_id: group.id, profile_id: leader.id, role: :leader},
         actor: actor
       )
       |> Ash.create!()
@@ -106,19 +114,19 @@ defmodule SgAdmin.Groups.LeadershipTest do
     group = create_group!(actor, zone)
     leader = profile!("Lider Duplicado")
 
-    GroupLeader
+    Membership
     |> Ash.Changeset.for_create(
       :create,
-      %{group_id: group.id, profile_id: leader.id},
+      %{activity_id: group.id, profile_id: leader.id, role: :leader},
       actor: actor
     )
     |> Ash.create!()
 
     assert {:error, %Ash.Error.Invalid{}} =
-             GroupLeader
+             Membership
              |> Ash.Changeset.for_create(
                :create,
-               %{group_id: group.id, profile_id: leader.id},
+               %{activity_id: group.id, profile_id: leader.id, role: :leader},
                actor: actor
              )
              |> Ash.create()
@@ -133,10 +141,10 @@ defmodule SgAdmin.Groups.LeadershipTest do
     leader = profile!("Lider")
 
     assert {:error, %Ash.Error.Forbidden{}} =
-             GroupLeader
+             Membership
              |> Ash.Changeset.for_create(
                :create,
-               %{group_id: group.id, profile_id: leader.id},
+               %{activity_id: group.id, profile_id: leader.id, role: :leader},
                actor: non_admin
              )
              |> Ash.create()

@@ -1,7 +1,7 @@
 defmodule SgAdminWeb.AdminUserLive do
   @moduledoc """
   Admin-only detail view for a single user (`Profile`): edit name/phone/admin
-  flag, and assign/remove leadership over `Network`/`Zone`/`Group`. Reached
+  flag, and assign/remove leadership over `Network`/`Zone`/`Activity`. Reached
   by clicking a row in `AdminUsersLive`.
   """
   use SgAdminWeb, :live_view
@@ -74,13 +74,18 @@ defmodule SgAdminWeb.AdminUserLive do
     end
   end
 
-  defp toggle_group_leader(profile_id, group_id, actor) do
-    case Ash.get(Groups.GroupLeader, %{profile_id: profile_id, group_id: group_id}, actor: actor) do
-      {:ok, leader} ->
-        Ash.destroy!(leader, actor: actor)
+  defp toggle_group_leader(profile_id, activity_id, actor) do
+    case Ash.get(Groups.Membership, %{profile_id: profile_id, activity_id: activity_id}, actor: actor) do
+      {:ok, %{role: :leader} = membership} ->
+        Ash.destroy!(membership, actor: actor)
+
+      {:ok, membership} ->
+        Groups.update_membership!(membership, %{role: :leader}, actor: actor)
 
       _ ->
-        Groups.create_group_leader!(%{profile_id: profile_id, group_id: group_id}, actor: actor)
+        Groups.create_membership!(%{profile_id: profile_id, activity_id: activity_id, role: :leader},
+          actor: actor
+        )
     end
   end
 
@@ -89,7 +94,7 @@ defmodule SgAdminWeb.AdminUserLive do
 
     networks = Groups.list_networks!(actor: actor)
     zones = Groups.list_zones!(actor: actor)
-    groups = Groups.list_groups!(actor: actor)
+    groups = Groups.list_activities!(actor: actor)
 
     assign(socket, networks: networks, zones: zones, groups: groups)
   end
@@ -103,7 +108,11 @@ defmodule SgAdminWeb.AdminUserLive do
 
     network_leader_ids = leader_ids(Groups.list_network_leaders!(actor: actor, query: [filter: [profile_id: id]]), :network_id)
     zone_leader_ids = leader_ids(Groups.list_zone_leaders!(actor: actor, query: [filter: [profile_id: id]]), :zone_id)
-    group_leader_ids = leader_ids(Groups.list_group_leaders!(actor: actor, query: [filter: [profile_id: id]]), :group_id)
+    group_leader_ids =
+      leader_ids(
+        Groups.list_activity_memberships!(actor: actor, query: [filter: [profile_id: id, role: :leader]]),
+        :activity_id
+      )
 
     assign(socket,
       profile: profile,

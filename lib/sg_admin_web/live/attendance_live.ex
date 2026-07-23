@@ -13,16 +13,16 @@ defmodule SgAdminWeb.AttendanceLive do
 
   def mount(%{"id" => group_id}, _session, socket) do
     actor = socket.assigns.current_user
-    group = Groups.get_group!(group_id, actor: actor, load: [:zone])
+    group = Groups.get_activity!(group_id, actor: actor, load: [:zone])
     meeting = Groups.get_or_create_current_meeting!(group_id, actor: actor)
 
     attendances =
       Groups.list_meeting_attendances!(
         actor: actor,
         query: [filter: [meeting_id: meeting.id]],
-        load: [:member]
+        load: [membership: :profile]
       )
-      |> Enum.sort_by(& &1.member.name)
+      |> Enum.sort_by(& &1.membership.profile.name)
 
     {:ok,
      assign(socket,
@@ -101,7 +101,7 @@ defmodule SgAdminWeb.AttendanceLive do
 
     attendances =
       Enum.map(socket.assigns.attendances, fn
-        %{id: ^attendance_id} -> %{updated | member: attendance.member}
+        %{id: ^attendance_id} -> %{updated | membership: attendance.membership}
         other -> other
       end)
 
@@ -176,10 +176,10 @@ defmodule SgAdminWeb.AttendanceLive do
                 <div class="flex items-center gap-3">
                   <div class="avatar avatar-placeholder">
                     <div class="bg-neutral text-neutral-content rounded-full w-9">
-                      <span class="text-xs">{initials(attendance.member.name)}</span>
+                      <span class="text-xs">{initials(attendance.membership.profile.name)}</span>
                     </div>
                   </div>
-                  <span>{attendance.member.name}</span>
+                  <span>{attendance.membership.profile.name}</span>
                 </div>
 
                 <div class="join">

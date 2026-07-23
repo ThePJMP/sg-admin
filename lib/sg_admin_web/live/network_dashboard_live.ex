@@ -11,8 +11,8 @@ defmodule SgAdminWeb.NetworkDashboardLive do
 
     rows =
       Enum.map(zones, fn zone ->
-        groups = Groups.list_groups!(actor: actor, query: [filter: [zone_id: zone.id]])
-        group_rows = AttendanceReport.by_group(groups, actor)
+        activities = Groups.list_activities!(actor: actor, query: [filter: [zone_id: zone.id]])
+        group_rows = AttendanceReport.by_group(activities, actor)
 
         %{
           zone: zone,

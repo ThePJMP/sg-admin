@@ -1,8 +1,8 @@
 defmodule SgAdmin.Groups.AttendanceReport do
   @moduledoc """
-  Builds the group-by-week attendance percentage table used by the zone/network
+  Builds the activity-by-week attendance percentage table used by the zone/network
   dashboards (PLAN.md step 9). Not an Ash resource — just a read-only aggregation
-  over `Meeting`/`Attendance` for a given list of groups.
+  over `Meeting`/`Attendance` for a given list of activities.
   """
 
   alias SgAdmin.Groups
@@ -10,27 +10,27 @@ defmodule SgAdmin.Groups.AttendanceReport do
   @default_weeks 8
 
   @doc """
-  For each group, returns its last `weeks` meetings (oldest to newest) with the
-  attendance percentage for that week, plus the group's overall average across
+  For each activity, returns its last `weeks` meetings (oldest to newest) with the
+  attendance percentage for that week, plus the activity's overall average across
   those meetings.
 
       [
         %{
-          group: %Group{},
+          activity: %Activity{},
           weeks: [%{week_date: ~D[...], percent: 80.0}, ...],
           average_percent: 82.0
         },
         ...
       ]
 
-  Groups with no meetings yet get `weeks: []` and `average_percent: nil`.
+  Activities with no meetings yet get `weeks: []` and `average_percent: nil`.
   """
-  def by_group(groups, actor, weeks \\ @default_weeks) do
-    Enum.map(groups, fn group ->
+  def by_group(activities, actor, weeks \\ @default_weeks) do
+    Enum.map(activities, fn activity ->
       meetings =
-        Groups.list_group_meetings!(
+        Groups.list_activity_meetings!(
           actor: actor,
-          query: [filter: [group_id: group.id], sort: [week_date: :desc], limit: weeks],
+          query: [filter: [activity_id: activity.id], sort: [week_date: :desc], limit: weeks],
           load: [:attendances]
         )
         |> Enum.sort_by(& &1.week_date, Date)
@@ -41,7 +41,7 @@ defmodule SgAdmin.Groups.AttendanceReport do
         end)
 
       %{
-        group: group,
+        activity: activity,
         weeks: week_rows,
         average_percent: average(week_rows)
       }

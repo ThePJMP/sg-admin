@@ -1,8 +1,8 @@
 defmodule SgAdmin.Groups.Attendance do
   @moduledoc """
-  Whether a `Member` was present, absent, or justified-absent at a
-  `Meeting`. Rows are created automatically for every active member when
-  their group's `Meeting` is created (see `SgAdmin.Groups.Meeting`); the
+  Whether a `Membership` was present, absent, or justified-absent at a
+  `Meeting`. Rows are created automatically for every active membership when
+  their activity's `Meeting` is created (see `SgAdmin.Groups.Meeting`); the
   attendance-capture screen only ever updates existing rows.
   """
   use Ash.Resource,
@@ -20,7 +20,7 @@ defmodule SgAdmin.Groups.Attendance do
     defaults [
       :read,
       :destroy,
-      create: [:status, :meeting_id, :member_id],
+      create: [:status, :meeting_id, :membership_id],
       update: [:status, :absence_reason, :absence_reason_note]
     ]
   end
@@ -37,9 +37,9 @@ defmodule SgAdmin.Groups.Attendance do
     policy action_type([:create, :update, :destroy]) do
       authorize_if {SgAdmin.Groups.Checks.ActorManagesVia,
                     paths: [
-                      [:meeting, :group, :leaders],
-                      [:meeting, :group, :zone, :leaders],
-                      [:meeting, :group, :zone, :network, :leaders]
+                      [:meeting, :activity, :leaders],
+                      [:meeting, :activity, :zone, :leaders],
+                      [:meeting, :activity, :zone, :network, :leaders]
                     ]}
     end
   end
@@ -71,12 +71,12 @@ defmodule SgAdmin.Groups.Attendance do
       allow_nil? false
     end
 
-    belongs_to :member, SgAdmin.Groups.Member do
+    belongs_to :membership, SgAdmin.Groups.Membership do
       allow_nil? false
     end
   end
 
   identities do
-    identity :unique_meeting_member, [:meeting_id, :member_id]
+    identity :unique_meeting_membership, [:meeting_id, :membership_id]
   end
 end

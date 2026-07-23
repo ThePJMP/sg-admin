@@ -9,7 +9,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
   import Phoenix.LiveViewTest
 
   alias SgAdmin.Accounts.{Profile, User}
-  alias SgAdmin.Groups.{Group, GroupLeader, Member, Network, Zone}
+  alias SgAdmin.Groups.{Activity, Membership, Network, Organization, Zone}
 
   defp admin_actor do
     user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
@@ -18,9 +18,14 @@ defmodule SgAdminWeb.AttendanceLiveTest do
   end
 
   defp create_group!(actor) do
+    org =
+      Organization
+      |> Ash.Changeset.for_create(:create, %{name: "Test Organization"}, actor: actor)
+      |> Ash.create!()
+
     network =
       Network
-      |> Ash.Changeset.for_create(:create, %{name: "Red Norte"}, actor: actor)
+      |> Ash.Changeset.for_create(:create, %{name: "Red Norte", organization_id: org.id}, actor: actor)
       |> Ash.create!()
 
     zone =
@@ -30,17 +35,24 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       )
       |> Ash.create!()
 
-    Group
+    Activity
     |> Ash.Changeset.for_create(:create, %{name: "Grupo A", zone_id: zone.id}, actor: actor)
     |> Ash.create!()
   end
 
   defp create_member!(actor, group, opts \\ []) do
-    attrs = Map.merge(%{name: "Miembro", group_id: group.id}, Map.new(opts))
+    user = Ash.Seed.seed!(User, %{email: "member-#{System.unique_integer()}@example.com"})
+    profile = Ash.Seed.seed!(Profile, %{name: "Miembro", user_id: user.id})
 
-    Member
-    |> Ash.Changeset.for_create(:create, attrs, actor: actor)
-    |> Ash.create!()
+    attrs =
+      Map.merge(%{profile_id: profile.id, activity_id: group.id}, Map.new(opts))
+
+    membership =
+      Membership
+      |> Ash.Changeset.for_create(:create, attrs, actor: actor)
+      |> Ash.create!()
+
+    %{membership | profile: profile}
   end
 
   defp leader_actor(group) do
@@ -48,8 +60,9 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     user = Ash.Seed.seed!(User, %{email: "leader-#{System.unique_integer()}@example.com"})
     profile = Ash.Seed.seed!(Profile, %{name: "Lider", user_id: user.id})
 
-    GroupLeader
-    |> Ash.Changeset.for_create(:create, %{group_id: group.id, profile_id: profile.id},
+    Membership
+    |> Ash.Changeset.for_create(:create,
+      %{activity_id: group.id, profile_id: profile.id, role: :leader},
       actor: admin
     )
     |> Ash.create!()
@@ -68,11 +81,11 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       |> log_in_user(leader)
       |> live(~p"/groups/#{group.id}/attendance")
 
-    assert has_element?(view, "span", member.name)
+    assert has_element?(view, "span", member.profile.name)
 
     [attendance] =
       SgAdmin.Groups.Attendance
-      |> Ash.Query.filter(member_id == ^member.id)
+      |> Ash.Query.filter(membership_id == ^member.id)
       |> Ash.read!(actor: admin)
 
     assert attendance.status == :unmarked
@@ -110,7 +123,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
 
     [attendance] =
       SgAdmin.Groups.Attendance
-      |> Ash.Query.filter(member_id == ^member.id)
+      |> Ash.Query.filter(membership_id == ^member.id)
       |> Ash.read!(actor: admin)
 
     view
@@ -119,7 +132,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
 
     view
     |> element("select[phx-value-id='#{attendance.id}']")
-    |> render_change(%{"absence_reason" => "illness"})
+    |> render_change(%{"id" => attendance.id, "absence_reason" => "illness"})
 
     updated = SgAdmin.Groups.Attendance |> Ash.get!(attendance.id, actor: admin)
     assert updated.status == :justified
@@ -127,7 +140,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
 
     view
     |> element("select[phx-value-id='#{attendance.id}']")
-    |> render_change(%{"absence_reason" => "other"})
+    |> render_change(%{"id" => attendance.id, "absence_reason" => "other"})
 
     view
     |> element("input[phx-value-id='#{attendance.id}'][name='absence_reason_note']")

@@ -8,7 +8,7 @@ defmodule SgAdminWeb.NetworkDashboardLiveTest do
   import Phoenix.LiveViewTest
 
   alias SgAdmin.Accounts.{Profile, User}
-  alias SgAdmin.Groups.{Group, Meeting, Network, Zone}
+  alias SgAdmin.Groups.{Activity, Meeting, Network, Organization, Zone}
 
   defp admin_actor do
     user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
@@ -16,9 +16,16 @@ defmodule SgAdminWeb.NetworkDashboardLiveTest do
     user
   end
 
+  defp create_organization!(actor) do
+    Organization
+    |> Ash.Changeset.for_create(:create, %{name: "Test Organization"}, actor: actor)
+    |> Ash.create!()
+  end
+
   defp create_network!(actor) do
+    org = create_organization!(actor)
     Network
-    |> Ash.Changeset.for_create(:create, %{name: "Red Norte"}, actor: actor)
+    |> Ash.Changeset.for_create(:create, %{name: "Red Norte", organization_id: org.id}, actor: actor)
     |> Ash.create!()
   end
 
@@ -29,7 +36,7 @@ defmodule SgAdminWeb.NetworkDashboardLiveTest do
   end
 
   defp create_group!(actor, zone, name) do
-    Group
+    Activity
     |> Ash.Changeset.for_create(:create, %{name: name, zone_id: zone.id}, actor: actor)
     |> Ash.create!()
   end
@@ -41,7 +48,7 @@ defmodule SgAdminWeb.NetworkDashboardLiveTest do
     group = create_group!(admin, zone, "Grupo A")
 
     Meeting
-    |> Ash.Changeset.for_create(:create, %{group_id: group.id, week_date: ~D[2026-07-13]},
+    |> Ash.Changeset.for_create(:create, %{activity_id: group.id, week_date: ~D[2026-07-13]},
       actor: admin
     )
     |> Ash.create!()
