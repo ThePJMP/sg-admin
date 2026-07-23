@@ -24,7 +24,7 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
       |> Ash.create!()
 
     Group
-    |> Ash.Changeset.for_create(:create, %{type: :small_group, name: "Grupo A", organization_id: org.id, parent_id: nil},
+    |> Ash.Changeset.for_create(:create, %{name: "Grupo A", organization_id: org.id, parent_id: nil},
       actor: actor
     )
     |> Ash.create!()
@@ -64,6 +64,21 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
     assert [%Attendance{membership_id: membership_id, status: :unmarked}] = attendances
     assert membership_id == active_membership.id
     refute Enum.any?(attendances, &(&1.membership_id == inactive_membership.id))
+  end
+
+  test "creating a meeting with no active memberships generates zero attendances" do
+    actor = admin_actor()
+    group = create_group!(actor)
+
+    meeting =
+      Meeting
+      |> Ash.Changeset.for_create(:create, %{group_id: group.id, week_date: ~D[2026-07-20]},
+        actor: actor
+      )
+      |> Ash.create!()
+
+    attendances = Ash.load!(meeting, [:attendances], actor: actor).attendances
+    assert attendances == []
   end
 
   test "a group cannot have two meetings for the same week" do
