@@ -8,7 +8,7 @@ defmodule SgAdmin.Groups.LeadershipTest do
   use SgAdmin.DataCase, async: true
 
   alias SgAdmin.Accounts.{Profile, User}
-  alias SgAdmin.Groups.{Group, GroupLeader, Network, NetworkLeader, Zone, ZoneLeader}
+  alias SgAdmin.Groups.{Group, GroupLeader, Network, NetworkLeader, Organization, Zone, ZoneLeader}
 
   defp admin_actor do
     user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
@@ -25,9 +25,16 @@ defmodule SgAdmin.Groups.LeadershipTest do
     Ash.Seed.seed!(Profile, %{name: name, user_id: user.id})
   end
 
+  defp create_organization!(actor) do
+    Organization
+    |> Ash.Changeset.for_create(:create, %{name: "Test Organization"}, actor: actor)
+    |> Ash.create!()
+  end
+
   defp create_network!(actor) do
+    org = create_organization!(actor)
     Network
-    |> Ash.Changeset.for_create(:create, %{name: "Red Norte"}, actor: actor)
+    |> Ash.Changeset.for_create(:create, %{name: "Red Norte", organization_id: org.id}, actor: actor)
     |> Ash.create!()
   end
 

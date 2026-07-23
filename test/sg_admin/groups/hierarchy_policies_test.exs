@@ -9,7 +9,7 @@ defmodule SgAdmin.Groups.HierarchyPoliciesTest do
   use SgAdmin.DataCase, async: true
 
   alias SgAdmin.Accounts.{Profile, User}
-  alias SgAdmin.Groups.{Group, GroupLeader, Member, Network, NetworkLeader, Zone, ZoneLeader}
+  alias SgAdmin.Groups.{Group, GroupLeader, Member, Network, NetworkLeader, Organization, Zone, ZoneLeader}
 
   defp admin_actor do
     user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
@@ -23,9 +23,16 @@ defmodule SgAdmin.Groups.HierarchyPoliciesTest do
     {user, profile}
   end
 
+  defp create_organization!(admin) do
+    Organization
+    |> Ash.Changeset.for_create(:create, %{name: "Test Organization"}, actor: admin)
+    |> Ash.create!()
+  end
+
   defp create_network!(admin, name \\ "Red Norte") do
+    org = create_organization!(admin)
     Network
-    |> Ash.Changeset.for_create(:create, %{name: name}, actor: admin)
+    |> Ash.Changeset.for_create(:create, %{name: name, organization_id: org.id}, actor: admin)
     |> Ash.create!()
   end
 

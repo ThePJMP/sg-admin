@@ -32,6 +32,7 @@ defmodule SgAdminWeb.AdminCatalogLive do
     actor = socket.assigns.current_user
 
     case scope do
+      "organization" -> Groups.destroy_organization!(Groups.get_organization!(id, actor: actor), actor: actor)
       "network" -> Groups.destroy_network!(Groups.get_network!(id, actor: actor), actor: actor)
       "zone" -> Groups.destroy_zone!(Groups.get_zone!(id, actor: actor), actor: actor)
       "group" -> Groups.destroy_group!(Groups.get_group!(id, actor: actor), actor: actor)
@@ -44,6 +45,9 @@ defmodule SgAdminWeb.AdminCatalogLive do
     actor = socket.assigns.current_user
 
     case scope do
+      "organization" ->
+        Groups.update_organization!(Groups.get_organization!(id, actor: actor), %{name: name}, actor: actor)
+
       "network" ->
         Groups.update_network!(Groups.get_network!(id, actor: actor), %{name: name}, actor: actor)
 
@@ -61,9 +65,19 @@ defmodule SgAdminWeb.AdminCatalogLive do
      |> assign_catalog()}
   end
 
-  def handle_event("create_network", %{"name" => name}, socket) when name != "" do
+  def handle_event("create_organization", %{"name" => name}, socket) when name != "" do
     actor = socket.assigns.current_user
-    Groups.create_network!(%{name: name}, actor: actor)
+    Groups.create_organization!(%{name: name}, actor: actor)
+
+    {:noreply, socket |> put_flash(:info, "Organización creada") |> assign_catalog()}
+  end
+
+  def handle_event("create_organization", _params, socket), do: {:noreply, socket}
+
+  def handle_event("create_network", %{"name" => name, "organization_id" => org_id}, socket)
+      when name != "" and org_id != "" do
+    actor = socket.assigns.current_user
+    Groups.create_network!(%{name: name, organization_id: org_id}, actor: actor)
 
     {:noreply, socket |> put_flash(:info, "Red creada") |> assign_catalog()}
   end
@@ -93,11 +107,12 @@ defmodule SgAdminWeb.AdminCatalogLive do
   defp assign_catalog(socket) do
     actor = socket.assigns.current_user
 
+    organizations = Groups.list_organizations!(actor: actor) |> Enum.sort_by(& &1.name)
     networks = Groups.list_networks!(actor: actor) |> Enum.sort_by(& &1.name)
     zones = Groups.list_zones!(actor: actor) |> Enum.sort_by(& &1.name)
     groups = Groups.list_groups!(actor: actor) |> Enum.sort_by(& &1.name)
 
-    assign(socket, networks: networks, zones: zones, groups: groups)
+    assign(socket, organizations: organizations, networks: networks, zones: zones, groups: groups)
   end
 
   defp editing?(editing, scope, id), do: editing == {scope, id}
@@ -113,6 +128,48 @@ defmodule SgAdminWeb.AdminCatalogLive do
     ~H"""
     <div class="max-w-3xl mx-auto mt-10 space-y-10">
       <h1 class="text-xl font-semibold">Catálogo</h1>
+
+      <section>
+        <h2 class="text-lg font-semibold mb-2">Organizaciones</h2>
+        <ul class="divide-y">
+          <li :for={org <- @organizations} class="py-2">
+            <div :if={!editing?(@editing, "organization", org.id)} class="flex items-center justify-between">
+              <span>{org.name}</span>
+              <div class="flex gap-2">
+                <button phx-click="edit" phx-value-scope="organization" phx-value-id={org.id} class="link text-sm">
+                  Editar
+                </button>
+                <button
+                  phx-click="delete"
+                  phx-value-scope="organization"
+                  phx-value-id={org.id}
+                  data-confirm="¿Eliminar esta organización?"
+                  class="link text-sm"
+                >
+                  Eliminar
+                </button>
+              </div>
+            </div>
+
+            <form
+              :if={editing?(@editing, "organization", org.id)}
+              phx-submit="save_edit"
+              class="flex gap-2 items-center"
+            >
+              <input type="hidden" name="scope" value="organization" />
+              <input type="hidden" name="record_id" value={org.id} />
+              <input type="text" name="name" value={org.name} class="input" />
+              <button type="submit" class="btn btn-primary btn-sm">Guardar</button>
+              <button type="button" phx-click="cancel_edit" class="btn btn-soft btn-sm">Cancelar</button>
+            </form>
+          </li>
+        </ul>
+
+        <form phx-submit="create_organization" class="flex gap-2 items-center mt-3">
+          <input type="text" name="name" placeholder="Nueva organización" class="input" />
+          <button type="submit" class="btn btn-primary btn-sm">Agregar</button>
+        </form>
+      </section>
 
       <section>
         <h2 class="text-lg font-semibold mb-2">Redes</h2>
@@ -150,8 +207,9 @@ defmodule SgAdminWeb.AdminCatalogLive do
           </li>
         </ul>
 
-        <form phx-submit="create_network" class="flex gap-2 items-center mt-3">
-          <input type="text" name="name" placeholder="Nueva red" class="input" />
+        <form :for={org <- @organizations} phx-submit="create_network" class="flex gap-2 items-center mt-3">
+          <input type="hidden" name="organization_id" value={org.id} />
+          <input type="text" name="name" placeholder={"Nueva red en #{org.name}"} class="input" />
           <button type="submit" class="btn btn-primary btn-sm">Agregar</button>
         </form>
       </section>

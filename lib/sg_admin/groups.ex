@@ -4,6 +4,14 @@ defmodule SgAdmin.Groups do
     extensions: [AshPhoenix]
 
   resources do
+    resource SgAdmin.Groups.Organization do
+      define :get_organization, action: :read, get_by: :id
+      define :list_organizations, action: :read
+      define :create_organization, action: :create
+      define :update_organization, action: :update
+      define :destroy_organization, action: :destroy
+    end
+
     resource SgAdmin.Groups.Network do
       define :get_network, action: :read, get_by: :id
       define :list_networks, action: :read
@@ -70,7 +78,10 @@ defmodule SgAdmin.Groups do
     form :create_member, args: [:group_id]
     form :update_member
 
-    form :create_network
+    form :create_organization
+    form :update_organization
+
+    form :create_network, args: [:organization_id]
     form :update_network
 
     form :create_zone, args: [:network_id]

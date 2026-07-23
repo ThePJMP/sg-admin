@@ -7,7 +7,7 @@ defmodule SgAdmin.Groups.GroupsTest do
   use SgAdmin.DataCase, async: true
 
   alias SgAdmin.Accounts.{Profile, User}
-  alias SgAdmin.Groups.{Group, Member, Network, Zone}
+  alias SgAdmin.Groups.{Group, Member, Network, Organization, Zone}
 
   defp admin_actor do
     user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
@@ -19,9 +19,16 @@ defmodule SgAdmin.Groups.GroupsTest do
     Ash.Seed.seed!(User, %{email: "regular-#{System.unique_integer()}@example.com"})
   end
 
+  defp create_organization!(actor) do
+    Organization
+    |> Ash.Changeset.for_create(:create, %{name: "Test Organization"}, actor: actor)
+    |> Ash.create!()
+  end
+
   defp create_network!(actor) do
+    org = create_organization!(actor)
     Network
-    |> Ash.Changeset.for_create(:create, %{name: "Red Norte"}, actor: actor)
+    |> Ash.Changeset.for_create(:create, %{name: "Red Norte", organization_id: org.id}, actor: actor)
     |> Ash.create!()
   end
 
@@ -81,10 +88,12 @@ defmodule SgAdmin.Groups.GroupsTest do
 
   test "a non-admin actor cannot create a network" do
     actor = regular_actor()
+    admin = admin_actor()
+    org = create_organization!(admin)
 
     assert {:error, %Ash.Error.Forbidden{}} =
              Network
-             |> Ash.Changeset.for_create(:create, %{name: "Red no autorizada"}, actor: actor)
+             |> Ash.Changeset.for_create(:create, %{name: "Red no autorizada", organization_id: org.id}, actor: actor)
              |> Ash.create()
   end
 
@@ -98,9 +107,12 @@ defmodule SgAdmin.Groups.GroupsTest do
   end
 
   test "an unauthenticated actor (nil) cannot write" do
+    admin = admin_actor()
+    org = create_organization!(admin)
+
     assert {:error, %Ash.Error.Forbidden{}} =
              Network
-             |> Ash.Changeset.for_create(:create, %{name: "Sin actor"}, actor: nil)
+             |> Ash.Changeset.for_create(:create, %{name: "Sin actor", organization_id: org.id}, actor: nil)
              |> Ash.create()
   end
 end

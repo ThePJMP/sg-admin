@@ -11,7 +11,7 @@ defmodule SgAdmin.Groups.Network do
   end
 
   actions do
-    defaults [:read, :destroy, create: [:name], update: [:name]]
+    defaults [:read, :destroy, create: [:name, :organization_id], update: [:name]]
   end
 
   policies do
@@ -40,6 +40,10 @@ defmodule SgAdmin.Groups.Network do
   end
 
   relationships do
+    belongs_to :organization, SgAdmin.Groups.Organization do
+      allow_nil? false
+    end
+
     has_many :zones, SgAdmin.Groups.Zone
 
     many_to_many :leaders, SgAdmin.Accounts.Profile do
