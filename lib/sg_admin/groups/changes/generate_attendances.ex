@@ -1,7 +1,7 @@
 defmodule SgAdmin.Groups.Changes.GenerateAttendances do
   @moduledoc """
   After a `Meeting` is created, creates an `Attendance` row (default
-  `present?: false`) for every active `Member` of its group, so the
+  `status: :unmarked`) for every active `Member` of its activity, so the
   attendance-capture screen only needs to toggle existing rows, never
   create them.
   """
@@ -10,10 +10,10 @@ defmodule SgAdmin.Groups.Changes.GenerateAttendances do
   @impl true
   def change(changeset, _opts, _context) do
     Ash.Changeset.after_action(changeset, fn changeset, meeting ->
-      group_id = Ash.Changeset.get_attribute(changeset, :group_id)
+      activity_id = Ash.Changeset.get_attribute(changeset, :activity_id)
 
       SgAdmin.Groups.Member
-      |> Ash.Query.filter(group_id == ^group_id and active == true)
+      |> Ash.Query.filter(activity_id == ^activity_id and active == true)
       |> Ash.read!(authorize?: false)
       |> Enum.each(fn member ->
         SgAdmin.Groups.Attendance

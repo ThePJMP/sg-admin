@@ -28,15 +28,6 @@ defmodule SgAdmin.Groups do
       define :destroy_zone, action: :destroy
     end
 
-    resource SgAdmin.Groups.Group do
-      define :get_group, action: :read, get_by: :id
-      define :list_groups, action: :read
-      define :list_groups_led_by, action: :read
-      define :create_group, action: :create, args: [:zone_id]
-      define :update_group, action: :update
-      define :destroy_group, action: :destroy
-    end
-
     resource SgAdmin.Groups.Activity do
       define :get_activity, action: :read, get_by: :id
       define :list_activities, action: :read
@@ -47,7 +38,7 @@ defmodule SgAdmin.Groups do
     end
 
     resource SgAdmin.Groups.Member do
-      define :list_group_members, action: :read
+      define :list_activity_members, action: :read
       define :get_member, action: :read, get_by: :id
       define :create_member, action: :create
       define :update_member, action: :update
@@ -66,14 +57,14 @@ defmodule SgAdmin.Groups do
     end
 
     resource SgAdmin.Groups.GroupLeader do
-      define :list_group_leaders, action: :read
-      define :create_group_leader, action: :create
-      define :destroy_group_leader, action: :destroy
+      define :list_activity_leaders, action: :read
+      define :create_activity_leader, action: :create
+      define :destroy_activity_leader, action: :destroy
     end
 
     resource SgAdmin.Groups.Meeting do
-      define :get_or_create_current_meeting, action: :get_or_create_current, args: [:group_id]
-      define :list_group_meetings, action: :read
+      define :get_or_create_current_meeting, action: :get_or_create_current, args: [:activity_id]
+      define :list_activity_meetings, action: :read
       define :update_meeting, action: :update
     end
 
@@ -84,7 +75,7 @@ defmodule SgAdmin.Groups do
   end
 
   forms do
-    form :create_member, args: [:group_id]
+    form :create_member, args: [:activity_id]
     form :update_member
 
     form :create_organization
@@ -95,9 +86,6 @@ defmodule SgAdmin.Groups do
 
     form :create_zone, args: [:network_id]
     form :update_zone
-
-    form :create_group, args: [:zone_id]
-    form :update_group
 
     form :create_activity, args: [:zone_id]
     form :update_activity

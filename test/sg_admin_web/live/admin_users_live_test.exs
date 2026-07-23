@@ -9,7 +9,7 @@ defmodule SgAdminWeb.AdminUsersLiveTest do
   import Phoenix.LiveViewTest
 
   alias SgAdmin.Accounts.{Profile, User}
-  alias SgAdmin.Groups.{Group, Network, Organization, Zone}
+  alias SgAdmin.Groups.{Activity, Network, Organization, Zone}
 
   defp admin_actor do
     user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
@@ -40,7 +40,7 @@ defmodule SgAdminWeb.AdminUsersLiveTest do
       |> Ash.create!()
 
     group =
-      Group
+      Activity
       |> Ash.Changeset.for_create(:create, %{name: "Grupo A", zone_id: zone.id}, actor: actor)
       |> Ash.create!()
 

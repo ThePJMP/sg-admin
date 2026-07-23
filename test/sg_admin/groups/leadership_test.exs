@@ -8,7 +8,7 @@ defmodule SgAdmin.Groups.LeadershipTest do
   use SgAdmin.DataCase, async: true
 
   alias SgAdmin.Accounts.{Profile, User}
-  alias SgAdmin.Groups.{Group, GroupLeader, Network, NetworkLeader, Organization, Zone, ZoneLeader}
+  alias SgAdmin.Groups.{Activity, GroupLeader, Network, NetworkLeader, Organization, Zone, ZoneLeader}
 
   defp admin_actor do
     user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
@@ -45,7 +45,7 @@ defmodule SgAdmin.Groups.LeadershipTest do
   end
 
   defp create_group!(actor, zone) do
-    Group
+    Activity
     |> Ash.Changeset.for_create(:create, %{name: "Grupo A", zone_id: zone.id}, actor: actor)
     |> Ash.create!()
   end
@@ -95,7 +95,7 @@ defmodule SgAdmin.Groups.LeadershipTest do
       GroupLeader
       |> Ash.Changeset.for_create(
         :create,
-        %{group_id: group.id, profile_id: leader.id},
+        %{activity_id: group.id, profile_id: leader.id},
         actor: actor
       )
       |> Ash.create!()
@@ -116,7 +116,7 @@ defmodule SgAdmin.Groups.LeadershipTest do
     GroupLeader
     |> Ash.Changeset.for_create(
       :create,
-      %{group_id: group.id, profile_id: leader.id},
+      %{activity_id: group.id, profile_id: leader.id},
       actor: actor
     )
     |> Ash.create!()
@@ -125,7 +125,7 @@ defmodule SgAdmin.Groups.LeadershipTest do
              GroupLeader
              |> Ash.Changeset.for_create(
                :create,
-               %{group_id: group.id, profile_id: leader.id},
+               %{activity_id: group.id, profile_id: leader.id},
                actor: actor
              )
              |> Ash.create()
@@ -143,7 +143,7 @@ defmodule SgAdmin.Groups.LeadershipTest do
              GroupLeader
              |> Ash.Changeset.for_create(
                :create,
-               %{group_id: group.id, profile_id: leader.id},
+               %{activity_id: group.id, profile_id: leader.id},
                actor: non_admin
              )
              |> Ash.create()

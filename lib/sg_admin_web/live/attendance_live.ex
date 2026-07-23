@@ -5,7 +5,7 @@ defmodule SgAdminWeb.AttendanceLive do
 
   def mount(%{"id" => group_id}, _session, socket) do
     actor = socket.assigns.current_user
-    group = Groups.get_group!(group_id, actor: actor)
+    group = Groups.get_activity!(group_id, actor: actor)
     meeting = Groups.get_or_create_current_meeting!(group_id, actor: actor)
 
     attendances =
@@ -28,9 +28,10 @@ defmodule SgAdminWeb.AttendanceLive do
   def handle_event("toggle_present", %{"id" => attendance_id}, socket) do
     actor = socket.assigns.current_user
     attendance = Enum.find(socket.assigns.attendances, &(&1.id == attendance_id))
+    new_status = if attendance.status == :present, do: :unmarked, else: :present
 
     updated =
-      Groups.update_attendance!(attendance, %{present?: !attendance.present?}, actor: actor)
+      Groups.update_attendance!(attendance, %{status: new_status}, actor: actor)
 
     attendances =
       Enum.map(socket.assigns.attendances, fn
@@ -70,7 +71,7 @@ defmodule SgAdminWeb.AttendanceLive do
           <span>{attendance.member.name}</span>
           <input
             type="checkbox"
-            checked={attendance.present?}
+            checked={attendance.status == :present}
             phx-click="toggle_present"
             phx-value-id={attendance.id}
             class="checkbox"

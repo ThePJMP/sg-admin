@@ -5,7 +5,7 @@ defmodule SgAdminWeb.MembersLive do
 
   def mount(%{"id" => group_id}, _session, socket) do
     actor = socket.assigns.current_user
-    group = Groups.get_group!(group_id, actor: actor)
+    group = Groups.get_activity!(group_id, actor: actor)
 
     {:ok,
      socket
@@ -76,9 +76,9 @@ defmodule SgAdminWeb.MembersLive do
 
   defp assign_members(socket) do
     members =
-      Groups.list_group_members!(
+      Groups.list_activity_members!(
         actor: socket.assigns.current_user,
-        query: [filter: [group_id: socket.assigns.group.id]]
+        query: [filter: [activity_id: socket.assigns.group.id]]
       )
       |> Enum.sort_by(&{!&1.active, &1.name})
 

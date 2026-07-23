@@ -45,7 +45,6 @@ defmodule SgAdmin.Groups.Zone do
       allow_nil? false
     end
 
-    has_many :groups, SgAdmin.Groups.Group
     has_many :activities, SgAdmin.Groups.Activity
 
     many_to_many :leaders, SgAdmin.Accounts.Profile do

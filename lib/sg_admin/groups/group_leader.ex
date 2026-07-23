@@ -1,6 +1,6 @@
 defmodule SgAdmin.Groups.GroupLeader do
   @moduledoc """
-  Join resource: assigns a `Profile` as a leader of a `Group`.
+  Join resource: assigns a `Profile` as a leader of an `Activity`.
   """
   use Ash.Resource,
     otp_app: :sg_admin,
@@ -14,7 +14,7 @@ defmodule SgAdmin.Groups.GroupLeader do
   end
 
   actions do
-    defaults [:read, :destroy, create: [:profile_id, :group_id]]
+    defaults [:read, :destroy, create: [:profile_id, :activity_id]]
   end
 
   policies do
@@ -39,13 +39,15 @@ defmodule SgAdmin.Groups.GroupLeader do
       primary_key? true
     end
 
-    belongs_to :group, SgAdmin.Groups.Group do
+    belongs_to :activity, SgAdmin.Groups.Activity do
       allow_nil? false
       primary_key? true
+      source_attribute :activity_id
+      destination_attribute :id
     end
   end
 
   identities do
-    identity :unique_profile_group, [:profile_id, :group_id]
+    identity :unique_profile_activity, [:profile_id, :activity_id]
   end
 end

@@ -9,7 +9,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
   import Phoenix.LiveViewTest
 
   alias SgAdmin.Accounts.{Profile, User}
-  alias SgAdmin.Groups.{Group, GroupLeader, Member, Network, Zone}
+  alias SgAdmin.Groups.{Activity, GroupLeader, Member, Network, Organization, Zone}
 
   defp admin_actor do
     user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
@@ -18,9 +18,14 @@ defmodule SgAdminWeb.AttendanceLiveTest do
   end
 
   defp create_group!(actor) do
+    org =
+      Organization
+      |> Ash.Changeset.for_create(:create, %{name: "Test Organization"}, actor: actor)
+      |> Ash.create!()
+
     network =
       Network
-      |> Ash.Changeset.for_create(:create, %{name: "Red Norte"}, actor: actor)
+      |> Ash.Changeset.for_create(:create, %{name: "Red Norte", organization_id: org.id}, actor: actor)
       |> Ash.create!()
 
     zone =
@@ -30,13 +35,13 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       )
       |> Ash.create!()
 
-    Group
+    Activity
     |> Ash.Changeset.for_create(:create, %{name: "Grupo A", zone_id: zone.id}, actor: actor)
     |> Ash.create!()
   end
 
   defp create_member!(actor, group, opts \\ []) do
-    attrs = Map.merge(%{name: "Miembro", group_id: group.id}, Map.new(opts))
+    attrs = Map.merge(%{name: "Miembro", activity_id: group.id}, Map.new(opts))
 
     Member
     |> Ash.Changeset.for_create(:create, attrs, actor: actor)
@@ -49,7 +54,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     profile = Ash.Seed.seed!(Profile, %{name: "Lider", user_id: user.id})
 
     GroupLeader
-    |> Ash.Changeset.for_create(:create, %{group_id: group.id, profile_id: profile.id},
+    |> Ash.Changeset.for_create(:create, %{activity_id: group.id, profile_id: profile.id},
       actor: admin
     )
     |> Ash.create!()
@@ -75,7 +80,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       |> Ash.Query.filter(member_id == ^member.id)
       |> Ash.read!(actor: admin)
 
-    refute attendance.present?
+    assert attendance.status == :unmarked
 
     view
     |> element("input[phx-value-id='#{attendance.id}']")
@@ -85,7 +90,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       SgAdmin.Groups.Attendance
       |> Ash.get!(attendance.id, actor: admin)
 
-    assert updated.present?
+    assert updated.status == :present
 
     view
     |> element("#visitor_count")

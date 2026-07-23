@@ -9,7 +9,7 @@ defmodule SgAdmin.Groups.HierarchyPoliciesTest do
   use SgAdmin.DataCase, async: true
 
   alias SgAdmin.Accounts.{Profile, User}
-  alias SgAdmin.Groups.{Group, GroupLeader, Member, Network, NetworkLeader, Organization, Zone, ZoneLeader}
+  alias SgAdmin.Groups.{Activity, GroupLeader, Member, Network, NetworkLeader, Organization, Zone, ZoneLeader}
 
   defp admin_actor do
     user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
@@ -43,7 +43,7 @@ defmodule SgAdmin.Groups.HierarchyPoliciesTest do
   end
 
   defp create_group!(admin, zone, name \\ "Grupo A") do
-    Group
+    Activity
     |> Ash.Changeset.for_create(:create, %{name: name, zone_id: zone.id}, actor: admin)
     |> Ash.create!()
   end
@@ -70,7 +70,7 @@ defmodule SgAdmin.Groups.HierarchyPoliciesTest do
     GroupLeader
     |> Ash.Changeset.for_create(
       :create,
-      %{group_id: group.id, profile_id: profile.id},
+      %{activity_id: group.id, profile_id: profile.id},
       actor: admin
     )
     |> Ash.create!()
@@ -87,7 +87,7 @@ defmodule SgAdmin.Groups.HierarchyPoliciesTest do
 
       member =
         Member
-        |> Ash.Changeset.for_create(:create, %{name: "Juan", group_id: group.id}, actor: admin)
+        |> Ash.Changeset.for_create(:create, %{name: "Juan", activity_id: group.id}, actor: admin)
         |> Ash.create!()
 
       assert {:ok, _} =
@@ -151,7 +151,7 @@ defmodule SgAdmin.Groups.HierarchyPoliciesTest do
 
       member =
         Member
-        |> Ash.Changeset.for_create(:create, %{name: "Juan", group_id: group.id}, actor: admin)
+        |> Ash.Changeset.for_create(:create, %{name: "Juan", activity_id: group.id}, actor: admin)
         |> Ash.create!()
 
       assert {:ok, _} =
@@ -214,7 +214,7 @@ defmodule SgAdmin.Groups.HierarchyPoliciesTest do
 
       member =
         Member
-        |> Ash.Changeset.for_create(:create, %{name: "Juan", group_id: group.id}, actor: admin)
+        |> Ash.Changeset.for_create(:create, %{name: "Juan", activity_id: group.id}, actor: admin)
         |> Ash.create!()
 
       assert {:ok, _} =
@@ -233,7 +233,7 @@ defmodule SgAdmin.Groups.HierarchyPoliciesTest do
 
       assert {:ok, _} =
                Member
-               |> Ash.Changeset.for_create(:create, %{name: "Nuevo Miembro", group_id: group.id},
+               |> Ash.Changeset.for_create(:create, %{name: "Nuevo Miembro", activity_id: group.id},
                  actor: leader_user
                )
                |> Ash.create()

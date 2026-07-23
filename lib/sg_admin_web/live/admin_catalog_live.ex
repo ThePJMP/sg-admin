@@ -35,7 +35,7 @@ defmodule SgAdminWeb.AdminCatalogLive do
       "organization" -> Groups.destroy_organization!(Groups.get_organization!(id, actor: actor), actor: actor)
       "network" -> Groups.destroy_network!(Groups.get_network!(id, actor: actor), actor: actor)
       "zone" -> Groups.destroy_zone!(Groups.get_zone!(id, actor: actor), actor: actor)
-      "group" -> Groups.destroy_group!(Groups.get_group!(id, actor: actor), actor: actor)
+      "group" -> Groups.destroy_activity!(Groups.get_activity!(id, actor: actor), actor: actor)
     end
 
     {:noreply, socket |> put_flash(:info, "Eliminado") |> assign_catalog()}
@@ -55,7 +55,7 @@ defmodule SgAdminWeb.AdminCatalogLive do
         Groups.update_zone!(Groups.get_zone!(id, actor: actor), %{name: name}, actor: actor)
 
       "group" ->
-        Groups.update_group!(Groups.get_group!(id, actor: actor), %{name: name}, actor: actor)
+        Groups.update_activity!(Groups.get_activity!(id, actor: actor), %{name: name}, actor: actor)
     end
 
     {:noreply,
@@ -97,7 +97,7 @@ defmodule SgAdminWeb.AdminCatalogLive do
   def handle_event("create_group", %{"zone_id" => zone_id, "name" => name}, socket)
       when name != "" do
     actor = socket.assigns.current_user
-    Groups.create_group!(zone_id, %{name: name}, actor: actor)
+    Groups.create_activity!(zone_id, %{name: name}, actor: actor)
 
     {:noreply, socket |> put_flash(:info, "Grupo creado") |> assign_catalog()}
   end
@@ -110,7 +110,7 @@ defmodule SgAdminWeb.AdminCatalogLive do
     organizations = Groups.list_organizations!(actor: actor) |> Enum.sort_by(& &1.name)
     networks = Groups.list_networks!(actor: actor) |> Enum.sort_by(& &1.name)
     zones = Groups.list_zones!(actor: actor) |> Enum.sort_by(& &1.name)
-    groups = Groups.list_groups!(actor: actor) |> Enum.sort_by(& &1.name)
+    groups = Groups.list_activities!(actor: actor) |> Enum.sort_by(& &1.name)
 
     assign(socket, organizations: organizations, networks: networks, zones: zones, groups: groups)
   end
