@@ -10,7 +10,7 @@ defmodule SgAdminWeb.AdminUsersLiveTest do
   import Phoenix.LiveViewTest
 
   alias SgAdmin.Accounts.{Profile, User}
-  alias SgAdmin.Groups.{Activity, Network, Organization, Zone}
+  alias SgAdmin.Groups.{Group, Organization}
 
   defp admin_actor do
     user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
@@ -30,22 +30,12 @@ defmodule SgAdminWeb.AdminUsersLiveTest do
       |> Ash.Changeset.for_create(:create, %{name: "Test Organization"}, actor: actor)
       |> Ash.create!()
 
-    network =
-      Network
-      |> Ash.Changeset.for_create(:create, %{name: "Red Norte", organization_id: org.id}, actor: actor)
-      |> Ash.create!()
-
-    zone =
-      Zone
-      |> Ash.Changeset.for_create(:create, %{name: "Zona 1", network_id: network.id}, actor: actor)
-      |> Ash.create!()
-
     group =
-      Activity
-      |> Ash.Changeset.for_create(:create, %{name: "Grupo A", zone_id: zone.id}, actor: actor)
+      Group
+      |> Ash.Changeset.for_create(:create, %{type: :small_group, name: "Grupo A", organization_id: org.id, parent_id: nil}, actor: actor)
       |> Ash.create!()
 
-    {network, zone, group}
+    group
   end
 
   test "a non-admin is redirected away from /admin/users", %{conn: conn} do
@@ -78,6 +68,22 @@ defmodule SgAdminWeb.AdminUsersLiveTest do
     assert render_async(view) =~ profile.name
   end
 
+  test "roster-only profiles (no linked user) are excluded from the users table", %{conn: conn} do
+    admin = admin_actor()
+
+    roster_profile =
+      Profile
+      |> Ash.Changeset.for_create(:create_roster_member, %{name: "Solo En El Roster"}, actor: admin)
+      |> Ash.create!()
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/admin/users")
+
+    refute render_async(view) =~ roster_profile.name
+  end
+
   test "an admin can edit a user's profile and toggle the admin flag", %{conn: conn} do
     admin = admin_actor()
     {user, profile} = regular_user()
@@ -108,7 +114,7 @@ defmodule SgAdminWeb.AdminUsersLiveTest do
   test "an admin can assign and remove leadership over a group", %{conn: conn} do
     admin = admin_actor()
     {_user, profile} = regular_user()
-    {_network, _zone, group} = create_group!(admin)
+    group = create_group!(admin)
 
     {:ok, view, _html} =
       conn

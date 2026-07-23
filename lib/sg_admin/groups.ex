@@ -12,6 +12,14 @@ defmodule SgAdmin.Groups do
       define :destroy_organization, action: :destroy
     end
 
+    resource SgAdmin.Groups.Group do
+      define :get_group, action: :read, get_by: :id
+      define :list_groups, action: :read
+      define :create_group, action: :create
+      define :update_group, action: :update
+      define :destroy_group, action: :destroy
+    end
+
     resource SgAdmin.Groups.Network do
       define :get_network, action: :read, get_by: :id
       define :list_networks, action: :read
@@ -50,7 +58,7 @@ defmodule SgAdmin.Groups do
     end
 
     resource SgAdmin.Groups.Membership do
-      define :list_activity_memberships, action: :read
+      define :list_group_memberships, action: :read
       define :get_membership, action: :read, get_by: :id
       define :create_membership, action: :create
       define :update_membership, action: :update
@@ -58,8 +66,8 @@ defmodule SgAdmin.Groups do
     end
 
     resource SgAdmin.Groups.Meeting do
-      define :get_or_create_current_meeting, action: :get_or_create_current, args: [:activity_id]
-      define :list_activity_meetings, action: :read
+      define :get_or_create_current_meeting, action: :get_or_create_current, args: [:group_id]
+      define :list_group_meetings, action: :read
       define :update_meeting, action: :update
     end
 
@@ -70,7 +78,10 @@ defmodule SgAdmin.Groups do
   end
 
   forms do
-    form :create_membership, args: [:activity_id]
+    form :create_group, args: [:organization_id]
+    form :update_group
+
+    form :create_membership, args: [:group_id]
     form :update_membership
 
     form :create_organization

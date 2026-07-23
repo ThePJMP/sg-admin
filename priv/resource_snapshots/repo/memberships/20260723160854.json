@@ -14,15 +14,27 @@
     },
     {
       "allow_nil?": false,
-      "default": "nil",
+      "default": "\"member\"",
       "generated?": false,
       "precision": null,
       "primary_key?": false,
       "references": null,
       "scale": null,
       "size": null,
-      "source": "name",
+      "source": "role",
       "type": "text"
+    },
+    {
+      "allow_nil?": false,
+      "default": "true",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "active",
+      "type": "boolean"
     },
     {
       "allow_nil?": false,
@@ -68,16 +80,48 @@
           "global": null,
           "strategy": null
         },
-        "name": "groups_zone_id_fkey",
+        "name": "memberships_profile_id_fkey",
         "on_delete": null,
         "on_update": null,
         "primary_key?": true,
         "schema": "public",
-        "table": "zones"
+        "table": "profiles"
       },
       "scale": null,
       "size": null,
-      "source": "zone_id",
+      "source": "profile_id",
+      "type": "uuid"
+    },
+    {
+      "allow_nil?": false,
+      "default": "nil",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": {
+        "deferrable": false,
+        "destination_attribute": "id",
+        "destination_attribute_default": null,
+        "destination_attribute_generated": null,
+        "index?": false,
+        "index_where": null,
+        "match_type": null,
+        "match_with": null,
+        "multitenancy": {
+          "attribute": null,
+          "global": null,
+          "strategy": null
+        },
+        "name": "memberships_group_id_fkey",
+        "on_delete": null,
+        "on_update": null,
+        "primary_key?": true,
+        "schema": "public",
+        "table": "groups"
+      },
+      "scale": null,
+      "size": null,
+      "source": "group_id",
       "type": "uuid"
     }
   ],
@@ -86,10 +130,28 @@
   "create_table_options": null,
   "custom_indexes": [],
   "custom_statements": [],
-  "drop_table_opted_out": true,
   "has_create_action": true,
-  "hash": "6F9C1D571DAEB8862C99BC0515AAD93CB18793C35AD07B4A8703FA0ADE3378CA",
-  "identities": [],
+  "hash": "75E6FA60732D868AA6908380BC578F6898A2A3A6413D8B8D0337FAA95404DACB",
+  "identities": [
+    {
+      "all_tenants?": false,
+      "base_filter": null,
+      "index_name": "memberships_unique_profile_group_index",
+      "keys": [
+        {
+          "type": "atom",
+          "value": "profile_id"
+        },
+        {
+          "type": "atom",
+          "value": "group_id"
+        }
+      ],
+      "name": "unique_profile_group",
+      "nils_distinct?": true,
+      "where": null
+    }
+  ],
   "multitenancy": {
     "attribute": null,
     "global": null,
@@ -97,5 +159,5 @@
   },
   "repo": "Elixir.SgAdmin.Repo",
   "schema": null,
-  "table": "groups"
+  "table": "memberships"
 }

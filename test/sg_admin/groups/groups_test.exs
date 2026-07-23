@@ -1,13 +1,13 @@
 defmodule SgAdmin.Groups.GroupsTest do
   @moduledoc """
-  Covers the Network > Zone > Activity > Membership hierarchy: required
-  relationships, Membership's active default, and the admin-only write
-  policy shared across the Groups domain resources.
+  Covers the self-referencing Group hierarchy with variable nesting depth,
+  Membership's active default, and the admin-only write policy shared
+  across the Groups domain resources.
   """
   use SgAdmin.DataCase, async: true
 
   alias SgAdmin.Accounts.{Profile, User}
-  alias SgAdmin.Groups.{Activity, Membership, Network, Organization, Zone}
+  alias SgAdmin.Groups.{Group, Membership, Organization}
 
   defp admin_actor do
     user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
@@ -25,88 +25,68 @@ defmodule SgAdmin.Groups.GroupsTest do
     |> Ash.create!()
   end
 
-  defp create_network!(actor) do
-    org = create_organization!(actor)
-    Network
-    |> Ash.Changeset.for_create(:create, %{name: "Red Norte", organization_id: org.id}, actor: actor)
-    |> Ash.create!()
-  end
-
-  defp create_zone!(actor, network) do
-    Zone
-    |> Ash.Changeset.for_create(:create, %{name: "Zona 1", network_id: network.id}, actor: actor)
-    |> Ash.create!()
-  end
-
-  defp create_activity!(actor, zone) do
-    Activity
-    |> Ash.Changeset.for_create(:create, %{name: "Grupo A", zone_id: zone.id}, actor: actor)
+  defp create_group!(actor, type, name, parent_id: parent_id, organization_id: org_id) do
+    Group
+    |> Ash.Changeset.for_create(:create, %{type: type, name: name, parent_id: parent_id, organization_id: org_id}, actor: actor)
     |> Ash.create!()
   end
 
   test "builds the full hierarchy and loads relationships both ways" do
     actor = admin_actor()
-    network = create_network!(actor)
-    zone = create_zone!(actor, network)
-    activity = create_activity!(actor, zone)
+    org = create_organization!(actor)
+    network = create_group!(actor, :network, "Red Norte", parent_id: nil, organization_id: org.id)
+    zone = create_group!(actor, :zone, "Zona 1", parent_id: network.id, organization_id: org.id)
+    small_group = create_group!(actor, :small_group, "Grupo A", parent_id: zone.id, organization_id: org.id)
 
     user = Ash.Seed.seed!(User, %{email: "member-#{System.unique_integer()}@example.com"})
     profile = Ash.Seed.seed!(Profile, %{name: "Juan Perez", user_id: user.id})
 
     membership =
       Membership
-      |> Ash.Changeset.for_create(:create, %{profile_id: profile.id, activity_id: activity.id},
+      |> Ash.Changeset.for_create(:create, %{profile_id: profile.id, group_id: small_group.id},
         actor: actor
       )
       |> Ash.create!()
 
     assert membership.active == true
 
-    loaded_network = Ash.load!(network, [:zones], actor: actor)
-    assert [%Zone{id: zone_id}] = loaded_network.zones
+    loaded_network = Ash.load!(network, [:children], actor: actor)
+    assert [%Group{id: zone_id}] = loaded_network.children
     assert zone_id == zone.id
 
-    loaded_activity = Ash.load!(activity, [:memberships], actor: actor)
-    assert [%Membership{id: membership_id}] = loaded_activity.memberships
+    loaded_small_group = Ash.load!(small_group, [:memberships], actor: actor)
+    assert [%Membership{id: membership_id}] = loaded_small_group.memberships
     assert membership_id == membership.id
   end
 
-  test "an activity cannot be created without a zone" do
+  test "a group cannot be created without an organization" do
     actor = admin_actor()
 
     assert {:error, %Ash.Error.Invalid{}} =
-             Activity
-             |> Ash.Changeset.for_create(:create, %{name: "Sin zona"}, actor: actor)
+             Group
+             |> Ash.Changeset.for_create(:create, %{type: :small_group, name: "Sin org"}, actor: actor)
              |> Ash.create()
   end
 
-  test "a zone cannot be created without a network" do
-    actor = admin_actor()
-
-    assert {:error, %Ash.Error.Invalid{}} =
-             Zone
-             |> Ash.Changeset.for_create(:create, %{name: "Sin red"}, actor: actor)
-             |> Ash.create()
-  end
-
-  test "a non-admin actor cannot create a network" do
+  test "a non-admin actor cannot create a group" do
     actor = regular_actor()
     admin = admin_actor()
     org = create_organization!(admin)
 
     assert {:error, %Ash.Error.Forbidden{}} =
-             Network
-             |> Ash.Changeset.for_create(:create, %{name: "Red no autorizada", organization_id: org.id}, actor: actor)
+             Group
+             |> Ash.Changeset.for_create(:create, %{type: :network, name: "Red no autorizada", organization_id: org.id}, actor: actor)
              |> Ash.create()
   end
 
   test "any authenticated actor can read the catalog" do
     admin = admin_actor()
-    network = create_network!(admin)
+    org = create_organization!(admin)
+    group = create_group!(admin, :network, "Red Visible", parent_id: nil, organization_id: org.id)
 
     reader = regular_actor()
 
-    assert {:ok, _} = Ash.get(Network, network.id, actor: reader)
+    assert {:ok, _} = Ash.get(Group, group.id, actor: reader)
   end
 
   test "an unauthenticated actor (nil) cannot write" do
@@ -114,8 +94,8 @@ defmodule SgAdmin.Groups.GroupsTest do
     org = create_organization!(admin)
 
     assert {:error, %Ash.Error.Forbidden{}} =
-             Network
-             |> Ash.Changeset.for_create(:create, %{name: "Sin actor", organization_id: org.id}, actor: nil)
+             Group
+             |> Ash.Changeset.for_create(:create, %{type: :network, name: "Sin actor", organization_id: org.id}, actor: nil)
              |> Ash.create()
   end
 end

@@ -1,7 +1,8 @@
 defmodule SgAdminWeb.AdminCatalogLiveTest do
   @moduledoc """
   Covers PLAN.md step 10 (CRUD de catálogo): admin-only route, create/edit/
-  delete for Network, Zone, and Group, scoped to the right parent.
+  delete for Organization, Network, Zone, and Activity, drilling down one
+  level at a time via `/admin/catalog/:type/:id`.
   """
   use SgAdminWeb.ConnCase, async: true
 
@@ -9,7 +10,7 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
   import ExUnit.CaptureLog
 
   alias SgAdmin.Accounts.{Profile, User}
-  alias SgAdmin.Groups.{Network, Organization, Zone}
+  alias SgAdmin.Groups.{Activity, Network, Organization, Zone}
 
   defp admin_actor do
     user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
@@ -31,6 +32,7 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
 
   defp create_network!(actor, name \\ "Red Norte", organization \\ nil) do
     organization = organization || create_organization!(actor)
+
     Network
     |> Ash.Changeset.for_create(:create, %{name: name, organization_id: organization.id}, actor: actor)
     |> Ash.create!()
@@ -39,6 +41,12 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
   defp create_zone!(actor, network, name \\ "Zona 1") do
     Zone
     |> Ash.Changeset.for_create(:create, %{name: name, network_id: network.id}, actor: actor)
+    |> Ash.create!()
+  end
+
+  defp create_activity!(actor, zone, name \\ "Grupo 1") do
+    Activity
+    |> Ash.Changeset.for_create(:create, %{name: name, zone_id: zone.id}, actor: actor)
     |> Ash.create!()
   end
 
@@ -51,7 +59,7 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
              |> live(~p"/admin/catalog")
   end
 
-  test "an admin can create an organization, network, zone, and group", %{conn: conn} do
+  test "an admin can create an organization, drill into it, and create a network", %{conn: conn} do
     admin = admin_actor()
 
     {:ok, view, _html} =
@@ -60,39 +68,56 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
       |> live(~p"/admin/catalog")
 
     view
-    |> form("form[phx-submit='create_organization']", %{"name" => "Org Nueva"})
+    |> form("form[phx-submit='create_child']", %{"name" => "Org Nueva"})
     |> render_submit()
 
-    assert has_element?(view, "span", "Org Nueva")
+    assert has_element?(view, "a", "Org Nueva")
 
     orgs = Ash.read!(Organization, actor: admin)
     org = Enum.find(orgs, &(&1.name == "Org Nueva"))
 
-    # Re-render to get updated HTML with the new org form
     {:ok, view, _html} =
       conn
       |> log_in_user(admin)
-      |> live(~p"/admin/catalog")
+      |> live(~p"/admin/catalog/organization/#{org.id}")
 
-    render_submit(view, "create_network", %{"name" => "Red Sur", "organization_id" => org.id})
+    assert has_element?(view, "h1", "Org Nueva")
 
-    assert has_element?(view, "span", "Red Sur")
+    view
+    |> form("form[phx-submit='create_child']", %{"name" => "Red Sur"})
+    |> render_submit()
+
+    assert has_element?(view, "a", "Red Sur")
 
     networks = Ash.read!(Network, actor: admin)
     network = Enum.find(networks, &(&1.name == "Red Sur"))
 
-    render_submit(view, "create_zone", %{"network_id" => network.id, "name" => "Zona Centro"})
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/admin/catalog/network/#{network.id}")
 
-    assert has_element?(view, "span", "Zona Centro")
+    view
+    |> form("form[phx-submit='create_child']", %{"name" => "Zona Centro"})
+    |> render_submit()
+
+    assert has_element?(view, "a", "Zona Centro")
 
     [zone] = Ash.read!(Zone, actor: admin)
 
-    render_submit(view, "create_group", %{"zone_id" => zone.id, "name" => "Grupo Nuevo"})
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/admin/catalog/zone/#{zone.id}")
 
-    assert has_element?(view, "span", "Grupo Nuevo")
+    view
+    |> form("form[phx-submit='create_child']", %{"name" => "Grupo Nuevo"})
+    |> render_submit()
+
+    assert has_element?(view, "a", "Grupo Nuevo")
   end
 
-  test "an admin can edit and delete a zone", %{conn: conn} do
+  test "an admin can edit and delete a zone from its network page", %{conn: conn} do
     admin = admin_actor()
     network = create_network!(admin)
     zone = create_zone!(admin, network)
@@ -100,7 +125,7 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
     {:ok, view, _html} =
       conn
       |> log_in_user(admin)
-      |> live(~p"/admin/catalog")
+      |> live(~p"/admin/catalog/network/#{network.id}")
 
     view
     |> element("button[phx-click='edit'][phx-value-scope='zone'][phx-value-id='#{zone.id}']")
@@ -110,14 +135,38 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
     |> form("form[phx-submit='save_edit']", %{"scope" => "zone", "record_id" => zone.id, "name" => "Zona Editada"})
     |> render_submit()
 
-    assert has_element?(view, "span", "Zona Editada")
+    assert has_element?(view, "a", "Zona Editada")
 
     view
     |> element("button[phx-click='delete'][phx-value-scope='zone'][phx-value-id='#{zone.id}']")
     |> render_click()
 
-    refute has_element?(view, "span", "Zona Editada")
+    refute has_element?(view, "a", "Zona Editada")
     assert Ash.read!(Zone, actor: admin) == []
+  end
+
+  test "an admin can edit and delete the current node itself from its own page", %{conn: conn} do
+    admin = admin_actor()
+    network = create_network!(admin, "Red Editable")
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/admin/catalog/network/#{network.id}")
+
+    view
+    |> element("button[phx-click='edit'][phx-value-scope='network'][phx-value-id='#{network.id}']")
+    |> render_click()
+
+    view
+    |> form("form[phx-submit='save_edit']", %{
+      "scope" => "network",
+      "record_id" => network.id,
+      "name" => "Red Renombrada"
+    })
+    |> render_submit()
+
+    assert has_element?(view, "h1", "Red Renombrada")
   end
 
   test "deleting a network with zones is rejected by the DB foreign key, not silently dropped", %{
@@ -130,7 +179,7 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
     {:ok, view, _html} =
       conn
       |> log_in_user(admin)
-      |> live(~p"/admin/catalog")
+      |> live(~p"/admin/catalog/organization/#{network.organization_id}")
 
     Process.flag(:trap_exit, true)
 
@@ -145,5 +194,20 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
 
     assert log =~ "would leave records behind"
     assert Ash.read!(Network, actor: admin) != []
+  end
+
+  test "an admin can view an activity page directly, a leaf node with no children", %{conn: conn} do
+    admin = admin_actor()
+    network = create_network!(admin)
+    zone = create_zone!(admin, network)
+    activity = create_activity!(admin, zone)
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/admin/catalog/activity/#{activity.id}")
+
+    assert has_element?(view, "h1", activity.name)
+    refute has_element?(view, "button", "Agregar")
   end
 end

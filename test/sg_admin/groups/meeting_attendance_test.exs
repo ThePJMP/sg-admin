@@ -9,7 +9,7 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
   require Ash.Query
 
   alias SgAdmin.Accounts.{Profile, User}
-  alias SgAdmin.Groups.{Activity, Attendance, Meeting, Membership, Network, Organization, Zone}
+  alias SgAdmin.Groups.{Attendance, Group, Meeting, Membership, Organization}
 
   defp admin_actor do
     user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
@@ -17,37 +17,25 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
     user
   end
 
-  defp create_activity!(actor) do
+  defp create_group!(actor) do
     org =
       Organization
       |> Ash.Changeset.for_create(:create, %{name: "Iglesia"}, actor: actor)
       |> Ash.create!()
 
-    network =
-      Network
-      |> Ash.Changeset.for_create(:create, %{name: "Red Norte", organization_id: org.id},
-        actor: actor
-      )
-      |> Ash.create!()
-
-    zone =
-      Zone
-      |> Ash.Changeset.for_create(:create, %{name: "Zona 1", network_id: network.id},
-        actor: actor
-      )
-      |> Ash.create!()
-
-    Activity
-    |> Ash.Changeset.for_create(:create, %{name: "Grupo A", zone_id: zone.id}, actor: actor)
+    Group
+    |> Ash.Changeset.for_create(:create, %{type: :small_group, name: "Grupo A", organization_id: org.id, parent_id: nil},
+      actor: actor
+    )
     |> Ash.create!()
   end
 
-  defp create_membership!(actor, activity, opts \\ []) do
+  defp create_membership!(actor, group, opts \\ []) do
     user = Ash.Seed.seed!(User, %{email: "profile-#{System.unique_integer()}@example.com"})
     profile = Ash.Seed.seed!(Profile, %{name: "Miembro", user_id: user.id})
 
     attrs =
-      %{profile_id: profile.id, activity_id: activity.id}
+      %{profile_id: profile.id, group_id: group.id}
       |> Map.merge(Map.new(opts))
 
     Membership
@@ -57,15 +45,15 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
 
   test "creating a meeting generates attendances for active memberships only" do
     actor = admin_actor()
-    activity = create_activity!(actor)
-    active_membership = create_membership!(actor, activity)
-    inactive_membership = create_membership!(actor, activity, active: false)
+    group = create_group!(actor)
+    active_membership = create_membership!(actor, group)
+    inactive_membership = create_membership!(actor, group, active: false)
 
     meeting =
       Meeting
       |> Ash.Changeset.for_create(
         :create,
-        %{activity_id: activity.id, week_date: ~D[2026-07-20]},
+        %{group_id: group.id, week_date: ~D[2026-07-20]},
         actor: actor
       )
       |> Ash.create!()
@@ -78,12 +66,12 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
     refute Enum.any?(attendances, &(&1.membership_id == inactive_membership.id))
   end
 
-  test "an activity cannot have two meetings for the same week" do
+  test "a group cannot have two meetings for the same week" do
     actor = admin_actor()
-    activity = create_activity!(actor)
+    group = create_group!(actor)
 
     Meeting
-    |> Ash.Changeset.for_create(:create, %{activity_id: activity.id, week_date: ~D[2026-07-20]},
+    |> Ash.Changeset.for_create(:create, %{group_id: group.id, week_date: ~D[2026-07-20]},
       actor: actor
     )
     |> Ash.create!()
@@ -92,7 +80,7 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
              Meeting
              |> Ash.Changeset.for_create(
                :create,
-               %{activity_id: activity.id, week_date: ~D[2026-07-20]},
+               %{group_id: group.id, week_date: ~D[2026-07-20]},
                actor: actor
              )
              |> Ash.create()
@@ -100,12 +88,12 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
 
   test "the same membership cannot have two attendance rows for the same meeting" do
     actor = admin_actor()
-    activity = create_activity!(actor)
-    membership = create_membership!(actor, activity)
+    group = create_group!(actor)
+    membership = create_membership!(actor, group)
 
     meeting =
       Meeting
-      |> Ash.Changeset.for_create(:create, %{activity_id: activity.id, week_date: ~D[2026-07-20]},
+      |> Ash.Changeset.for_create(:create, %{group_id: group.id, week_date: ~D[2026-07-20]},
         actor: actor
       )
       |> Ash.create!()
@@ -120,17 +108,17 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
 
   test "get_or_create_current creates the meeting for the current week on first call" do
     actor = admin_actor()
-    activity = create_activity!(actor)
-    create_membership!(actor, activity)
+    group = create_group!(actor)
+    create_membership!(actor, group)
 
     assert {:ok, meeting} =
              Meeting
-             |> Ash.ActionInput.for_action(:get_or_create_current, %{activity_id: activity.id},
+             |> Ash.ActionInput.for_action(:get_or_create_current, %{group_id: group.id},
                actor: actor
              )
              |> Ash.run_action()
 
-    assert meeting.activity_id == activity.id
+    assert meeting.group_id == group.id
     assert meeting.week_date == Date.beginning_of_week(Date.utc_today())
 
     attendances = Ash.load!(meeting, [:attendances], actor: actor).attendances
@@ -139,19 +127,19 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
 
   test "get_or_create_current returns the existing meeting on subsequent calls, without duplicating attendances" do
     actor = admin_actor()
-    activity = create_activity!(actor)
-    create_membership!(actor, activity)
+    group = create_group!(actor)
+    create_membership!(actor, group)
 
     {:ok, first} =
       Meeting
-      |> Ash.ActionInput.for_action(:get_or_create_current, %{activity_id: activity.id},
+      |> Ash.ActionInput.for_action(:get_or_create_current, %{group_id: group.id},
         actor: actor
       )
       |> Ash.run_action()
 
     {:ok, second} =
       Meeting
-      |> Ash.ActionInput.for_action(:get_or_create_current, %{activity_id: activity.id},
+      |> Ash.ActionInput.for_action(:get_or_create_current, %{group_id: group.id},
         actor: actor
       )
       |> Ash.run_action()
@@ -160,7 +148,7 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
 
     all_meetings =
       Meeting
-      |> Ash.Query.filter(activity_id == ^activity.id)
+      |> Ash.Query.filter(group_id == ^group.id)
       |> Ash.read!(actor: actor)
 
     assert length(all_meetings) == 1

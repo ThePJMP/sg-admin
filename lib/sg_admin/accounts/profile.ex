@@ -8,6 +8,8 @@ defmodule SgAdmin.Accounts.Profile do
   postgres do
     table "profiles"
     repo SgAdmin.Repo
+
+    identity_wheres_to_sql unique_user: "user_id IS NOT NULL"
   end
 
   actions do
@@ -17,6 +19,11 @@ defmodule SgAdmin.Accounts.Profile do
       create: [:name, :phone, :admin, :user_id],
       update: [:name, :phone, :admin]
     ]
+
+    create :create_roster_member do
+      description "Creates a Profile with no linked User — a roster-only person added directly from an activity's member list."
+      accept [:name, :phone]
+    end
   end
 
   policies do
@@ -28,7 +35,11 @@ defmodule SgAdmin.Accounts.Profile do
       authorize_if always()
     end
 
-    policy action_type([:create, :update, :destroy]) do
+    policy action(:create_roster_member) do
+      authorize_if actor_present()
+    end
+
+    policy action([:create, :update, :destroy]) do
       authorize_if relates_to_actor_via(:user)
     end
   end
@@ -55,12 +66,10 @@ defmodule SgAdmin.Accounts.Profile do
   end
 
   relationships do
-    belongs_to :user, SgAdmin.Accounts.User do
-      allow_nil? false
-    end
+    belongs_to :user, SgAdmin.Accounts.User
   end
 
   identities do
-    identity :unique_user, [:user_id]
+    identity :unique_user, [:user_id], where: expr(not is_nil(user_id))
   end
 end

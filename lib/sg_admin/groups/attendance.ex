@@ -2,7 +2,7 @@ defmodule SgAdmin.Groups.Attendance do
   @moduledoc """
   Whether a `Membership` was present, absent, or justified-absent at a
   `Meeting`. Rows are created automatically for every active membership when
-  their activity's `Meeting` is created (see `SgAdmin.Groups.Meeting`); the
+  their group's `Meeting` is created (see `SgAdmin.Groups.Meeting`); the
   attendance-capture screen only ever updates existing rows.
   """
   use Ash.Resource,
@@ -35,12 +35,7 @@ defmodule SgAdmin.Groups.Attendance do
     end
 
     policy action_type([:create, :update, :destroy]) do
-      authorize_if {SgAdmin.Groups.Checks.ActorManagesVia,
-                    paths: [
-                      [:meeting, :activity, :leaders],
-                      [:meeting, :activity, :zone, :leaders],
-                      [:meeting, :activity, :zone, :network, :leaders]
-                    ]}
+      authorize_if SgAdmin.Groups.Checks.ActorManagesGroupRecursively
     end
   end
 

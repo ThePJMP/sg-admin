@@ -59,6 +59,49 @@ defmodule SgAdmin.Accounts.ProfileTest do
              |> Ash.update()
   end
 
+  test "any authenticated actor can create a roster-only profile with no user" do
+    actor = create_user("leader@example.com")
+
+    assert {:ok, profile} =
+             Profile
+             |> Ash.Changeset.for_create(:create_roster_member, %{name: "Roster Only", phone: "555-1234"},
+               actor: actor
+             )
+             |> Ash.create()
+
+    assert profile.name == "Roster Only"
+    assert profile.phone == "555-1234"
+    assert profile.user_id == nil
+  end
+
+  test "create_roster_member does not accept user_id as input" do
+    actor = create_user("leader2@example.com")
+    other_user = create_user("other-user@example.com")
+
+    assert {:error, %Ash.Error.Invalid{}} =
+             Profile
+             |> Ash.Changeset.for_create(
+               :create_roster_member,
+               %{name: "Sneaky", user_id: other_user.id},
+               actor: actor
+             )
+             |> Ash.create()
+  end
+
+  test "multiple roster-only profiles (nil user_id) can coexist" do
+    actor = create_user("leader3@example.com")
+
+    assert {:ok, _} =
+             Profile
+             |> Ash.Changeset.for_create(:create_roster_member, %{name: "Person A"}, actor: actor)
+             |> Ash.create()
+
+    assert {:ok, _} =
+             Profile
+             |> Ash.Changeset.for_create(:create_roster_member, %{name: "Person B"}, actor: actor)
+             |> Ash.create()
+  end
+
   test "an admin can update any profile" do
     admin_user = create_user("admin2@example.com")
     Ash.Seed.seed!(Profile, %{name: "Admin", admin: true, user_id: admin_user.id})

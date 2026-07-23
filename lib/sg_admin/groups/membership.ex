@@ -1,10 +1,12 @@
 defmodule SgAdmin.Groups.Membership do
   @moduledoc """
-  Unifies what used to be `Member` and `GroupLeader`: a `Profile`'s
-  relationship to an `Activity`, with a `role` (`:member` or `:leader`) and
-  an `active` flag. One row per profile per activity — role changes happen
-  via `:update`, not by creating a second row (see `unique_profile_activity`
-  below).
+  Unifies what used to be `Member` and `GroupLeader` (and later,
+  `NetworkLeader`/`ZoneLeader`): a `Profile`'s relationship to a `Group` —
+  network, zone, small group, ministry, whatever — with a `role`
+  (`:member`, `:sub_leader`, `:leader`, or `:coordinator`) and an `active`
+  flag. One row per profile per group — role changes happen via `:update`,
+  not by creating a second row (see `unique_profile_group` below). Any role
+  is valid at any group type; there's no per-level restriction.
   """
   use Ash.Resource,
     otp_app: :sg_admin,
@@ -21,7 +23,7 @@ defmodule SgAdmin.Groups.Membership do
     defaults [
       :read,
       :destroy,
-      create: [:role, :active, :profile_id, :activity_id],
+      create: [:role, :active, :profile_id, :group_id],
       update: [:role, :active]
     ]
   end
@@ -36,12 +38,7 @@ defmodule SgAdmin.Groups.Membership do
     end
 
     policy action_type([:create, :update, :destroy]) do
-      authorize_if {SgAdmin.Groups.Checks.ActorManagesVia,
-                    paths: [
-                      [:activity, :leaders],
-                      [:activity, :zone, :leaders],
-                      [:activity, :zone, :network, :leaders]
-                    ]}
+      authorize_if SgAdmin.Groups.Checks.ActorManagesGroupRecursively
     end
   end
 
@@ -49,7 +46,7 @@ defmodule SgAdmin.Groups.Membership do
     uuid_primary_key :id
 
     attribute :role, :atom do
-      constraints one_of: [:member, :leader]
+      constraints one_of: [:member, :sub_leader, :leader, :coordinator]
       allow_nil? false
       default :member
       public? true
@@ -69,14 +66,14 @@ defmodule SgAdmin.Groups.Membership do
       allow_nil? false
     end
 
-    belongs_to :activity, SgAdmin.Groups.Activity do
+    belongs_to :group, SgAdmin.Groups.Group do
       allow_nil? false
-      source_attribute :activity_id
+      source_attribute :group_id
       destination_attribute :id
     end
   end
 
   identities do
-    identity :unique_profile_activity, [:profile_id, :activity_id]
+    identity :unique_profile_group, [:profile_id, :group_id]
   end
 end

@@ -12,7 +12,7 @@ defmodule SgAdminWeb.MembersLiveTest do
   import ExUnit.CaptureLog
 
   alias SgAdmin.Accounts.{Profile, User}
-  alias SgAdmin.Groups.{Activity, Membership, Network, Organization, Zone}
+  alias SgAdmin.Groups.{Group, Membership, Organization}
 
   defp admin_actor do
     user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
@@ -26,20 +26,8 @@ defmodule SgAdminWeb.MembersLiveTest do
       |> Ash.Changeset.for_create(:create, %{name: "Test Organization"}, actor: actor)
       |> Ash.create!()
 
-    network =
-      Network
-      |> Ash.Changeset.for_create(:create, %{name: "Red Norte", organization_id: org.id}, actor: actor)
-      |> Ash.create!()
-
-    zone =
-      Zone
-      |> Ash.Changeset.for_create(:create, %{name: "Zona 1", network_id: network.id},
-        actor: actor
-      )
-      |> Ash.create!()
-
-    Activity
-    |> Ash.Changeset.for_create(:create, %{name: name, zone_id: zone.id}, actor: actor)
+    Group
+    |> Ash.Changeset.for_create(:create, %{type: :small_group, name: name, organization_id: org.id, parent_id: nil}, actor: actor)
     |> Ash.create!()
   end
 
@@ -54,7 +42,7 @@ defmodule SgAdminWeb.MembersLiveTest do
     profile = create_profile!(name)
 
     attrs =
-      %{profile_id: profile.id, activity_id: group.id}
+      %{profile_id: profile.id, group_id: group.id}
       |> Map.merge(Map.delete(opts, :name))
 
     membership =
@@ -72,7 +60,7 @@ defmodule SgAdminWeb.MembersLiveTest do
 
     Membership
     |> Ash.Changeset.for_create(:create,
-      %{activity_id: group.id, profile_id: profile.id, role: :leader},
+      %{group_id: group.id, profile_id: profile.id, role: :leader},
       actor: admin
     )
     |> Ash.create!()
@@ -117,6 +105,42 @@ defmodule SgAdminWeb.MembersLiveTest do
     refute updated.active
 
     assert has_element?(view, "span.line-through", "Ana Pérez")
+  end
+
+  test "a group leader can add a brand-new person without an existing profile", %{conn: conn} do
+    admin = admin_actor()
+    group = create_group!(admin)
+    leader = leader_actor(group)
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(leader)
+      |> live(~p"/groups/#{group.id}/members")
+
+    view
+    |> element("button", "Nueva persona")
+    |> render_click()
+
+    view
+    |> form("form", %{"new_name" => "Persona Nueva"})
+    |> render_submit()
+
+    assert has_element?(view, "span", "Persona Nueva")
+
+    [profile] =
+      Profile
+      |> Ash.Query.filter(name == "Persona Nueva")
+      |> Ash.read!(actor: admin)
+
+    assert profile.user_id == nil
+
+    [membership] =
+      Membership
+      |> Ash.Query.filter(profile_id == ^profile.id)
+      |> Ash.read!(actor: admin)
+
+    assert membership.group_id == group.id
+    assert membership.role == :member
   end
 
   test "a leader of a different group cannot edit another group's members", %{conn: conn} do

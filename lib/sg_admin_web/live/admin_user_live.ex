@@ -1,8 +1,8 @@
 defmodule SgAdminWeb.AdminUserLive do
   @moduledoc """
   Admin-only detail view for a single user (`Profile`): edit name/phone/admin
-  flag, and assign/remove leadership over `Network`/`Zone`/`Activity`. Reached
-  by clicking a row in `AdminUsersLive`.
+  flag, and assign/remove leadership over `Group`s. Reached by clicking a row
+  in `AdminUsersLive`.
   """
   use SgAdminWeb, :live_view
 
@@ -41,41 +41,17 @@ defmodule SgAdminWeb.AdminUserLive do
      |> assign_profile(socket.assigns.profile.id)}
   end
 
-  def handle_event("toggle_leader", %{"scope" => scope, "id" => id}, socket) do
+  def handle_event("toggle_leader", %{"scope" => "group", "id" => group_id}, socket) do
     actor = socket.assigns.current_user
     profile_id = socket.assigns.profile.id
 
-    case scope do
-      "network" -> toggle_network_leader(profile_id, id, actor)
-      "zone" -> toggle_zone_leader(profile_id, id, actor)
-      "group" -> toggle_group_leader(profile_id, id, actor)
-    end
+    toggle_leader(profile_id, group_id, actor)
 
     {:noreply, assign_profile(socket, profile_id)}
   end
 
-  defp toggle_network_leader(profile_id, network_id, actor) do
-    case Ash.get(Groups.NetworkLeader, %{profile_id: profile_id, network_id: network_id}, actor: actor) do
-      {:ok, leader} ->
-        Ash.destroy!(leader, actor: actor)
-
-      _ ->
-        Groups.create_network_leader!(%{profile_id: profile_id, network_id: network_id}, actor: actor)
-    end
-  end
-
-  defp toggle_zone_leader(profile_id, zone_id, actor) do
-    case Ash.get(Groups.ZoneLeader, %{profile_id: profile_id, zone_id: zone_id}, actor: actor) do
-      {:ok, leader} ->
-        Ash.destroy!(leader, actor: actor)
-
-      _ ->
-        Groups.create_zone_leader!(%{profile_id: profile_id, zone_id: zone_id}, actor: actor)
-    end
-  end
-
-  defp toggle_group_leader(profile_id, activity_id, actor) do
-    case Ash.get(Groups.Membership, %{profile_id: profile_id, activity_id: activity_id}, actor: actor) do
+  defp toggle_leader(profile_id, group_id, actor) do
+    case Ash.get(Groups.Membership, %{profile_id: profile_id, group_id: group_id}, actor: actor) do
       {:ok, %{role: :leader} = membership} ->
         Ash.destroy!(membership, actor: actor)
 
@@ -83,7 +59,7 @@ defmodule SgAdminWeb.AdminUserLive do
         Groups.update_membership!(membership, %{role: :leader}, actor: actor)
 
       _ ->
-        Groups.create_membership!(%{profile_id: profile_id, activity_id: activity_id, role: :leader},
+        Groups.create_membership!(%{profile_id: profile_id, group_id: group_id, role: :leader},
           actor: actor
         )
     end
@@ -92,11 +68,9 @@ defmodule SgAdminWeb.AdminUserLive do
   defp assign_catalog(socket) do
     actor = socket.assigns.current_user
 
-    networks = Groups.list_networks!(actor: actor)
-    zones = Groups.list_zones!(actor: actor)
-    groups = Groups.list_activities!(actor: actor)
+    groups = Groups.list_groups!(actor: actor)
 
-    assign(socket, networks: networks, zones: zones, groups: groups)
+    assign(socket, groups: groups)
   end
 
   defp assign_profile(socket, id) do
@@ -106,20 +80,16 @@ defmodule SgAdminWeb.AdminUserLive do
       Accounts.get_profile!(id, actor: actor)
       |> Ash.load!(:user, authorize?: false)
 
-    network_leader_ids = leader_ids(Groups.list_network_leaders!(actor: actor, query: [filter: [profile_id: id]]), :network_id)
-    zone_leader_ids = leader_ids(Groups.list_zone_leaders!(actor: actor, query: [filter: [profile_id: id]]), :zone_id)
-    group_leader_ids =
+    leader_group_ids =
       leader_ids(
-        Groups.list_activity_memberships!(actor: actor, query: [filter: [profile_id: id, role: :leader]]),
-        :activity_id
+        Groups.list_group_memberships!(actor: actor, query: [filter: [profile_id: id, role: :leader]]),
+        :group_id
       )
 
     assign(socket,
       profile: profile,
       page_title: profile.name,
-      network_leader_ids: network_leader_ids,
-      zone_leader_ids: zone_leader_ids,
-      group_leader_ids: group_leader_ids
+      leader_group_ids: leader_group_ids
     )
   end
 
@@ -137,7 +107,8 @@ defmodule SgAdminWeb.AdminUserLive do
       <div class="mt-4 max-w-md">
         <div :if={!@editing} class="flex items-center justify-between">
           <div>
-            <span class="text-sm opacity-70">{@profile.user.email}</span>
+            <span :if={@profile.user} class="text-sm opacity-70">{@profile.user.email}</span>
+            <span :if={!@profile.user} class="text-sm opacity-50 italic">Sin cuenta (solo en el roster)</span>
             <span :if={@profile.admin} class="badge badge-sm ml-2">admin</span>
             <p :if={@profile.phone} class="text-sm opacity-70 mt-1">{@profile.phone}</p>
           </div>
@@ -158,47 +129,19 @@ defmodule SgAdminWeb.AdminUserLive do
         </form>
       </div>
 
-      <div class="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-6 text-sm max-w-3xl">
-        <div>
-          <p class="opacity-70 mb-2 font-medium">Redes</p>
-          <label :for={network <- @networks} class="flex items-center gap-2 py-1">
-            <input
-              type="checkbox"
-              checked={leads?(@network_leader_ids, network.id)}
-              phx-click="toggle_leader"
-              phx-value-scope="network"
-              phx-value-id={network.id}
-              class="checkbox checkbox-sm"
-            />
-            {network.name}
-          </label>
-        </div>
-        <div>
-          <p class="opacity-70 mb-2 font-medium">Zonas</p>
-          <label :for={zone <- @zones} class="flex items-center gap-2 py-1">
-            <input
-              type="checkbox"
-              checked={leads?(@zone_leader_ids, zone.id)}
-              phx-click="toggle_leader"
-              phx-value-scope="zone"
-              phx-value-id={zone.id}
-              class="checkbox checkbox-sm"
-            />
-            {zone.name}
-          </label>
-        </div>
-        <div>
-          <p class="opacity-70 mb-2 font-medium">Grupos</p>
+      <div class="mt-8 max-w-3xl">
+        <p class="opacity-70 mb-3 font-medium">Liderazgos</p>
+        <div class="space-y-2">
           <label :for={group <- @groups} class="flex items-center gap-2 py-1">
             <input
               type="checkbox"
-              checked={leads?(@group_leader_ids, group.id)}
+              checked={leads?(@leader_group_ids, group.id)}
               phx-click="toggle_leader"
               phx-value-scope="group"
               phx-value-id={group.id}
               class="checkbox checkbox-sm"
             />
-            {group.name}
+            <span class="text-sm">{group.name}</span>
           </label>
         </div>
       </div>

@@ -1,9 +1,9 @@
 defmodule SgAdminWeb.MembersLive do
   @moduledoc """
-  Roster CRUD for an activity's `Membership`s. Adding a member now means
+  Roster CRUD for an activity's `Membership`s. Adding a member means either
   picking an existing `Profile` from a dropdown (people not yet in this
-  activity), not freeform name/phone/email entry — `Membership` links a
-  real `Profile`, it doesn't store contact details itself.
+  activity), or creating a new roster-only `Profile` (no linked `User`)
+  inline via "Nueva persona" — see `Accounts.create_roster_member`.
   """
   use SgAdminWeb, :live_view
 
@@ -12,11 +12,34 @@ defmodule SgAdminWeb.MembersLive do
 
   def mount(%{"id" => group_id}, _session, socket) do
     actor = socket.assigns.current_user
-    group = Groups.get_activity!(group_id, actor: actor)
+    group = Groups.get_group!(group_id, actor: actor)
 
     {:ok,
      socket
-     |> assign(group: group, page_title: "Miembros — #{group.name}")
+     |> assign(group: group, page_title: "Miembros — #{group.name}", new_person?: false)
+     |> assign_memberships()
+     |> assign_available_profiles()}
+  end
+
+  def handle_event("toggle_new_person", _params, socket) do
+    {:noreply, assign(socket, new_person?: !socket.assigns.new_person?)}
+  end
+
+  def handle_event("create", %{"new_name" => name}, socket) when name != "" do
+    actor = socket.assigns.current_user
+
+    profile =
+      Accounts.create_roster_member!(%{name: name}, actor: actor)
+
+    Groups.create_membership!(
+      %{profile_id: profile.id, group_id: socket.assigns.group.id, role: :member},
+      actor: actor
+    )
+
+    {:noreply,
+     socket
+     |> put_flash(:info, "Miembro agregado")
+     |> assign(new_person?: false)
      |> assign_memberships()
      |> assign_available_profiles()}
   end
@@ -25,7 +48,7 @@ defmodule SgAdminWeb.MembersLive do
     actor = socket.assigns.current_user
 
     Groups.create_membership!(
-      %{profile_id: profile_id, activity_id: socket.assigns.group.id, role: :member},
+      %{profile_id: profile_id, group_id: socket.assigns.group.id, role: :member},
       actor: actor
     )
 
@@ -59,9 +82,9 @@ defmodule SgAdminWeb.MembersLive do
 
   defp assign_memberships(socket) do
     memberships =
-      Groups.list_activity_memberships!(
+      Groups.list_group_memberships!(
         actor: socket.assigns.current_user,
-        query: [filter: [activity_id: socket.assigns.group.id]],
+        query: [filter: [group_id: socket.assigns.group.id]],
         load: [:profile]
       )
       |> Enum.sort_by(&{!&1.active, &1.profile.name})
@@ -84,7 +107,10 @@ defmodule SgAdminWeb.MembersLive do
   def render(assigns) do
     ~H"""
     <Layouts.dashboard flash={@flash} current_profile={@current_profile} page_title={@group.name}>
-      <.link navigate={~p"/groups/#{@group.id}/attendance"} class="link text-sm">
+      <.link navigate={~p"/groups/#{@group.id}/dashboard"} class="link text-sm">
+        Panel
+      </.link>
+      <.link navigate={~p"/groups/#{@group.id}/attendance"} class="link text-sm ml-4">
         Tomar asistencia
       </.link>
 
@@ -111,10 +137,20 @@ defmodule SgAdminWeb.MembersLive do
 
       <h2 class="text-lg font-semibold mt-8 mb-2">Agregar miembro</h2>
       <form phx-submit="create" class="flex gap-2">
-        <select name="profile_id" class="select select-bordered flex-1">
+        <select :if={!@new_person?} name="profile_id" class="select select-bordered flex-1">
           <option value="">Selecciona una persona</option>
           <option :for={profile <- @available_profiles} value={profile.id}>{profile.name}</option>
         </select>
+        <input
+          :if={@new_person?}
+          type="text"
+          name="new_name"
+          placeholder="Nombre de la nueva persona"
+          class="input input-bordered flex-1"
+        />
+        <button type="button" phx-click="toggle_new_person" class="link text-sm whitespace-nowrap">
+          {if @new_person?, do: "Elegir de la lista", else: "Nueva persona"}
+        </button>
         <.button variant="primary">Agregar</.button>
       </form>
     </Layouts.dashboard>

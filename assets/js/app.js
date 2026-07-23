@@ -37,6 +37,12 @@ topbar.config({barColors: {0: "#29d"}, shadowColor: "rgba(0, 0, 0, .3)"})
 window.addEventListener("phx:page-loading-start", _info => topbar.show(300))
 window.addEventListener("phx:page-loading-stop", _info => topbar.hide())
 
+// Close a <dialog> (e.g. DaisyUI modal) after a server-side event, such as
+// finishing a form submit inside it.
+window.addEventListener("phx:close_modal", ({detail: {id}}) => {
+  document.getElementById(id)?.close()
+})
+
 // connect if there are any LiveViews on the page
 liveSocket.connect()
 

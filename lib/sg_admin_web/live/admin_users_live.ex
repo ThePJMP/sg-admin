@@ -1,11 +1,15 @@
 defmodule SgAdminWeb.AdminUsersLive do
   @moduledoc """
-  Admin-only list of users (`Profile`s). Uses `Cinder.collection` for a
-  proper table with search/filter instead of a hand-rolled list; each row
-  navigates to `AdminUserLive` where profile data and leadership
-  assignment (network/zone/group) are edited.
+  Admin-only list of users (`Profile`s with a linked login `User`). Uses
+  `Cinder.collection` for a proper table with search/filter instead of a
+  hand-rolled list; each row navigates to `AdminUserLive` where profile data
+  and leadership assignment (network/zone/group) are edited. Roster-only
+  profiles (no linked `User`, added directly from an activity's member list)
+  are excluded here — see `MembersLive` for those.
   """
   use SgAdminWeb, :live_view
+
+  require Ash.Query
 
   alias SgAdmin.Accounts.Profile
 
@@ -17,7 +21,7 @@ defmodule SgAdminWeb.AdminUsersLive do
     ~H"""
     <Layouts.dashboard flash={@flash} current_profile={@current_profile} page_title="Usuarios">
       <Cinder.collection
-        resource={Profile}
+        query={Profile |> Ash.Query.filter(not is_nil(user_id))}
         actor={@current_user}
         query_opts={[load: [:user]]}
         theme="daisy_ui"

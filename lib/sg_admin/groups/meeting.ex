@@ -1,11 +1,11 @@
 defmodule SgAdmin.Groups.Meeting do
   @moduledoc """
-  An activity's weekly meeting. `week_date` is always the Monday (ISO 8601
+  A group's weekly meeting. `week_date` is always the Monday (ISO 8601
   start of week) of the calendar week the meeting belongs to, so at most
-  one `Meeting` exists per activity per week (see `unique_activity_week` below).
+  one `Meeting` exists per group per week (see `unique_group_week` below).
 
   Creating a `Meeting` automatically creates an `Attendance` row (default
-  `present?: false`) for every active `Membership` of its activity, so the
+  `present?: false`) for every active `Membership` of its group, so the
   attendance-capture screen only ever toggles existing rows.
   """
   use Ash.Resource,
@@ -23,13 +23,13 @@ defmodule SgAdmin.Groups.Meeting do
     defaults [:read, :destroy, update: [:visitor_count, :notes]]
 
     create :create do
-      accept [:week_date, :visitor_count, :activity_id]
+      accept [:week_date, :visitor_count, :group_id]
       change SgAdmin.Groups.Changes.GenerateAttendances
     end
 
     action :get_or_create_current, :struct do
       constraints instance_of: __MODULE__
-      argument :activity_id, :uuid, allow_nil?: false
+      argument :group_id, :uuid, allow_nil?: false
 
       run SgAdmin.Groups.Actions.GetOrCreateCurrentMeeting
     end
@@ -45,16 +45,11 @@ defmodule SgAdmin.Groups.Meeting do
     end
 
     policy action_type([:create, :update, :destroy]) do
-      authorize_if {SgAdmin.Groups.Checks.ActorManagesVia,
-                    paths: [
-                      [:activity, :leaders],
-                      [:activity, :zone, :leaders],
-                      [:activity, :zone, :network, :leaders]
-                    ]}
+      authorize_if SgAdmin.Groups.Checks.ActorManagesGroupRecursively
     end
 
     policy action(:get_or_create_current) do
-      authorize_if SgAdmin.Groups.Checks.ActorManagesActivityArgument
+      authorize_if SgAdmin.Groups.Checks.ActorManagesGroupRecursively
     end
   end
 
@@ -80,9 +75,9 @@ defmodule SgAdmin.Groups.Meeting do
   end
 
   relationships do
-    belongs_to :activity, SgAdmin.Groups.Activity do
+    belongs_to :group, SgAdmin.Groups.Group do
       allow_nil? false
-      source_attribute :activity_id
+      source_attribute :group_id
       destination_attribute :id
     end
 
@@ -90,6 +85,6 @@ defmodule SgAdmin.Groups.Meeting do
   end
 
   identities do
-    identity :unique_activity_week, [:activity_id, :week_date]
+    identity :unique_group_week, [:group_id, :week_date]
   end
 end
