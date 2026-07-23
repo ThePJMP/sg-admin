@@ -1,9 +1,9 @@
 defmodule SgAdmin.Groups.Attendance do
   @moduledoc """
-  Whether a `Member` was present at a `Meeting`. Rows are created
-  automatically for every active member when their group's `Meeting` is
-  created (see `SgAdmin.Groups.Meeting`); the attendance-capture screen only
-  ever updates existing rows.
+  Whether a `Member` was present, absent, or justified-absent at a
+  `Meeting`. Rows are created automatically for every active member when
+  their group's `Meeting` is created (see `SgAdmin.Groups.Meeting`); the
+  attendance-capture screen only ever updates existing rows.
   """
   use Ash.Resource,
     otp_app: :sg_admin,
@@ -17,7 +17,12 @@ defmodule SgAdmin.Groups.Attendance do
   end
 
   actions do
-    defaults [:read, :destroy, create: [:present?, :meeting_id, :member_id], update: [:present?]]
+    defaults [
+      :read,
+      :destroy,
+      create: [:status, :meeting_id, :member_id],
+      update: [:status, :absence_reason, :absence_reason_note]
+    ]
   end
 
   policies do
@@ -42,9 +47,19 @@ defmodule SgAdmin.Groups.Attendance do
   attributes do
     uuid_primary_key :id
 
-    attribute :present?, :boolean do
+    attribute :status, :atom do
+      constraints one_of: [:unmarked, :present, :absent, :justified]
       allow_nil? false
-      default false
+      default :unmarked
+      public? true
+    end
+
+    attribute :absence_reason, :atom do
+      constraints one_of: [:illness, :travel, :work_or_study, :family, :other]
+      public? true
+    end
+
+    attribute :absence_reason_note, :string do
       public? true
     end
 

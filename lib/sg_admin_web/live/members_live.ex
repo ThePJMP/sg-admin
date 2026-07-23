@@ -99,8 +99,7 @@ defmodule SgAdminWeb.MembersLive do
 
   def render(assigns) do
     ~H"""
-    <div class="max-w-lg mx-auto mt-10">
-      <h1 class="text-xl font-semibold">{@group.name}</h1>
+    <Layouts.dashboard flash={@flash} current_profile={@current_profile} page_title={@group.name}>
       <.link navigate={~p"/groups/#{@group.id}/attendance"} class="link text-sm">
         Tomar asistencia
       </.link>
@@ -145,7 +144,7 @@ defmodule SgAdminWeb.MembersLive do
         <.input field={@new_form[:email]} label="Email (opcional)" />
         <.button variant="primary">Agregar</.button>
       </.form>
-    </div>
+    </Layouts.dashboard>
     """
   end
 end

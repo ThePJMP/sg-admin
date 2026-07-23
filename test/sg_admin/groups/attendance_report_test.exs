@@ -55,7 +55,7 @@ defmodule SgAdmin.Groups.AttendanceReportTest do
       |> Ash.read!(actor: actor)
 
     attendance
-    |> Ash.Changeset.for_update(:update, %{present?: true}, actor: actor)
+    |> Ash.Changeset.for_update(:update, %{status: :present}, actor: actor)
     |> Ash.update!()
   end
 

@@ -75,17 +75,17 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       |> Ash.Query.filter(member_id == ^member.id)
       |> Ash.read!(actor: admin)
 
-    refute attendance.present?
+    assert attendance.status == :unmarked
 
     view
-    |> element("input[phx-value-id='#{attendance.id}']")
+    |> element("button[phx-value-id='#{attendance.id}'][phx-value-status='present']")
     |> render_click()
 
     updated =
       SgAdmin.Groups.Attendance
       |> Ash.get!(attendance.id, actor: admin)
 
-    assert updated.present?
+    assert updated.status == :present
 
     view
     |> element("#visitor_count")
@@ -93,6 +93,49 @@ defmodule SgAdminWeb.AttendanceLiveTest do
 
     meeting = SgAdmin.Groups.Meeting |> Ash.get!(attendance.meeting_id, actor: admin)
     assert meeting.visitor_count == 3
+  end
+
+  test "a group leader can mark a member justified and record the absence reason", %{
+    conn: conn
+  } do
+    admin = admin_actor()
+    group = create_group!(admin)
+    member = create_member!(admin, group)
+    leader = leader_actor(group)
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(leader)
+      |> live(~p"/groups/#{group.id}/attendance")
+
+    [attendance] =
+      SgAdmin.Groups.Attendance
+      |> Ash.Query.filter(member_id == ^member.id)
+      |> Ash.read!(actor: admin)
+
+    view
+    |> element("button[phx-value-id='#{attendance.id}'][phx-value-status='justified']")
+    |> render_click()
+
+    view
+    |> element("select[phx-value-id='#{attendance.id}']")
+    |> render_change(%{"absence_reason" => "illness"})
+
+    updated = SgAdmin.Groups.Attendance |> Ash.get!(attendance.id, actor: admin)
+    assert updated.status == :justified
+    assert updated.absence_reason == :illness
+
+    view
+    |> element("select[phx-value-id='#{attendance.id}']")
+    |> render_change(%{"absence_reason" => "other"})
+
+    view
+    |> element("input[phx-value-id='#{attendance.id}'][name='absence_reason_note']")
+    |> render_blur(%{"absence_reason_note" => "Se mudó de ciudad"})
+
+    updated = SgAdmin.Groups.Attendance |> Ash.get!(attendance.id, actor: admin)
+    assert updated.absence_reason == :other
+    assert updated.absence_reason_note == "Se mudó de ciudad"
   end
 
   test "a leader with no groups sees an empty state on the home page", %{conn: conn} do

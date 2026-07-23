@@ -1,8 +1,9 @@
 defmodule SgAdminWeb.AdminUsersLiveTest do
   @moduledoc """
   Covers PLAN.md step 8 (administración de usuarios y liderazgo): admin-only
-  route, editing a profile's data/admin flag, and assigning/removing
-  leadership over Network/Zone/Group.
+  routes, listing users in a table (`AdminUsersLive`), and editing a
+  profile's data/admin flag plus assigning/removing leadership over
+  Network/Zone/Group in the per-user detail view (`AdminUserLive`).
   """
   use SgAdminWeb.ConnCase, async: true
 
@@ -51,7 +52,16 @@ defmodule SgAdminWeb.AdminUsersLiveTest do
              |> live(~p"/admin/users")
   end
 
-  test "an admin can edit a user's profile and toggle the admin flag", %{conn: conn} do
+  test "a non-admin is redirected away from /admin/users/:id", %{conn: conn} do
+    {user, profile} = regular_user()
+
+    assert {:error, {:redirect, %{to: "/"}}} =
+             conn
+             |> log_in_user(user)
+             |> live(~p"/admin/users/#{profile.id}")
+  end
+
+  test "an admin sees users listed in the table", %{conn: conn} do
     admin = admin_actor()
     {_user, profile} = regular_user()
 
@@ -60,17 +70,29 @@ defmodule SgAdminWeb.AdminUsersLiveTest do
       |> log_in_user(admin)
       |> live(~p"/admin/users")
 
-    assert has_element?(view, "span", "Regular")
+    assert render_async(view) =~ profile.name
+  end
+
+  test "an admin can edit a user's profile and toggle the admin flag", %{conn: conn} do
+    admin = admin_actor()
+    {user, profile} = regular_user()
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/admin/users/#{profile.id}")
+
+    assert has_element?(view, "span", to_string(user.email))
 
     view
-    |> element("button[phx-click='edit'][phx-value-id='#{profile.id}']")
+    |> element("button", "Editar")
     |> render_click()
 
     view
-    |> form("form", %{"profile_id" => profile.id, "name" => "Renombrado", "admin" => "on"})
+    |> form("form", %{"name" => "Renombrado", "admin" => "on"})
     |> render_submit()
 
-    assert has_element?(view, "span", "Renombrado")
+    assert has_element?(view, "h1", "Renombrado")
     assert has_element?(view, "span", "admin")
 
     updated = Ash.get!(Profile, profile.id, actor: admin)
@@ -86,10 +108,9 @@ defmodule SgAdminWeb.AdminUsersLiveTest do
     {:ok, view, _html} =
       conn
       |> log_in_user(admin)
-      |> live(~p"/admin/users")
+      |> live(~p"/admin/users/#{profile.id}")
 
-    checkbox_selector =
-      "input[phx-click='toggle_leader'][phx-value-scope='group'][phx-value-profile_id='#{profile.id}'][phx-value-id='#{group.id}']"
+    checkbox_selector = "input[phx-click='toggle_leader'][phx-value-scope='group'][phx-value-id='#{group.id}']"
 
     refute has_element?(view, checkbox_selector <> "[checked]")
 

@@ -23,8 +23,7 @@ defmodule SgAdminWeb.HomeLive do
 
   def render(%{groups: _} = assigns) do
     ~H"""
-    <div class="max-w-md mx-auto mt-16">
-      <h1 class="text-xl font-semibold mb-4">Elige un grupo</h1>
+    <Layouts.dashboard flash={@flash} current_profile={@current_profile} page_title="Elige un grupo">
       <ul class="space-y-2">
         <li :for={group <- @groups}>
           <.link navigate={~p"/groups/#{group.id}/attendance"} class="link">
@@ -35,7 +34,7 @@ defmodule SgAdminWeb.HomeLive do
       <p :if={@groups == []} class="text-sm opacity-70">
         No lideras ningún grupo todavía. Contacta a un administrador.
       </p>
-    </div>
+    </Layouts.dashboard>
     """
   end
 

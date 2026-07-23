@@ -63,7 +63,7 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
     attendances = Ash.load!(meeting, [:attendances], actor: actor).attendances
 
     assert length(attendances) == 1
-    assert [%Attendance{member_id: member_id, present?: false}] = attendances
+    assert [%Attendance{member_id: member_id, status: :unmarked}] = attendances
     assert member_id == active_member.id
     refute Enum.any?(attendances, &(&1.member_id == inactive_member.id))
   end

@@ -111,9 +111,8 @@ defmodule SgAdminWeb.AdminCatalogLive do
 
   def render(assigns) do
     ~H"""
-    <div class="max-w-3xl mx-auto mt-10 space-y-10">
-      <h1 class="text-xl font-semibold">Catálogo</h1>
-
+    <Layouts.dashboard flash={@flash} current_profile={@current_profile} page_title="Catálogo">
+      <div class="space-y-10">
       <section>
         <h2 class="text-lg font-semibold mb-2">Redes</h2>
         <ul class="divide-y">
@@ -241,7 +240,8 @@ defmodule SgAdminWeb.AdminCatalogLive do
           <button type="submit" class="btn btn-primary btn-sm">Agregar</button>
         </form>
       </section>
-    </div>
+      </div>
+    </Layouts.dashboard>
     """
   end
 end

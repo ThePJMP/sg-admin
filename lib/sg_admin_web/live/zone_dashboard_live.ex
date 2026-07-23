@@ -38,8 +38,7 @@ defmodule SgAdminWeb.ZoneDashboardLive do
 
   def render(assigns) do
     ~H"""
-    <div class="max-w-4xl mx-auto mt-10">
-      <h1 class="text-xl font-semibold">{@zone.name}</h1>
+    <Layouts.dashboard flash={@flash} current_profile={@current_profile} page_title={@zone.name}>
       <p class="text-sm opacity-70 mb-6">% de asistencia por grupo (últimas semanas)</p>
 
       <div class="overflow-x-auto">
@@ -64,7 +63,7 @@ defmodule SgAdminWeb.ZoneDashboardLive do
       <p :if={@rows == []} class="text-sm opacity-70 mt-4">
         Esta zona todavía no tiene grupos.
       </p>
-    </div>
+    </Layouts.dashboard>
     """
   end
 end

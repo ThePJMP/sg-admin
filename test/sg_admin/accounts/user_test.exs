@@ -59,4 +59,11 @@ defmodule SgAdmin.Accounts.UserTest do
       Ash.Seed.seed!(User, %{email: email})
     end
   end
+
+  test "an admin actor can list users (authorize? true, not just authorize?: false)" do
+    admin_user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
+    Ash.Seed.seed!(SgAdmin.Accounts.Profile, %{name: "Admin", admin: true, user_id: admin_user.id})
+
+    assert {:ok, [_ | _]} = Ash.read(User, actor: admin_user)
+  end
 end

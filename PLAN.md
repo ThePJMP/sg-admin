@@ -228,29 +228,63 @@ commit, con dry-run de migraciones antes de aplicarlas, según las reglas de est
 
 ## Visión futura: escalar a CMS de iglesia (discipulado, otras actividades, multi-tenant)
 
-No es parte del alcance de este prototipo, pero condiciona decisiones de diseño a tomar cuando
-se aborde:
+> **🚧 EN IMPLEMENTACIÓN (iniciado 2026-07-23):** se decidió adelantar esta migración ahora en
+> vez de dejarla como visión a futuro. Un agente en background (worktree aislado) está ejecutando
+> los 3 commits descritos abajo (Organization → Group→Activity → Member/GroupLeader→Membership),
+> cada uno con suite verde. Si retomas este trabajo en otra sesión y no ves el resultado: revisa
+> `git worktree list` / `git branch` por una rama de esta tarea antes de rehacer el análisis —
+> las decisiones de diseño ya están cerradas (ver detalle abajo), no hace falta volver a discutirlas.
+> Puntos que el agente debía reportar explícitamente al terminar (verificar que se cumplieron):
+> 1. `Member.email` se elimina sin reemplazo (no hay datos reales que preservar).
+> 2. Cambio de comportamiento: los `Membership` con rol `:leader` ahora también generan fila de
+>    `Attendance` al crear una `Meeting` (antes solo los `Member` planos la tenían).
+> 3. Regresión de UX en `members_live.ex`: agregar a alguien a una actividad ahora requiere que ya
+>    exista un `Profile` (se elige de una lista), en vez de escribir un nombre libremente — es
+>    consecuencia de que `Membership belongs_to :profile`. Marcado como trade-off conocido, no
+>    resuelto automáticamente (posible seguimiento: alta rápida de `Profile` inline).
+> 4. Las 3 migraciones deben haberse dry-runneado y confirmado reversibles (`mix ecto.rollback`).
 
-- **Generalizar `Group`/`Member`**: hoy `Member belongs_to :group` de forma fija. Para soportar
-  discipulado, ministerios u otras actividades sin duplicar el modelo, hace falta separar
-  "Persona" (probablemente fusionar con `Profile`) de "Membresía en una actividad" como relación
-  independiente — una persona debe poder pertenecer a varias actividades de distinto tipo a la vez.
-- **Generalizar `Meeting`/`Attendance`**: están modeladas específicamente para reunión semanal de
-  grupo pequeño (`week_date`, cascada fija desde `Group`). Un CMS general necesita algo tipo
-  `Activity` (con `type`: grupo pequeño, discipulado, evento) → `Session` genérico → `Attendance`,
-  reutilizable por cualquier tipo de actividad nueva.
-- **La jerarquía Red > Zona > Grupo es específica de grupos pequeños**; otras actividades
-  probablemente no calzan en esa misma cadena. La autorización debería poder expresar "actor
-  gestiona esta actividad" sin depender de esa jerarquía fija.
-- **Reutilizable tal cual**: `SgAdmin.Groups.Checks.ActorManagesVia` ya es genérico (cascadea por
-  cualquier cadena de relaciones `leaders` vía `paths`) — sirve para cualquier dominio nuevo, no
-  solo `Groups`. El patrón `Profile` separado de `User` + roles como joins many-to-many (no enum)
-  también es correcto para múltiples roles simultáneos en múltiples ministerios.
-- **Multi-tenant**: sin caso de uso concreto todavía (¿una iglesia con sedes? ¿SaaS multi-iglesia?
-  son decisiones de aislamiento muy distintas). No implementar aislamiento ahora, pero al diseñar
-  el dominio del CMS introducir una `Organization` (o `Church`) como raíz real de la jerarquía
-  (`Organization > Network > Zone > Group`) desde el día uno, aunque solo exista una fila — es
-  mucho más barato agregar esa FK ahora que migrar datos/relaciones después. Postergar la decisión
-  de estrategia de aislamiento (Ash attribute-based multitenancy vs. schemas por tenant en
-  Postgres) hasta conocer el caso de uso real; activarla luego es config sobre los resources, no
-  requiere reescribir el dominio.
+Nada de esto era, originalmente, parte del alcance de este prototipo. Se documentó primero para
+que el modelo (`Network > Zone > Group > Member`) no tomara decisiones que lo hicieran costoso
+después, y ahora se está implementando. Ver detalle exacto de la decisión de diseño de
+`Membership` unificado (vs. mantener `GroupLeader`/`ZoneLeader`/`NetworkLeader` separadas) más
+abajo en "Generalizar `Group` y `Member`" — quedó confirmado: **una sola tabla `Membership`**
+(`profile_id`, `activity_id`, `role` enum `:member | :leader`), no tablas separadas por nivel.
+Solo `Group` se generaliza a `Activity` por ahora; `Network`/`Zone` quedan iguales (ver
+justificación abajo).
+
+### `Organization` como raíz de la jerarquía
+
+- Introducir `SgAdmin.Groups.Organization` (o `SgAdmin.Accounts.Organization`) como nivel por
+  encima de `Network`: `Network belongs_to :organization` (requerido).
+- Aunque hoy solo exista una fila, agregar la FK desde el día uno es mucho más barato que migrar
+  datos y relaciones después con producción real en curso.
+- Sienta la base para multi-tenant sin implementarlo: **no** activar multitenancy de Ash todavía
+  (ni `attribute` strategy ni schemas separados en Postgres). Postergar esa decisión hasta conocer
+  el caso real (¿una iglesia con sedes, aislamiento laxo? ¿SaaS multi-iglesia, aislamiento
+  estricto?) — son estrategias muy distintas y activarla después es config sobre los resources
+  existentes, no reescritura del dominio.
+- `SgAdmin.Groups.Checks.ActorManagesVia` sigue funcionando igual: la cascada de `paths` solo gana
+  un eslabón más (`organization` → `network` → `zone` → `group`), sin cambiar el check en sí.
+
+### Generalizar `Group` y `Member`
+
+- Hoy `Member belongs_to :group` es una relación fija 1-a-muchos: una persona solo puede ser
+  miembro de un grupo pequeño. Discipulado, ministerios u otras actividades necesitan que una
+  misma persona participe en varias cosas de distinto tipo a la vez (grupo pequeño + célula de
+  discipulado + servir en alabanza, por ejemplo).
+- Dirección propuesta: separar identidad de persona (fusionar `Member` en `Profile`, que ya
+  existe y es 1:1 con `User`) de la membresía en sí, que pasa a ser una relación independiente
+  (ej. `SgAdmin.CMS.Membership`, join entre `Profile` y la actividad) en vez de un `belongs_to`
+  fijo dentro de `Member`.
+- En paralelo, generalizar `Group` a un concepto tipo `Activity`/`Ministry` con un campo `type`
+  (grupo pequeño, discipulado, evento, etc.), de forma que `Meeting`/`Attendance` — hoy acoplados
+  específicamente a `Group` con `week_date` semanal — se vuelvan un `Session` genérico reutilizable
+  por cualquier tipo de actividad nueva, en vez de reimplementar asistencia por cada dominio.
+- La jerarquía Red > Zona > Grupo es específica de grupos pequeños; otras actividades
+  probablemente no calzan ahí. La autorización debería poder expresar "actor gestiona esta
+  actividad" de forma más flexible que la cadena fija actual — reutilizando `ActorManagesVia` con
+  otros `paths`, no reescribiéndolo.
+- El patrón `Profile` separado de `User` + roles como joins many-to-many (no enum en un campo) ya
+  es correcto para este escenario de múltiples roles simultáneos en múltiples ministerios — no
+  requiere cambios, solo extender el mismo patrón a los nuevos dominios.

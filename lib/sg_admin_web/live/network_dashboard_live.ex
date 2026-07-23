@@ -38,8 +38,7 @@ defmodule SgAdminWeb.NetworkDashboardLive do
 
   def render(assigns) do
     ~H"""
-    <div class="max-w-2xl mx-auto mt-10">
-      <h1 class="text-xl font-semibold">{@network.name}</h1>
+    <Layouts.dashboard flash={@flash} current_profile={@current_profile} page_title={@network.name}>
       <p class="text-sm opacity-70 mb-6">% de asistencia promedio por zona</p>
 
       <table class="table">
@@ -66,7 +65,7 @@ defmodule SgAdminWeb.NetworkDashboardLive do
       <p :if={@rows == []} class="text-sm opacity-70 mt-4">
         Esta red todavía no tiene zonas.
       </p>
-    </div>
+    </Layouts.dashboard>
     """
   end
 end

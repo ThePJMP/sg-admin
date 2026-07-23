@@ -95,6 +95,10 @@ defmodule SgAdmin.Accounts.User do
     bypass AshAuthentication.Checks.AshAuthenticationInteraction do
       authorize_if always()
     end
+
+    bypass SgAdmin.Groups.Checks.ActorIsAdmin do
+      authorize_if always()
+    end
   end
 
   attributes do

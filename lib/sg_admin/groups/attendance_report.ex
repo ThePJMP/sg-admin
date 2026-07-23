@@ -51,7 +51,7 @@ defmodule SgAdmin.Groups.AttendanceReport do
   defp attendance_percent([]), do: nil
 
   defp attendance_percent(attendances) do
-    present = Enum.count(attendances, & &1.present?)
+    present = Enum.count(attendances, &(&1.status == :present))
     Float.round(present / length(attendances) * 100, 1)
   end
 

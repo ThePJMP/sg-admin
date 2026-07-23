@@ -1,6 +1,7 @@
 ---
 name: phoenix-framework
 description: "Use this skill working with Phoenix Framework. Consult this when working with the web layer, controllers, views, liveviews etc."
+model: haiku
 metadata:
   managed-by: usage-rules
 ---

@@ -10,6 +10,7 @@ defmodule SgAdmin.Accounts do
     resource SgAdmin.Accounts.Profile do
       define :create_profile, action: :create
       define :list_profiles, action: :read
+      define :get_profile, action: :read, get_by: :id
       define :update_profile, action: :update
     end
   end

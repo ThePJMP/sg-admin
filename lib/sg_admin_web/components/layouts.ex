@@ -73,6 +73,103 @@ defmodule SgAdminWeb.Layouts do
   end
 
   @doc """
+  Renders the authenticated admin dashboard shell: top navbar + left sidebar.
+
+  ## Examples
+
+      <Layouts.dashboard flash={@flash} current_profile={@current_profile}>
+        <h1>Content</h1>
+      </Layouts.dashboard>
+
+  """
+  attr :flash, :map, required: true, doc: "the map of flash messages"
+  attr :current_profile, :map, required: true, doc: "the current user's Profile"
+  attr :page_title, :string, default: nil
+
+  slot :inner_block, required: true
+
+  def dashboard(assigns) do
+    ~H"""
+    <div class="drawer lg:drawer-open">
+      <input id="sidebar-drawer" type="checkbox" class="drawer-toggle" />
+
+      <div class="drawer-content flex flex-col">
+        <nav class="navbar w-full bg-base-100">
+          <label for="sidebar-drawer" aria-label="Abrir menú" class="btn btn-square btn-ghost drawer-button">
+            <.icon name="hero-bars-3" class="my-1.5 inline-block size-4" />
+          </label>
+
+          <div class="flex-1 px-4">SG Admin</div>
+
+          <div class="flex-none flex items-center gap-2">
+            <.theme_toggle />
+
+            <div class="dropdown dropdown-end">
+              <div tabindex="0" role="button" class="btn btn-ghost gap-2">
+                <.icon name="hero-user-circle" class="size-5" />
+                <span class="hidden sm:inline text-sm">{@current_profile.name}</span>
+              </div>
+              <ul tabindex="0" class="dropdown-content menu bg-base-100 rounded-box z-10 mt-3 w-52 p-2 shadow border border-base-300">
+                <li>
+                  <.link href={~p"/sign-out"} method="delete">Cerrar sesión</.link>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </nav>
+
+        <main class="flex-1 overflow-y-auto md:pt-4 pt-4 px-6  bg-base-200">
+          <div class="card">
+            <h1 :if={@page_title} class="text-xl font-semibold">{@page_title}</h1>
+            {render_slot(@inner_block)}
+          </div>
+        </main>
+
+        <.flash_group flash={@flash} />
+      </div>
+
+      <div class="drawer-side is-drawer-close:overflow-visible">
+        <label for="sidebar-drawer" aria-label="Cerrar menú" class="drawer-overlay"></label>
+
+        <div class="flex min-h-full flex-col items-start bg-base-100 is-drawer-close:w-14 is-drawer-open:w-64">
+          <ul class="menu w-full grow">
+            <li>
+              <.link navigate={~p"/"} class="is-drawer-close:tooltip is-drawer-close:tooltip-right" data-tip="Inicio">
+                <.icon name="hero-home" class="my-1.5 inline-block size-4" />
+                <span class="is-drawer-close:hidden">Inicio</span>
+              </.link>
+            </li>
+
+            <li :if={@current_profile.admin} class="menu-title is-drawer-close:hidden">Administración</li>
+
+            <li :if={@current_profile.admin}>
+              <.link
+                navigate={~p"/admin/users"}
+                class="is-drawer-close:tooltip is-drawer-close:tooltip-right"
+                data-tip="Usuarios"
+              >
+                <.icon name="hero-users" class="my-1.5 inline-block size-4" />
+                <span class="is-drawer-close:hidden">Usuarios</span>
+              </.link>
+            </li>
+            <li :if={@current_profile.admin}>
+              <.link
+                navigate={~p"/admin/catalog"}
+                class="is-drawer-close:tooltip is-drawer-close:tooltip-right"
+                data-tip="Catálogo"
+              >
+                <.icon name="hero-rectangle-stack" class="my-1.5 inline-block size-4" />
+                <span class="is-drawer-close:hidden">Catálogo</span>
+              </.link>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    """
+  end
+
+  @doc """
   Shows the flash group with standard titles and content.
 
   ## Examples

@@ -1,6 +1,7 @@
 ---
 name: ash-framework
 description: "Use this skill working with Ash Framework or any of its extensions. Always consult this when making any domain changes, features or fixes."
+model: haiku
 metadata:
   managed-by: usage-rules
 ---

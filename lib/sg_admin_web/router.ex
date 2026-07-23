@@ -45,6 +45,7 @@ defmodule SgAdminWeb.Router do
         {SgAdminWeb.LiveUserAuth, :ensure_admin}
       ] do
       live "/admin/users", AdminUsersLive, :index
+      live "/admin/users/:id", AdminUserLive, :show
       live "/admin/catalog", AdminCatalogLive, :index
     end
   end
