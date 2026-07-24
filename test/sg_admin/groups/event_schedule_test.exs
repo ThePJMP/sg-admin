@@ -18,8 +18,11 @@ defmodule SgAdmin.Groups.EventScheduleTest do
     GroupType,
     Meeting,
     MeetingAttendanceGroup,
+    MeetingAttendanceTitle,
     Membership,
-    Organization
+    Organization,
+    ProfileTitle,
+    Title
   }
 
   defp admin_actor do
@@ -56,6 +59,22 @@ defmodule SgAdmin.Groups.EventScheduleTest do
 
     Group
     |> Ash.Changeset.for_create(:create, attrs, actor: actor)
+    |> Ash.create!()
+  end
+
+  defp create_title!(actor, org_id, name) do
+    Title
+    |> Ash.Changeset.for_create(:create, %{name: name, organization_id: org_id}, actor: actor)
+    |> Ash.create!()
+  end
+
+  defp grant_title!(actor, profile_id, title_id, scope_group_id) do
+    ProfileTitle
+    |> Ash.Changeset.for_create(
+      :create,
+      %{profile_id: profile_id, title_id: title_id, scope_group_id: scope_group_id},
+      actor: actor
+    )
     |> Ash.create!()
   end
 
@@ -401,6 +420,99 @@ defmodule SgAdmin.Groups.EventScheduleTest do
                :create,
                %{group_id: red.id, reporting_group_type_id: mentoria_type.id, weekday: 7},
                actor: coordinator_user
+             )
+             |> Ash.create()
+  end
+
+  test "generation attaches a reporting title's holders at the schedule's scope" do
+    admin = admin_actor()
+    org = create_organization!(admin)
+    culto = create_group!(admin, name: "Culto", organization_id: org.id)
+    red = create_group!(admin, name: "Red Norte", organization_id: org.id, parent_id: culto.id)
+    otra_red = create_group!(admin, name: "Otra Red", organization_id: org.id, parent_id: culto.id)
+
+    title = create_title!(admin, org.id, "Anciano")
+
+    {_, in_scope_profile} = actor_with_profile!("Juan")
+    grant_title!(admin, in_scope_profile.id, title.id, red.id)
+
+    {_, out_of_scope_profile} = actor_with_profile!("Pedro")
+    grant_title!(admin, out_of_scope_profile.id, title.id, otra_red.id)
+
+    schedule =
+      EventSchedule
+      |> Ash.Changeset.for_create(
+        :create,
+        %{
+          group_id: culto.id,
+          reporting_title_id: title.id,
+          reporting_title_scope_group_id: red.id,
+          weekday: Date.utc_today() |> Date.day_of_week()
+        },
+        actor: admin
+      )
+      |> Ash.create!()
+
+    generate!(schedule, admin)
+
+    [meeting] = Meeting |> Ash.Query.filter(group_id == ^culto.id) |> Ash.read!(actor: admin)
+
+    assert MeetingAttendanceTitle
+           |> Ash.Query.filter(meeting_id == ^meeting.id and title_id == ^title.id)
+           |> Ash.exists?(actor: admin)
+
+    attendances = Ash.load!(meeting, [:attendances], actor: admin).attendances
+    profile_ids = Enum.map(attendances, & &1.profile_id)
+
+    assert in_scope_profile.id in profile_ids
+    refute out_of_scope_profile.id in profile_ids
+  end
+
+  test "running title-based generation twice in the same week is idempotent" do
+    admin = admin_actor()
+    org = create_organization!(admin)
+    culto = create_group!(admin, name: "Culto", organization_id: org.id)
+    red = create_group!(admin, name: "Red Norte", organization_id: org.id, parent_id: culto.id)
+    title = create_title!(admin, org.id, "Anciano")
+
+    schedule =
+      EventSchedule
+      |> Ash.Changeset.for_create(
+        :create,
+        %{
+          group_id: culto.id,
+          reporting_title_id: title.id,
+          reporting_title_scope_group_id: red.id,
+          weekday: Date.utc_today() |> Date.day_of_week()
+        },
+        actor: admin
+      )
+      |> Ash.create!()
+
+    generate!(schedule, admin)
+    generate!(schedule, admin)
+
+    [meeting] = Meeting |> Ash.Query.filter(group_id == ^culto.id) |> Ash.read!(actor: admin)
+
+    attached =
+      MeetingAttendanceTitle
+      |> Ash.Query.filter(meeting_id == ^meeting.id and title_id == ^title.id)
+      |> Ash.read!(actor: admin)
+
+    assert length(attached) == 1
+  end
+
+  test "an event schedule must declare a reporting group type or a reporting title" do
+    admin = admin_actor()
+    org = create_organization!(admin)
+    culto = create_group!(admin, name: "Culto", organization_id: org.id)
+
+    assert {:error, %Ash.Error.Invalid{}} =
+             EventSchedule
+             |> Ash.Changeset.for_create(
+               :create,
+               %{group_id: culto.id, weekday: 7},
+               actor: admin
              )
              |> Ash.create()
   end
