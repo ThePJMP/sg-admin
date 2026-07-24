@@ -1,0 +1,70 @@
+defmodule SgAdmin.Groups.ProfileTitle do
+  @moduledoc """
+  Grants a `Title` (e.g. "Anciano") to a `Profile`, optionally scoped to a
+  `Group` — `scope_group_id: nil` means the title is held at the
+  organization level, otherwise it's held specifically at that `Group`
+  (e.g. "Anciano de Red Juvenil"). A `Profile` can hold the same `Title` at
+  several scopes independently (see `unique_profile_title_scope` below),
+  and holding a `Title` is fully independent of any `Membership.role` —
+  a person can be a `Membership` `:leader` of one group and separately
+  hold the "Anciano" `Title` at another scope, with no conflict.
+  """
+  use Ash.Resource,
+    otp_app: :sg_admin,
+    domain: SgAdmin.Groups,
+    data_layer: AshPostgres.DataLayer,
+    authorizers: [Ash.Policy.Authorizer]
+
+  postgres do
+    table "profile_titles"
+    repo SgAdmin.Repo
+  end
+
+  actions do
+    defaults [
+      :read,
+      :destroy,
+      create: [:profile_id, :title_id, :scope_group_id]
+    ]
+  end
+
+  policies do
+    bypass SgAdmin.Groups.Checks.ActorIsAdmin do
+      authorize_if always()
+    end
+
+    policy action_type(:read) do
+      authorize_if always()
+    end
+
+    policy action_type([:create, :destroy]) do
+      authorize_if SgAdmin.Groups.Checks.ActorIsAdmin
+    end
+  end
+
+  attributes do
+    uuid_primary_key :id
+
+    timestamps()
+  end
+
+  relationships do
+    belongs_to :profile, SgAdmin.Accounts.Profile do
+      allow_nil? false
+    end
+
+    belongs_to :title, SgAdmin.Groups.Title do
+      allow_nil? false
+    end
+
+    belongs_to :scope_group, SgAdmin.Groups.Group do
+      allow_nil? true
+    end
+  end
+
+  identities do
+    identity :unique_profile_title_scope, [:profile_id, :title_id, :scope_group_id] do
+      nils_distinct? false
+    end
+  end
+end

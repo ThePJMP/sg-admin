@@ -15,46 +15,24 @@ defmodule SgAdmin.Groups do
     resource SgAdmin.Groups.Group do
       define :get_group, action: :read, get_by: :id
       define :list_groups, action: :read
+      define :list_groups_led_by, action: :read
       define :create_group, action: :create
       define :update_group, action: :update
       define :destroy_group, action: :destroy
     end
 
-    resource SgAdmin.Groups.Network do
-      define :get_network, action: :read, get_by: :id
-      define :list_networks, action: :read
-      define :create_network, action: :create
-      define :update_network, action: :update
-      define :destroy_network, action: :destroy
+    resource SgAdmin.Groups.GroupType do
+      define :get_group_type, action: :read, get_by: :id
+      define :list_group_types, action: :read
+      define :create_group_type, action: :create
+      define :update_group_type, action: :update
+      define :destroy_group_type, action: :destroy
     end
 
-    resource SgAdmin.Groups.Zone do
-      define :get_zone, action: :read, get_by: :id
-      define :list_zones, action: :read
-      define :create_zone, action: :create, args: [:network_id]
-      define :update_zone, action: :update
-      define :destroy_zone, action: :destroy
-    end
-
-    resource SgAdmin.Groups.Activity do
-      define :get_activity, action: :read, get_by: :id
-      define :list_activities, action: :read
-      define :list_activities_led_by, action: :read
-      define :create_activity, action: :create, args: [:zone_id]
-      define :update_activity, action: :update
-      define :destroy_activity, action: :destroy
-    end
-
-    resource SgAdmin.Groups.NetworkLeader do
-      define :list_network_leaders, action: :read
-      define :create_network_leader, action: :create
-      define :destroy_network_leader, action: :destroy
-    end
-
-    resource SgAdmin.Groups.ZoneLeader do
-      define :list_zone_leaders, action: :read
-      define :create_zone_leader, action: :create
-      define :destroy_zone_leader, action: :destroy
+    resource SgAdmin.Groups.GroupTypeNesting do
+      define :list_group_type_nestings, action: :read
+      define :create_group_type_nesting, action: :create
+      define :destroy_group_type_nesting, action: :destroy
     end
 
     resource SgAdmin.Groups.Membership do
@@ -75,6 +53,34 @@ defmodule SgAdmin.Groups do
       define :list_meeting_attendances, action: :read
       define :update_attendance, action: :update
     end
+
+    resource SgAdmin.Groups.MeetingAttendanceGroup do
+      define :list_meeting_attendance_groups, action: :read
+      define :create_meeting_attendance_group, action: :create
+      define :destroy_meeting_attendance_group, action: :destroy
+    end
+
+    resource SgAdmin.Groups.EventSchedule do
+      define :get_event_schedule, action: :read, get_by: :id
+      define :list_event_schedules, action: :read
+      define :create_event_schedule, action: :create
+      define :update_event_schedule, action: :update
+      define :destroy_event_schedule, action: :destroy
+    end
+
+    resource SgAdmin.Groups.Title do
+      define :get_title, action: :read, get_by: :id
+      define :list_titles, action: :read
+      define :create_title, action: :create
+      define :update_title, action: :update
+      define :destroy_title, action: :destroy
+    end
+
+    resource SgAdmin.Groups.ProfileTitle do
+      define :list_profile_titles, action: :read
+      define :create_profile_title, action: :create
+      define :destroy_profile_title, action: :destroy
+    end
   end
 
   forms do
@@ -87,13 +93,9 @@ defmodule SgAdmin.Groups do
     form :create_organization
     form :update_organization
 
-    form :create_network, args: [:organization_id]
-    form :update_network
+    form :create_group_type, args: [:organization_id]
+    form :update_group_type
 
-    form :create_zone, args: [:network_id]
-    form :update_zone
-
-    form :create_activity, args: [:zone_id]
-    form :update_activity
+    form :create_group_type_nesting, args: [:parent_type_id, :child_type_id]
   end
 end
