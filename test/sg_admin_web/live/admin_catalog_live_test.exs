@@ -1,16 +1,16 @@
 defmodule SgAdminWeb.AdminCatalogLiveTest do
   @moduledoc """
-  Covers PLAN.md step 10 (CRUD de catálogo): admin-only route, create/edit/
-  delete for Organization, Network, Zone, and Activity, drilling down one
-  level at a time via `/admin/catalog/:type/:id`.
+  Covers admin-only catalog CRUD for `Organization` and the self-referencing
+  `Group` hierarchy, drilling down one level at a time via
+  `/admin/catalog/:type/:id` (`type` is `"organization"` or `"group"`).
   """
   use SgAdminWeb.ConnCase, async: true
 
+  require Ash.Query
   import Phoenix.LiveViewTest
-  import ExUnit.CaptureLog
 
   alias SgAdmin.Accounts.{Profile, User}
-  alias SgAdmin.Groups.{Activity, Network, Organization, Zone}
+  alias SgAdmin.Groups.{Group, GroupType, Organization}
 
   defp admin_actor do
     user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
@@ -30,23 +30,28 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
     |> Ash.create!()
   end
 
-  defp create_network!(actor, name \\ "Red Norte", organization \\ nil) do
-    organization = organization || create_organization!(actor)
+  defp create_group_type!(actor, org_id, name, opts \\ []) do
+    attrs =
+      %{name: name, organization_id: org_id}
+      |> Map.merge(Map.new(opts))
 
-    Network
-    |> Ash.Changeset.for_create(:create, %{name: name, organization_id: organization.id}, actor: actor)
+    GroupType
+    |> Ash.Changeset.for_create(:create, attrs, actor: actor)
     |> Ash.create!()
   end
 
-  defp create_zone!(actor, network, name \\ "Zona 1") do
-    Zone
-    |> Ash.Changeset.for_create(:create, %{name: name, network_id: network.id}, actor: actor)
-    |> Ash.create!()
-  end
+  defp create_group!(actor, opts) do
+    org = Keyword.get_lazy(opts, :organization_id, fn -> create_organization!(actor).id end)
 
-  defp create_activity!(actor, zone, name \\ "Grupo 1") do
-    Activity
-    |> Ash.Changeset.for_create(:create, %{name: name, zone_id: zone.id}, actor: actor)
+    attrs = %{
+      name: Keyword.fetch!(opts, :name),
+      organization_id: org,
+      parent_id: Keyword.get(opts, :parent_id),
+      group_type_id: Keyword.get(opts, :group_type_id)
+    }
+
+    Group
+    |> Ash.Changeset.for_create(:create, attrs, actor: actor)
     |> Ash.create!()
   end
 
@@ -59,7 +64,9 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
              |> live(~p"/admin/catalog")
   end
 
-  test "an admin can create an organization, drill into it, and create a network", %{conn: conn} do
+  test "an admin can create an organization, drill into it, and create a top-level group", %{
+    conn: conn
+  } do
     admin = admin_actor()
 
     {:ok, view, _html} =
@@ -89,13 +96,15 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
 
     assert has_element?(view, "a", "Red Sur")
 
-    networks = Ash.read!(Network, actor: admin)
-    network = Enum.find(networks, &(&1.name == "Red Sur"))
+    groups = Group |> Ash.Query.filter(organization_id == ^org.id) |> Ash.read!(actor: admin)
+    network = Enum.find(groups, &(&1.name == "Red Sur"))
+    assert network.organization_id == org.id
+    assert is_nil(network.parent_id)
 
     {:ok, view, _html} =
       conn
       |> log_in_user(admin)
-      |> live(~p"/admin/catalog/network/#{network.id}")
+      |> live(~p"/admin/catalog/group/#{network.id}")
 
     view
     |> form("form[phx-submit='create_child']", %{"name" => "Zona Centro"})
@@ -103,12 +112,18 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
 
     assert has_element?(view, "a", "Zona Centro")
 
-    [zone] = Ash.read!(Zone, actor: admin)
+    zone =
+      Enum.find(
+        Group |> Ash.Query.filter(organization_id == ^org.id) |> Ash.read!(actor: admin),
+        &(&1.name == "Zona Centro")
+      )
+
+    assert zone.parent_id == network.id
 
     {:ok, view, _html} =
       conn
       |> log_in_user(admin)
-      |> live(~p"/admin/catalog/zone/#{zone.id}")
+      |> live(~p"/admin/catalog/group/#{zone.id}")
 
     view
     |> form("form[phx-submit='create_child']", %{"name" => "Grupo Nuevo"})
@@ -117,50 +132,50 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
     assert has_element?(view, "a", "Grupo Nuevo")
   end
 
-  test "an admin can edit and delete a zone from its network page", %{conn: conn} do
+  test "an admin can edit and delete a child group from its parent's page", %{conn: conn} do
     admin = admin_actor()
-    network = create_network!(admin)
-    zone = create_zone!(admin, network)
+    network = create_group!(admin, name: "Red Norte")
+    zone = create_group!(admin, name: "Zona 1", parent_id: network.id, organization_id: network.organization_id)
 
     {:ok, view, _html} =
       conn
       |> log_in_user(admin)
-      |> live(~p"/admin/catalog/network/#{network.id}")
+      |> live(~p"/admin/catalog/group/#{network.id}")
 
     view
-    |> element("button[phx-click='edit'][phx-value-scope='zone'][phx-value-id='#{zone.id}']")
+    |> element("button[phx-click='edit'][phx-value-scope='group'][phx-value-id='#{zone.id}']")
     |> render_click()
 
     view
-    |> form("form[phx-submit='save_edit']", %{"scope" => "zone", "record_id" => zone.id, "name" => "Zona Editada"})
+    |> form("form[phx-submit='save_edit']", %{"scope" => "group", "record_id" => zone.id, "name" => "Zona Editada"})
     |> render_submit()
 
     assert has_element?(view, "a", "Zona Editada")
 
     view
-    |> element("button[phx-click='delete'][phx-value-scope='zone'][phx-value-id='#{zone.id}']")
+    |> element("button[phx-click='delete'][phx-value-scope='group'][phx-value-id='#{zone.id}']")
     |> render_click()
 
     refute has_element?(view, "a", "Zona Editada")
-    assert Ash.read!(Zone, actor: admin) == []
+    assert Ash.get!(Group, zone.id, actor: admin, not_found_error?: false) == nil
   end
 
   test "an admin can edit and delete the current node itself from its own page", %{conn: conn} do
     admin = admin_actor()
-    network = create_network!(admin, "Red Editable")
+    network = create_group!(admin, name: "Red Editable")
 
     {:ok, view, _html} =
       conn
       |> log_in_user(admin)
-      |> live(~p"/admin/catalog/network/#{network.id}")
+      |> live(~p"/admin/catalog/group/#{network.id}")
 
     view
-    |> element("button[phx-click='edit'][phx-value-scope='network'][phx-value-id='#{network.id}']")
+    |> element("button[phx-click='edit'][phx-value-scope='group'][phx-value-id='#{network.id}']")
     |> render_click()
 
     view
     |> form("form[phx-submit='save_edit']", %{
-      "scope" => "network",
+      "scope" => "group",
       "record_id" => network.id,
       "name" => "Red Renombrada"
     })
@@ -169,45 +184,154 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
     assert has_element?(view, "h1", "Red Renombrada")
   end
 
-  test "deleting a network with zones is rejected by the DB foreign key, not silently dropped", %{
-    conn: conn
-  } do
+  test "deleting a group with children nilifies the children's parent_id instead of cascading",
+       %{conn: conn} do
     admin = admin_actor()
-    network = create_network!(admin)
-    create_zone!(admin, network)
+    network = create_group!(admin, name: "Red Norte")
+    zone = create_group!(admin, name: "Zona 1", parent_id: network.id, organization_id: network.organization_id)
 
     {:ok, view, _html} =
       conn
       |> log_in_user(admin)
       |> live(~p"/admin/catalog/organization/#{network.organization_id}")
 
-    Process.flag(:trap_exit, true)
+    view
+    |> element("button[phx-click='delete'][phx-value-scope='group'][phx-value-id='#{network.id}']")
+    |> render_click()
 
-    log =
-      capture_log(fn ->
-        catch_exit(
-          view
-          |> element("button[phx-click='delete'][phx-value-scope='network'][phx-value-id='#{network.id}']")
-          |> render_click()
-        )
-      end)
-
-    assert log =~ "would leave records behind"
-    assert Ash.read!(Network, actor: admin) != []
+    assert Ash.get!(Group, network.id, actor: admin, not_found_error?: false) == nil
+    reloaded_zone = Ash.get!(Group, zone.id, actor: admin)
+    assert is_nil(reloaded_zone.parent_id)
   end
 
-  test "an admin can view an activity page directly, a leaf node with no children", %{conn: conn} do
+  test "an admin can view a leaf group page directly, and can still add children to it (any group can nest further)",
+       %{conn: conn} do
     admin = admin_actor()
-    network = create_network!(admin)
-    zone = create_zone!(admin, network)
-    activity = create_activity!(admin, zone)
+    network = create_group!(admin, name: "Red Norte")
+    zone = create_group!(admin, name: "Zona 1", parent_id: network.id, organization_id: network.organization_id)
+
+    small_group =
+      create_group!(admin,
+        name: "Grupo 1",
+        parent_id: zone.id,
+        organization_id: network.organization_id
+      )
 
     {:ok, view, _html} =
       conn
       |> log_in_user(admin)
-      |> live(~p"/admin/catalog/activity/#{activity.id}")
+      |> live(~p"/admin/catalog/group/#{small_group.id}")
 
-    assert has_element?(view, "h1", activity.name)
-    refute has_element?(view, "button", "Agregar")
+    assert has_element?(view, "h1", small_group.name)
+    assert has_element?(view, "button", "Agregar")
+  end
+
+  test "the top-level group-type selector only offers types with allow_root?", %{conn: conn} do
+    admin = admin_actor()
+    org = create_organization!(admin)
+    red = create_group_type!(admin, org.id, "Red", allow_root?: true)
+    _zona = create_group_type!(admin, org.id, "Zona")
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/admin/catalog/organization/#{org.id}")
+
+    html = render(view)
+    assert html =~ "Red"
+    refute html =~ "Zona"
+
+    view
+    |> form("form[phx-submit='create_child']", %{"name" => "Red Norte", "group_type_id" => red.id})
+    |> render_submit()
+
+    assert has_element?(view, "a", "Red Norte")
+
+    group =
+      Enum.find(
+        Group |> Ash.Query.filter(organization_id == ^org.id) |> Ash.read!(actor: admin),
+        &(&1.name == "Red Norte")
+      )
+
+    assert group.group_type_id == red.id
+  end
+
+  test "the sibling selector only offers groups of the same group type", %{conn: conn} do
+    admin = admin_actor()
+    org = create_organization!(admin)
+    ministry_type = create_group_type!(admin, org.id, "Ministerio", allow_root?: true)
+    network_type = create_group_type!(admin, org.id, "Red", allow_root?: true)
+
+    ministry =
+      create_group!(admin,
+        name: "Ministerio de Alabanza",
+        organization_id: org.id,
+        group_type_id: ministry_type.id
+      )
+
+    _network =
+      create_group!(admin,
+        name: "Red Norte",
+        organization_id: org.id,
+        group_type_id: network_type.id
+      )
+
+    other_ministry =
+      create_group!(admin,
+        name: "Ministerio de Jóvenes",
+        organization_id: org.id,
+        group_type_id: ministry_type.id
+      )
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/admin/catalog/group/#{ministry.id}")
+
+    html = render(view)
+    assert html =~ other_ministry.name
+    refute html =~ "Red Norte"
+  end
+
+  test "an admin can create, toggle, and delete an event schedule from a group's catalog page",
+       %{conn: conn} do
+    admin = admin_actor()
+    org = create_organization!(admin)
+    mentoria_type = create_group_type!(admin, org.id, "Mentoria")
+    culto = create_group!(admin, name: "Culto", organization_id: org.id)
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/admin/catalog/group/#{culto.id}")
+
+    view
+    |> form("form[phx-submit='create_event_schedule']", %{
+      "weekday" => "7",
+      "reporting_group_type_id" => mentoria_type.id
+    })
+    |> render_submit()
+
+    assert has_element?(view, "span", "Domingo")
+    assert has_element?(view, "span", "Mentoria")
+
+    [schedule] = Ash.read!(SgAdmin.Groups.EventSchedule, actor: admin)
+    assert schedule.group_id == culto.id
+    assert schedule.weekday == 7
+    assert schedule.active?
+
+    view
+    |> element("button[phx-click='toggle_event_schedule_active'][phx-value-id='#{schedule.id}']")
+    |> render_click()
+
+    assert has_element?(view, "span", "(inactivo)")
+    refute Ash.get!(SgAdmin.Groups.EventSchedule, schedule.id, actor: admin).active?
+
+    view
+    |> element("button[phx-click='delete_event_schedule'][phx-value-id='#{schedule.id}']")
+    |> render_click()
+
+    refute has_element?(view, "span", "Mentoria")
+    assert Ash.get!(SgAdmin.Groups.EventSchedule, schedule.id, actor: admin, not_found_error?: false) == nil
   end
 end
