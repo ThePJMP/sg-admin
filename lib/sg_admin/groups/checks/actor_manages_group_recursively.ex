@@ -14,12 +14,13 @@ defmodule SgAdmin.Groups.Checks.ActorManagesGroupRecursively do
   Accepts a `:group_id` action argument (for generic actions with no
   record/changeset to resolve a group from) or resolves `group_id`/`id` off
   the changeset or record for `Group`/`Membership`/`Meeting` actions. For
-  `Attendance` and `MeetingAttendanceGroup` (which represent a group other
-  than the one being authorized against), resolves the group via
-  `meeting_id` instead — for `MeetingAttendanceGroup` this means
+  `Attendance`, `MeetingAttendanceGroup`, and `MeetingAttendanceTitle`
+  (which represent a group other than the one being authorized against),
+  resolves the group via `meeting_id` instead — for
+  `MeetingAttendanceGroup`/`MeetingAttendanceTitle` this means
   authorization is scoped to the meeting's organizing group, not the group
-  being attached, since attaching mutates the attached group's data on the
-  organizer's behalf.
+  or title scope being attached, since attaching mutates the attached
+  roster's data on the organizer's behalf.
 
   Accepts a `:roles` option (default `[:leader, :sub_leader, :coordinator]`)
   to narrow which membership roles count as "leading" the group — e.g.
@@ -61,7 +62,12 @@ defmodule SgAdmin.Groups.Checks.ActorManagesGroupRecursively do
       "Group" ->
         Ash.Changeset.get_attribute(changeset, :id) || Ash.Changeset.get_data(changeset, :id)
 
-      resource_name when resource_name in ["Attendance", "MeetingAttendanceGroup"] ->
+      resource_name
+      when resource_name in [
+             "Attendance",
+             "MeetingAttendanceGroup",
+             "MeetingAttendanceTitle"
+           ] ->
         meeting_id =
           Ash.Changeset.get_attribute(changeset, :meeting_id) ||
             Ash.Changeset.get_data(changeset, :meeting_id)

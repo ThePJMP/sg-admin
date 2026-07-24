@@ -23,7 +23,7 @@ defmodule SgAdmin.Groups.MemberAttendanceReportTest do
       |> Ash.create!()
 
     Group
-    |> Ash.Changeset.for_create(:create, %{type: :small_group, name: name, organization_id: org.id, parent_id: nil},
+    |> Ash.Changeset.for_create(:create, %{name: name, organization_id: org.id, parent_id: nil},
       actor: actor
     )
     |> Ash.create!()
@@ -54,7 +54,7 @@ defmodule SgAdmin.Groups.MemberAttendanceReportTest do
   defp set_status!(actor, meeting, membership, status) do
     [attendance] =
       SgAdmin.Groups.Attendance
-      |> Ash.Query.filter(meeting_id == ^meeting.id and membership_id == ^membership.id)
+      |> Ash.Query.filter(meeting_id == ^meeting.id and profile_id == ^membership.profile_id)
       |> Ash.read!(actor: actor)
 
     attendance

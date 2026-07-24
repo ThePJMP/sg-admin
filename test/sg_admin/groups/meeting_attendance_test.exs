@@ -9,7 +9,7 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
   require Ash.Query
 
   alias SgAdmin.Accounts.{Profile, User}
-  alias SgAdmin.Groups.{Attendance, Group, Meeting, Membership, Organization}
+  alias SgAdmin.Groups.{Attendance, Group, Meeting, MeetingAttendanceGroup, Membership, Organization}
 
   defp admin_actor do
     user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
@@ -17,14 +17,30 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
     user
   end
 
-  defp create_group!(actor) do
+  defp actor_with_profile!(name) do
+    user = Ash.Seed.seed!(User, %{email: "#{name}-#{System.unique_integer()}@example.com"})
+    profile = Ash.Seed.seed!(Profile, %{name: name, user_id: user.id})
+    {user, profile}
+  end
+
+  defp create_group!(actor, opts \\ []) do
     org =
       Organization
       |> Ash.Changeset.for_create(:create, %{name: "Iglesia"}, actor: actor)
       |> Ash.create!()
 
+    attrs = %{name: Keyword.get(opts, :name, "Grupo A"), organization_id: org.id, parent_id: nil}
+
     Group
-    |> Ash.Changeset.for_create(:create, %{name: "Grupo A", organization_id: org.id, parent_id: nil},
+    |> Ash.Changeset.for_create(:create, attrs, actor: actor)
+    |> Ash.create!()
+  end
+
+  defp assign_leader!(actor, group, profile, role \\ :leader) do
+    Membership
+    |> Ash.Changeset.for_create(
+      :create,
+      %{group_id: group.id, profile_id: profile.id, role: role},
       actor: actor
     )
     |> Ash.create!()
@@ -61,9 +77,9 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
     attendances = Ash.load!(meeting, [:attendances], actor: actor).attendances
 
     assert length(attendances) == 1
-    assert [%Attendance{membership_id: membership_id, status: :unmarked}] = attendances
-    assert membership_id == active_membership.id
-    refute Enum.any?(attendances, &(&1.membership_id == inactive_membership.id))
+    assert [%Attendance{profile_id: profile_id, status: :unmarked}] = attendances
+    assert profile_id == active_membership.profile_id
+    refute Enum.any?(attendances, &(&1.profile_id == inactive_membership.profile_id))
   end
 
   test "creating a meeting with no active memberships generates zero attendances" do
@@ -115,7 +131,7 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
 
     assert {:error, %Ash.Error.Invalid{}} =
              Attendance
-             |> Ash.Changeset.for_create(:create, %{meeting_id: meeting.id, membership_id: membership.id},
+             |> Ash.Changeset.for_create(:create, %{meeting_id: meeting.id, profile_id: membership.profile_id},
                actor: actor
              )
              |> Ash.create()
@@ -170,5 +186,206 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
 
     attendances = Ash.load!(second, [:attendances], actor: actor).attendances
     assert length(attendances) == 1
+  end
+
+  test "get_or_create_current with an explicit week_date creates a meeting for that week, not the current one" do
+    actor = admin_actor()
+    group = create_group!(actor)
+    other_week = Date.add(Date.beginning_of_week(Date.utc_today()), -14)
+
+    assert {:ok, meeting} =
+             Meeting
+             |> Ash.ActionInput.for_action(
+               :get_or_create_current,
+               %{group_id: group.id, week_date: other_week},
+               actor: actor
+             )
+             |> Ash.run_action()
+
+    assert meeting.week_date == other_week
+    refute meeting.week_date == Date.beginning_of_week(Date.utc_today())
+  end
+
+  test "get_or_create_current with an explicit week_date returns the existing meeting for that week, without duplicating it" do
+    actor = admin_actor()
+    group = create_group!(actor)
+
+    {:ok, first} =
+      Meeting
+      |> Ash.ActionInput.for_action(
+        :get_or_create_current,
+        %{group_id: group.id, week_date: ~D[2026-07-20]},
+        actor: actor
+      )
+      |> Ash.run_action()
+
+    {:ok, second} =
+      Meeting
+      |> Ash.ActionInput.for_action(
+        :get_or_create_current,
+        %{group_id: group.id, week_date: ~D[2026-07-22]},
+        actor: actor
+      )
+      |> Ash.run_action()
+
+    assert first.id == second.id
+
+    all_meetings =
+      Meeting
+      |> Ash.Query.filter(group_id == ^group.id)
+      |> Ash.read!(actor: actor)
+
+    assert length(all_meetings) == 1
+  end
+
+  describe "MeetingAttendanceGroup" do
+    test "creating a meeting auto-attaches its own group as an attendance source" do
+      actor = admin_actor()
+      group = create_group!(actor)
+      create_membership!(actor, group)
+
+      meeting =
+        Meeting
+        |> Ash.Changeset.for_create(:create, %{group_id: group.id, week_date: ~D[2026-07-20]},
+          actor: actor
+        )
+        |> Ash.create!()
+
+      attached_groups =
+        MeetingAttendanceGroup
+        |> Ash.Query.filter(meeting_id == ^meeting.id)
+        |> Ash.read!(actor: actor)
+
+      assert [%MeetingAttendanceGroup{group_id: group_id}] = attached_groups
+      assert group_id == group.id
+    end
+
+    test "attaching a second group generates attendances for that group too, without touching the first" do
+      actor = admin_actor()
+      culto = create_group!(actor, name: "Culto")
+      mentoria = create_group!(actor, name: "Mentoria")
+      mentoria_membership = create_membership!(actor, mentoria)
+
+      meeting =
+        Meeting
+        |> Ash.Changeset.for_create(:create, %{group_id: culto.id, week_date: ~D[2026-07-20]},
+          actor: actor
+        )
+        |> Ash.create!()
+
+      MeetingAttendanceGroup
+      |> Ash.Changeset.for_create(:create, %{meeting_id: meeting.id, group_id: mentoria.id},
+        actor: actor
+      )
+      |> Ash.create!()
+
+      attendances = Ash.load!(meeting, [:attendances], actor: actor).attendances
+
+      assert length(attendances) == 1
+      assert [%Attendance{profile_id: profile_id}] = attendances
+      assert profile_id == mentoria_membership.profile_id
+    end
+
+    test "a meeting can have multiple attendance groups, each contributing its own roster" do
+      actor = admin_actor()
+      culto = create_group!(actor, name: "Culto")
+      mentoria_a = create_group!(actor, name: "Mentoria A")
+      mentoria_b = create_group!(actor, name: "Mentoria B")
+
+      membership_a = create_membership!(actor, mentoria_a)
+      membership_b = create_membership!(actor, mentoria_b)
+
+      meeting =
+        Meeting
+        |> Ash.Changeset.for_create(:create, %{group_id: culto.id, week_date: ~D[2026-07-20]},
+          actor: actor
+        )
+        |> Ash.create!()
+
+      for group <- [mentoria_a, mentoria_b] do
+        MeetingAttendanceGroup
+        |> Ash.Changeset.for_create(:create, %{meeting_id: meeting.id, group_id: group.id},
+          actor: actor
+        )
+        |> Ash.create!()
+      end
+
+      attendances = Ash.load!(meeting, [:attendances], actor: actor).attendances
+      profile_ids = Enum.map(attendances, & &1.profile_id)
+
+      assert length(attendances) == 2
+      assert membership_a.profile_id in profile_ids
+      assert membership_b.profile_id in profile_ids
+    end
+
+    test "a meeting_attendance_group cannot be created twice for the same meeting+group pair" do
+      actor = admin_actor()
+      culto = create_group!(actor, name: "Culto")
+      mentoria = create_group!(actor, name: "Mentoria")
+
+      meeting =
+        Meeting
+        |> Ash.Changeset.for_create(:create, %{group_id: culto.id, week_date: ~D[2026-07-20]},
+          actor: actor
+        )
+        |> Ash.create!()
+
+      MeetingAttendanceGroup
+      |> Ash.Changeset.for_create(:create, %{meeting_id: meeting.id, group_id: mentoria.id},
+        actor: actor
+      )
+      |> Ash.create!()
+
+      assert {:error, %Ash.Error.Invalid{}} =
+               MeetingAttendanceGroup
+               |> Ash.Changeset.for_create(:create, %{meeting_id: meeting.id, group_id: mentoria.id},
+                 actor: actor
+               )
+               |> Ash.create()
+    end
+
+    test "a leader of the meeting's organizing group can attach an unrelated group" do
+      admin = admin_actor()
+      {leader_user, leader_profile} = actor_with_profile!("Encargado Culto")
+      culto = create_group!(admin, name: "Culto")
+      assign_leader!(admin, culto, leader_profile)
+      mentoria = create_group!(admin, name: "Mentoria")
+
+      meeting =
+        Meeting
+        |> Ash.Changeset.for_create(:create, %{group_id: culto.id, week_date: ~D[2026-07-20]},
+          actor: admin
+        )
+        |> Ash.create!()
+
+      assert {:ok, _} =
+               MeetingAttendanceGroup
+               |> Ash.Changeset.for_create(:create, %{meeting_id: meeting.id, group_id: mentoria.id},
+                 actor: leader_user
+               )
+               |> Ash.create()
+    end
+
+    test "a leader who only manages the attached group, not the organizing group, cannot attach it" do
+      admin = admin_actor()
+      culto = create_group!(admin, name: "Culto")
+      {mentor_user, mentor_profile} = actor_with_profile!("Mentor")
+      mentoria = create_group!(admin, name: "Mentoria")
+      assign_leader!(admin, mentoria, mentor_profile)
+
+      meeting =
+        Meeting
+        |> Ash.Changeset.for_create(:create, %{group_id: culto.id, week_date: ~D[2026-07-20]},
+          actor: admin
+        )
+        |> Ash.create!()
+
+      assert {:error, %Ash.Error.Forbidden{}} =
+               MeetingAttendanceGroup
+               |> Ash.Changeset.for_create(:create, %{meeting_id: meeting.id, group_id: mentoria.id},
+                 actor: mentor_user
+               )
+               |> Ash.create()
+    end
   end
 end

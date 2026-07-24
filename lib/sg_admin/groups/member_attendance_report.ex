@@ -66,7 +66,7 @@ defmodule SgAdmin.Groups.MemberAttendanceReport do
   defp member_row(membership, meetings) do
     statuses =
       Enum.map(meetings, fn meeting ->
-        case Enum.find(meeting.attendances, &(&1.membership_id == membership.id)) do
+        case Enum.find(meeting.attendances, &(&1.profile_id == membership.profile_id)) do
           %{status: status} -> status
           nil -> :unmarked
         end

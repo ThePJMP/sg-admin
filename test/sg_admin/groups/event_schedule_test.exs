@@ -274,7 +274,7 @@ defmodule SgAdmin.Groups.EventScheduleTest do
     [meeting] = Meeting |> Ash.Query.filter(group_id == ^culto.id) |> Ash.read!(actor: admin)
     attendances = Ash.load!(meeting, [:attendances], actor: admin).attendances
 
-    assert Enum.any?(attendances, &(&1.membership_id == membership.id))
+    assert Enum.any?(attendances, &(&1.profile_id == membership.profile_id))
   end
 
   test "an event schedule cannot be created twice for the same group and weekday" do

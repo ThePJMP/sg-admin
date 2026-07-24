@@ -2,7 +2,7 @@ defmodule SgAdminWeb.GroupDashboardLiveTest do
   @moduledoc """
   Covers the group attendance dashboard: summary tiles and the member-by-week
   table render, and read access is open to any authenticated actor per the
-  existing `Activity`/`Membership` read policies.
+  existing `Group`/`Membership` read policies.
   """
   use SgAdminWeb.ConnCase, async: true
 
@@ -10,7 +10,7 @@ defmodule SgAdminWeb.GroupDashboardLiveTest do
   require Ash.Query
 
   alias SgAdmin.Accounts.{Profile, User}
-  alias SgAdmin.Groups.{Activity, Meeting, Membership, Network, Organization, Zone}
+  alias SgAdmin.Groups.{Group, Meeting, Membership, Organization}
 
   defp admin_actor do
     user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
@@ -24,27 +24,21 @@ defmodule SgAdminWeb.GroupDashboardLiveTest do
       |> Ash.Changeset.for_create(:create, %{name: "Iglesia"}, actor: actor)
       |> Ash.create!()
 
-    network =
-      Network
-      |> Ash.Changeset.for_create(:create, %{name: "Red Norte", organization_id: org.id}, actor: actor)
-      |> Ash.create!()
-
-    zone =
-      Zone
-      |> Ash.Changeset.for_create(:create, %{name: "Zona 1", network_id: network.id}, actor: actor)
-      |> Ash.create!()
-
-    Activity
-    |> Ash.Changeset.for_create(:create, %{name: name, zone_id: zone.id}, actor: actor)
+    Group
+    |> Ash.Changeset.for_create(
+      :create,
+      %{name: name, organization_id: org.id},
+      actor: actor
+    )
     |> Ash.create!()
   end
 
-  defp create_member!(actor, activity, name) do
+  defp create_member!(actor, group, name) do
     user = Ash.Seed.seed!(User, %{email: "#{name}-#{System.unique_integer()}@example.com"})
     profile = Ash.Seed.seed!(Profile, %{name: name, user_id: user.id})
 
     Membership
-    |> Ash.Changeset.for_create(:create, %{profile_id: profile.id, activity_id: activity.id}, actor: actor)
+    |> Ash.Changeset.for_create(:create, %{profile_id: profile.id, group_id: group.id}, actor: actor)
     |> Ash.create!()
   end
 
@@ -55,12 +49,12 @@ defmodule SgAdminWeb.GroupDashboardLiveTest do
 
     meeting =
       Meeting
-      |> Ash.Changeset.for_create(:create, %{activity_id: group.id, week_date: ~D[2026-07-13]}, actor: admin)
+      |> Ash.Changeset.for_create(:create, %{group_id: group.id, week_date: ~D[2026-07-13]}, actor: admin)
       |> Ash.create!()
 
     [attendance] =
       SgAdmin.Groups.Attendance
-      |> Ash.Query.filter(meeting_id == ^meeting.id and membership_id == ^ana.id)
+      |> Ash.Query.filter(meeting_id == ^meeting.id and profile_id == ^ana.profile_id)
       |> Ash.read!(actor: admin)
 
     attendance

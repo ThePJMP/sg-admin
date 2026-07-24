@@ -1,9 +1,21 @@
 defmodule SgAdmin.Groups.Attendance do
   @moduledoc """
-  Whether a `Membership` was present, absent, or justified-absent at a
-  `Meeting`. Rows are created automatically for every active membership when
-  their group's `Meeting` is created (see `SgAdmin.Groups.Meeting`); the
-  attendance-capture screen only ever updates existing rows.
+  Whether a `Profile` was present, absent, or justified-absent at a
+  `Meeting`. Rows are created automatically when a roster is attached to a
+  `Meeting` — either a `Group`'s active memberships (see
+  `MeetingAttendanceGroup`) or a `Title`'s scoped grants (see
+  `MeetingAttendanceTitle`) — so the attendance-capture screen only ever
+  updates existing rows.
+
+  Points at `profile_id` directly rather than `membership_id`: a `Title`
+  grant has no `Membership` to anchor to (holding a church office is
+  independent of belonging to any particular group's roster — see
+  `SgAdmin.Groups.ProfileTitle`), so `Attendance` needed a representation
+  that works for both sources. `source_meeting_attendance_group_id` /
+  `source_meeting_attendance_title_id` record which attached roster
+  generated the row, purely so the capture screen can still group/label
+  rows by section the way it could when `membership.group` was available;
+  exactly one is set, matching how the row was generated.
   """
   use Ash.Resource,
     otp_app: :sg_admin,
@@ -14,13 +26,24 @@ defmodule SgAdmin.Groups.Attendance do
   postgres do
     table "attendances"
     repo SgAdmin.Repo
+
+    references do
+      reference :source_meeting_attendance_group, on_delete: :delete
+      reference :source_meeting_attendance_title, on_delete: :delete
+    end
   end
 
   actions do
     defaults [
       :read,
       :destroy,
-      create: [:status, :meeting_id, :membership_id],
+      create: [
+        :status,
+        :meeting_id,
+        :profile_id,
+        :source_meeting_attendance_group_id,
+        :source_meeting_attendance_title_id
+      ],
       update: [:status, :absence_reason, :absence_reason_note]
     ]
   end
@@ -66,12 +89,20 @@ defmodule SgAdmin.Groups.Attendance do
       allow_nil? false
     end
 
-    belongs_to :membership, SgAdmin.Groups.Membership do
+    belongs_to :profile, SgAdmin.Accounts.Profile do
       allow_nil? false
+    end
+
+    belongs_to :source_meeting_attendance_group, SgAdmin.Groups.MeetingAttendanceGroup do
+      allow_nil? true
+    end
+
+    belongs_to :source_meeting_attendance_title, SgAdmin.Groups.MeetingAttendanceTitle do
+      allow_nil? true
     end
   end
 
   identities do
-    identity :unique_meeting_membership, [:meeting_id, :membership_id]
+    identity :unique_meeting_profile, [:meeting_id, :profile_id]
   end
 end

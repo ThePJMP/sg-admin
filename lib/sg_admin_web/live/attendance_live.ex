@@ -13,24 +13,111 @@ defmodule SgAdminWeb.AttendanceLive do
 
   def mount(%{"id" => group_id}, _session, socket) do
     actor = socket.assigns.current_user
-    group = Groups.get_activity!(group_id, actor: actor, load: [:zone])
-    meeting = Groups.get_or_create_current_meeting!(group_id, actor: actor)
-
-    attendances =
-      Groups.list_meeting_attendances!(
-        actor: actor,
-        query: [filter: [meeting_id: meeting.id]],
-        load: [membership: :profile]
-      )
-      |> Enum.sort_by(& &1.membership.profile.name)
+    group = Groups.get_group!(group_id, actor: actor, load: [:parent])
 
     {:ok,
-     assign(socket,
+     socket
+     |> assign(
        group: group,
-       meeting: meeting,
-       attendances: attendances,
-       page_title: "Asistencia — #{group.name}"
+       page_title: "Asistencia — #{group.name}",
+       attachable_group_id: nil
      )}
+  end
+
+  def handle_params(params, _uri, socket) do
+    actor = socket.assigns.current_user
+    group = socket.assigns.group
+
+    {week_date, meeting} =
+      case params["week"] do
+        nil ->
+          week_date = Date.beginning_of_week(Date.utc_today())
+          {week_date, Groups.get_or_create_current_meeting!(group.id, actor: actor)}
+
+        date_string ->
+          week_date = date_string |> Date.from_iso8601!() |> Date.beginning_of_week()
+          meeting = SgAdmin.Groups.Actions.GetOrCreateCurrentMeeting.find(group.id, week_date, actor)
+          {week_date, meeting}
+      end
+
+    event_schedules =
+      Groups.list_event_schedules!(
+        actor: actor,
+        query: [filter: [group_id: group.id]],
+        load: [:reporting_group_type]
+      )
+
+    socket =
+      socket
+      |> assign(week_date: week_date, meeting: meeting, event_schedules: event_schedules)
+      |> then(fn socket ->
+        if meeting do
+          socket |> assign_attendances() |> assign_attendance_groups()
+        else
+          assign(socket, attendances: [], attendance_groups: [], attachable_groups: [])
+        end
+      end)
+
+    {:noreply, socket}
+  end
+
+  def handle_event("jump_to_week", %{"week" => date_string}, socket) do
+    case Date.from_iso8601(date_string) do
+      {:ok, date} ->
+        {:noreply,
+         push_patch(socket,
+           to: ~p"/groups/#{socket.assigns.group.id}/attendance?week=#{Date.to_iso8601(date)}"
+         )}
+
+      {:error, _} ->
+        {:noreply, socket}
+    end
+  end
+
+  def handle_event("create_meeting_for_week", _params, socket) do
+    actor = socket.assigns.current_user
+
+    meeting =
+      Groups.get_or_create_current_meeting!(
+        socket.assigns.group.id,
+        %{week_date: socket.assigns.week_date},
+        actor: actor
+      )
+
+    {:noreply,
+     socket
+     |> assign(meeting: meeting)
+     |> assign_attendances()
+     |> assign_attendance_groups()}
+  end
+
+  def handle_event(
+        "create_meeting_and_attach_type",
+        %{"event_schedule_id" => event_schedule_id},
+        socket
+      ) do
+    actor = socket.assigns.current_user
+
+    meeting =
+      Groups.get_or_create_current_meeting!(
+        socket.assigns.group.id,
+        %{week_date: socket.assigns.week_date},
+        actor: actor
+      )
+
+    event_schedule = Enum.find(socket.assigns.event_schedules, &(&1.id == event_schedule_id))
+
+    SgAdmin.Groups.Actions.AttachDescendantGroupsByType.call(
+      meeting.id,
+      socket.assigns.group.id,
+      event_schedule.reporting_group_type_id
+    )
+
+    {:noreply,
+     socket
+     |> assign(meeting: meeting)
+     |> assign_attendances()
+     |> assign_attendance_groups()}
   end
 
   # `status`/`absence_reason` arrive as strings from phx-value-* bindings;
@@ -94,6 +181,93 @@ defmodule SgAdminWeb.AttendanceLive do
     {:noreply, assign(socket, meeting: meeting)}
   end
 
+  def handle_event("select_attachable_group", %{"group_id" => group_id}, socket) do
+    {:noreply, assign(socket, attachable_group_id: presence(group_id))}
+  end
+
+  def handle_event("attach_group", %{"group_id" => group_id}, socket) when group_id != "" do
+    actor = socket.assigns.current_user
+
+    Groups.create_meeting_attendance_group!(
+      %{meeting_id: socket.assigns.meeting.id, group_id: group_id},
+      actor: actor
+    )
+
+    {:noreply,
+     socket
+     |> put_flash(:info, "Grupo adjuntado")
+     |> assign(attachable_group_id: nil)
+     |> assign_attendances()
+     |> assign_attendance_groups()}
+  end
+
+  def handle_event("attach_group", _params, socket), do: {:noreply, socket}
+
+  def handle_event("detach_group", %{"id" => meeting_attendance_group_id}, socket) do
+    actor = socket.assigns.current_user
+
+    socket.assigns.attendance_groups
+    |> Enum.find(&(&1.id == meeting_attendance_group_id))
+    |> Groups.destroy_meeting_attendance_group!(actor: actor)
+
+    {:noreply,
+     socket
+     |> put_flash(:info, "Grupo desadjuntado")
+     |> assign_attendance_groups()}
+  end
+
+  defp presence(""), do: nil
+  defp presence(value), do: value
+
+  defp assign_attendances(socket) do
+    actor = socket.assigns.current_user
+    organizer? = socket.assigns.meeting.group_id == socket.assigns.group.id
+
+    attendances =
+      Groups.list_meeting_attendances!(
+        actor: actor,
+        query: [filter: [meeting_id: socket.assigns.meeting.id]],
+        load: [:profile, source_meeting_attendance_group: [:group], source_meeting_attendance_title: [:title]]
+      )
+      |> then(fn attendances ->
+        if organizer? do
+          attendances
+        else
+          Enum.filter(
+            attendances,
+            &(source_group_id(&1) == socket.assigns.group.id)
+          )
+        end
+      end)
+      |> Enum.sort_by(&{source_label(&1), &1.profile.name})
+
+    assign(socket, attendances: attendances, organizer?: organizer?)
+  end
+
+  defp assign_attendance_groups(socket) do
+    actor = socket.assigns.current_user
+
+    attendance_groups =
+      Groups.list_meeting_attendance_groups!(
+        actor: actor,
+        query: [filter: [meeting_id: socket.assigns.meeting.id]],
+        load: [:group]
+      )
+      |> Enum.sort_by(& &1.group.name)
+
+    attached_group_ids = MapSet.new(attendance_groups, & &1.group_id)
+
+    attachable_groups =
+      Groups.list_groups!(
+        actor: actor,
+        query: [filter: [organization_id: socket.assigns.group.organization_id]]
+      )
+      |> Enum.reject(&MapSet.member?(attached_group_ids, &1.id))
+      |> Enum.sort_by(& &1.name)
+
+    assign(socket, attendance_groups: attendance_groups, attachable_groups: attachable_groups)
+  end
+
   defp update_attendance(socket, attendance_id, attrs) do
     actor = socket.assigns.current_user
     attendance = Enum.find(socket.assigns.attendances, &(&1.id == attendance_id))
@@ -101,12 +275,31 @@ defmodule SgAdminWeb.AttendanceLive do
 
     attendances =
       Enum.map(socket.assigns.attendances, fn
-        %{id: ^attendance_id} -> %{updated | membership: attendance.membership}
-        other -> other
+        %{id: ^attendance_id} ->
+          %{
+            updated
+            | profile: attendance.profile,
+              source_meeting_attendance_group: attendance.source_meeting_attendance_group,
+              source_meeting_attendance_title: attendance.source_meeting_attendance_title
+          }
+
+        other ->
+          other
       end)
 
     assign(socket, attendances: attendances)
   end
+
+  defp source_group_id(%{source_meeting_attendance_group: %{group_id: group_id}}), do: group_id
+  defp source_group_id(_attendance), do: nil
+
+  defp source_label(%{source_meeting_attendance_group: %{group: group}}) when not is_nil(group),
+    do: group.name
+
+  defp source_label(%{source_meeting_attendance_title: %{title: title}}) when not is_nil(title),
+    do: title.name
+
+  defp source_label(_attendance), do: ""
 
   defp initials(name) do
     name
@@ -118,6 +311,10 @@ defmodule SgAdminWeb.AttendanceLive do
   end
 
   defp count_by_status(attendances, status), do: Enum.count(attendances, &(&1.status == status))
+
+  defp grouped_attendances(attendances) do
+    Enum.chunk_by(attendances, &source_label/1)
+  end
 
   defp status_button_class(current, target, base) do
     if current == target, do: base <> " btn-active", else: base
@@ -136,16 +333,60 @@ defmodule SgAdminWeb.AttendanceLive do
                 Toma de asistencia
               </p>
               <h1 class="text-xl font-bold">
-                {@group.name} <span class="opacity-60 font-normal">· {@group.zone.name}</span>
+                {@group.name}
+                <span :if={@group.parent} class="opacity-60 font-normal">· {@group.parent.name}</span>
               </h1>
             </div>
             <div class="text-right text-sm">
               <p class="opacity-60">Semana de la reunión</p>
-              <p class="font-semibold">{Calendar.strftime(@meeting.week_date, "%A %d %b %Y")}</p>
+              <div class="flex items-center gap-2 justify-end mt-1">
+                <.link
+                  patch={~p"/groups/#{@group.id}/attendance?week=#{Date.to_iso8601(Date.add(@week_date, -7))}"}
+                  class="btn btn-ghost btn-xs"
+                >
+                  ‹
+                </.link>
+                <span class="font-semibold">
+                  {Calendar.strftime(@week_date, "%d %b %Y")}
+                </span>
+                <.link
+                  patch={~p"/groups/#{@group.id}/attendance?week=#{Date.to_iso8601(Date.add(@week_date, 7))}"}
+                  class="btn btn-ghost btn-xs"
+                >
+                  ›
+                </.link>
+              </div>
+              <form phx-change="jump_to_week" class="mt-1">
+                <input
+                  type="date"
+                  name="week"
+                  value={@week_date}
+                  class="input input-xs"
+                />
+              </form>
             </div>
           </div>
 
-          <div class="grid grid-cols-4 gap-3 mt-4">
+          <div :if={is_nil(@meeting)} class="mt-6 text-center py-10">
+            <p class="opacity-60 mb-4">No hay una reunión para esta semana todavía.</p>
+            <button type="button" phx-click="create_meeting_for_week" class="btn btn-primary btn-sm">
+              Crear reunión para esta fecha
+            </button>
+            <div :if={@event_schedules != []} class="mt-3 flex flex-col items-center gap-2">
+              <p class="text-xs opacity-60">o, crearla y adjuntar automáticamente:</p>
+              <button
+                :for={schedule <- @event_schedules}
+                type="button"
+                phx-click="create_meeting_and_attach_type"
+                phx-value-event_schedule_id={schedule.id}
+                class="btn btn-outline btn-xs"
+              >
+                ...y adjuntar grupos de {schedule.reporting_group_type.name}
+              </button>
+            </div>
+          </div>
+
+          <div :if={@meeting} class="grid grid-cols-4 gap-3 mt-4">
             <div class="rounded-box bg-base-200 p-3">
               <p class="text-xs opacity-60">Presentes</p>
               <p class="text-lg font-bold text-success">
@@ -170,82 +411,92 @@ defmodule SgAdminWeb.AttendanceLive do
             </div>
           </div>
 
-          <ul class="divide-y mt-4">
-            <li :for={attendance <- @attendances} class="py-3">
-              <div class="flex items-center justify-between gap-3">
-                <div class="flex items-center gap-3">
-                  <div class="avatar avatar-placeholder">
-                    <div class="bg-neutral text-neutral-content rounded-full w-9">
-                      <span class="text-xs">{initials(attendance.membership.profile.name)}</span>
+          <div :if={@meeting}>
+          <div :for={group_attendances <- grouped_attendances(@attendances)} class="mt-4">
+            <h3
+              :if={length(grouped_attendances(@attendances)) > 1}
+              class="text-xs font-semibold uppercase opacity-60 mt-4 mb-1"
+            >
+              {source_label(hd(group_attendances))}
+            </h3>
+
+            <ul class="divide-y">
+              <li :for={attendance <- group_attendances} class="py-3">
+                <div class="flex items-center justify-between gap-3">
+                  <div class="flex items-center gap-3">
+                    <div class="avatar avatar-placeholder">
+                      <div class="bg-neutral text-neutral-content rounded-full w-9">
+                        <span class="text-xs">{initials(attendance.profile.name)}</span>
+                      </div>
                     </div>
+                    <span>{attendance.profile.name}</span>
                   </div>
-                  <span>{attendance.membership.profile.name}</span>
+
+                  <div class="join">
+                    <button
+                      type="button"
+                      phx-click="set_status"
+                      phx-value-id={attendance.id}
+                      phx-value-status="present"
+                      class={status_button_class(attendance.status, :present, "btn btn-sm join-item")}
+                    >
+                      Presente
+                    </button>
+                    <button
+                      type="button"
+                      phx-click="set_status"
+                      phx-value-id={attendance.id}
+                      phx-value-status="absent"
+                      class={status_button_class(attendance.status, :absent, "btn btn-sm join-item")}
+                    >
+                      Ausente
+                    </button>
+                    <button
+                      type="button"
+                      phx-click="set_status"
+                      phx-value-id={attendance.id}
+                      phx-value-status="justified"
+                      class={status_button_class(
+                        attendance.status,
+                        :justified,
+                        "btn btn-sm join-item"
+                      )}
+                    >
+                      Justificado
+                    </button>
+                  </div>
                 </div>
 
-                <div class="join">
-                  <button
-                    type="button"
-                    phx-click="set_status"
+                <div :if={attendance.status == :justified} class="mt-2 ml-12 flex flex-wrap gap-2 items-center">
+                  <select
+                    phx-change="set_absence_reason"
                     phx-value-id={attendance.id}
-                    phx-value-status="present"
-                    class={status_button_class(attendance.status, :present, "btn btn-sm join-item")}
+                    name="absence_reason"
+                    class="select select-sm w-44"
                   >
-                    Presente
-                  </button>
-                  <button
-                    type="button"
-                    phx-click="set_status"
+                    <option value="">Motivo…</option>
+                    <option
+                      :for={{value, label} <- @absence_reasons}
+                      value={value}
+                      selected={attendance.absence_reason == value}
+                    >
+                      {label}
+                    </option>
+                  </select>
+                  <input
+                    :if={attendance.absence_reason == :other}
+                    type="text"
+                    phx-blur="set_absence_reason_note"
                     phx-value-id={attendance.id}
-                    phx-value-status="absent"
-                    class={status_button_class(attendance.status, :absent, "btn btn-sm join-item")}
-                  >
-                    Ausente
-                  </button>
-                  <button
-                    type="button"
-                    phx-click="set_status"
-                    phx-value-id={attendance.id}
-                    phx-value-status="justified"
-                    class={status_button_class(
-                      attendance.status,
-                      :justified,
-                      "btn btn-sm join-item"
-                    )}
-                  >
-                    Justificado
-                  </button>
+                    name="absence_reason_note"
+                    value={attendance.absence_reason_note}
+                    placeholder="Especifica el motivo"
+                    class="input input-sm flex-1 min-w-40"
+                  />
                 </div>
-              </div>
-
-              <div :if={attendance.status == :justified} class="mt-2 ml-12 flex flex-wrap gap-2 items-center">
-                <select
-                  phx-change="set_absence_reason"
-                  phx-value-id={attendance.id}
-                  name="absence_reason"
-                  class="select select-sm w-44"
-                >
-                  <option value="">Motivo…</option>
-                  <option
-                    :for={{value, label} <- @absence_reasons}
-                    value={value}
-                    selected={attendance.absence_reason == value}
-                  >
-                    {label}
-                  </option>
-                </select>
-                <input
-                  :if={attendance.absence_reason == :other}
-                  type="text"
-                  phx-blur="set_absence_reason_note"
-                  phx-value-id={attendance.id}
-                  name="absence_reason_note"
-                  value={attendance.absence_reason_note}
-                  placeholder="Especifica el motivo"
-                  class="input input-sm flex-1 min-w-40"
-                />
-              </div>
-            </li>
-          </ul>
+              </li>
+            </ul>
+          </div>
 
           <div class="grid grid-cols-2 gap-6 mt-6">
             <div>
@@ -304,6 +555,55 @@ defmodule SgAdminWeb.AttendanceLive do
             <.link navigate={~p"/groups/#{@group.id}/members"} class="link text-sm">
               Miembros del grupo
             </.link>
+          </div>
+
+          <div :if={@organizer?} class="mt-8 pt-6 border-t border-base-200">
+            <h2 class="font-semibold mb-2">Grupos que aportan asistencia</h2>
+
+            <ul class="divide-y divide-base-200">
+              <li
+                :for={attendance_group <- @attendance_groups}
+                class="py-2 flex items-center justify-between"
+              >
+                <span>
+                  {attendance_group.group.name}
+                  <span :if={attendance_group.group_id == @group.id} class="opacity-60 text-xs">
+                    (este grupo)
+                  </span>
+                </span>
+                <button
+                  :if={attendance_group.group_id != @group.id}
+                  type="button"
+                  phx-click="detach_group"
+                  phx-value-id={attendance_group.id}
+                  data-confirm={"¿Quitar a #{attendance_group.group.name} de esta reunión?"}
+                  class="btn btn-ghost btn-xs text-error"
+                >
+                  Quitar
+                </button>
+              </li>
+            </ul>
+
+            <form
+              :if={@attachable_groups != []}
+              phx-submit="attach_group"
+              class="flex gap-2 items-center mt-3"
+            >
+              <select
+                name="group_id"
+                phx-change="select_attachable_group"
+                class="select select-sm flex-1"
+              >
+                <option value="">Selecciona un grupo…</option>
+                <option :for={candidate <- @attachable_groups} value={candidate.id}>
+                  {candidate.name}
+                </option>
+              </select>
+              <button type="submit" class="btn btn-primary btn-sm" disabled={is_nil(@attachable_group_id)}>
+                Adjuntar
+              </button>
+            </form>
+          </div>
           </div>
         </div>
       </div>
