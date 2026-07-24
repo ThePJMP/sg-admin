@@ -14,20 +14,33 @@ defmodule SgAdmin.Groups.Checks.ActorManagesGroupRecursively do
   Accepts a `:group_id` action argument (for generic actions with no
   record/changeset to resolve a group from) or resolves `group_id`/`id` off
   the changeset or record for `Group`/`Membership`/`Meeting` actions. For
-  `Attendance` (which has no direct group FK), resolves the group via its
-  `meeting_id`.
+  `Attendance` and `MeetingAttendanceGroup` (which represent a group other
+  than the one being authorized against), resolves the group via
+  `meeting_id` instead — for `MeetingAttendanceGroup` this means
+  authorization is scoped to the meeting's organizing group, not the group
+  being attached, since attaching mutates the attached group's data on the
+  organizer's behalf.
+
+  Accepts a `:roles` option (default `[:leader, :sub_leader, :coordinator]`)
+  to narrow which membership roles count as "leading" the group — e.g.
+  `{__MODULE__, roles: [:coordinator]}` restricts to coordinators only, for
+  actions with more impact than day-to-day group management (see
+  `SgAdmin.Groups.EventSchedule`'s create/update/destroy policy).
   """
   use Ash.Policy.SimpleCheck
   require Ash.Query
 
   @max_hops 10
+  @default_roles [:leader, :sub_leader, :coordinator]
 
   def describe(_opts), do: "actor's profile leads this group or one of its ancestors"
 
   def match?(actor, context, opts) do
+    roles = Keyword.get(opts, :roles, @default_roles)
+
     with profile_id when not is_nil(profile_id) <- SgAdmin.Groups.Checks.ActorProfile.id(actor),
          group_id when not is_nil(group_id) <- group_id(context, opts) do
-      leads?(group_id, profile_id, @max_hops)
+      leads?(group_id, profile_id, roles, @max_hops)
     else
       _ -> false
     end
@@ -48,7 +61,7 @@ defmodule SgAdmin.Groups.Checks.ActorManagesGroupRecursively do
       "Group" ->
         Ash.Changeset.get_attribute(changeset, :id) || Ash.Changeset.get_data(changeset, :id)
 
-      "Attendance" ->
+      resource_name when resource_name in ["Attendance", "MeetingAttendanceGroup"] ->
         meeting_id =
           Ash.Changeset.get_attribute(changeset, :meeting_id) ||
             Ash.Changeset.get_data(changeset, :meeting_id)
@@ -82,14 +95,14 @@ defmodule SgAdmin.Groups.Checks.ActorManagesGroupRecursively do
     end
   end
 
-  defp leads?(nil, _profile_id, _hops_left), do: false
-  defp leads?(_group_id, _profile_id, 0), do: false
+  defp leads?(nil, _profile_id, _roles, _hops_left), do: false
+  defp leads?(_group_id, _profile_id, _roles, 0), do: false
 
-  defp leads?(group_id, profile_id, hops_left) do
+  defp leads?(group_id, profile_id, roles, hops_left) do
     SgAdmin.Groups.Group
     |> Ash.Query.filter(id == ^group_id)
     |> Ash.Query.filter(
-      exists([:leader_memberships], profile_id == ^profile_id and role in [:leader, :sub_leader, :coordinator])
+      exists([:leader_memberships], profile_id == ^profile_id and role in ^roles)
     )
     |> Ash.exists?(authorize?: false)
     |> case do
@@ -99,7 +112,7 @@ defmodule SgAdmin.Groups.Checks.ActorManagesGroupRecursively do
       false ->
         case Ash.get(SgAdmin.Groups.Group, group_id, authorize?: false) do
           {:ok, %{parent_id: parent_id}} when not is_nil(parent_id) ->
-            leads?(parent_id, profile_id, hops_left - 1)
+            leads?(parent_id, profile_id, roles, hops_left - 1)
 
           _ ->
             false
