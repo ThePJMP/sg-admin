@@ -1113,18 +1113,35 @@ defmodule SgAdminWeb.AdminCatalogLive do
                   <input type="checkbox" name="allow_visitors?" value="true" class="toggle toggle-sm" checked />
                   <span class="label-text">Permitir conteo de visitantes</span>
                 </label>
+
+                <div class="flex flex-col gap-1">
+                  <p class="text-sm font-medium">¿Quién reporta asistencia?</p>
+                  <p class="text-xs opacity-60">
+                    Elige un tipo de grupo, un cargo, o ambos — cada roster que coincida se adjunta automáticamente.
+                  </p>
+                </div>
+
                 <select name="reporting_group_type_id" class="select w-full">
-                  <option value="">Sin tipo de grupo</option>
+                  <option value="">— No reportar por tipo de grupo —</option>
                   <option :for={{id, name} <- @reporting_group_type_options} value={id}>{name}</option>
                 </select>
-                <select name="reporting_title_id" class="select w-full">
-                  <option value="">Sin cargo</option>
+
+                <select
+                  name="reporting_title_id"
+                  class="select w-full"
+                  onchange="document.getElementById('add_event_title_scope_field').classList.toggle('hidden', this.value === '')"
+                >
+                  <option value="">— No reportar por cargo —</option>
                   <option :for={{id, name} <- @reporting_title_options} value={id}>{name}</option>
                 </select>
-                <select name="reporting_title_scope_group_id" class="select w-full">
-                  <option value="">Cargo a nivel organización</option>
-                  <option :for={{id, name} <- @reporting_title_scope_group_options} value={id}>{name}</option>
-                </select>
+
+                <div id="add_event_title_scope_field" class="hidden flex-col gap-1">
+                  <label class="label-text text-xs opacity-60">Ámbito del cargo (en qué grupo se busca a los titulares)</label>
+                  <select name="reporting_title_scope_group_id" class="select w-full">
+                    <option value="">Cargo a nivel organización</option>
+                    <option :for={{id, name} <- @reporting_title_scope_group_options} value={id}>{name}</option>
+                  </select>
+                </div>
               </div>
 
               <button type="submit" class="btn btn-primary self-end">Agregar</button>
