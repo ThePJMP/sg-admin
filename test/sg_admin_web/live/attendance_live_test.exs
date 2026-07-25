@@ -334,10 +334,16 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     refute has_element?(view, "button[phx-click='create_meeting_and_attach_type']")
 
     schedule =
-      SgAdmin.Groups.EventSchedule
+      SgAdmin.Groups.Event
       |> Ash.Changeset.for_create(
         :create,
-        %{group_id: culto.id, reporting_group_type_id: mentoria_type.id, weekday: 1},
+        %{
+          group_id: culto.id,
+          is_recurring?: true,
+          tracks_attendance?: true,
+          reporting_group_type_id: mentoria_type.id,
+          weekday: 1
+        },
         actor: admin
       )
       |> Ash.create!()

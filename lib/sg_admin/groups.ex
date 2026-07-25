@@ -66,12 +66,13 @@ defmodule SgAdmin.Groups do
       define :destroy_meeting_attendance_title, action: :destroy
     end
 
-    resource SgAdmin.Groups.EventSchedule do
-      define :get_event_schedule, action: :read, get_by: :id
-      define :list_event_schedules, action: :read
-      define :create_event_schedule, action: :create
-      define :update_event_schedule, action: :update
-      define :destroy_event_schedule, action: :destroy
+    resource SgAdmin.Groups.Event do
+      define :get_event, action: :read, get_by: :id
+      define :list_events, action: :read
+      define :create_event, action: :create
+      define :update_event, action: :update
+      define :destroy_event, action: :destroy
+      define :generate_event_meeting, action: :generate_meeting, args: []
     end
 
     resource SgAdmin.Groups.Title do

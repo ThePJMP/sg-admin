@@ -28,7 +28,7 @@ defmodule SgAdminWeb.AdminCatalogLive do
   }
 
   def mount(_params, _session, socket) do
-    {:ok, assign(socket, editing: nil)}
+    {:ok, assign(socket, editing: nil, expanded_ids: MapSet.new(), group_tree_cache: %{})}
   end
 
   def handle_params(params, _uri, socket) do
@@ -45,6 +45,20 @@ defmodule SgAdminWeb.AdminCatalogLive do
     siblings = list_siblings(type, breadcrumbs, actor)
     group_summary = if type == "group", do: group_summary(node, actor)
 
+    available_profiles =
+      if type == "group", do: available_profiles(group_summary.memberships, actor)
+    child_type = if is_nil(type), do: "organization", else: "group"
+    group_type_options = group_type_options(child_type, node, actor)
+    events = if type == "group", do: list_events(node, actor)
+    reporting_group_type_options = if type == "group", do: organization_group_type_options(node, actor)
+    reporting_title_options = if type == "group", do: organization_title_options(node, actor)
+    reporting_title_scope_group_options = if type == "group", do: organization_group_options(node, actor)
+
+    root_group_counts =
+      if type in ["organization", "group"] do
+        Map.new(children, &{&1.id, SgAdmin.Groups.Queries.SubtreeMemberCount.count(&1.id)})
+      end
+
     {:noreply,
      socket
      |> assign(
@@ -52,15 +66,143 @@ defmodule SgAdminWeb.AdminCatalogLive do
        editing: nil,
        node: node,
        type: type,
+       child_type: child_type,
        children: children,
        breadcrumbs: breadcrumbs,
        siblings: siblings,
-       group_summary: group_summary
+       group_summary: group_summary,
+       available_profiles: available_profiles,
+       new_person?: false,
+       group_type_options: group_type_options,
+       events: events,
+       reporting_group_type_options: reporting_group_type_options,
+       reporting_title_options: reporting_title_options,
+       reporting_title_scope_group_options: reporting_title_scope_group_options,
+       type_filter: nil,
+       expanded_ids: MapSet.new(),
+       group_tree_cache: %{},
+       root_group_counts: root_group_counts
      )}
   end
 
+  defp child_type_tabs(children) do
+    children
+    |> Enum.flat_map(fn
+      %SgAdmin.Groups.Group{group_type: %SgAdmin.Groups.GroupType{} = group_type} -> [group_type]
+      _ -> []
+    end)
+    |> Enum.uniq_by(& &1.id)
+    |> Enum.sort_by(& &1.name)
+  end
+
+  defp filtered_children(children, nil), do: children
+
+  defp filtered_children(children, group_type_id) do
+    Enum.filter(children, fn
+      %SgAdmin.Groups.Group{group_type_id: id} -> id == group_type_id
+      _ -> true
+    end)
+  end
+
+  defp group_type_options("organization", _node, _actor), do: []
+
+  defp group_type_options("group", %SgAdmin.Groups.Organization{id: org_id}, actor) do
+    require Ash.Query
+
+    SgAdmin.Groups.GroupType
+    |> Ash.Query.filter(organization_id == ^org_id and allow_root? == true)
+    |> Ash.read!(actor: actor)
+    |> Enum.sort_by(& &1.name)
+    |> Enum.map(&{&1.id, &1.name})
+  end
+
+  defp group_type_options("group", %SgAdmin.Groups.Group{group_type_id: nil}, _actor), do: []
+
+  defp group_type_options("group", %SgAdmin.Groups.Group{group_type_id: parent_type_id}, actor) do
+    require Ash.Query
+
+    SgAdmin.Groups.GroupTypeNesting
+    |> Ash.Query.filter(parent_type_id == ^parent_type_id)
+    |> Ash.Query.load(:child_type)
+    |> Ash.read!(actor: actor)
+    |> Enum.map(&{&1.child_type.id, &1.child_type.name})
+    |> Enum.sort_by(&elem(&1, 1))
+  end
+
+  defp organization_group_type_options(%SgAdmin.Groups.Group{organization_id: org_id}, actor) do
+    require Ash.Query
+
+    SgAdmin.Groups.GroupType
+    |> Ash.Query.filter(organization_id == ^org_id)
+    |> Ash.read!(actor: actor)
+    |> Enum.sort_by(& &1.name)
+    |> Enum.map(&{&1.id, &1.name})
+  end
+
+  defp organization_title_options(%SgAdmin.Groups.Group{organization_id: org_id}, actor) do
+    require Ash.Query
+
+    SgAdmin.Groups.Title
+    |> Ash.Query.filter(organization_id == ^org_id)
+    |> Ash.read!(actor: actor)
+    |> Enum.sort_by(& &1.name)
+    |> Enum.map(&{&1.id, &1.name})
+  end
+
+  defp organization_group_options(%SgAdmin.Groups.Group{organization_id: org_id}, actor) do
+    require Ash.Query
+
+    SgAdmin.Groups.Group
+    |> Ash.Query.filter(organization_id == ^org_id)
+    |> Ash.read!(actor: actor)
+    |> Enum.sort_by(& &1.name)
+    |> Enum.map(&{&1.id, &1.name})
+  end
+
+  defp list_events(%SgAdmin.Groups.Group{id: group_id}, actor) do
+    require Ash.Query
+
+    SgAdmin.Groups.Event
+    |> Ash.Query.filter(group_id == ^group_id)
+    |> Ash.Query.load([:reporting_group_type, :reporting_title, :reporting_title_scope_group])
+    |> Ash.read!(actor: actor)
+    |> Enum.sort_by(&{!&1.is_recurring?, &1.weekday || 0, &1.date || ~D[0001-01-01]}, :asc)
+  end
+
+  defp reporting_source_label(%{reporting_group_type: %{name: name}, reporting_title: nil}), do: name
+
+  defp reporting_source_label(%{reporting_title: %{name: name}, reporting_title_scope_group: nil}),
+    do: "Cargo: #{name}"
+
+  defp reporting_source_label(%{
+         reporting_title: %{name: name},
+         reporting_title_scope_group: %{name: scope_name}
+       }),
+       do: "Cargo: #{name} (#{scope_name})"
+
+  @weekday_names %{
+    1 => "Lunes",
+    2 => "Martes",
+    3 => "Miércoles",
+    4 => "Jueves",
+    5 => "Viernes",
+    6 => "Sábado",
+    7 => "Domingo"
+  }
+
+  defp weekday_name(weekday), do: Map.get(@weekday_names, weekday)
+  defp weekday_options, do: @weekday_names |> Enum.sort_by(&elem(&1, 0))
+
   def handle_event("edit", %{"scope" => scope, "id" => id}, socket) do
     {:noreply, assign(socket, editing: {scope, id})}
+  end
+
+  def handle_event("select_type_tab", %{"group_type_id" => ""}, socket) do
+    {:noreply, assign(socket, type_filter: nil)}
+  end
+
+  def handle_event("select_type_tab", %{"group_type_id" => group_type_id}, socket) do
+    {:noreply, assign(socket, type_filter: group_type_id)}
   end
 
   def handle_event("switch_sibling", %{"type" => type, "id" => id}, socket) do
@@ -69,6 +211,24 @@ defmodule SgAdminWeb.AdminCatalogLive do
 
   def handle_event("cancel_edit", _params, socket) do
     {:noreply, assign(socket, editing: nil)}
+  end
+
+  def handle_event("toggle_group_node", %{"id" => id}, socket) do
+    %{expanded_ids: expanded_ids, group_tree_cache: cache} = socket.assigns
+
+    if MapSet.member?(expanded_ids, id) do
+      {:noreply, assign(socket, expanded_ids: MapSet.delete(expanded_ids, id))}
+    else
+      actor = socket.assigns.current_user
+
+      cache = Map.put_new_lazy(cache, id, fn -> list_group_children_with_counts(id, actor) end)
+
+      {:noreply,
+       assign(socket,
+         expanded_ids: MapSet.put(expanded_ids, id),
+         group_tree_cache: cache
+       )}
+    end
   end
 
   def handle_event("delete", %{"scope" => scope, "id" => id}, socket) do
@@ -85,7 +245,21 @@ defmodule SgAdminWeb.AdminCatalogLive do
           {:noreply, push_patch(socket, to: ~p"/admin/catalog")}
       end
     else
-      {:noreply, assign(socket, children: list_children(socket.assigns.type, socket.assigns.node, actor))}
+      root_group_counts =
+        if socket.assigns.type in ["organization", "group"] do
+          Map.new(
+            list_children(socket.assigns.type, socket.assigns.node, actor),
+            &{&1.id, SgAdmin.Groups.Queries.SubtreeMemberCount.count(&1.id)}
+          )
+        end
+
+      {:noreply,
+       assign(socket,
+         children: list_children(socket.assigns.type, socket.assigns.node, actor),
+         expanded_ids: MapSet.new(),
+         group_tree_cache: %{},
+         root_group_counts: root_group_counts
+       )}
     end
   end
 
@@ -101,25 +275,171 @@ defmodule SgAdminWeb.AdminCatalogLive do
     {:noreply,
      socket
      |> put_flash(:info, "Actualizado")
-     |> assign(editing: nil, node: node, group_summary: group_summary)
+     |> assign(
+       editing: nil,
+       node: node,
+       group_summary: group_summary,
+       group_tree_cache: %{},
+       expanded_ids: MapSet.new()
+     )
      |> assign(children: list_children(socket.assigns.type, node, actor))}
   end
 
-  def handle_event("create_child", %{"name" => name}, socket) when name != "" do
+  def handle_event("create_child", %{"name" => name} = params, socket) when name != "" do
     actor = socket.assigns.current_user
-    create_child!(socket.assigns.child_type, socket.assigns.node, name, actor)
+    group_type_id = params["group_type_id"]
+    create_child!(socket.assigns.child_type, socket.assigns.node, name, group_type_id, actor)
+
+    children = list_children(socket.assigns.type, socket.assigns.node, actor)
+
+    root_group_counts =
+      if socket.assigns.type in ["organization", "group"] do
+        Map.new(children, &{&1.id, SgAdmin.Groups.Queries.SubtreeMemberCount.count(&1.id)})
+      end
 
     {:noreply,
      socket
      |> put_flash(:info, "#{Map.get(@label, socket.assigns.child_type)} creada")
-     |> assign(children: list_children(socket.assigns.type, socket.assigns.node, actor))
+     |> assign(children: children, root_group_counts: root_group_counts)
      |> push_event("close_modal", %{id: "new_child_modal"})}
   end
 
   def handle_event("create_child", _params, socket), do: {:noreply, socket}
 
+  def handle_event("create_event", %{"title" => title} = params, socket) do
+    actor = socket.assigns.current_user
+    is_recurring? = params["is_recurring?"] == "true"
+    tracks_attendance? = params["tracks_attendance?"] == "true"
+
+    attrs = %{
+      group_id: socket.assigns.node.id,
+      title: blank_to_nil(title),
+      description: blank_to_nil(params["description"]),
+      is_recurring?: is_recurring?,
+      tracks_attendance?: tracks_attendance?
+    }
+
+    attrs =
+      if is_recurring? do
+        Map.merge(attrs, %{weekday: params["weekday"] && String.to_integer(params["weekday"])})
+      else
+        Map.merge(attrs, %{date: blank_to_nil(params["date"]), time: blank_to_nil(params["time"])})
+      end
+
+    attrs =
+      if tracks_attendance? do
+        Map.merge(attrs, %{
+          allow_visitors?: params["allow_visitors?"] == "true",
+          reporting_group_type_id: blank_to_nil(params["reporting_group_type_id"]),
+          reporting_title_id: blank_to_nil(params["reporting_title_id"]),
+          reporting_title_scope_group_id: blank_to_nil(params["reporting_title_scope_group_id"])
+        })
+      else
+        attrs
+      end
+
+    case SgAdmin.Groups.create_event(attrs, actor: actor) do
+      {:ok, event} ->
+        if tracks_attendance? && !is_recurring? do
+          SgAdmin.Groups.generate_event_meeting!(event, actor: actor)
+        end
+
+        {:noreply,
+         socket
+         |> put_flash(:info, "Evento creado")
+         |> assign(events: list_events(socket.assigns.node, actor))
+         |> push_event("close_modal", %{id: "add_event_modal"})}
+
+      {:error, _error} ->
+        {:noreply, put_flash(socket, :error, "Revisa los datos del evento")}
+    end
+  end
+
+  def handle_event("create_event", _params, socket),
+    do: {:noreply, put_flash(socket, :error, "El título es obligatorio")}
+
+  def handle_event("delete_event", %{"id" => id}, socket) do
+    actor = socket.assigns.current_user
+
+    id
+    |> SgAdmin.Groups.get_event!(actor: actor)
+    |> SgAdmin.Groups.destroy_event!(actor: actor)
+
+    {:noreply, assign(socket, events: list_events(socket.assigns.node, actor))}
+  end
+
+  def handle_event("toggle_event_active", %{"id" => id}, socket) do
+    actor = socket.assigns.current_user
+    event = SgAdmin.Groups.get_event!(id, actor: actor)
+
+    SgAdmin.Groups.update_event!(event, %{active?: !event.active?}, actor: actor)
+
+    {:noreply, assign(socket, events: list_events(socket.assigns.node, actor))}
+  end
+
+  def handle_event("toggle_new_person", _params, socket) do
+    {:noreply, assign(socket, new_person?: !socket.assigns.new_person?)}
+  end
+
+  def handle_event("create_member", %{"new_name" => name}, socket) when name != "" do
+    actor = socket.assigns.current_user
+    group = socket.assigns.node
+
+    profile = SgAdmin.Accounts.create_roster_member!(%{name: name}, actor: actor)
+    Groups.create_membership!(%{profile_id: profile.id, group_id: group.id, role: :member}, actor: actor)
+
+    {:noreply,
+     socket
+     |> put_flash(:info, "Miembro agregado")
+     |> refresh_group_summary(actor)
+     |> assign(new_person?: false)
+     |> push_event("close_modal", %{id: "add_member_modal"})}
+  end
+
+  def handle_event("create_member", %{"profile_id" => profile_id}, socket) when profile_id != "" do
+    actor = socket.assigns.current_user
+    group = socket.assigns.node
+
+    Groups.create_membership!(%{profile_id: profile_id, group_id: group.id, role: :member}, actor: actor)
+
+    {:noreply,
+     socket
+     |> put_flash(:info, "Miembro agregado")
+     |> refresh_group_summary(actor)
+     |> push_event("close_modal", %{id: "add_member_modal"})}
+  end
+
+  def handle_event("create_member", _params, socket), do: {:noreply, socket}
+
+  def handle_event("remove_member", %{"id" => id}, socket) do
+    actor = socket.assigns.current_user
+
+    membership = Groups.get_membership!(id, actor: actor)
+    Groups.update_membership!(membership, %{active: false}, actor: actor)
+
+    {:noreply,
+     socket
+     |> put_flash(:info, "Miembro quitado")
+     |> refresh_group_summary(actor)}
+  end
+
+  defp refresh_group_summary(socket, actor) do
+    group_summary = group_summary(socket.assigns.node, actor)
+
+    assign(socket,
+      group_summary: group_summary,
+      available_profiles: available_profiles(group_summary.memberships, actor)
+    )
+  end
+
+  defp blank_to_nil(nil), do: nil
+  defp blank_to_nil(""), do: nil
+  defp blank_to_nil(value), do: value
+
   defp fetch!("organization", id, actor), do: Groups.get_organization!(id, actor: actor)
-  defp fetch!("group", id, actor), do: Groups.get_group!(id, actor: actor)
+
+  defp fetch!("group", id, actor),
+    do: Groups.get_group!(id, actor: actor, load: [:group_type])
 
   defp destroy!("organization", id, actor),
     do: Groups.destroy_organization!(Groups.get_organization!(id, actor: actor), actor: actor)
@@ -134,34 +454,53 @@ defmodule SgAdminWeb.AdminCatalogLive do
   defp update!("group", id, name, actor),
     do: Groups.update_group!(Groups.get_group!(id, actor: actor), %{name: name}, actor: actor)
 
-  defp create_child!("organization", nil, name, actor),
+  defp create_child!("organization", nil, name, _group_type_id, actor),
     do: Groups.create_organization!(%{name: name}, actor: actor)
 
-  defp create_child!("group", %{id: id, parent_id: parent_id, organization_id: org_id}, name, actor) do
-    # If creating under an organization (no parent), parent_id is nil and we use the org's id as organization_id.
-    # If creating under another group (has parent), parent_id is the group's id, org_id stays the same.
-    if is_nil(parent_id) do
-      # Creating under organization
-      Groups.create_group!(%{type: :small_group, name: name, organization_id: id, parent_id: nil}, actor: actor)
-    else
-      # Creating under a group (that group itself may have a parent)
-      Groups.create_group!(%{type: :small_group, name: name, organization_id: org_id, parent_id: id}, actor: actor)
-    end
+  defp create_child!("group", %SgAdmin.Groups.Organization{id: org_id}, name, group_type_id, actor) do
+    Groups.create_group!(
+      %{name: name, group_type_id: group_type_id, organization_id: org_id, parent_id: nil},
+      actor: actor
+    )
+  end
+
+  defp create_child!(
+         "group",
+         %SgAdmin.Groups.Group{id: id, organization_id: org_id},
+         name,
+         group_type_id,
+         actor
+       ) do
+    Groups.create_group!(
+      %{name: name, group_type_id: group_type_id, organization_id: org_id, parent_id: id},
+      actor: actor
+    )
   end
 
   defp list_children(nil, nil, actor),
     do: Groups.list_organizations!(actor: actor) |> Enum.sort_by(& &1.name)
 
   defp list_children("organization", %{id: org_id}, actor) do
-    Groups.list_groups!(actor: actor)
+    Groups.list_groups!(actor: actor, load: [:group_type])
     |> Enum.filter(&(&1.organization_id == org_id && is_nil(&1.parent_id)))
     |> Enum.sort_by(& &1.name)
   end
 
   defp list_children("group", %{id: group_id}, actor) do
-    Groups.list_groups!(actor: actor)
+    Groups.list_groups!(actor: actor, load: [:group_type])
     |> Enum.filter(&(&1.parent_id == group_id))
     |> Enum.sort_by(& &1.name)
+  end
+
+  defp list_group_children_with_counts(group_id, actor) do
+    require Ash.Query
+
+    SgAdmin.Groups.Group
+    |> Ash.Query.filter(parent_id == ^group_id)
+    |> Ash.Query.load([:group_type])
+    |> Ash.read!(actor: actor)
+    |> Enum.sort_by(& &1.name)
+    |> Enum.map(&{&1, SgAdmin.Groups.Queries.SubtreeMemberCount.count(&1.id)})
   end
 
   defp group_summary(%{id: group_id} = group, actor) do
@@ -172,33 +511,82 @@ defmodule SgAdminWeb.AdminCatalogLive do
         load: [:profile]
       )
 
-    {leaders, members} = Enum.split_with(memberships, &(&1.role == :leader))
+    leaders = Enum.filter(memberships, &(&1.role == :leader))
+    active_memberships = Enum.filter(memberships, & &1.active)
 
     %{
       leaders: Enum.sort_by(leaders, & &1.profile.name),
-      member_count: length(members),
+      memberships: Enum.sort_by(active_memberships, & &1.profile.name),
+      member_count: length(memberships),
+      subgroup_count: Groups.list_groups!(actor: actor) |> Enum.count(&(&1.parent_id == group_id)),
       group: group
     }
   end
 
-  @group_type_label %{
-    network: "Red",
-    zone: "Zona",
-    small_group: "Grupo pequeño",
-    discipleship: "Discipulado",
-    ministry: "Ministerio",
-    event: "Evento"
+  defp available_profiles(memberships, actor) do
+    member_profile_ids = MapSet.new(memberships, & &1.profile_id)
+
+    SgAdmin.Accounts.list_profiles!(actor: actor)
+    |> Enum.reject(&MapSet.member?(member_profile_ids, &1.id))
+    |> Enum.sort_by(& &1.name)
+  end
+
+  @role_labels %{
+    member: "Miembro",
+    sub_leader: "Sublíder",
+    leader: "Líder",
+    coordinator: "Coordinador"
   }
 
-  defp group_type_label(type), do: Map.get(@group_type_label, type, to_string(type))
+  defp role_label(role), do: Map.get(@role_labels, role, to_string(role))
+
+  defp initials(name) do
+    name
+    |> String.split(" ", trim: true)
+    |> Enum.take(2)
+    |> Enum.map_join("", &String.first/1)
+    |> String.upcase()
+  end
+
+  @month_names %{
+    1 => "ene",
+    2 => "feb",
+    3 => "mar",
+    4 => "abr",
+    5 => "may",
+    6 => "jun",
+    7 => "jul",
+    8 => "ago",
+    9 => "sep",
+    10 => "oct",
+    11 => "nov",
+    12 => "dic"
+  }
+
+  defp format_date(%Date{} = date) do
+    month = Map.get(@month_names, date.month)
+    "#{String.pad_leading(to_string(date.day), 2, "0")} #{month} #{date.year}"
+  end
+
+  defp format_date(%_{} = datetime) do
+    datetime |> DateTime.to_date() |> format_date()
+  end
+
+  defp group_type_label(%{group_type: %SgAdmin.Groups.GroupType{name: name}}), do: name
+  defp group_type_label(_group), do: nil
 
   defp list_siblings(nil, _breadcrumbs, _actor), do: []
   defp list_siblings("organization", _breadcrumbs, _actor), do: []
 
   defp list_siblings(_type, breadcrumbs, actor) do
     case Enum.reverse(breadcrumbs) do
-      [_current, {parent_type, parent} | _] -> list_children(parent_type, parent, actor)
-      _ -> list_children(nil, nil, actor)
+      [{_current_type, %{group_type_id: group_type_id}}, {parent_type, parent} | _] ->
+        parent_type
+        |> list_children(parent, actor)
+        |> Enum.filter(&(&1.group_type_id == group_type_id))
+
+      _ ->
+        list_children(nil, nil, actor)
     end
   end
 
@@ -227,6 +615,86 @@ defmodule SgAdminWeb.AdminCatalogLive do
   defp catalog_path(type, id), do: ~p"/admin/catalog/#{type}/#{id}"
 
   defp last?(list, item), do: List.last(list) == item
+
+  attr :node, :any, required: true
+  attr :member_count, :integer, required: true
+  attr :depth, :integer, required: true
+  attr :editing, :any, required: true
+  attr :expanded_ids, :any, required: true
+  attr :group_tree_cache, :any, required: true
+
+  defp tree_row(assigns) do
+    ~H"""
+    <tr>
+      <td>
+        <div :if={!editing?(@editing, "group", @node.id)} class="flex items-center gap-1" style={"padding-left: #{@depth * 1.5}rem"}>
+          <button
+            type="button"
+            phx-click="toggle_group_node"
+            phx-value-id={@node.id}
+            class="btn btn-ghost btn-xs btn-square"
+          >
+            <.icon
+              name="hero-chevron-right"
+              class={"size-4 transition-transform #{if MapSet.member?(@expanded_ids, @node.id), do: "rotate-90"}"}
+            />
+          </button>
+          <.link navigate={catalog_path("group", @node.id)} class="link link-hover">
+            {@node.name}
+          </.link>
+          <span :if={group_type_label(@node)} class="badge badge-ghost badge-sm">
+            {group_type_label(@node)}
+          </span>
+        </div>
+
+        <form
+          :if={editing?(@editing, "group", @node.id)}
+          phx-submit="save_edit"
+          class="flex gap-2 items-center"
+          style={"margin-left: #{@depth * 1.5}rem"}
+        >
+          <input type="hidden" name="scope" value="group" />
+          <input type="hidden" name="record_id" value={@node.id} />
+          <input type="text" name="name" value={@node.name} class="input input-sm" />
+          <button type="submit" class="btn btn-primary btn-sm">Guardar</button>
+          <button type="button" phx-click="cancel_edit" class="btn btn-soft btn-sm">Cancelar</button>
+        </form>
+      </td>
+      <td class="text-right">{@member_count}</td>
+      <td class="text-right">
+        <div :if={!editing?(@editing, "group", @node.id)} class="flex gap-2 justify-end">
+          <button
+            phx-click="edit"
+            phx-value-scope="group"
+            phx-value-id={@node.id}
+            class="btn btn-ghost btn-xs"
+          >
+            Editar
+          </button>
+          <button
+            phx-click="delete"
+            phx-value-scope="group"
+            phx-value-id={@node.id}
+            data-confirm={"¿Eliminar \"#{@node.name}\"?"}
+            class="btn btn-ghost btn-xs text-error"
+          >
+            Eliminar
+          </button>
+        </div>
+      </td>
+    </tr>
+    <.tree_row
+      :for={{child, count} <- Map.get(@group_tree_cache, @node.id, [])}
+      :if={MapSet.member?(@expanded_ids, @node.id)}
+      node={child}
+      member_count={count}
+      depth={@depth + 1}
+      editing={@editing}
+      expanded_ids={@expanded_ids}
+      group_tree_cache={@group_tree_cache}
+    />
+    """
+  end
 
   def render(assigns) do
     ~H"""
@@ -259,7 +727,7 @@ defmodule SgAdminWeb.AdminCatalogLive do
             <h1 class="text-2xl font-bold">
               {@node.name}
               <span class="opacity-60 text-base font-normal">
-                ({label(@type)}<%= if @type == "group" do %> · {group_type_label(@node.type)}<% end %>)
+                ({label(@type)}<%= if @type == "group" && group_type_label(@node) do %> · {group_type_label(@node)}<% end %>)
               </span>
             </h1>
             <div class="flex gap-2 items-center">
@@ -275,19 +743,43 @@ defmodule SgAdminWeb.AdminCatalogLive do
                 phx-click="edit"
                 phx-value-scope={@type}
                 phx-value-id={@node.id}
-                class="btn btn-ghost btn-sm"
+                class="btn btn-soft btn-sm gap-1"
               >
+                <.icon name="hero-pencil-square" class="size-4" />
                 Editar
               </button>
-              <button
-                phx-click="delete"
-                phx-value-scope={@type}
-                phx-value-id={@node.id}
-                data-confirm={"¿Eliminar #{label(@type) |> String.downcase()} \"#{@node.name}\"?"}
-                class="btn btn-ghost btn-sm text-error"
-              >
-                Eliminar
-              </button>
+              <div class="dropdown dropdown-end">
+                <div tabindex="0" role="button" class="btn btn-ghost btn-sm btn-square" title="Más acciones">
+                  <.icon name="hero-ellipsis-vertical" class="size-5" />
+                </div>
+                <ul
+                  tabindex="0"
+                  class="dropdown-content menu bg-base-100 rounded-box z-10 mt-2 w-56 p-2 shadow border border-base-300"
+                >
+                  <li :if={@type == "organization"}>
+                    <.link navigate={~p"/admin/group-types/#{@node.id}"}>
+                      <.icon name="hero-squares-2x2" class="size-4" /> Tipos de grupo
+                    </.link>
+                  </li>
+                  <li :if={@type == "organization"}>
+                    <.link navigate={~p"/admin/titles/organization/#{@node.id}"}>
+                      <.icon name="hero-identification" class="size-4" /> Cargos
+                    </.link>
+                  </li>
+                  <div :if={@type == "organization"} class="divider my-1"></div>
+                  <li>
+                    <button
+                      phx-click="delete"
+                      phx-value-scope={@type}
+                      phx-value-id={@node.id}
+                      data-confirm={"¿Eliminar #{label(@type) |> String.downcase()} \"#{@node.name}\"?"}
+                      class="text-error"
+                    >
+                      <.icon name="hero-trash" class="size-4" /> Eliminar
+                    </button>
+                  </li>
+                </ul>
+              </div>
             </div>
           </div>
 
@@ -304,122 +796,149 @@ defmodule SgAdminWeb.AdminCatalogLive do
           </form>
         </div>
 
-        <div :if={@type == "group"} class="card bg-base-100 shadow-sm border border-base-300">
-          <div class="card-body">
-            <h2 class="card-title text-lg mb-2">Resumen</h2>
-
-            <div class="flex flex-wrap gap-2 mb-4">
-              <.link navigate={~p"/groups/#{@node.id}/dashboard"} class="btn btn-soft btn-sm">
-                Panel
-              </.link>
-              <.link navigate={~p"/groups/#{@node.id}/members"} class="btn btn-soft btn-sm">
-                Miembros ({@group_summary.member_count})
-              </.link>
-              <.link navigate={~p"/groups/#{@node.id}/attendance"} class="btn btn-soft btn-sm">
-                Asistencia
-              </.link>
+        <div :if={@type == "group"} class="grid grid-cols-2 gap-4">
+          <div class="card bg-base-100 shadow-sm border border-base-300">
+            <div class="card-body p-4">
+              <span class="text-sm opacity-60">Subgrupos</span>
+              <span class="text-2xl font-bold">{@group_summary.subgroup_count}</span>
             </div>
-
-            <h3 class="font-medium mb-2">Líderes</h3>
-            <p :if={@group_summary.leaders == []} class="opacity-60 text-sm">
-              Sin líderes asignados
-            </p>
-            <ul :if={@group_summary.leaders != []} class="divide-y divide-base-200">
-              <li :for={membership <- @group_summary.leaders} class="py-2">
-                {membership.profile.name}
-              </li>
-            </ul>
+          </div>
+          <div class="card bg-base-100 shadow-sm border border-base-300">
+            <div class="card-body p-4">
+              <span class="text-sm opacity-60">Miembros</span>
+              <span class="text-2xl font-bold">{@group_summary.member_count}</span>
+            </div>
           </div>
         </div>
 
-        <div :if={@type != "organization" && @type != "group"} class="hidden">
-          <!-- placeholder for future logic -->
-        </div>
-
-        <div :if={@type && @type != "organization"} class="card bg-base-100 shadow-sm border border-base-300">
-          <div class="card-body">
-            <div class="flex items-center justify-between mb-2">
-              <h2 class="card-title text-lg">{plural_label("group")}</h2>
+        <div class={if @node, do: "card bg-base-100 shadow-sm border border-base-300"}>
+          <div class={if @node, do: "card-body"}>
+            <div class="flex items-center gap-3 mb-6">
+              <h2 class="card-title text-lg">
+                {if @type == "group", do: "Subgrupos", else: plural_label(@child_type)}
+              </h2>
               <button
                 type="button"
-                class="btn btn-primary btn-sm"
+                class="btn btn-primary btn-sm gap-1"
                 onclick="new_child_modal.showModal()"
               >
-                Agregar
+                <.icon name="hero-plus" class="size-4" />
+                Agregar {label(@child_type) |> String.downcase()}
               </button>
             </div>
 
-            <p :if={@children == []} class="text-center opacity-60 py-6">
-              Sin {plural_label("group") |> String.downcase()} todavía
+            <div :if={length(child_type_tabs(@children)) > 1} role="tablist" class="tabs tabs-boxed tabs-sm mb-3 w-fit">
+              <a
+                role="tab"
+                class={"tab #{if is_nil(@type_filter), do: "tab-active"}"}
+                phx-click="select_type_tab"
+                phx-value-group_type_id=""
+              >
+                Todos
+              </a>
+              <a
+                :for={group_type <- child_type_tabs(@children)}
+                role="tab"
+                class={"tab #{if @type_filter == group_type.id, do: "tab-active"}"}
+                phx-click="select_type_tab"
+                phx-value-group_type_id={group_type.id}
+              >
+                {group_type.name}
+              </a>
+            </div>
+
+            <p :if={filtered_children(@children, @type_filter) == []} class="text-center opacity-60 py-6">
+              Sin {plural_label(@child_type) |> String.downcase()} todavía
             </p>
 
-            <ul :if={@children != [] && !@node} class="divide-y divide-base-200">
-              <li :for={child <- @children} class="py-3 flex items-center justify-between">
-                <div :if={!editing?(@editing, "group", child.id)}>
-                  <.link navigate={catalog_path("group", child.id)} class="link link-hover font-medium">
-                    {child.name}
-                  </.link>
-                </div>
+            <div
+              :if={filtered_children(@children, @type_filter) != [] && !@node}
+              class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4"
+            >
+              <div
+                :for={child <- filtered_children(@children, @type_filter)}
+                class="group card bg-base-100 shadow-sm border border-base-300 hover:border-primary/50 hover:shadow-md transition-all"
+              >
+                <div class="card-body p-4 gap-3">
+                  <div :if={!editing?(@editing, @child_type, child.id)} class="flex items-start justify-between gap-2">
+                    <.link
+                      navigate={catalog_path(@child_type, child.id)}
+                      class="flex items-center gap-2.5 min-w-0"
+                    >
+                      <span class="flex items-center justify-center size-9 rounded-full bg-primary/10 text-primary shrink-0">
+                        <.icon name="hero-building-office-2" class="size-5" />
+                      </span>
+                      <span class="link link-hover font-medium text-base truncate">
+                        {child.name}
+                      </span>
+                    </.link>
+                    <div class="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+                      <button
+                        phx-click="edit"
+                        phx-value-scope={@child_type}
+                        phx-value-id={child.id}
+                        class="btn btn-ghost btn-xs btn-square"
+                        title="Editar"
+                      >
+                        <.icon name="hero-pencil-square" class="size-4" />
+                      </button>
+                      <button
+                        phx-click="delete"
+                        phx-value-scope={@child_type}
+                        phx-value-id={child.id}
+                        data-confirm={"¿Eliminar \"#{child.name}\"?"}
+                        class="btn btn-ghost btn-xs btn-square text-error"
+                        title="Eliminar"
+                      >
+                        <.icon name="hero-trash" class="size-4" />
+                      </button>
+                    </div>
+                  </div>
 
-                <form
-                  :if={editing?(@editing, "group", child.id)}
-                  phx-submit="save_edit"
-                  class="flex gap-2 items-center"
-                >
-                  <input type="hidden" name="scope" value="group" />
-                  <input type="hidden" name="record_id" value={child.id} />
-                  <input type="text" name="name" value={child.name} class="input input-sm" />
-                  <button type="submit" class="btn btn-primary btn-sm">Guardar</button>
-                  <button type="button" phx-click="cancel_edit" class="btn btn-soft btn-sm">
-                    Cancelar
-                  </button>
-                </form>
-
-                <div :if={!editing?(@editing, "group", child.id)} class="flex gap-2">
-                  <button
-                    phx-click="edit"
-                    phx-value-scope="group"
-                    phx-value-id={child.id}
-                    class="btn btn-ghost btn-xs"
+                  <form
+                    :if={editing?(@editing, @child_type, child.id)}
+                    phx-submit="save_edit"
+                    class="flex gap-2 items-center"
                   >
-                    Editar
-                  </button>
-                  <button
-                    phx-click="delete"
-                    phx-value-scope="group"
-                    phx-value-id={child.id}
-                    data-confirm={"¿Eliminar \"#{child.name}\"?"}
-                    class="btn btn-ghost btn-xs text-error"
-                  >
-                    Eliminar
-                  </button>
+                    <input type="hidden" name="scope" value={@child_type} />
+                    <input type="hidden" name="record_id" value={child.id} />
+                    <input type="text" name="name" value={child.name} class="input input-sm w-full" />
+                    <button type="submit" class="btn btn-primary btn-sm">Guardar</button>
+                    <button type="button" phx-click="cancel_edit" class="btn btn-soft btn-sm">
+                      Cancelar
+                    </button>
+                  </form>
                 </div>
-              </li>
-            </ul>
+              </div>
+            </div>
 
-            <div :if={@children != [] && @node} class="overflow-x-auto">
+            <div
+              :if={filtered_children(@children, @type_filter) != [] && @node && @type == "group"}
+              class="overflow-x-auto"
+            >
               <table class="table">
                 <thead>
                   <tr>
                     <th>Nombre</th>
+                    <th class="text-right">Miembros</th>
                     <th class="text-right">Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr :for={child <- @children}>
+                  <tr :for={child <- filtered_children(@children, @type_filter)}>
                     <td>
-                      <div :if={!editing?(@editing, "group", child.id)}>
-                        <.link navigate={catalog_path("group", child.id)} class="link link-hover">
+                      <div :if={!editing?(@editing, @child_type, child.id)}>
+                        <.link navigate={catalog_path(@child_type, child.id)} class="link link-hover">
                           {child.name}
                         </.link>
                       </div>
 
                       <form
-                        :if={editing?(@editing, "group", child.id)}
+                        :if={editing?(@editing, @child_type, child.id)}
                         phx-submit="save_edit"
                         class="flex gap-2 items-center"
                       >
-                        <input type="hidden" name="scope" value="group" />
+                        <input type="hidden" name="scope" value={@child_type} />
                         <input type="hidden" name="record_id" value={child.id} />
                         <input type="text" name="name" value={child.name} class="input input-sm" />
                         <button type="submit" class="btn btn-primary btn-sm">Guardar</button>
@@ -429,10 +948,13 @@ defmodule SgAdminWeb.AdminCatalogLive do
                       </form>
                     </td>
                     <td class="text-right">
-                      <div :if={!editing?(@editing, "group", child.id)} class="flex gap-2 justify-end">
+                      {Map.get(@root_group_counts || %{}, child.id)} miembros
+                    </td>
+                    <td class="text-right">
+                      <div :if={!editing?(@editing, @child_type, child.id)} class="flex gap-2 justify-end">
                         <button
                           phx-click="edit"
-                          phx-value-scope="group"
+                          phx-value-scope={@child_type}
                           phx-value-id={child.id}
                           class="btn btn-ghost btn-xs"
                         >
@@ -440,7 +962,7 @@ defmodule SgAdminWeb.AdminCatalogLive do
                         </button>
                         <button
                           phx-click="delete"
-                          phx-value-scope="group"
+                          phx-value-scope={@child_type}
                           phx-value-id={child.id}
                           data-confirm={"¿Eliminar \"#{child.name}\"?"}
                           class="btn btn-ghost btn-xs text-error"
@@ -453,22 +975,282 @@ defmodule SgAdminWeb.AdminCatalogLive do
                 </tbody>
               </table>
             </div>
+
+            <div
+              :if={filtered_children(@children, @type_filter) != [] && @node && @type == "organization"}
+              class="overflow-x-auto"
+            >
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Nombre</th>
+                    <th class="text-right">Miembros</th>
+                    <th class="text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <.tree_row
+                    :for={child <- filtered_children(@children, @type_filter)}
+                    node={child}
+                    member_count={Map.get(@root_group_counts || %{}, child.id)}
+                    depth={0}
+                    editing={@editing}
+                    expanded_ids={@expanded_ids}
+                    group_tree_cache={@group_tree_cache}
+                  />
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
 
-        <dialog :if={@type && @type != "organization"} id="new_child_modal" class="modal">
-          <div class="modal-box">
-            <h3 class="font-bold text-lg mb-4">Nuevo grupo</h3>
+        <div :if={@type == "group"} class="card bg-base-100 shadow-sm border border-base-300">
+          <div class="card-body">
+            <div class="flex items-center justify-between mb-2">
+              <h2 class="card-title text-lg">Eventos</h2>
+              <button
+                type="button"
+                class="btn btn-primary btn-sm gap-1"
+                onclick="add_event_modal.showModal()"
+                disabled={@reporting_group_type_options == [] && @reporting_title_options == []}
+              >
+                <.icon name="hero-plus" class="size-4" />
+                Agregar evento
+              </button>
+            </div>
 
-            <form phx-submit="create_child" id="create_child_form" class="flex gap-2 items-center">
+            <p :if={@events == []} class="text-sm opacity-60 py-2">
+              Sin eventos programados.
+            </p>
+
+            <ul :if={@events != []} class="divide-y divide-base-200">
+              <li :for={event <- @events} class="py-2 flex items-center justify-between">
+                <span>
+                  <span :if={event.is_recurring?}>
+                    {weekday_name(event.weekday)} · {event.title || reporting_source_label(event)}
+                    <span :if={!event.active?} class="opacity-60 text-xs">(inactivo)</span>
+                  </span>
+                  <span :if={!event.is_recurring?}>
+                    {format_date(event.date)}{if event.time, do: " · #{Calendar.strftime(event.time, "%H:%M")}"} · {event.title}
+                  </span>
+                  <span :if={event.tracks_attendance?} class="badge badge-sm ml-1">asistencia</span>
+                </span>
+                <div class="flex gap-2">
+                  <button
+                    :if={event.is_recurring?}
+                    type="button"
+                    phx-click="toggle_event_active"
+                    phx-value-id={event.id}
+                    class="btn btn-ghost btn-xs"
+                  >
+                    {if event.active?, do: "Desactivar", else: "Activar"}
+                  </button>
+                  <button
+                    type="button"
+                    phx-click="delete_event"
+                    phx-value-id={event.id}
+                    data-confirm="¿Eliminar este evento?"
+                    class="btn btn-ghost btn-xs text-error"
+                  >
+                    Eliminar
+                  </button>
+                </div>
+              </li>
+            </ul>
+
+            <p :if={@reporting_group_type_options == [] && @reporting_title_options == []} class="text-sm opacity-60">
+              Esta organización no tiene tipos de grupo ni cargos todavía. Configúralo en "Tipos de grupo" o "Cargos".
+            </p>
+          </div>
+        </div>
+
+        <dialog :if={@type == "group"} id="add_event_modal" class="modal" phx-update="ignore">
+          <div class="modal-box">
+            <h3 class="font-bold text-lg mb-4">Agregar evento</h3>
+
+            <form id="add_event_form" phx-submit="create_event" class="flex flex-col gap-3">
+              <input type="text" name="title" placeholder="Título del evento" class="input w-full" />
+              <textarea name="description" placeholder="Descripción (opcional)" class="textarea w-full" />
+
+              <label class="label cursor-pointer justify-start gap-2">
+                <input
+                  type="checkbox"
+                  name="is_recurring?"
+                  value="true"
+                  class="toggle toggle-sm"
+                  onchange="
+                    document.getElementById('add_event_unico_fields').classList.toggle('hidden', this.checked);
+                    document.getElementById('add_event_recurrente_fields').classList.toggle('hidden', !this.checked);
+                  "
+                />
+                <span class="label-text">¿Es recurrente? (se repite cada semana)</span>
+              </label>
+
+              <div id="add_event_unico_fields" class="flex flex-col gap-3">
+                <input type="date" name="date" placeholder="Fecha" class="input w-full" />
+                <input type="time" name="time" class="input w-full" />
+              </div>
+
+              <div id="add_event_recurrente_fields" class="hidden flex-col gap-3">
+                <select name="weekday" class="select w-full">
+                  <option :for={{weekday, name} <- weekday_options()} value={weekday}>{name}</option>
+                </select>
+              </div>
+
+              <label class="label cursor-pointer justify-start gap-2">
+                <input
+                  type="checkbox"
+                  name="tracks_attendance?"
+                  value="true"
+                  class="toggle toggle-sm"
+                  onchange="document.getElementById('add_event_tracking_fields').classList.toggle('hidden', !this.checked)"
+                />
+                <span class="label-text">¿Trackear asistencia?</span>
+              </label>
+
+              <div id="add_event_tracking_fields" class="hidden flex-col gap-3">
+                <label class="label cursor-pointer justify-start gap-2">
+                  <input type="checkbox" name="allow_visitors?" value="true" class="toggle toggle-sm" checked />
+                  <span class="label-text">Permitir conteo de visitantes</span>
+                </label>
+                <select name="reporting_group_type_id" class="select w-full">
+                  <option value="">Sin tipo de grupo</option>
+                  <option :for={{id, name} <- @reporting_group_type_options} value={id}>{name}</option>
+                </select>
+                <select name="reporting_title_id" class="select w-full">
+                  <option value="">Sin cargo</option>
+                  <option :for={{id, name} <- @reporting_title_options} value={id}>{name}</option>
+                </select>
+                <select name="reporting_title_scope_group_id" class="select w-full">
+                  <option value="">Cargo a nivel organización</option>
+                  <option :for={{id, name} <- @reporting_title_scope_group_options} value={id}>{name}</option>
+                </select>
+              </div>
+
+              <button type="submit" class="btn btn-primary self-end">Agregar</button>
+            </form>
+          </div>
+          <form method="dialog" class="modal-backdrop">
+            <button>close</button>
+          </form>
+        </dialog>
+
+        <div :if={@type == "group"} class="card bg-base-100 shadow-sm border border-base-300">
+          <div class="card-body">
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="card-title text-lg">Miembros</h2>
+              <button
+                type="button"
+                class="btn btn-primary btn-sm gap-1"
+                onclick="add_member_modal.showModal()"
+              >
+                <.icon name="hero-plus" class="size-4" />
+                Agregar miembro
+              </button>
+            </div>
+
+            <p :if={@group_summary.memberships == []} class="text-center opacity-60 py-6">
+              Sin miembros todavía
+            </p>
+
+            <div :if={@group_summary.memberships != []} class="overflow-x-auto">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Nombre</th>
+                    <th>Rol</th>
+                    <th>Ingreso</th>
+                    <th class="text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr :for={membership <- @group_summary.memberships}>
+                    <td>
+                      <div class="flex items-center gap-2.5">
+                        <span class="flex items-center justify-center size-8 rounded-full bg-primary/10 text-primary text-xs font-semibold shrink-0">
+                          {initials(membership.profile.name)}
+                        </span>
+                        {membership.profile.name}
+                      </div>
+                    </td>
+                    <td>
+                      <span class="badge badge-sm">{role_label(membership.role)}</span>
+                    </td>
+                    <td>{format_date(membership.inserted_at)}</td>
+                    <td class="text-right">
+                      <button
+                        type="button"
+                        phx-click="remove_member"
+                        phx-value-id={membership.id}
+                        data-confirm={"¿Quitar a \"#{membership.profile.name}\" del grupo?"}
+                        class="btn btn-ghost btn-xs text-error"
+                      >
+                        Quitar
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <dialog :if={@type == "group"} id="add_member_modal" class="modal" phx-update="ignore">
+          <div class="modal-box">
+            <h3 class="font-bold text-lg mb-4">Agregar miembro</h3>
+
+            <form phx-submit="create_member" class="flex flex-col gap-3">
+              <select :if={!@new_person?} name="profile_id" class="select w-full">
+                <option value="">Selecciona una persona</option>
+                <option :for={profile <- @available_profiles} value={profile.id}>{profile.name}</option>
+              </select>
+              <input
+                :if={@new_person?}
+                type="text"
+                name="new_name"
+                placeholder="Nombre"
+                class="input w-full"
+              />
+              <button type="button" phx-click="toggle_new_person" class="link link-hover text-sm self-start">
+                {if @new_person?, do: "Elegir de la lista", else: "Nueva persona"}
+              </button>
+              <button type="submit" class="btn btn-primary self-end">Agregar</button>
+            </form>
+          </div>
+          <form method="dialog" class="modal-backdrop">
+            <button>close</button>
+          </form>
+        </dialog>
+
+        <dialog id="new_child_modal" class="modal" phx-update="ignore">
+          <div class="modal-box">
+            <h3 class="font-bold text-lg mb-4">Nuevo {label(@child_type) |> String.downcase()}</h3>
+
+            <form phx-submit="create_child" id="create_child_form" class="flex flex-col gap-3">
               <input
                 type="text"
                 name="name"
-                placeholder="Nombre del grupo"
-                class="input flex-1"
+                placeholder="Nombre"
+                class="input w-full"
               />
-              <button type="submit" class="btn btn-primary">Agregar</button>
+              <select :if={@child_type == "group"} name="group_type_id" class="select w-full">
+                <option :for={{id, name} <- @group_type_options} value={id}>{name}</option>
+              </select>
+              <button
+                type="submit"
+                class="btn btn-primary self-end"
+                disabled={@child_type == "group" && @group_type_options == []}
+              >
+                Agregar
+              </button>
             </form>
+            <p :if={@child_type == "group" && @group_type_options == []} class="text-sm opacity-60 mt-2">
+              <%= if @node do %>
+                Este grupo no tiene tipos de hijo permitidos todavía. Configúralo en "Tipos de grupo".
+              <% else %>
+                Esta organización no tiene tipos de grupo permitidos como raíz todavía. Configúralo en "Tipos de grupo".
+              <% end %>
+            </p>
           </div>
           <form method="dialog" class="modal-backdrop">
             <button>close</button>

@@ -288,12 +288,12 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
       |> log_in_user(admin)
       |> live(~p"/admin/catalog/group/#{ministry.id}")
 
-    html = render(view)
-    assert html =~ other_ministry.name
-    refute html =~ "Red Norte"
+    sibling_select = view |> element("form[phx-change='switch_sibling'] select") |> render()
+    assert sibling_select =~ other_ministry.name
+    refute sibling_select =~ "Red Norte"
   end
 
-  test "an admin can create, toggle, and delete an event schedule from a group's catalog page",
+  test "an admin can create, toggle, and delete a recurring tracked event from a group's catalog page",
        %{conn: conn} do
     admin = admin_actor()
     org = create_organization!(admin)
@@ -306,7 +306,9 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
       |> live(~p"/admin/catalog/group/#{culto.id}")
 
     view
-    |> form("form[phx-submit='create_event_schedule']", %{
+    |> form("form[phx-submit='create_event']", %{
+      "is_recurring?" => "true",
+      "tracks_attendance?" => "true",
       "weekday" => "7",
       "reporting_group_type_id" => mentoria_type.id
     })
@@ -315,23 +317,60 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
     assert has_element?(view, "span", "Domingo")
     assert has_element?(view, "span", "Mentoria")
 
-    [schedule] = Ash.read!(SgAdmin.Groups.EventSchedule, actor: admin)
-    assert schedule.group_id == culto.id
-    assert schedule.weekday == 7
-    assert schedule.active?
+    [event] = Ash.read!(SgAdmin.Groups.Event, actor: admin)
+    assert event.group_id == culto.id
+    assert event.weekday == 7
+    assert event.active?
 
     view
-    |> element("button[phx-click='toggle_event_schedule_active'][phx-value-id='#{schedule.id}']")
+    |> element("button[phx-click='toggle_event_active'][phx-value-id='#{event.id}']")
     |> render_click()
 
     assert has_element?(view, "span", "(inactivo)")
-    refute Ash.get!(SgAdmin.Groups.EventSchedule, schedule.id, actor: admin).active?
+    refute Ash.get!(SgAdmin.Groups.Event, event.id, actor: admin).active?
 
     view
-    |> element("button[phx-click='delete_event_schedule'][phx-value-id='#{schedule.id}']")
+    |> element("button[phx-click='delete_event'][phx-value-id='#{event.id}']")
     |> render_click()
 
     refute has_element?(view, "span", "Mentoria")
-    assert Ash.get!(SgAdmin.Groups.EventSchedule, schedule.id, actor: admin, not_found_error?: false) == nil
+    assert Ash.get!(SgAdmin.Groups.Event, event.id, actor: admin, not_found_error?: false) == nil
+  end
+
+  test "an admin can create and delete a one-off event from a group's catalog page",
+       %{conn: conn} do
+    admin = admin_actor()
+    culto = create_group!(admin, name: "Culto")
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/admin/catalog/group/#{culto.id}")
+
+    view
+    |> form("form[phx-submit='create_event']", %{
+      "title" => "Retiro de jóvenes",
+      "description" => "Fin de semana en las montañas",
+      "date" => "2026-08-15",
+      "time" => "10:00"
+    })
+    |> render_submit()
+
+    assert has_element?(view, "span", "Retiro de jóvenes")
+
+    [event] = Ash.read!(SgAdmin.Groups.Event, actor: admin)
+    assert event.group_id == culto.id
+    assert event.title == "Retiro de jóvenes"
+    assert event.description == "Fin de semana en las montañas"
+    assert event.date == ~D[2026-08-15]
+    assert event.time == ~T[10:00:00]
+    assert event.is_recurring? == false
+
+    view
+    |> element("button[phx-click='delete_event'][phx-value-id='#{event.id}']")
+    |> render_click()
+
+    refute has_element?(view, "span", "Retiro de jóvenes")
+    assert Ash.get!(SgAdmin.Groups.Event, event.id, actor: admin, not_found_error?: false) == nil
   end
 end

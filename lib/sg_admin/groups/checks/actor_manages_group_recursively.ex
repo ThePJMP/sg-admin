@@ -26,7 +26,7 @@ defmodule SgAdmin.Groups.Checks.ActorManagesGroupRecursively do
   to narrow which membership roles count as "leading" the group — e.g.
   `{__MODULE__, roles: [:coordinator]}` restricts to coordinators only, for
   actions with more impact than day-to-day group management (see
-  `SgAdmin.Groups.EventSchedule`'s create/update/destroy policy).
+  `SgAdmin.Groups.Event`'s create/update/destroy policy).
   """
   use Ash.Policy.SimpleCheck
   require Ash.Query

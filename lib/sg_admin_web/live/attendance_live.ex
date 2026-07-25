@@ -41,9 +41,9 @@ defmodule SgAdminWeb.AttendanceLive do
       end
 
     event_schedules =
-      Groups.list_event_schedules!(
+      Groups.list_events!(
         actor: actor,
-        query: [filter: [group_id: group.id]],
+        query: [filter: [group_id: group.id, is_recurring?: true, tracks_attendance?: true]],
         load: [:reporting_group_type]
       )
 
@@ -93,7 +93,7 @@ defmodule SgAdminWeb.AttendanceLive do
 
   def handle_event(
         "create_meeting_and_attach_type",
-        %{"event_schedule_id" => event_schedule_id},
+        %{"event_schedule_id" => event_id},
         socket
       ) do
     actor = socket.assigns.current_user
@@ -105,12 +105,12 @@ defmodule SgAdminWeb.AttendanceLive do
         actor: actor
       )
 
-    event_schedule = Enum.find(socket.assigns.event_schedules, &(&1.id == event_schedule_id))
+    event = Enum.find(socket.assigns.event_schedules, &(&1.id == event_id))
 
     SgAdmin.Groups.Actions.AttachDescendantGroupsByType.call(
       meeting.id,
       socket.assigns.group.id,
-      event_schedule.reporting_group_type_id
+      event.reporting_group_type_id
     )
 
     {:noreply,
@@ -316,8 +316,12 @@ defmodule SgAdminWeb.AttendanceLive do
     Enum.chunk_by(attendances, &source_label/1)
   end
 
-  defp status_button_class(current, target, base) do
-    if current == target, do: base <> " btn-active", else: base
+  defp status_pill_class(current, target, color) do
+    if current == target do
+      "btn btn-sm rounded-full #{color}"
+    else
+      "btn btn-sm btn-outline rounded-full"
+    end
   end
 
   def render(assigns) do
@@ -326,8 +330,8 @@ defmodule SgAdminWeb.AttendanceLive do
     ~H"""
     <Layouts.dashboard flash={@flash} current_profile={@current_profile} page_title={@group.name}>
       <div class="card bg-base-100 shadow-sm max-w-3xl mx-auto">
-        <div class="card-body">
-          <div class="flex items-start justify-between">
+        <div class="card-body gap-5">
+          <div class="flex items-start justify-between gap-4">
             <div>
               <p class="text-xs font-semibold tracking-wide text-primary uppercase">
                 Toma de asistencia
@@ -336,8 +340,16 @@ defmodule SgAdminWeb.AttendanceLive do
                 {@group.name}
                 <span :if={@group.parent} class="opacity-60 font-normal">· {@group.parent.name}</span>
               </h1>
+              <button
+                :if={@meeting && @organizer?}
+                type="button"
+                onclick="attached_groups_modal.showModal()"
+                class="link link-hover text-xs opacity-60 mt-1"
+              >
+                Grupos adjuntos
+              </button>
             </div>
-            <div class="text-right text-sm">
+            <div class="text-right text-sm shrink-0">
               <p class="opacity-60">Semana de la reunión</p>
               <div class="flex items-center gap-2 justify-end mt-1">
                 <.link
@@ -357,17 +369,12 @@ defmodule SgAdminWeb.AttendanceLive do
                 </.link>
               </div>
               <form phx-change="jump_to_week" class="mt-1">
-                <input
-                  type="date"
-                  name="week"
-                  value={@week_date}
-                  class="input input-xs"
-                />
+                <input type="date" name="week" value={@week_date} class="input input-xs" />
               </form>
             </div>
           </div>
 
-          <div :if={is_nil(@meeting)} class="mt-6 text-center py-10">
+          <div :if={is_nil(@meeting)} class="text-center py-10">
             <p class="opacity-60 mb-4">No hay una reunión para esta semana todavía.</p>
             <button type="button" phx-click="create_meeting_for_week" class="btn btn-primary btn-sm">
               Crear reunión para esta fecha
@@ -386,7 +393,7 @@ defmodule SgAdminWeb.AttendanceLive do
             </div>
           </div>
 
-          <div :if={@meeting} class="grid grid-cols-4 gap-3 mt-4">
+          <div :if={@meeting} class="grid grid-cols-4 gap-3">
             <div class="rounded-box bg-base-200 p-3">
               <p class="text-xs opacity-60">Presentes</p>
               <p class="text-lg font-bold text-success">
@@ -411,94 +418,94 @@ defmodule SgAdminWeb.AttendanceLive do
             </div>
           </div>
 
-          <div :if={@meeting}>
-          <div :for={group_attendances <- grouped_attendances(@attendances)} class="mt-4">
-            <h3
-              :if={length(grouped_attendances(@attendances)) > 1}
-              class="text-xs font-semibold uppercase opacity-60 mt-4 mb-1"
-            >
-              {source_label(hd(group_attendances))}
-            </h3>
+          <div :if={@meeting} class="rounded-box border border-base-200 divide-y divide-base-200">
+            <div :for={group_attendances <- grouped_attendances(@attendances)}>
+              <h3
+                :if={length(grouped_attendances(@attendances)) > 1}
+                class="text-xs font-semibold uppercase opacity-60 px-4 pt-3"
+              >
+                {source_label(hd(group_attendances))}
+              </h3>
 
-            <ul class="divide-y">
-              <li :for={attendance <- group_attendances} class="py-3">
-                <div class="flex items-center justify-between gap-3">
-                  <div class="flex items-center gap-3">
-                    <div class="avatar avatar-placeholder">
-                      <div class="bg-neutral text-neutral-content rounded-full w-9">
-                        <span class="text-xs">{initials(attendance.profile.name)}</span>
+              <ul class="divide-y divide-base-200">
+                <li :for={attendance <- group_attendances} class="px-4 py-3">
+                  <div class="flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                      <div class="avatar avatar-placeholder">
+                        <div class="bg-neutral text-neutral-content rounded-full w-9">
+                          <span class="text-xs">{initials(attendance.profile.name)}</span>
+                        </div>
                       </div>
+                      <span>{attendance.profile.name}</span>
                     </div>
-                    <span>{attendance.profile.name}</span>
+
+                    <div class="flex gap-2">
+                      <button
+                        type="button"
+                        phx-click="set_status"
+                        phx-value-id={attendance.id}
+                        phx-value-status="present"
+                        class={status_pill_class(attendance.status, :present, "btn-success")}
+                      >
+                        Presente
+                      </button>
+                      <button
+                        type="button"
+                        phx-click="set_status"
+                        phx-value-id={attendance.id}
+                        phx-value-status="absent"
+                        class={status_pill_class(attendance.status, :absent, "btn-error")}
+                      >
+                        Ausente
+                      </button>
+                      <button
+                        type="button"
+                        phx-click="set_status"
+                        phx-value-id={attendance.id}
+                        phx-value-status="justified"
+                        class={status_pill_class(attendance.status, :justified, "btn-warning")}
+                      >
+                        Justificado
+                      </button>
+                    </div>
                   </div>
 
-                  <div class="join">
-                    <button
-                      type="button"
-                      phx-click="set_status"
-                      phx-value-id={attendance.id}
-                      phx-value-status="present"
-                      class={status_button_class(attendance.status, :present, "btn btn-sm join-item")}
-                    >
-                      Presente
-                    </button>
-                    <button
-                      type="button"
-                      phx-click="set_status"
-                      phx-value-id={attendance.id}
-                      phx-value-status="absent"
-                      class={status_button_class(attendance.status, :absent, "btn btn-sm join-item")}
-                    >
-                      Ausente
-                    </button>
-                    <button
-                      type="button"
-                      phx-click="set_status"
-                      phx-value-id={attendance.id}
-                      phx-value-status="justified"
-                      class={status_button_class(
-                        attendance.status,
-                        :justified,
-                        "btn btn-sm join-item"
-                      )}
-                    >
-                      Justificado
-                    </button>
-                  </div>
-                </div>
-
-                <div :if={attendance.status == :justified} class="mt-2 ml-12 flex flex-wrap gap-2 items-center">
-                  <select
-                    phx-change="set_absence_reason"
-                    phx-value-id={attendance.id}
-                    name="absence_reason"
-                    class="select select-sm w-44"
+                  <div
+                    :if={attendance.status == :justified}
+                    class="mt-2 ml-12 flex flex-wrap gap-2 items-center bg-base-200/50 rounded-box p-2"
                   >
-                    <option value="">Motivo…</option>
-                    <option
-                      :for={{value, label} <- @absence_reasons}
-                      value={value}
-                      selected={attendance.absence_reason == value}
+                    <select
+                      phx-change="set_absence_reason"
+                      phx-value-id={attendance.id}
+                      name="absence_reason"
+                      class="select select-sm w-44"
                     >
-                      {label}
-                    </option>
-                  </select>
-                  <input
-                    :if={attendance.absence_reason == :other}
-                    type="text"
-                    phx-blur="set_absence_reason_note"
-                    phx-value-id={attendance.id}
-                    name="absence_reason_note"
-                    value={attendance.absence_reason_note}
-                    placeholder="Especifica el motivo"
-                    class="input input-sm flex-1 min-w-40"
-                  />
-                </div>
-              </li>
-            </ul>
+                      <option value="">Motivo…</option>
+                      <option
+                        :for={{value, label} <- @absence_reasons}
+                        value={value}
+                        selected={attendance.absence_reason == value}
+                      >
+                        {label}
+                      </option>
+                    </select>
+                    <input
+                      :if={attendance.absence_reason == :other}
+                      type="text"
+                      phx-blur="set_absence_reason_note"
+                      phx-value-id={attendance.id}
+                      name="absence_reason_note"
+                      value={attendance.absence_reason_note}
+                      placeholder="Especifica el motivo"
+                      class="input input-sm flex-1 min-w-40"
+                    />
+                  </div>
+                </li>
+              </ul>
+            </div>
           </div>
 
-          <div class="grid grid-cols-2 gap-6 mt-6">
+          <div :if={@meeting} class="grid grid-cols-2 gap-6">
             <div>
               <label class="label" for="visitor_count">Visitas / invitados</label>
               <div class="join">
@@ -545,7 +552,7 @@ defmodule SgAdminWeb.AttendanceLive do
             </div>
           </div>
 
-          <div class="flex items-center justify-between mt-6 text-sm">
+          <div :if={@meeting} class="flex items-center justify-between text-sm">
             <p :if={count_by_status(@attendances, :unmarked) > 0} class="opacity-60">
               Faltan {count_by_status(@attendances, :unmarked)} miembro(s) por marcar
             </p>
@@ -556,57 +563,54 @@ defmodule SgAdminWeb.AttendanceLive do
               Miembros del grupo
             </.link>
           </div>
-
-          <div :if={@organizer?} class="mt-8 pt-6 border-t border-base-200">
-            <h2 class="font-semibold mb-2">Grupos que aportan asistencia</h2>
-
-            <ul class="divide-y divide-base-200">
-              <li
-                :for={attendance_group <- @attendance_groups}
-                class="py-2 flex items-center justify-between"
-              >
-                <span>
-                  {attendance_group.group.name}
-                  <span :if={attendance_group.group_id == @group.id} class="opacity-60 text-xs">
-                    (este grupo)
-                  </span>
-                </span>
-                <button
-                  :if={attendance_group.group_id != @group.id}
-                  type="button"
-                  phx-click="detach_group"
-                  phx-value-id={attendance_group.id}
-                  data-confirm={"¿Quitar a #{attendance_group.group.name} de esta reunión?"}
-                  class="btn btn-ghost btn-xs text-error"
-                >
-                  Quitar
-                </button>
-              </li>
-            </ul>
-
-            <form
-              :if={@attachable_groups != []}
-              phx-submit="attach_group"
-              class="flex gap-2 items-center mt-3"
-            >
-              <select
-                name="group_id"
-                phx-change="select_attachable_group"
-                class="select select-sm flex-1"
-              >
-                <option value="">Selecciona un grupo…</option>
-                <option :for={candidate <- @attachable_groups} value={candidate.id}>
-                  {candidate.name}
-                </option>
-              </select>
-              <button type="submit" class="btn btn-primary btn-sm" disabled={is_nil(@attachable_group_id)}>
-                Adjuntar
-              </button>
-            </form>
-          </div>
-          </div>
         </div>
       </div>
+
+      <.modal
+        :if={@meeting && @organizer?}
+        id="attached_groups_modal"
+        title="Grupos que aportan asistencia"
+      >
+        <ul class="divide-y divide-base-200">
+          <li
+            :for={attendance_group <- @attendance_groups}
+            class="py-2 flex items-center justify-between"
+          >
+            <span>
+              {attendance_group.group.name}
+              <span :if={attendance_group.group_id == @group.id} class="opacity-60 text-xs">
+                (este grupo)
+              </span>
+            </span>
+            <button
+              :if={attendance_group.group_id != @group.id}
+              type="button"
+              phx-click="detach_group"
+              phx-value-id={attendance_group.id}
+              data-confirm={"¿Quitar a #{attendance_group.group.name} de esta reunión?"}
+              class="btn btn-ghost btn-xs text-error"
+            >
+              Quitar
+            </button>
+          </li>
+        </ul>
+
+        <form
+          :if={@attachable_groups != []}
+          phx-submit="attach_group"
+          class="flex gap-2 items-center mt-3"
+        >
+          <select name="group_id" phx-change="select_attachable_group" class="select select-sm flex-1">
+            <option value="">Selecciona un grupo…</option>
+            <option :for={candidate <- @attachable_groups} value={candidate.id}>
+              {candidate.name}
+            </option>
+          </select>
+          <button type="submit" class="btn btn-primary btn-sm" disabled={is_nil(@attachable_group_id)}>
+            Adjuntar
+          </button>
+        </form>
+      </.modal>
     </Layouts.dashboard>
     """
   end

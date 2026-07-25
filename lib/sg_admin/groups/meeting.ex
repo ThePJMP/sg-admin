@@ -42,6 +42,11 @@ defmodule SgAdmin.Groups.Meeting do
 
       run SgAdmin.Groups.Actions.GetOrCreateCurrentMeeting
     end
+
+    update :attach_event do
+      require_atomic? false
+      accept [:event_id]
+    end
   end
 
   policies do
@@ -59,6 +64,10 @@ defmodule SgAdmin.Groups.Meeting do
 
     policy action(:get_or_create_current) do
       authorize_if SgAdmin.Groups.Checks.ActorManagesGroupRecursively
+    end
+
+    policy action(:attach_event) do
+      authorize_if always()
     end
   end
 
