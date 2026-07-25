@@ -32,11 +32,10 @@ defmodule SgAdminWeb.Router do
       ] do
       live "/", HomeLive, :index
       live "/onboarding", OnboardingLive, :index
-      live "/groups/:id/dashboard", GroupDashboardLive, :show
+      live "/events/:id/dashboard", EventDashboardLive, :show
       live "/groups/:id/attendance", AttendanceLive, :show
       live "/groups/:id/members", MembersLive, :index
-      live "/zones/:id", ZoneDashboardLive, :show
-      live "/networks/:id", NetworkDashboardLive, :show
+      live "/groups/:id/children", GroupChildrenDashboardLive, :show
     end
 
     ash_authentication_live_session :admin_routes,
@@ -49,6 +48,9 @@ defmodule SgAdminWeb.Router do
       live "/admin/users/:id", AdminUserLive, :show
       live "/admin/catalog", AdminCatalogLive, :index
       live "/admin/catalog/:type/:id", AdminCatalogLive, :show
+      live "/admin/group-types/:organization_id", AdminGroupTypesLive, :show
+      live "/admin/titles/organization/:organization_id", AdminTitlesLive, :show
+      live "/admin/titles/:id", AdminTitleLive, :show
     end
   end
 

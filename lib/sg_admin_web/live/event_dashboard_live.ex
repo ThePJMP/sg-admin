@@ -1,24 +1,27 @@
-defmodule SgAdminWeb.GroupDashboardLive do
+defmodule SgAdminWeb.EventDashboardLive do
   @moduledoc """
-  Per-group attendance dashboard: the member-level counterpart to
-  `ZoneDashboardLive`'s per-group table. Summary tiles, a member-by-week
-  breakdown with a trend sparkline, and low-attendance alerts.
+  Per-event attendance dashboard: the event-scoped counterpart to the old
+  `GroupDashboardLive`. Summary tiles, a member-by-week breakdown with a
+  trend sparkline, and low-attendance alerts — all scoped to one tracked
+  `Event`'s `Meeting`s instead of every `Meeting` a group has ever had, so a
+  group with multiple tracked events (e.g. "Culto" and "Reunión de
+  oración") gets one independent panel per event.
   """
   use SgAdminWeb, :live_view
 
   alias SgAdmin.Groups
-  alias SgAdmin.Groups.MemberAttendanceReport
+  alias SgAdmin.Groups.EventAttendanceReport
 
-  def mount(%{"id" => group_id}, _session, socket) do
+  def mount(%{"id" => event_id}, _session, socket) do
     actor = socket.assigns.current_user
-    group = Groups.get_activity!(group_id, actor: actor)
-    report = MemberAttendanceReport.by_member(group, actor)
+    event = Groups.get_event!(event_id, actor: actor, load: [:group])
+    report = EventAttendanceReport.by_member(event, actor)
 
     {:ok,
      assign(socket,
-       group: group,
+       event: event,
        report: report,
-       page_title: "Panel — #{group.name}"
+       page_title: "Panel — #{event.title || event.group.name}"
      )}
   end
 
@@ -84,12 +87,15 @@ defmodule SgAdminWeb.GroupDashboardLive do
 
   def render(assigns) do
     ~H"""
-    <Layouts.dashboard flash={@flash} current_profile={@current_profile} page_title={@group.name}>
+    <Layouts.dashboard flash={@flash} current_profile={@current_profile} page_title={@event.title || @event.group.name}>
       <div class="flex items-center justify-between mb-6">
-        <p class="text-sm opacity-70">Panel de asistencia — {@group.name}</p>
+        <p class="text-sm opacity-70">
+          Panel de asistencia — {@event.title || @event.group.name}
+          <span class="opacity-60">· {@event.group.name}</span>
+        </p>
         <div class="flex gap-2">
-          <.link navigate={~p"/groups/#{@group.id}/members"} class="link text-sm">Miembros</.link>
-          <.link navigate={~p"/groups/#{@group.id}/attendance"} class="link text-sm">Tomar asistencia</.link>
+          <.link navigate={~p"/groups/#{@event.group.id}/members"} class="link text-sm">Miembros</.link>
+          <.link navigate={~p"/groups/#{@event.group.id}/attendance"} class="link text-sm">Tomar asistencia</.link>
         </div>
       </div>
 
