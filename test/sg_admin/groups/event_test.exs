@@ -721,5 +721,44 @@ defmodule SgAdmin.Groups.EventTest do
 
       assert event.tracks_attendance? == false
     end
+
+    test "characterization: two tracked recurring events on the same group land in the same Meeting when their generated weeks coincide" do
+      # Today Meeting's identity is [group_id, week_date] only, with no
+      # event_id awareness in that identity. "Culto" (weekday 7) and
+      # "Oración" (weekday 3) both belong to the same organizing group and
+      # both fall within the same calendar week, so get_or_create_current
+      # resolves them to the *same* underlying Meeting row — the second
+      # generate_meeting call just attaches its own reporting source to the
+      # first event's Meeting instead of creating an independent one. This
+      # is the bug the event-scoped attendance work fixes.
+      admin = admin_actor()
+      org = create_organization!(admin)
+      mentoria_type = create_group_type!(admin, org.id, "Mentoria")
+      culto = create_group!(admin, name: "Culto", organization_id: org.id)
+
+      culto_event =
+        create_recurring_event!(admin,
+          group_id: culto.id,
+          reporting_group_type_id: mentoria_type.id,
+          weekday: 7
+        )
+
+      oracion_event =
+        create_recurring_event!(admin,
+          group_id: culto.id,
+          reporting_group_type_id: mentoria_type.id,
+          weekday: 3
+        )
+
+      generate!(culto_event, admin)
+      generate!(oracion_event, admin)
+
+      meetings = Meeting |> Ash.Query.filter(group_id == ^culto.id) |> Ash.read!(actor: admin)
+
+      assert length(meetings) == 1
+
+      [meeting] = meetings
+      assert meeting.event_id == culto_event.id
+    end
   end
 end
