@@ -4,9 +4,12 @@ defmodule SgAdmin.Groups.Meeting do
   start of week) of the calendar week the meeting belongs to, so at most
   one `Meeting` exists per group per week (see `unique_group_week` below).
 
-  Creating a `Meeting` automatically creates an `Attendance` row (default
-  `present?: false`) for every active `Membership` of its group, so the
-  attendance-capture screen only ever toggles existing rows.
+  Creating a `Meeting` automatically attaches its own `group_id` as a
+  `MeetingAttendanceGroup`, which creates an `Attendance` row (default
+  `status: :unmarked`) for every active `Membership` of that group, so the
+  attendance-capture screen only ever toggles existing rows. Further groups
+  may be attached afterward so a single `Meeting` can carry attendance for
+  multiple rosters at once — see `SgAdmin.Groups.MeetingAttendanceGroup`.
   """
   use Ash.Resource,
     otp_app: :sg_admin,
@@ -17,19 +20,25 @@ defmodule SgAdmin.Groups.Meeting do
   postgres do
     table "meetings"
     repo SgAdmin.Repo
+
+    references do
+      reference :group, on_delete: :delete
+      reference :event, on_delete: :nilify
+    end
   end
 
   actions do
     defaults [:read, :destroy, update: [:visitor_count, :notes]]
 
     create :create do
-      accept [:week_date, :visitor_count, :group_id]
-      change SgAdmin.Groups.Changes.GenerateAttendances
+      accept [:week_date, :visitor_count, :group_id, :event_id]
+      change SgAdmin.Groups.Changes.AttachOwnGroupAsAttendanceSource
     end
 
     action :get_or_create_current, :struct do
       constraints instance_of: __MODULE__
       argument :group_id, :uuid, allow_nil?: false
+      argument :week_date, :date, allow_nil?: true
 
       run SgAdmin.Groups.Actions.GetOrCreateCurrentMeeting
     end
@@ -81,7 +90,13 @@ defmodule SgAdmin.Groups.Meeting do
       destination_attribute :id
     end
 
+    belongs_to :event, SgAdmin.Groups.Event do
+      allow_nil? true
+    end
+
     has_many :attendances, SgAdmin.Groups.Attendance
+
+    has_many :meeting_attendance_groups, SgAdmin.Groups.MeetingAttendanceGroup
   end
 
   identities do
