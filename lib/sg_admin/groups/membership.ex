@@ -17,6 +17,10 @@ defmodule SgAdmin.Groups.Membership do
   postgres do
     table "memberships"
     repo SgAdmin.Repo
+
+    references do
+      reference :group, on_delete: :delete
+    end
   end
 
   actions do

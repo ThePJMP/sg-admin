@@ -27,7 +27,7 @@ defmodule SgAdminWeb.MembersLiveTest do
       |> Ash.create!()
 
     Group
-    |> Ash.Changeset.for_create(:create, %{type: :small_group, name: name, organization_id: org.id, parent_id: nil}, actor: actor)
+    |> Ash.Changeset.for_create(:create, %{name: name, organization_id: org.id, parent_id: nil}, actor: actor)
     |> Ash.create!()
   end
 
@@ -80,7 +80,7 @@ defmodule SgAdminWeb.MembersLiveTest do
       |> live(~p"/groups/#{group.id}/members")
 
     view
-    |> form("form", %{"profile_id" => profile.id})
+    |> form("form[phx-submit='create']", %{"profile_id" => profile.id})
     |> render_submit()
 
     assert has_element?(view, "span", "Ana Pérez")
@@ -122,7 +122,7 @@ defmodule SgAdminWeb.MembersLiveTest do
     |> render_click()
 
     view
-    |> form("form", %{"new_name" => "Persona Nueva"})
+    |> form("form[phx-submit='create']", %{"new_name" => "Persona Nueva"})
     |> render_submit()
 
     assert has_element?(view, "span", "Persona Nueva")

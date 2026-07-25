@@ -426,6 +426,41 @@ defmodule SgAdminWeb.CoreComponents do
   end
 
   @doc """
+  Renders a modal dialog using the native HTML5 `<dialog>` element.
+
+  Open it from a trigger element with `onclick="my_modal_id.showModal()"`.
+  To close it after a successful action, push `push_event(socket, "close_modal", %{id: "my_modal_id"})`
+  from the LiveView (handled globally in app.js).
+
+  ## Examples
+
+      <.modal id="my_modal" title="Nuevo registro">
+        <form phx-submit="save">...</form>
+      </.modal>
+  """
+  attr :id, :string, required: true
+  attr :title, :string, default: nil
+  slot :inner_block, required: true
+  slot :actions
+
+  def modal(assigns) do
+    ~H"""
+    <dialog id={@id} class="modal">
+      <div class="modal-box">
+        <h3 :if={@title} class="font-bold text-lg mb-4">{@title}</h3>
+        {render_slot(@inner_block)}
+        <div :if={@actions != []} class="modal-action">
+          {render_slot(@actions)}
+        </div>
+      </div>
+      <form method="dialog" class="modal-backdrop">
+        <button>close</button>
+      </form>
+    </dialog>
+    """
+  end
+
+  @doc """
   Renders a [Heroicon](https://heroicons.com).
 
   Heroicons come in three styles – outline, solid, and mini.

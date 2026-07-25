@@ -18,6 +18,10 @@ defmodule SgAdmin.Groups.ProfileTitle do
   postgres do
     table "profile_titles"
     repo SgAdmin.Repo
+
+    references do
+      reference :scope_group, on_delete: :nilify
+    end
   end
 
   actions do

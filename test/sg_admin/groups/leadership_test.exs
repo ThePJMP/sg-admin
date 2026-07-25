@@ -30,16 +30,16 @@ defmodule SgAdmin.Groups.LeadershipTest do
     |> Ash.create!()
   end
 
-  defp create_group!(actor, type, name, parent_id: parent_id, organization_id: org_id) do
+  defp create_group!(actor, name, parent_id: parent_id, organization_id: org_id) do
     Group
-    |> Ash.Changeset.for_create(:create, %{type: type, name: name, parent_id: parent_id, organization_id: org_id}, actor: actor)
+    |> Ash.Changeset.for_create(:create, %{name: name, parent_id: parent_id, organization_id: org_id}, actor: actor)
     |> Ash.create!()
   end
 
   test "assigns up to 2 leaders to a group and loads them back via :leaders" do
     actor = admin_actor()
     org = create_organization!(actor)
-    group = create_group!(actor, :small_group, "Grupo A", parent_id: nil, organization_id: org.id)
+    group = create_group!(actor, "Grupo A", parent_id: nil, organization_id: org.id)
     leader1 = profile!("Lider 1")
     leader2 = profile!("Lider 2")
 
@@ -61,7 +61,7 @@ defmodule SgAdmin.Groups.LeadershipTest do
   test "the same profile cannot be assigned twice to the same group" do
     actor = admin_actor()
     org = create_organization!(actor)
-    group = create_group!(actor, :small_group, "Grupo B", parent_id: nil, organization_id: org.id)
+    group = create_group!(actor, "Grupo B", parent_id: nil, organization_id: org.id)
     leader = profile!("Lider Duplicado")
 
     Membership
@@ -86,7 +86,7 @@ defmodule SgAdmin.Groups.LeadershipTest do
     actor = admin_actor()
     non_admin = regular_actor()
     org = create_organization!(actor)
-    group = create_group!(actor, :small_group, "Grupo C", parent_id: nil, organization_id: org.id)
+    group = create_group!(actor, "Grupo C", parent_id: nil, organization_id: org.id)
     leader = profile!("Lider")
 
     assert {:error, %Ash.Error.Forbidden{}} =

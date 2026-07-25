@@ -28,6 +28,7 @@ defmodule SgAdmin.Groups.Attendance do
     repo SgAdmin.Repo
 
     references do
+      reference :meeting, on_delete: :delete
       reference :source_meeting_attendance_group, on_delete: :delete
       reference :source_meeting_attendance_title, on_delete: :delete
     end

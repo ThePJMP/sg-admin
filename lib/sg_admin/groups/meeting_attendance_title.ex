@@ -26,6 +26,11 @@ defmodule SgAdmin.Groups.MeetingAttendanceTitle do
   postgres do
     table "meeting_attendance_titles"
     repo SgAdmin.Repo
+
+    references do
+      reference :meeting, on_delete: :delete
+      reference :scope_group, on_delete: :delete
+    end
   end
 
   actions do

@@ -7,7 +7,7 @@ defmodule SgAdminWeb.HomeLive do
     profile = socket.assigns.current_profile
 
     groups =
-      Groups.list_activities_led_by!(
+      Groups.list_groups_led_by!(
         actor: socket.assigns.current_user,
         query: [filter: [leaders: [id: profile.id]]]
       )

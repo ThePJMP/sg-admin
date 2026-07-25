@@ -32,7 +32,7 @@ defmodule SgAdminWeb.AdminUsersLiveTest do
 
     group =
       Group
-      |> Ash.Changeset.for_create(:create, %{type: :small_group, name: "Grupo A", organization_id: org.id, parent_id: nil}, actor: actor)
+      |> Ash.Changeset.for_create(:create, %{name: "Grupo A", organization_id: org.id, parent_id: nil}, actor: actor)
       |> Ash.create!()
 
     group

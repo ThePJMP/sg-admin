@@ -25,18 +25,18 @@ defmodule SgAdmin.Groups.GroupsTest do
     |> Ash.create!()
   end
 
-  defp create_group!(actor, type, name, parent_id: parent_id, organization_id: org_id) do
+  defp create_group!(actor, name, parent_id: parent_id, organization_id: org_id) do
     Group
-    |> Ash.Changeset.for_create(:create, %{type: type, name: name, parent_id: parent_id, organization_id: org_id}, actor: actor)
+    |> Ash.Changeset.for_create(:create, %{name: name, parent_id: parent_id, organization_id: org_id}, actor: actor)
     |> Ash.create!()
   end
 
   test "builds the full hierarchy and loads relationships both ways" do
     actor = admin_actor()
     org = create_organization!(actor)
-    network = create_group!(actor, :network, "Red Norte", parent_id: nil, organization_id: org.id)
-    zone = create_group!(actor, :zone, "Zona 1", parent_id: network.id, organization_id: org.id)
-    small_group = create_group!(actor, :small_group, "Grupo A", parent_id: zone.id, organization_id: org.id)
+    network = create_group!(actor, "Red Norte", parent_id: nil, organization_id: org.id)
+    zone = create_group!(actor, "Zona 1", parent_id: network.id, organization_id: org.id)
+    small_group = create_group!(actor, "Grupo A", parent_id: zone.id, organization_id: org.id)
 
     user = Ash.Seed.seed!(User, %{email: "member-#{System.unique_integer()}@example.com"})
     profile = Ash.Seed.seed!(Profile, %{name: "Juan Perez", user_id: user.id})
@@ -64,7 +64,7 @@ defmodule SgAdmin.Groups.GroupsTest do
 
     assert {:error, %Ash.Error.Invalid{}} =
              Group
-             |> Ash.Changeset.for_create(:create, %{type: :small_group, name: "Sin org"}, actor: actor)
+             |> Ash.Changeset.for_create(:create, %{name: "Sin org"}, actor: actor)
              |> Ash.create()
   end
 
@@ -75,14 +75,14 @@ defmodule SgAdmin.Groups.GroupsTest do
 
     assert {:error, %Ash.Error.Forbidden{}} =
              Group
-             |> Ash.Changeset.for_create(:create, %{type: :network, name: "Red no autorizada", organization_id: org.id}, actor: actor)
+             |> Ash.Changeset.for_create(:create, %{name: "Red no autorizada", organization_id: org.id}, actor: actor)
              |> Ash.create()
   end
 
   test "any authenticated actor can read the catalog" do
     admin = admin_actor()
     org = create_organization!(admin)
-    group = create_group!(admin, :network, "Red Visible", parent_id: nil, organization_id: org.id)
+    group = create_group!(admin, "Red Visible", parent_id: nil, organization_id: org.id)
 
     reader = regular_actor()
 
@@ -95,7 +95,7 @@ defmodule SgAdmin.Groups.GroupsTest do
 
     assert {:error, %Ash.Error.Forbidden{}} =
              Group
-             |> Ash.Changeset.for_create(:create, %{type: :network, name: "Sin actor", organization_id: org.id}, actor: nil)
+             |> Ash.Changeset.for_create(:create, %{name: "Sin actor", organization_id: org.id}, actor: nil)
              |> Ash.create()
   end
 end

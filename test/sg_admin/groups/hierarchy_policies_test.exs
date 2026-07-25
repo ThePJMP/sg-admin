@@ -35,7 +35,6 @@ defmodule SgAdmin.Groups.HierarchyPoliciesTest do
     attrs =
       %{
         name: Keyword.get(opts, :name, "Grupo"),
-        type: Keyword.fetch!(opts, :type),
         organization_id: org,
         parent_id: Keyword.get(opts, :parent_id)
       }

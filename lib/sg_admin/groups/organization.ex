@@ -40,6 +40,6 @@ defmodule SgAdmin.Groups.Organization do
   end
 
   relationships do
-    has_many :networks, SgAdmin.Groups.Network
+    has_many :groups, SgAdmin.Groups.Group
   end
 end

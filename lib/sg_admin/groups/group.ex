@@ -3,9 +3,13 @@ defmodule SgAdmin.Groups.Group do
   A node in the church's group hierarchy: networks, zones, small groups,
   discipleship groups, ministries, events — anything with members and
   leaders. Self-referencing via `parent_id` (nullable) so nesting depth is
-  whatever the data says it is, not a fixed 3-level chain: a `:ministry` can
-  be a standalone top-level `Group` with no parent, while a `:small_group`
-  might sit under a `:zone` under a `:network`.
+  whatever the data says it is, not a fixed 3-level chain: a standalone
+  `Group` can have no parent, while another might sit several levels deep.
+
+  Which kind of node a `Group` is comes from its `group_type` (a
+  per-`Organization`, admin-defined `GroupType`), not a hardcoded atom. Which
+  types may nest under which others is expressed via `GroupTypeNesting` and
+  enforced by `SgAdmin.Groups.Validations.GroupTypeAllowedUnderParent`.
 
   Supersedes the separate `Network`/`Zone`/`Activity` resources (and their
   `network_leaders`/`zone_leaders` join tables), which existed because
@@ -31,9 +35,19 @@ defmodule SgAdmin.Groups.Group do
     defaults [
       :read,
       :destroy,
-      create: [:name, :type, :organization_id, :parent_id],
-      update: [:name, :type]
+      create: [:name, :group_type_id, :organization_id, :parent_id]
     ]
+
+    update :update do
+      accept [:name, :group_type_id]
+      require_atomic? false
+    end
+
+    validations do
+      validate SgAdmin.Groups.Validations.GroupTypeAllowedUnderParent do
+        on [:create, :update]
+      end
+    end
   end
 
   policies do
@@ -58,12 +72,6 @@ defmodule SgAdmin.Groups.Group do
       public? true
     end
 
-    attribute :type, :atom do
-      constraints one_of: [:network, :zone, :small_group, :discipleship, :ministry, :event]
-      allow_nil? false
-      public? true
-    end
-
     timestamps()
   end
 
@@ -73,6 +81,10 @@ defmodule SgAdmin.Groups.Group do
     end
 
     belongs_to :parent, SgAdmin.Groups.Group do
+      allow_nil? true
+    end
+
+    belongs_to :group_type, SgAdmin.Groups.GroupType do
       allow_nil? true
     end
 
