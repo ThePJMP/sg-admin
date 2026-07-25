@@ -11,15 +11,22 @@ defmodule SgAdminWeb.AttendanceLive do
     {:other, "Otro"}
   ]
 
-  def mount(%{"id" => group_id}, _session, socket) do
+  def mount(%{"event_id" => event_id} = params, _session, socket) do
     actor = socket.assigns.current_user
-    group = Groups.get_group!(group_id, actor: actor, load: [:parent])
+    event = Groups.get_event!(event_id, actor: actor, load: [group: [:parent]])
+
+    group =
+      case params["viewing_group_id"] do
+        nil -> event.group
+        viewing_group_id -> Groups.get_group!(viewing_group_id, actor: actor, load: [:parent])
+      end
 
     {:ok,
      socket
      |> assign(
        group: group,
-       page_title: "Asistencia — #{group.name}",
+       event: event,
+       page_title: "Asistencia — #{event.group.name}",
        attachable_group_id: nil
      )}
   end
@@ -27,29 +34,39 @@ defmodule SgAdminWeb.AttendanceLive do
   def handle_params(params, _uri, socket) do
     actor = socket.assigns.current_user
     group = socket.assigns.group
+    event_id = socket.assigns.event.id
 
     {week_date, meeting} =
       case params["week"] do
         nil ->
           week_date = Date.beginning_of_week(Date.utc_today())
-          {week_date, Groups.get_or_create_current_meeting!(group.id, actor: actor)}
+
+          meeting =
+            Groups.get_or_create_current_meeting!(
+              group.id,
+              %{event_id: event_id},
+              actor: actor
+            )
+
+          {week_date, meeting}
 
         date_string ->
           week_date = date_string |> Date.from_iso8601!() |> Date.beginning_of_week()
-          meeting = SgAdmin.Groups.Actions.GetOrCreateCurrentMeeting.find(group.id, week_date, nil, actor)
+
+          meeting =
+            SgAdmin.Groups.Actions.GetOrCreateCurrentMeeting.find(
+              group.id,
+              week_date,
+              event_id,
+              actor
+            )
+
           {week_date, meeting}
       end
 
-    event_schedules =
-      Groups.list_events!(
-        actor: actor,
-        query: [filter: [group_id: group.id, is_recurring?: true, tracks_attendance?: true]],
-        load: [:reporting_group_type]
-      )
-
     socket =
       socket
-      |> assign(week_date: week_date, meeting: meeting, event_schedules: event_schedules)
+      |> assign(week_date: week_date, meeting: meeting)
       |> then(fn socket ->
         if meeting do
           socket |> assign_attendances() |> assign_attendance_groups()
@@ -64,10 +81,7 @@ defmodule SgAdminWeb.AttendanceLive do
   def handle_event("jump_to_week", %{"week" => date_string}, socket) do
     case Date.from_iso8601(date_string) do
       {:ok, date} ->
-        {:noreply,
-         push_patch(socket,
-           to: ~p"/groups/#{socket.assigns.group.id}/attendance?week=#{Date.to_iso8601(date)}"
-         )}
+        {:noreply, push_patch(socket, to: week_path(socket.assigns, date))}
 
       {:error, _} ->
         {:noreply, socket}
@@ -80,38 +94,11 @@ defmodule SgAdminWeb.AttendanceLive do
     meeting =
       Groups.get_or_create_current_meeting!(
         socket.assigns.group.id,
-        %{week_date: socket.assigns.week_date},
+        %{week_date: socket.assigns.week_date, event_id: socket.assigns.event.id},
         actor: actor
       )
 
-    {:noreply,
-     socket
-     |> assign(meeting: meeting)
-     |> assign_attendances()
-     |> assign_attendance_groups()}
-  end
-
-  def handle_event(
-        "create_meeting_and_attach_type",
-        %{"event_schedule_id" => event_id},
-        socket
-      ) do
-    actor = socket.assigns.current_user
-
-    meeting =
-      Groups.get_or_create_current_meeting!(
-        socket.assigns.group.id,
-        %{week_date: socket.assigns.week_date},
-        actor: actor
-      )
-
-    event = Enum.find(socket.assigns.event_schedules, &(&1.id == event_id))
-
-    SgAdmin.Groups.Actions.AttachDescendantGroupsByType.call(
-      meeting.id,
-      socket.assigns.group.id,
-      event.reporting_group_type_id
-    )
+    :ok = SgAdmin.Groups.Changes.GenerateMeetingForEvent.attach_sources(meeting, socket.assigns.event)
 
     {:noreply,
      socket
@@ -214,6 +201,14 @@ defmodule SgAdminWeb.AttendanceLive do
      socket
      |> put_flash(:info, "Grupo desadjuntado")
      |> assign_attendance_groups()}
+  end
+
+  defp week_path(%{event: event, group: group}, date) do
+    if group.id == event.group_id do
+      ~p"/events/#{event.id}/attendance?week=#{Date.to_iso8601(date)}"
+    else
+      ~p"/events/#{event.id}/attendance?week=#{Date.to_iso8601(date)}&viewing_group_id=#{group.id}"
+    end
   end
 
   defp presence(""), do: nil
@@ -337,7 +332,7 @@ defmodule SgAdminWeb.AttendanceLive do
                 Toma de asistencia
               </p>
               <h1 class="text-xl font-bold">
-                {@group.name}
+                {@event.title || @group.name}
                 <span :if={@group.parent} class="opacity-60 font-normal">· {@group.parent.name}</span>
               </h1>
               <button
@@ -353,7 +348,7 @@ defmodule SgAdminWeb.AttendanceLive do
               <p class="opacity-60">Semana de la reunión</p>
               <div class="flex items-center gap-2 justify-end mt-1">
                 <.link
-                  patch={~p"/groups/#{@group.id}/attendance?week=#{Date.to_iso8601(Date.add(@week_date, -7))}"}
+                  patch={week_path(assigns, Date.add(@week_date, -7))}
                   class="btn btn-ghost btn-xs"
                 >
                   ‹
@@ -362,13 +357,13 @@ defmodule SgAdminWeb.AttendanceLive do
                   {Calendar.strftime(@week_date, "%d %b %Y")}
                 </span>
                 <.link
-                  patch={~p"/groups/#{@group.id}/attendance?week=#{Date.to_iso8601(Date.add(@week_date, 7))}"}
+                  patch={week_path(assigns, Date.add(@week_date, 7))}
                   class="btn btn-ghost btn-xs"
                 >
                   ›
                 </.link>
               </div>
-              <form phx-change="jump_to_week" class="mt-1">
+              <form phx-change="jump_to_week" id="jump_to_week_form" class="mt-1">
                 <input type="date" name="week" value={@week_date} class="input input-xs" />
               </form>
             </div>
@@ -379,18 +374,6 @@ defmodule SgAdminWeb.AttendanceLive do
             <button type="button" phx-click="create_meeting_for_week" class="btn btn-primary btn-sm">
               Crear reunión para esta fecha
             </button>
-            <div :if={@event_schedules != []} class="mt-3 flex flex-col items-center gap-2">
-              <p class="text-xs opacity-60">o, crearla y adjuntar automáticamente:</p>
-              <button
-                :for={schedule <- @event_schedules}
-                type="button"
-                phx-click="create_meeting_and_attach_type"
-                phx-value-event_schedule_id={schedule.id}
-                class="btn btn-outline btn-xs"
-              >
-                ...y adjuntar grupos de {schedule.reporting_group_type.name}
-              </button>
-            </div>
           </div>
 
           <div :if={@meeting} class="grid grid-cols-4 gap-3">

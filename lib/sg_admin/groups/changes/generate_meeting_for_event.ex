@@ -30,30 +30,41 @@ defmodule SgAdmin.Groups.Changes.GenerateMeetingForEvent do
           Date.beginning_of_week(event.date)
         end
 
-      {:ok, meeting} = get_or_create_meeting(event, week_date)
-
-      if event.reporting_group_type_id do
-        SgAdmin.Groups.Actions.AttachDescendantGroupsByType.call(
-          meeting.id,
+      {:ok, meeting} =
+        SgAdmin.Groups.get_or_create_current_meeting(
           event.group_id,
-          event.reporting_group_type_id
+          %{week_date: week_date, event_id: event.id},
+          authorize?: false
         )
-      end
 
-      if event.reporting_title_id do
-        attach_title(meeting.id, event)
-      end
+      :ok = attach_sources(meeting, event)
 
       {:ok, event}
     end)
   end
 
-  defp get_or_create_meeting(event, week_date) do
-    SgAdmin.Groups.get_or_create_current_meeting(
-      event.group_id,
-      %{week_date: week_date, event_id: event.id},
-      authorize?: false
-    )
+  @doc """
+  Attaches `event`'s reporting sources (descendant groups by
+  `reporting_group_type_id`, title by `reporting_title_id`) to `meeting` —
+  the same attachment behavior the `generate_meeting` action applies, but
+  reusable for a `Meeting` already gotten-or-created for an arbitrary week,
+  e.g. when a leader manually creates a one-off meeting for a past week from
+  `AttendanceLive`.
+  """
+  def attach_sources(meeting, event) do
+    if event.reporting_group_type_id do
+      SgAdmin.Groups.Actions.AttachDescendantGroupsByType.call(
+        meeting.id,
+        event.group_id,
+        event.reporting_group_type_id
+      )
+    end
+
+    if event.reporting_title_id do
+      attach_title(meeting.id, event)
+    end
+
+    :ok
   end
 
   defp attach_title(meeting_id, event) do

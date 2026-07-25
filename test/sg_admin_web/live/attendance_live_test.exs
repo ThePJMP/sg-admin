@@ -1,7 +1,8 @@
 defmodule SgAdminWeb.AttendanceLiveTest do
   @moduledoc """
   Covers the main prototype flow per PLAN.md: a group leader takes
-  attendance for the current week's meeting.
+  attendance for the current week's meeting of one of their group's tracked
+  `Event`s.
   """
   use SgAdminWeb.ConnCase, async: true
   require Ash.Query
@@ -9,7 +10,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
   import Phoenix.LiveViewTest
 
   alias SgAdmin.Accounts.{Profile, User}
-  alias SgAdmin.Groups.{Group, Membership, Organization}
+  alias SgAdmin.Groups.{Group, GroupType, Membership, Organization}
 
   defp admin_actor do
     user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
@@ -63,16 +64,49 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     user
   end
 
+  # A tracked `Event` requires at least one reporting source
+  # (`HasReportingSource`). A dummy, unused `GroupType` satisfies that
+  # requirement without attaching any extra roster — the organizing group's
+  # own members always show up via `AttachOwnGroupAsAttendanceSource`
+  # regardless of the declared reporting source.
+  defp create_tracked_event!(actor, group, opts \\ []) do
+    dummy_type =
+      GroupType
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Sin Uso #{System.unique_integer()}", organization_id: group.organization_id},
+        actor: actor
+      )
+      |> Ash.create!()
+
+    attrs =
+      Map.merge(
+        %{
+          group_id: group.id,
+          is_recurring?: true,
+          tracks_attendance?: true,
+          reporting_group_type_id: dummy_type.id,
+          weekday: Date.utc_today() |> Date.day_of_week()
+        },
+        Map.new(opts)
+      )
+
+    SgAdmin.Groups.Event
+    |> Ash.Changeset.for_create(:create, attrs, actor: actor)
+    |> Ash.create!()
+  end
+
   test "a group leader can take attendance for the current week", %{conn: conn} do
     admin = admin_actor()
     group = create_group!(admin)
     member = create_member!(admin, group)
     leader = leader_actor(group)
+    event = create_tracked_event!(admin, group)
 
     {:ok, view, _html} =
       conn
       |> log_in_user(leader)
-      |> live(~p"/groups/#{group.id}/attendance")
+      |> live(~p"/events/#{event.id}/attendance")
 
     assert has_element?(view, "span", member.profile.name)
 
@@ -108,11 +142,12 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     group = create_group!(admin)
     member = create_member!(admin, group)
     leader = leader_actor(group)
+    event = create_tracked_event!(admin, group)
 
     {:ok, view, _html} =
       conn
       |> log_in_user(leader)
-      |> live(~p"/groups/#{group.id}/attendance")
+      |> live(~p"/events/#{event.id}/attendance")
 
     [attendance] =
       SgAdmin.Groups.Attendance
@@ -150,6 +185,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     admin = admin_actor()
     culto = create_group!(admin)
     leader = leader_actor(culto)
+    event = create_tracked_event!(admin, culto)
 
     org_id = culto.organization_id
 
@@ -167,10 +203,9 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     {:ok, view, _html} =
       conn
       |> log_in_user(leader)
-      |> live(~p"/groups/#{culto.id}/attendance")
+      |> live(~p"/events/#{event.id}/attendance")
 
     refute has_element?(view, "span", mentoria_member.profile.name)
-    assert has_element?(view, "option", "Mentoria")
 
     view
     |> form("form[phx-submit='attach_group']", %{"group_id" => mentoria.id})
@@ -202,6 +237,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     culto = create_group!(admin)
     culto_leader = leader_actor(culto)
     culto_member = create_member!(admin, culto, name: "Miembro Culto")
+    culto_event = create_tracked_event!(admin, culto)
 
     org_id = culto.organization_id
 
@@ -220,16 +256,20 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     {:ok, culto_view, _html} =
       conn
       |> log_in_user(culto_leader)
-      |> live(~p"/groups/#{culto.id}/attendance")
+      |> live(~p"/events/#{culto_event.id}/attendance")
 
     culto_view
     |> form("form[phx-submit='attach_group']", %{"group_id" => mentoria.id})
     |> render_submit()
 
-    {:ok, mentor_view, _html} =
-      conn
-      |> log_in_user(mentor)
-      |> live(~p"/groups/#{mentoria.id}/attendance")
+    assert {:error, {:live_redirect, %{to: to}}} =
+             conn
+             |> log_in_user(mentor)
+             |> live(~p"/groups/#{mentoria.id}/attendance")
+
+    assert to == ~p"/events/#{culto_event.id}/attendance?viewing_group_id=#{mentoria.id}"
+
+    {:ok, mentor_view, _html} = conn |> log_in_user(mentor) |> live(to)
 
     assert has_element?(mentor_view, "span", mentoria_member.profile.name)
     refute has_element?(mentor_view, "span", culto_member.profile.name)
@@ -251,6 +291,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     admin = admin_actor()
     group = create_group!(admin)
     leader = leader_actor(group)
+    event = create_tracked_event!(admin, group)
 
     past_week =
       Date.utc_today() |> Date.add(-30) |> Date.beginning_of_week() |> Date.to_iso8601()
@@ -258,10 +299,9 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     {:ok, view, _html} =
       conn
       |> log_in_user(leader)
-      |> live(~p"/groups/#{group.id}/attendance?week=#{past_week}")
+      |> live(~p"/events/#{event.id}/attendance?week=#{past_week}")
 
     assert has_element?(view, "p", "No hay una reunión para esta semana todavía.")
-    refute has_element?(view, "button", "Crear reunión para esta fecha") == false
 
     all_meetings = SgAdmin.Groups.Meeting |> Ash.Query.filter(group_id == ^group.id) |> Ash.read!(actor: admin)
     assert all_meetings == []
@@ -272,6 +312,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     group = create_group!(admin)
     member = create_member!(admin, group)
     leader = leader_actor(group)
+    event = create_tracked_event!(admin, group)
 
     past_week = Date.utc_today() |> Date.add(-30) |> Date.beginning_of_week()
     past_week_string = Date.to_iso8601(past_week)
@@ -279,7 +320,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     {:ok, view, _html} =
       conn
       |> log_in_user(leader)
-      |> live(~p"/groups/#{group.id}/attendance?week=#{past_week_string}")
+      |> live(~p"/events/#{event.id}/attendance?week=#{past_week_string}")
 
     view
     |> element("button[phx-click='create_meeting_for_week']")
@@ -294,7 +335,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     assert meeting.week_date == past_week
   end
 
-  test "the auto-attach-by-type control only appears when the group has an event schedule, and attaches matching descendants",
+  test "the manually-created meeting auto-attaches descendants matching the event's reporting group type",
        %{conn: conn} do
     admin = admin_actor()
     org =
@@ -323,40 +364,22 @@ defmodule SgAdminWeb.AttendanceLiveTest do
 
     leader = leader_actor(culto)
 
+    event =
+      create_tracked_event!(admin, culto,
+        reporting_group_type_id: mentoria_type.id,
+        weekday: 1
+      )
+
     past_week =
       Date.utc_today() |> Date.add(-30) |> Date.beginning_of_week() |> Date.to_iso8601()
 
     {:ok, view, _html} =
       conn
       |> log_in_user(leader)
-      |> live(~p"/groups/#{culto.id}/attendance?week=#{past_week}")
-
-    refute has_element?(view, "button[phx-click='create_meeting_and_attach_type']")
-
-    schedule =
-      SgAdmin.Groups.Event
-      |> Ash.Changeset.for_create(
-        :create,
-        %{
-          group_id: culto.id,
-          is_recurring?: true,
-          tracks_attendance?: true,
-          reporting_group_type_id: mentoria_type.id,
-          weekday: 1
-        },
-        actor: admin
-      )
-      |> Ash.create!()
-
-    {:ok, view, _html} =
-      conn
-      |> log_in_user(leader)
-      |> live(~p"/groups/#{culto.id}/attendance?week=#{past_week}")
+      |> live(~p"/events/#{event.id}/attendance?week=#{past_week}")
 
     view
-    |> element(
-      "button[phx-click='create_meeting_and_attach_type'][phx-value-event_schedule_id='#{schedule.id}']"
-    )
+    |> element("button[phx-click='create_meeting_for_week']")
     |> render_click()
 
     [meeting] =
@@ -376,11 +399,12 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     admin = admin_actor()
     group = create_group!(admin)
     leader = leader_actor(group)
+    event = create_tracked_event!(admin, group)
 
     {:ok, view, _html} =
       conn
       |> log_in_user(leader)
-      |> live(~p"/groups/#{group.id}/attendance")
+      |> live(~p"/events/#{event.id}/attendance")
 
     view
     |> element("a", "‹")
@@ -392,6 +416,57 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       SgAdmin.Groups.Meeting |> Ash.Query.filter(group_id == ^group.id) |> Ash.read!(actor: admin)
 
     assert length(all_meetings) == 1
+  end
+
+  test "a group with no tracked events shows an empty state at /groups/:id/attendance", %{
+    conn: conn
+  } do
+    admin = admin_actor()
+    group = create_group!(admin)
+    leader = leader_actor(group)
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(leader)
+      |> live(~p"/groups/#{group.id}/attendance")
+
+    assert has_element?(
+             view,
+             "p",
+             "Este grupo todavía no tiene ningún evento con seguimiento de asistencia."
+           )
+  end
+
+  test "a group with one tracked event redirects straight to its attendance page", %{conn: conn} do
+    admin = admin_actor()
+    group = create_group!(admin)
+    leader = leader_actor(group)
+    event = create_tracked_event!(admin, group)
+
+    conn = conn |> log_in_user(leader)
+
+    assert {:error, {:live_redirect, %{to: to}}} = live(conn, ~p"/groups/#{group.id}/attendance")
+    assert to == ~p"/events/#{event.id}/attendance"
+
+    {:ok, view, _html} = live(conn, to)
+    assert has_element?(view, "h1", event.title || group.name)
+  end
+
+  test "a group with two tracked events shows a picker at /groups/:id/attendance", %{conn: conn} do
+    admin = admin_actor()
+    group = create_group!(admin)
+    leader = leader_actor(group)
+
+    event_a = create_tracked_event!(admin, group, title: "Culto", weekday: 7)
+    event_b = create_tracked_event!(admin, group, title: "Oración", weekday: 3)
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(leader)
+      |> live(~p"/groups/#{group.id}/attendance")
+
+    assert has_element?(view, "a[href='/events/#{event_a.id}/attendance']", "Culto")
+    assert has_element?(view, "a[href='/events/#{event_b.id}/attendance']", "Oración")
   end
 
   test "a leader with no groups sees an empty state on the home page", %{conn: conn} do

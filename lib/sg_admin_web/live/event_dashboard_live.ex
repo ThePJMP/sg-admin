@@ -95,7 +95,7 @@ defmodule SgAdminWeb.EventDashboardLive do
         </p>
         <div class="flex gap-2">
           <.link navigate={~p"/groups/#{@event.group.id}/members"} class="link text-sm">Miembros</.link>
-          <.link navigate={~p"/groups/#{@event.group.id}/attendance"} class="link text-sm">Tomar asistencia</.link>
+          <.link navigate={~p"/events/#{@event.id}/attendance"} class="link text-sm">Tomar asistencia</.link>
         </div>
       </div>
 
