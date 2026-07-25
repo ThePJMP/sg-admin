@@ -49,33 +49,11 @@ defmodule SgAdmin.Groups.Changes.GenerateMeetingForEvent do
   end
 
   defp get_or_create_meeting(event, week_date) do
-    SgAdmin.Groups.Meeting
-    |> Ash.Query.filter(event_id == ^event.id and week_date == ^week_date)
-    |> Ash.read_one(authorize?: false)
-    |> case do
-      {:ok, nil} ->
-        create_or_attach_meeting(event, week_date)
-
-      {:ok, meeting} ->
-        {:ok, meeting}
-    end
-  end
-
-  defp create_or_attach_meeting(event, week_date) do
-    case SgAdmin.Groups.get_or_create_current_meeting(event.group_id, %{week_date: week_date},
-           authorize?: false
-         ) do
-      {:ok, %{event_id: nil} = meeting} ->
-        meeting
-        |> Ash.Changeset.for_update(:attach_event, %{event_id: event.id}, authorize?: false)
-        |> Ash.update()
-
-      {:ok, meeting} ->
-        {:ok, meeting}
-
-      {:error, error} ->
-        {:error, error}
-    end
+    SgAdmin.Groups.get_or_create_current_meeting(
+      event.group_id,
+      %{week_date: week_date, event_id: event.id},
+      authorize?: false
+    )
   end
 
   defp attach_title(meeting_id, event) do
