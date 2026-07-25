@@ -9,7 +9,7 @@
 require Ash.Query
 
 alias SgAdmin.Accounts.{Profile, User}
-alias SgAdmin.Groups.{Group, GroupType, GroupTypeNesting, Organization}
+alias SgAdmin.Groups.{Group, GroupType, GroupTypeNesting, Membership, Organization}
 
 admin_user = Ash.Seed.seed!(User, %{email: "admin@example.com"})
 Ash.Seed.seed!(Profile, %{name: "Admin", admin: true, user_id: admin_user.id})
@@ -21,8 +21,8 @@ org =
   |> Ash.Changeset.for_create(:create, %{name: "Iglesia Central"}, authorize?: false)
   |> Ash.create!()
 
-type_names = ["Red", "Zona", "Grupo pequeño", "Ministerio"]
-root_allowed_names = ["Red", "Ministerio"]
+type_names = ["Red", "Zona", "Grupo pequeño"]
+root_allowed_names = ["Red"]
 
 types =
   Map.new(type_names, fn name ->
@@ -45,8 +45,7 @@ types =
 nesting_rules = [
   {"Red", "Zona"},
   {"Zona", "Grupo pequeño"},
-  {"Zona", "Zona"},
-  {"Ministerio", "Grupo pequeño"}
+  {"Zona", "Zona"}
 ]
 
 Enum.each(nesting_rules, fn {parent_name, child_name} ->
@@ -86,37 +85,50 @@ zona =
   )
   |> Ash.create!()
 
-Group
-|> Ash.Changeset.for_create(
-  :create,
-  %{
-    name: "Grupo Los Olivos",
-    group_type_id: Map.fetch!(types, "Grupo pequeño").id,
-    organization_id: org.id,
-    parent_id: zona.id
-  },
-  authorize?: false
-)
-|> Ash.create!()
-
-ministerio =
+olivos =
   Group
   |> Ash.Changeset.for_create(
     :create,
     %{
-      name: "Ministerio de Alabanza",
-      group_type_id: Map.fetch!(types, "Ministerio").id,
+      name: "Grupo Los Olivos",
+      group_type_id: Map.fetch!(types, "Grupo pequeño").id,
       organization_id: org.id,
-      parent_id: nil
+      parent_id: zona.id
     },
     authorize?: false
   )
   |> Ash.create!()
 
+roster_member = fn name ->
+  Profile
+  |> Ash.Changeset.for_create(:create, %{name: name}, authorize?: false)
+  |> Ash.create!()
+end
+
+member = fn group, name, role ->
+  profile = roster_member.(name)
+
+  Membership
+  |> Ash.Changeset.for_create(
+    :create,
+    %{profile_id: profile.id, group_id: group.id, role: role},
+    authorize?: false
+  )
+  |> Ash.create!()
+
+  profile
+end
+
+member.(olivos, "Juan Pérez", :leader)
+member.(olivos, "María López", :sub_leader)
+member.(olivos, "Carlos Ramírez", :member)
+member.(olivos, "Ana Torres", :member)
+
 IO.puts("""
 Seeded:
   Organization: #{org.name}
   Group types: #{Enum.join(type_names, ", ")}
-  Nesting rules: Red>Zona, Zona>Grupo pequeño, Zona>Zona, Ministerio>Grupo pequeño
-  Groups: #{red.name} > #{zona.name} > Grupo Los Olivos, and standalone #{ministerio.name}
+  Nesting rules: Red>Zona, Zona>Grupo pequeño, Zona>Zona
+  Groups: #{red.name} > #{zona.name} > Grupo Los Olivos
+  Members: 4 in Grupo Los Olivos (1 leader, 1 sub-leader)
 """)
