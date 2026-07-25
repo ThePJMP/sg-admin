@@ -36,7 +36,7 @@ defmodule SgAdminWeb.AttendanceLive do
 
         date_string ->
           week_date = date_string |> Date.from_iso8601!() |> Date.beginning_of_week()
-          meeting = SgAdmin.Groups.Actions.GetOrCreateCurrentMeeting.find(group.id, week_date, actor)
+          meeting = SgAdmin.Groups.Actions.GetOrCreateCurrentMeeting.find(group.id, week_date, nil, actor)
           {week_date, meeting}
       end
 

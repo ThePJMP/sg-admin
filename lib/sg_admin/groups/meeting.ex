@@ -2,7 +2,10 @@ defmodule SgAdmin.Groups.Meeting do
   @moduledoc """
   A group's weekly meeting. `week_date` is always the Monday (ISO 8601
   start of week) of the calendar week the meeting belongs to, so at most
-  one `Meeting` exists per group per week (see `unique_group_week` below).
+  one `Meeting` exists per group per week per event (see
+  `unique_group_week_event` below) — a group with two tracked events (e.g.
+  "Culto" and "Reunión de oración") gets independent `Meeting`s even if
+  their generated weeks coincide.
 
   Creating a `Meeting` automatically attaches its own `group_id` as a
   `MeetingAttendanceGroup`, which creates an `Attendance` row (default
@@ -39,6 +42,7 @@ defmodule SgAdmin.Groups.Meeting do
       constraints instance_of: __MODULE__
       argument :group_id, :uuid, allow_nil?: false
       argument :week_date, :date, allow_nil?: true
+      argument :event_id, :uuid, allow_nil?: true
 
       run SgAdmin.Groups.Actions.GetOrCreateCurrentMeeting
     end
@@ -109,6 +113,6 @@ defmodule SgAdmin.Groups.Meeting do
   end
 
   identities do
-    identity :unique_group_week, [:group_id, :week_date]
+    identity :unique_group_week_event, [:group_id, :week_date, :event_id], nils_distinct?: false
   end
 end

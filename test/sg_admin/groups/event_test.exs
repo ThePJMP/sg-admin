@@ -722,15 +722,12 @@ defmodule SgAdmin.Groups.EventTest do
       assert event.tracks_attendance? == false
     end
 
-    test "characterization: two tracked recurring events on the same group land in the same Meeting when their generated weeks coincide" do
-      # Today Meeting's identity is [group_id, week_date] only, with no
-      # event_id awareness in that identity. "Culto" (weekday 7) and
-      # "Oración" (weekday 3) both belong to the same organizing group and
-      # both fall within the same calendar week, so get_or_create_current
-      # resolves them to the *same* underlying Meeting row — the second
-      # generate_meeting call just attaches its own reporting source to the
-      # first event's Meeting instead of creating an independent one. This
-      # is the bug the event-scoped attendance work fixes.
+    test "two tracked recurring events on the same group get independent Meetings even when their generated weeks coincide" do
+      # Meeting's identity is [group_id, week_date, event_id] — "Culto"
+      # (weekday 7) and "Oración" (weekday 3) both belong to the same
+      # organizing group and both fall within the same calendar week, but
+      # each generate_meeting call creates its own Meeting scoped to its
+      # own event_id instead of colliding on group_id+week_date alone.
       admin = admin_actor()
       org = create_organization!(admin)
       mentoria_type = create_group_type!(admin, org.id, "Mentoria")
@@ -755,10 +752,9 @@ defmodule SgAdmin.Groups.EventTest do
 
       meetings = Meeting |> Ash.Query.filter(group_id == ^culto.id) |> Ash.read!(actor: admin)
 
-      assert length(meetings) == 1
-
-      [meeting] = meetings
-      assert meeting.event_id == culto_event.id
+      assert length(meetings) == 2
+      assert Enum.map(meetings, & &1.event_id) |> Enum.sort() ==
+               Enum.sort([culto_event.id, oracion_event.id])
     end
   end
 end
