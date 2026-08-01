@@ -1,9 +1,18 @@
 defmodule SgAdmin.Groups.Event do
   @moduledoc """
-  Declares an event for one organizing `Group` — either recurring
+  Declares an event for one organizing `Group`, or directly for an
+  `Organization` (exactly one of `group_id` / `organization_id`, see
+  `SgAdmin.Groups.Validations.ExactlyOneScope`) — either recurring
   (`is_recurring?: true`, happens every `weekday`, e.g. a Sunday "Culto")
   or one-off (`is_recurring?: false`, happens on `date`/`time`, e.g. "Retiro
   de jóvenes"). Purely informational unless `tracks_attendance?` is set.
+
+  An organization-scoped event rolls up attendance from descendant `Group`s
+  across *every* root-level `Group` in the organization (see
+  `SgAdmin.Groups.Queries.DescendantGroupsByType.find_in_organization/2`) —
+  for recurring events shared across many independent networks (e.g. 20
+  "Red" networks all reporting into one "Reunión de Grupos Pequeños"),
+  instead of needing one duplicate group-scoped event per network.
 
   When `tracks_attendance?` is true, the event declares which roster(s)
   should automatically contribute attendance to it — a `GroupType` (every
@@ -34,8 +43,12 @@ defmodule SgAdmin.Groups.Event do
 
     references do
       reference :group, on_delete: :delete
+      reference :organization, on_delete: :delete
       reference :reporting_title_scope_group, on_delete: :delete
     end
+
+    identity_wheres_to_sql unique_group_weekday: "group_id IS NOT NULL",
+                            unique_organization_weekday: "organization_id IS NOT NULL"
   end
 
   actions do
@@ -44,6 +57,7 @@ defmodule SgAdmin.Groups.Event do
     create :create do
       accept [
         :group_id,
+        :organization_id,
         :title,
         :description,
         :is_recurring?,
@@ -60,6 +74,7 @@ defmodule SgAdmin.Groups.Event do
 
       validate SgAdmin.Groups.Validations.ValidateEventMode
       validate SgAdmin.Groups.Validations.HasReportingSource
+      validate SgAdmin.Groups.Validations.ExactlyOneScope
     end
 
     update :update do
@@ -185,7 +200,11 @@ defmodule SgAdmin.Groups.Event do
 
   relationships do
     belongs_to :group, SgAdmin.Groups.Group do
-      allow_nil? false
+      allow_nil? true
+    end
+
+    belongs_to :organization, SgAdmin.Groups.Organization do
+      allow_nil? true
     end
 
     belongs_to :reporting_group_type, SgAdmin.Groups.GroupType do
@@ -202,6 +221,6 @@ defmodule SgAdmin.Groups.Event do
   end
 
   identities do
-    identity :unique_group_weekday, [:group_id, :weekday]
+    identity :unique_group_weekday, [:group_id, :weekday], where: expr(not is_nil(group_id))
   end
 end

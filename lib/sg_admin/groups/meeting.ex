@@ -1,18 +1,23 @@
 defmodule SgAdmin.Groups.Meeting do
   @moduledoc """
-  A group's weekly meeting. `week_date` is always the Monday (ISO 8601
-  start of week) of the calendar week the meeting belongs to, so at most
-  one `Meeting` exists per group per week per event (see
-  `unique_group_week_event` below) — a group with two tracked events (e.g.
-  "Culto" and "Reunión de oración") gets independent `Meeting`s even if
-  their generated weeks coincide.
+  A weekly meeting for one organizing `Group`, or directly for an
+  `Organization` (exactly one of `group_id` / `organization_id`, see
+  `SgAdmin.Groups.Validations.ExactlyOneScope`). `week_date` is always the
+  Monday (ISO 8601 start of week) of the calendar week the meeting belongs
+  to, so at most one `Meeting` exists per scope per week per event (see the
+  `identities` below) — a group with two tracked events (e.g. "Culto" and
+  "Reunión de oración") gets independent `Meeting`s even if their generated
+  weeks coincide.
 
-  Creating a `Meeting` automatically attaches its own `group_id` as a
-  `MeetingAttendanceGroup`, which creates an `Attendance` row (default
-  `status: :unmarked`) for every active `Membership` of that group, so the
-  attendance-capture screen only ever toggles existing rows. Further groups
-  may be attached afterward so a single `Meeting` can carry attendance for
-  multiple rosters at once — see `SgAdmin.Groups.MeetingAttendanceGroup`.
+  Creating a group-scoped `Meeting` automatically attaches its own
+  `group_id` as a `MeetingAttendanceGroup`, which creates an `Attendance`
+  row (default `status: :unmarked`) for every active `Membership` of that
+  group, so the attendance-capture screen only ever toggles existing rows.
+  Further groups may be attached afterward so a single `Meeting` can carry
+  attendance for multiple rosters at once — see
+  `SgAdmin.Groups.MeetingAttendanceGroup`. An organization-scoped `Meeting`
+  has no "own group" roster — its attendance comes entirely from attached
+  groups (see `SgAdmin.Groups.Actions.AttachDescendantGroupsByType`).
   """
   use Ash.Resource,
     otp_app: :sg_admin,
@@ -26,15 +31,20 @@ defmodule SgAdmin.Groups.Meeting do
 
     references do
       reference :group, on_delete: :delete
+      reference :organization, on_delete: :delete
       reference :event, on_delete: :nilify
     end
+
+    identity_wheres_to_sql unique_group_week_event: "group_id IS NOT NULL",
+                            unique_organization_week_event: "organization_id IS NOT NULL"
   end
 
   actions do
     defaults [:read, :destroy, update: [:visitor_count, :notes]]
 
     create :create do
-      accept [:week_date, :visitor_count, :group_id, :event_id]
+      accept [:week_date, :visitor_count, :group_id, :organization_id, :event_id]
+      validate SgAdmin.Groups.Validations.ExactlyOneScope
       change SgAdmin.Groups.Changes.AttachOwnGroupAsAttendanceSource
     end
 
@@ -89,9 +99,13 @@ defmodule SgAdmin.Groups.Meeting do
 
   relationships do
     belongs_to :group, SgAdmin.Groups.Group do
-      allow_nil? false
+      allow_nil? true
       source_attribute :group_id
       destination_attribute :id
+    end
+
+    belongs_to :organization, SgAdmin.Groups.Organization do
+      allow_nil? true
     end
 
     belongs_to :event, SgAdmin.Groups.Event do
@@ -104,6 +118,12 @@ defmodule SgAdmin.Groups.Meeting do
   end
 
   identities do
-    identity :unique_group_week_event, [:group_id, :week_date, :event_id], nils_distinct?: false
+    identity :unique_group_week_event, [:group_id, :week_date, :event_id],
+      nils_distinct?: false,
+      where: expr(not is_nil(group_id))
+
+    identity :unique_organization_week_event, [:organization_id, :week_date, :event_id],
+      nils_distinct?: false,
+      where: expr(not is_nil(organization_id))
   end
 end

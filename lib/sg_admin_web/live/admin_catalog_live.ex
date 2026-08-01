@@ -49,10 +49,16 @@ defmodule SgAdminWeb.AdminCatalogLive do
       if type == "group", do: available_profiles(group_summary.memberships, actor)
     child_type = if is_nil(type), do: "organization", else: "group"
     group_type_options = group_type_options(child_type, node, actor)
-    events = if type == "group", do: list_events(node, actor)
-    reporting_group_type_options = if type == "group", do: organization_group_type_options(node, actor)
-    reporting_title_options = if type == "group", do: organization_title_options(node, actor)
-    reporting_title_scope_group_options = if type == "group", do: organization_group_options(node, actor)
+    events = if type in ["group", "organization"], do: list_events(node, actor)
+
+    reporting_group_type_options =
+      if type in ["group", "organization"], do: organization_group_type_options(node, actor)
+
+    reporting_title_options =
+      if type in ["group", "organization"], do: organization_title_options(node, actor)
+
+    reporting_title_scope_group_options =
+      if type in ["group", "organization"], do: organization_group_options(node, actor)
 
     root_group_counts =
       if type in ["organization", "group"] do
@@ -129,7 +135,13 @@ defmodule SgAdminWeb.AdminCatalogLive do
     |> Enum.sort_by(&elem(&1, 1))
   end
 
-  defp organization_group_type_options(%SgAdmin.Groups.Group{organization_id: org_id}, actor) do
+  defp organization_group_type_options(%SgAdmin.Groups.Group{organization_id: org_id}, actor),
+    do: organization_group_type_options(org_id, actor)
+
+  defp organization_group_type_options(%SgAdmin.Groups.Organization{id: org_id}, actor),
+    do: organization_group_type_options(org_id, actor)
+
+  defp organization_group_type_options(org_id, actor) do
     require Ash.Query
 
     SgAdmin.Groups.GroupType
@@ -139,7 +151,13 @@ defmodule SgAdminWeb.AdminCatalogLive do
     |> Enum.map(&{&1.id, &1.name})
   end
 
-  defp organization_title_options(%SgAdmin.Groups.Group{organization_id: org_id}, actor) do
+  defp organization_title_options(%SgAdmin.Groups.Group{organization_id: org_id}, actor),
+    do: organization_title_options(org_id, actor)
+
+  defp organization_title_options(%SgAdmin.Groups.Organization{id: org_id}, actor),
+    do: organization_title_options(org_id, actor)
+
+  defp organization_title_options(org_id, actor) do
     require Ash.Query
 
     SgAdmin.Groups.Title
@@ -149,7 +167,13 @@ defmodule SgAdminWeb.AdminCatalogLive do
     |> Enum.map(&{&1.id, &1.name})
   end
 
-  defp organization_group_options(%SgAdmin.Groups.Group{organization_id: org_id}, actor) do
+  defp organization_group_options(%SgAdmin.Groups.Group{organization_id: org_id}, actor),
+    do: organization_group_options(org_id, actor)
+
+  defp organization_group_options(%SgAdmin.Groups.Organization{id: org_id}, actor),
+    do: organization_group_options(org_id, actor)
+
+  defp organization_group_options(org_id, actor) do
     require Ash.Query
 
     SgAdmin.Groups.Group
@@ -164,6 +188,16 @@ defmodule SgAdminWeb.AdminCatalogLive do
 
     SgAdmin.Groups.Event
     |> Ash.Query.filter(group_id == ^group_id)
+    |> Ash.Query.load([:reporting_group_type, :reporting_title, :reporting_title_scope_group])
+    |> Ash.read!(actor: actor)
+    |> Enum.sort_by(&{!&1.is_recurring?, &1.weekday || 0, &1.date || ~D[0001-01-01]}, :asc)
+  end
+
+  defp list_events(%SgAdmin.Groups.Organization{id: organization_id}, actor) do
+    require Ash.Query
+
+    SgAdmin.Groups.Event
+    |> Ash.Query.filter(organization_id == ^organization_id)
     |> Ash.Query.load([:reporting_group_type, :reporting_title, :reporting_title_scope_group])
     |> Ash.read!(actor: actor)
     |> Enum.sort_by(&{!&1.is_recurring?, &1.weekday || 0, &1.date || ~D[0001-01-01]}, :asc)
@@ -311,13 +345,19 @@ defmodule SgAdminWeb.AdminCatalogLive do
     is_recurring? = params["is_recurring?"] == "true"
     tracks_attendance? = params["tracks_attendance?"] == "true"
 
-    attrs = %{
-      group_id: socket.assigns.node.id,
-      title: blank_to_nil(title),
-      description: blank_to_nil(params["description"]),
-      is_recurring?: is_recurring?,
-      tracks_attendance?: tracks_attendance?
-    }
+    scope_attrs =
+      case socket.assigns.type do
+        "organization" -> %{organization_id: socket.assigns.node.id}
+        "group" -> %{group_id: socket.assigns.node.id}
+      end
+
+    attrs =
+      Map.merge(scope_attrs, %{
+        title: blank_to_nil(title),
+        description: blank_to_nil(params["description"]),
+        is_recurring?: is_recurring?,
+        tracks_attendance?: tracks_attendance?
+      })
 
     attrs =
       if is_recurring? do
@@ -381,12 +421,13 @@ defmodule SgAdminWeb.AdminCatalogLive do
     {:noreply, assign(socket, new_person?: !socket.assigns.new_person?)}
   end
 
-  def handle_event("create_member", %{"new_name" => name}, socket) when name != "" do
+  def handle_event("create_member", %{"new_name" => name} = params, socket) when name != "" do
     actor = socket.assigns.current_user
     group = socket.assigns.node
+    role = member_role_param(params)
 
     profile = SgAdmin.Accounts.create_roster_member!(%{name: name}, actor: actor)
-    Groups.create_membership!(%{profile_id: profile.id, group_id: group.id, role: :member}, actor: actor)
+    Groups.create_membership!(%{profile_id: profile.id, group_id: group.id, role: role}, actor: actor)
 
     {:noreply,
      socket
@@ -396,11 +437,12 @@ defmodule SgAdminWeb.AdminCatalogLive do
      |> push_event("close_modal", %{id: "add_member_modal"})}
   end
 
-  def handle_event("create_member", %{"profile_id" => profile_id}, socket) when profile_id != "" do
+  def handle_event("create_member", %{"profile_id" => profile_id} = params, socket) when profile_id != "" do
     actor = socket.assigns.current_user
     group = socket.assigns.node
+    role = member_role_param(params)
 
-    Groups.create_membership!(%{profile_id: profile_id, group_id: group.id, role: :member}, actor: actor)
+    reactivate_or_create_membership!(profile_id, group.id, role, actor)
 
     {:noreply,
      socket
@@ -522,6 +564,25 @@ defmodule SgAdminWeb.AdminCatalogLive do
       group: group
     }
   end
+
+  defp reactivate_or_create_membership!(profile_id, group_id, role, actor) do
+    existing =
+      Groups.list_group_memberships!(actor: actor)
+      |> Enum.find(&(&1.profile_id == profile_id and &1.group_id == group_id))
+
+    case existing do
+      nil ->
+        Groups.create_membership!(%{profile_id: profile_id, group_id: group_id, role: role}, actor: actor)
+
+      membership ->
+        Groups.update_membership!(membership, %{active: true, role: role}, actor: actor)
+    end
+  end
+
+  defp member_role_param(%{"role" => role}) when role in ~w[member sub_leader leader coordinator],
+    do: String.to_existing_atom(role)
+
+  defp member_role_param(_params), do: :member
 
   defp available_profiles(memberships, actor) do
     member_profile_ids = MapSet.new(memberships, & &1.profile_id)
@@ -1004,7 +1065,7 @@ defmodule SgAdminWeb.AdminCatalogLive do
           </div>
         </div>
 
-        <div :if={@type == "group"} class="card bg-base-100 shadow-sm border border-base-300">
+        <div :if={@type in ["group", "organization"]} class="card bg-base-100 shadow-sm border border-base-300">
           <div class="card-body">
             <div class="flex items-center justify-between mb-2">
               <h2 class="card-title text-lg">Eventos</h2>
@@ -1036,6 +1097,13 @@ defmodule SgAdminWeb.AdminCatalogLive do
                   <span :if={event.tracks_attendance?} class="badge badge-sm ml-1">asistencia</span>
                 </span>
                 <div class="flex gap-2">
+                  <.link
+                    :if={event.tracks_attendance?}
+                    navigate={~p"/events/#{event.id}/attendance"}
+                    class="btn btn-ghost btn-xs"
+                  >
+                    Asistencia
+                  </.link>
                   <button
                     :if={event.is_recurring?}
                     type="button"
@@ -1064,7 +1132,7 @@ defmodule SgAdminWeb.AdminCatalogLive do
           </div>
         </div>
 
-        <dialog :if={@type == "group"} id="add_event_modal" class="modal" phx-update="ignore">
+        <dialog :if={@type in ["group", "organization"]} id="add_event_modal" class="modal" phx-update="ignore">
           <div class="modal-box">
             <h3 class="font-bold text-lg mb-4">Agregar evento</h3>
 
@@ -1228,6 +1296,11 @@ defmodule SgAdminWeb.AdminCatalogLive do
                 placeholder="Nombre"
                 class="input w-full"
               />
+              <select name="role" class="select w-full">
+                <option :for={role <- [:member, :sub_leader, :leader, :coordinator]} value={role}>
+                  {role_label(role)}
+                </option>
+              </select>
               <button type="button" phx-click="toggle_new_person" class="link link-hover text-sm self-start">
                 {if @new_person?, do: "Elegir de la lista", else: "Nueva persona"}
               </button>

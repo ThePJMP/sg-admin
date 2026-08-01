@@ -129,7 +129,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
 
     view
     |> element("#visitor_count")
-    |> render_blur(%{"visitor_count" => "3"})
+    |> render_blur(%{"value" => "3"})
 
     meeting = SgAdmin.Groups.Meeting |> Ash.get!(attendance.meeting_id, actor: admin)
     assert meeting.visitor_count == 3
@@ -160,7 +160,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
 
     view
     |> element("select[phx-value-id='#{attendance.id}']")
-    |> render_change(%{"id" => attendance.id, "absence_reason" => "illness"})
+    |> render_change(%{"id" => attendance.id, "value" => "illness"})
 
     updated = SgAdmin.Groups.Attendance |> Ash.get!(attendance.id, actor: admin)
     assert updated.status == :justified
@@ -168,11 +168,11 @@ defmodule SgAdminWeb.AttendanceLiveTest do
 
     view
     |> element("select[phx-value-id='#{attendance.id}']")
-    |> render_change(%{"id" => attendance.id, "absence_reason" => "other"})
+    |> render_change(%{"id" => attendance.id, "value" => "other"})
 
     view
     |> element("input[phx-value-id='#{attendance.id}'][name='absence_reason_note']")
-    |> render_blur(%{"absence_reason_note" => "Se mudó de ciudad"})
+    |> render_blur(%{"id" => attendance.id, "value" => "Se mudó de ciudad"})
 
     updated = SgAdmin.Groups.Attendance |> Ash.get!(attendance.id, actor: admin)
     assert updated.absence_reason == :other
@@ -274,6 +274,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     assert has_element?(mentor_view, "span", mentoria_member.profile.name)
     refute has_element?(mentor_view, "span", culto_member.profile.name)
     refute has_element?(mentor_view, "h2", "Grupos que aportan asistencia")
+    assert has_element?(mentor_view, "p", mentoria.name)
 
     all_meetings =
       SgAdmin.Groups.Meeting
@@ -284,6 +285,119 @@ defmodule SgAdminWeb.AttendanceLiveTest do
 
     assert has_element?(culto_view, "span", mentoria_member.profile.name)
     assert has_element?(culto_view, "span", culto_member.profile.name)
+  end
+
+  test "a mentor can mark attendance for their own roster in a meeting organized by another group",
+       %{conn: conn} do
+    admin = admin_actor()
+    culto = create_group!(admin)
+    culto_leader = leader_actor(culto)
+    culto_event = create_tracked_event!(admin, culto)
+
+    org_id = culto.organization_id
+
+    mentoria =
+      SgAdmin.Groups.Group
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Mentoria", organization_id: org_id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    mentor = leader_actor(mentoria)
+    mentoria_member = create_member!(admin, mentoria, name: "Miembro Mentoria")
+
+    {:ok, culto_view, _html} =
+      conn
+      |> log_in_user(culto_leader)
+      |> live(~p"/events/#{culto_event.id}/attendance")
+
+    culto_view
+    |> form("form[phx-submit='attach_group']", %{"group_id" => mentoria.id})
+    |> render_submit()
+
+    to = ~p"/events/#{culto_event.id}/attendance?viewing_group_id=#{mentoria.id}"
+    {:ok, mentor_view, _html} = conn |> log_in_user(mentor) |> live(to)
+
+    assert has_element?(mentor_view, "span", mentoria_member.profile.name)
+
+    [attendance] =
+      SgAdmin.Groups.Attendance
+      |> Ash.Query.filter(profile_id == ^mentoria_member.profile_id)
+      |> Ash.read!(actor: admin)
+
+    assert attendance.status == :unmarked
+
+    mentor_view
+    |> element("button[phx-value-id='#{attendance.id}'][phx-value-status='present']")
+    |> render_click()
+
+    updated =
+      SgAdmin.Groups.Attendance
+      |> Ash.get!(attendance.id, actor: admin)
+
+    assert updated.status == :present
+  end
+
+  test "the group switcher only lists attached groups the actor manages", %{conn: conn} do
+    admin = admin_actor()
+    culto = create_group!(admin)
+    culto_leader = leader_actor(culto)
+    culto_event = create_tracked_event!(admin, culto)
+
+    org_id = culto.organization_id
+
+    mentoria =
+      SgAdmin.Groups.Group
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Mentoria", organization_id: org_id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    mentor = leader_actor(mentoria)
+
+    jovenes =
+      SgAdmin.Groups.Group
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Jovenes", organization_id: org_id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    {:ok, culto_view, _html} =
+      conn
+      |> log_in_user(culto_leader)
+      |> live(~p"/events/#{culto_event.id}/attendance")
+
+    culto_view
+    |> form("form[phx-submit='attach_group']", %{"group_id" => mentoria.id})
+    |> render_submit()
+
+    culto_view
+    |> form("form[phx-submit='attach_group']", %{"group_id" => jovenes.id})
+    |> render_submit()
+
+    # The culto leader manages the organizing group plus every group in its
+    # ancestor chain, but not Mentoria or Jovenes (unrelated peer groups) —
+    # so the switcher should only ever offer Grupo A itself, i.e. not render
+    # (there is nothing else the actor could switch to).
+    refute has_element?(culto_view, ".dropdown-content a", jovenes.name)
+
+    to = ~p"/events/#{culto_event.id}/attendance?viewing_group_id=#{mentoria.id}"
+    {:ok, mentor_view, _html} = conn |> log_in_user(mentor) |> live(to)
+
+    refute has_element?(mentor_view, ".dropdown-content a", jovenes.name)
+
+    admin_to = ~p"/events/#{culto_event.id}/attendance?viewing_group_id=#{mentoria.id}"
+    {:ok, admin_view, _html} = conn |> log_in_user(admin) |> live(admin_to)
+
+    assert has_element?(admin_view, ".dropdown-content a", culto.name)
+    assert has_element?(admin_view, ".dropdown-content a", mentoria.name)
+    assert has_element?(admin_view, ".dropdown-content a", jovenes.name)
   end
 
   test "visiting a past week with no meeting shows an empty state instead of auto-creating one",
@@ -467,6 +581,74 @@ defmodule SgAdminWeb.AttendanceLiveTest do
 
     assert has_element?(view, "a[href='/events/#{event_a.id}/attendance']", "Culto")
     assert has_element?(view, "a[href='/events/#{event_b.id}/attendance']", "Oración")
+  end
+
+  test "an admin visiting an organization-scoped event's attendance page for the first time gets a meeting generated on demand",
+       %{conn: conn} do
+    admin = admin_actor()
+
+    org =
+      Organization
+      |> Ash.Changeset.for_create(:create, %{name: "Iglesia"}, actor: admin)
+      |> Ash.create!()
+
+    mentoria_type =
+      GroupType
+      |> Ash.Changeset.for_create(:create, %{name: "Mentoria", organization_id: org.id}, actor: admin)
+      |> Ash.create!()
+
+    network =
+      Group
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Red Norte", organization_id: org.id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    mentoria =
+      Group
+      |> Ash.Changeset.for_create(
+        :create,
+        %{
+          name: "Mentoria A",
+          organization_id: org.id,
+          parent_id: network.id,
+          group_type_id: mentoria_type.id
+        },
+        actor: admin
+      )
+      |> Ash.create!()
+
+    member = create_member!(admin, mentoria)
+
+    event =
+      SgAdmin.Groups.Event
+      |> Ash.Changeset.for_create(
+        :create,
+        %{
+          organization_id: org.id,
+          is_recurring?: true,
+          tracks_attendance?: true,
+          reporting_group_type_id: mentoria_type.id,
+          weekday: Date.utc_today() |> Date.day_of_week()
+        },
+        actor: admin
+      )
+      |> Ash.create!()
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/events/#{event.id}/attendance")
+
+    refute has_element?(view, "p", "Este evento todavía no tiene grupos adjuntos para tomar asistencia.")
+    assert has_element?(view, "span", member.profile.name)
+
+    [meeting] =
+      SgAdmin.Groups.Meeting |> Ash.Query.filter(organization_id == ^org.id) |> Ash.read!(actor: admin)
+
+    assert meeting.event_id == event.id
   end
 
   test "a leader with no groups sees an empty state on the home page", %{conn: conn} do

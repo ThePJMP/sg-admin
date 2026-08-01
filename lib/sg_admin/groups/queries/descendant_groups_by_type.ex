@@ -15,6 +15,25 @@ defmodule SgAdmin.Groups.Queries.DescendantGroupsByType do
     collect([root_group_id], group_type_id, [], @max_hops)
   end
 
+  @doc """
+  Finds every `Group` of `group_type_id` anywhere in `organization_id` —
+  fans `find/2` out across every root-level `Group` (`parent_id: nil`) in
+  the organization, since a single subtree walk can't see groups that live
+  under a different root (e.g. a different Red).
+  """
+  def find_in_organization(organization_id, group_type_id) do
+    SgAdmin.Groups.Group
+    |> Ash.Query.filter(organization_id == ^organization_id and is_nil(parent_id))
+    |> Ash.read!(authorize?: false)
+    |> Enum.flat_map(fn root ->
+      if root.group_type_id == group_type_id do
+        [root | find(root.id, group_type_id)]
+      else
+        find(root.id, group_type_id)
+      end
+    end)
+  end
+
   defp collect(_frontier, _type_id, acc, 0), do: acc
   defp collect([], _type_id, acc, _hops_left), do: acc
 

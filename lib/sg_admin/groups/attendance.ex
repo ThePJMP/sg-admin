@@ -44,9 +44,18 @@ defmodule SgAdmin.Groups.Attendance do
         :profile_id,
         :source_meeting_attendance_group_id,
         :source_meeting_attendance_title_id
-      ],
-      update: [:status, :absence_reason, :absence_reason_note]
+      ]
     ]
+
+    update :set_status do
+      accept [:status, :absence_reason, :absence_reason_note]
+      require_atomic? false
+    end
+
+    update :update do
+      accept [:status, :absence_reason, :absence_reason_note]
+      require_atomic? false
+    end
   end
 
   policies do

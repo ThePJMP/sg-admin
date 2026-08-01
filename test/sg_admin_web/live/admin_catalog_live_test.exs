@@ -10,6 +10,7 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
   import Phoenix.LiveViewTest
 
   alias SgAdmin.Accounts.{Profile, User}
+  alias SgAdmin.Groups
   alias SgAdmin.Groups.{Group, GroupType, Organization}
 
   defp admin_actor do
@@ -237,9 +238,9 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
       |> log_in_user(admin)
       |> live(~p"/admin/catalog/organization/#{org.id}")
 
-    html = render(view)
-    assert html =~ "Red"
-    refute html =~ "Zona"
+    select_html = view |> element("form#create_child_form select[name='group_type_id']") |> render()
+    assert select_html =~ "Red"
+    refute select_html =~ "Zona"
 
     view
     |> form("form[phx-submit='create_child']", %{"name" => "Red Norte", "group_type_id" => red.id})
@@ -337,6 +338,59 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
     assert Ash.get!(SgAdmin.Groups.Event, event.id, actor: admin, not_found_error?: false) == nil
   end
 
+  test "re-adding a member previously removed from the group reactivates their membership instead of crashing",
+       %{conn: conn} do
+    admin = admin_actor()
+    group = create_group!(admin, name: "Grupo Los Olivos")
+
+    profile =
+      SgAdmin.Accounts.create_roster_member!(%{name: "Juan Pérez"}, actor: admin)
+
+    membership =
+      Groups.create_membership!(
+        %{profile_id: profile.id, group_id: group.id, role: :member},
+        actor: admin
+      )
+
+    Groups.update_membership!(membership, %{active: false}, actor: admin)
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/admin/catalog/group/#{group.id}")
+
+    assert has_element?(view, "option", "Juan Pérez")
+
+    view
+    |> form("form[phx-submit='create_member']", %{"profile_id" => profile.id})
+    |> render_submit()
+
+    assert render(view) =~ "Juan Pérez"
+
+    reloaded = Groups.get_membership!(membership.id, actor: admin)
+    assert reloaded.active
+    assert reloaded.role == :member
+  end
+
+  test "an admin can choose a role other than member when adding someone from the catalog page",
+       %{conn: conn} do
+    admin = admin_actor()
+    group = create_group!(admin, name: "Grupo Los Olivos")
+    profile = SgAdmin.Accounts.create_roster_member!(%{name: "Juan Pérez"}, actor: admin)
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/admin/catalog/group/#{group.id}")
+
+    view
+    |> form("form[phx-submit='create_member']", %{"profile_id" => profile.id, "role" => "leader"})
+    |> render_submit()
+
+    [membership] = Groups.list_group_memberships!(actor: admin, query: [filter: [group_id: group.id]])
+    assert membership.role == :leader
+  end
+
   test "an admin can create and delete a one-off event from a group's catalog page",
        %{conn: conn} do
     admin = admin_actor()
@@ -371,6 +425,87 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
     |> render_click()
 
     refute has_element?(view, "span", "Retiro de jóvenes")
+    assert Ash.get!(SgAdmin.Groups.Event, event.id, actor: admin, not_found_error?: false) == nil
+  end
+
+  test "an admin can create, toggle, and delete a recurring tracked event from an organization's catalog page",
+       %{conn: conn} do
+    admin = admin_actor()
+    org = create_organization!(admin)
+    mentoria_type = create_group_type!(admin, org.id, "Mentoria")
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/admin/catalog/organization/#{org.id}")
+
+    assert has_element?(view, "h2", "Eventos")
+
+    view
+    |> form("form[phx-submit='create_event']", %{
+      "is_recurring?" => "true",
+      "tracks_attendance?" => "true",
+      "weekday" => "7",
+      "reporting_group_type_id" => mentoria_type.id
+    })
+    |> render_submit()
+
+    assert has_element?(view, "span", "Domingo")
+    assert has_element?(view, "span", "Mentoria")
+
+    [event] = Ash.read!(SgAdmin.Groups.Event, actor: admin)
+    assert event.organization_id == org.id
+    assert is_nil(event.group_id)
+    assert event.weekday == 7
+    assert event.active?
+
+    view
+    |> element("button[phx-click='toggle_event_active'][phx-value-id='#{event.id}']")
+    |> render_click()
+
+    assert has_element?(view, "span", "(inactivo)")
+    refute Ash.get!(SgAdmin.Groups.Event, event.id, actor: admin).active?
+
+    view
+    |> element("button[phx-click='delete_event'][phx-value-id='#{event.id}']")
+    |> render_click()
+
+    refute has_element?(view, "span", "Mentoria")
+    assert Ash.get!(SgAdmin.Groups.Event, event.id, actor: admin, not_found_error?: false) == nil
+  end
+
+  test "an admin can create and delete a one-off event from an organization's catalog page",
+       %{conn: conn} do
+    admin = admin_actor()
+    org = create_organization!(admin)
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/admin/catalog/organization/#{org.id}")
+
+    view
+    |> form("form[phx-submit='create_event']", %{
+      "title" => "Conferencia Anual",
+      "date" => "2026-09-01",
+      "time" => "18:00"
+    })
+    |> render_submit()
+
+    assert has_element?(view, "span", "Conferencia Anual")
+
+    [event] = Ash.read!(SgAdmin.Groups.Event, actor: admin)
+    assert event.organization_id == org.id
+    assert is_nil(event.group_id)
+    assert event.title == "Conferencia Anual"
+    assert event.date == ~D[2026-09-01]
+    assert event.is_recurring? == false
+
+    view
+    |> element("button[phx-click='delete_event'][phx-value-id='#{event.id}']")
+    |> render_click()
+
+    refute has_element?(view, "span", "Conferencia Anual")
     assert Ash.get!(SgAdmin.Groups.Event, event.id, actor: admin, not_found_error?: false) == nil
   end
 end

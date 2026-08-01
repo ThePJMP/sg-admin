@@ -757,4 +757,256 @@ defmodule SgAdmin.Groups.EventTest do
                Enum.sort([culto_event.id, oracion_event.id])
     end
   end
+
+  describe "organization-scoped events" do
+    test "an admin can create a recurring event scoped to the organization instead of a group" do
+      admin = admin_actor()
+      org = create_organization!(admin)
+      mentoria_type = create_group_type!(admin, org.id, "Mentoria")
+
+      assert {:ok, event} =
+               Event
+               |> Ash.Changeset.for_create(
+                 :create,
+                 %{
+                   organization_id: org.id,
+                   is_recurring?: true,
+                   tracks_attendance?: true,
+                   reporting_group_type_id: mentoria_type.id,
+                   weekday: 7
+                 },
+                 actor: admin
+               )
+               |> Ash.create()
+
+      assert event.organization_id == org.id
+      assert is_nil(event.group_id)
+    end
+
+    test "a coordinator (non-admin) cannot create an organization-scoped event" do
+      admin = admin_actor()
+      org = create_organization!(admin)
+      culto = create_group!(admin, name: "Culto", organization_id: org.id)
+      mentoria_type = create_group_type!(admin, org.id, "Mentoria")
+
+      {coordinator_user, coordinator_profile} = actor_with_profile!("Coordinador")
+      add_membership!(admin, culto.id, coordinator_profile.id, :coordinator)
+
+      assert {:error, %Ash.Error.Forbidden{}} =
+               Event
+               |> Ash.Changeset.for_create(
+                 :create,
+                 %{
+                   organization_id: org.id,
+                   is_recurring?: true,
+                   tracks_attendance?: true,
+                   reporting_group_type_id: mentoria_type.id,
+                   weekday: 7
+                 },
+                 actor: coordinator_user
+               )
+               |> Ash.create()
+    end
+
+    test "an event cannot declare both a group and an organization" do
+      admin = admin_actor()
+      org = create_organization!(admin)
+      culto = create_group!(admin, name: "Culto", organization_id: org.id)
+
+      assert {:error, %Ash.Error.Invalid{}} =
+               Event
+               |> Ash.Changeset.for_create(
+                 :create,
+                 %{
+                   group_id: culto.id,
+                   organization_id: org.id,
+                   is_recurring?: true,
+                   weekday: 7
+                 },
+                 actor: admin
+               )
+               |> Ash.create()
+    end
+
+    test "an event cannot declare neither a group nor an organization" do
+      admin = admin_actor()
+
+      assert {:error, %Ash.Error.Invalid{}} =
+               Event
+               |> Ash.Changeset.for_create(
+                 :create,
+                 %{is_recurring?: true, weekday: 7},
+                 actor: admin
+               )
+               |> Ash.create()
+    end
+
+    test "two organization-scoped events can share the same weekday" do
+      admin = admin_actor()
+      org = create_organization!(admin)
+      mentoria_type = create_group_type!(admin, org.id, "Mentoria")
+
+      Event
+      |> Ash.Changeset.for_create(
+        :create,
+        %{
+          organization_id: org.id,
+          is_recurring?: true,
+          tracks_attendance?: true,
+          reporting_group_type_id: mentoria_type.id,
+          weekday: 7
+        },
+        actor: admin
+      )
+      |> Ash.create!()
+
+      assert {:ok, _} =
+               Event
+               |> Ash.Changeset.for_create(
+                 :create,
+                 %{
+                   organization_id: org.id,
+                   is_recurring?: true,
+                   tracks_attendance?: true,
+                   reporting_group_type_id: mentoria_type.id,
+                   weekday: 7
+                 },
+                 actor: admin
+               )
+               |> Ash.create()
+    end
+
+    test "a group-scoped and an organization-scoped event can share the same weekday" do
+      admin = admin_actor()
+      org = create_organization!(admin)
+      culto = create_group!(admin, name: "Culto", organization_id: org.id)
+      mentoria_type = create_group_type!(admin, org.id, "Mentoria")
+
+      create_recurring_event!(admin,
+        group_id: culto.id,
+        reporting_group_type_id: mentoria_type.id,
+        weekday: 7
+      )
+
+      assert {:ok, _} =
+               Event
+               |> Ash.Changeset.for_create(
+                 :create,
+                 %{
+                   organization_id: org.id,
+                   is_recurring?: true,
+                   tracks_attendance?: true,
+                   reporting_group_type_id: mentoria_type.id,
+                   weekday: 7
+                 },
+                 actor: admin
+               )
+               |> Ash.create()
+    end
+
+    test "rolls up attendance from descendant groups across independent root groups" do
+      admin = admin_actor()
+      org = create_organization!(admin)
+      pequeno_type = create_group_type!(admin, org.id, "Grupo pequeño")
+
+      red_norte = create_group!(admin, name: "Red Norte", organization_id: org.id)
+      red_sur = create_group!(admin, name: "Red Sur", organization_id: org.id)
+
+      olivos =
+        create_group!(admin,
+          name: "Los Olivos",
+          organization_id: org.id,
+          parent_id: red_norte.id,
+          group_type_id: pequeno_type.id
+        )
+
+      girasoles =
+        create_group!(admin,
+          name: "Girasoles",
+          organization_id: org.id,
+          parent_id: red_sur.id,
+          group_type_id: pequeno_type.id
+        )
+
+      {_norte_user, norte_profile} = actor_with_profile!("Miembro Norte")
+      {_sur_user, sur_profile} = actor_with_profile!("Miembro Sur")
+      add_membership!(admin, olivos.id, norte_profile.id)
+      add_membership!(admin, girasoles.id, sur_profile.id)
+
+      event =
+        Event
+        |> Ash.Changeset.for_create(
+          :create,
+          %{
+            organization_id: org.id,
+            is_recurring?: true,
+            tracks_attendance?: true,
+            reporting_group_type_id: pequeno_type.id,
+            weekday: Date.utc_today() |> Date.day_of_week()
+          },
+          actor: admin
+        )
+        |> Ash.create!()
+
+      event = generate!(event, admin)
+
+      meeting =
+        Meeting
+        |> Ash.Query.filter(event_id == ^event.id)
+        |> Ash.read_one!(actor: admin)
+
+      assert meeting.organization_id == org.id
+      assert is_nil(meeting.group_id)
+
+      assert attendance_group_ids(meeting, admin) |> Enum.sort() ==
+               Enum.sort([olivos.id, girasoles.id])
+
+      assert SgAdminWeb.Helpers.EventScope.attendee_group_ids(event, admin) |> Enum.sort() ==
+               Enum.sort([olivos.id, girasoles.id])
+
+      report = SgAdmin.Groups.EventAttendanceReport.by_member(event, admin)
+      report_names = report.rows |> Enum.map(& &1.membership.profile.name) |> Enum.sort()
+
+      assert report_names == ["Miembro Norte", "Miembro Sur"]
+    end
+
+    test "a group under one root discovers the shared organization-scoped event" do
+      admin = admin_actor()
+      org = create_organization!(admin)
+      pequeno_type = create_group_type!(admin, org.id, "Grupo pequeño")
+      red_norte = create_group!(admin, name: "Red Norte", organization_id: org.id)
+
+      olivos =
+        create_group!(admin,
+          name: "Los Olivos",
+          organization_id: org.id,
+          parent_id: red_norte.id,
+          group_type_id: pequeno_type.id
+        )
+
+      event =
+        Event
+        |> Ash.Changeset.for_create(
+          :create,
+          %{
+            organization_id: org.id,
+            is_recurring?: true,
+            tracks_attendance?: true,
+            reporting_group_type_id: pequeno_type.id,
+            weekday: 7
+          },
+          actor: admin
+        )
+        |> Ash.create!()
+
+      assert [found] =
+               SgAdmin.Groups.Queries.AncestorSharedEventByType.find_with_org_fallback(
+                 olivos.parent_id,
+                 olivos.group_type_id,
+                 olivos.organization_id
+               )
+
+      assert found.id == event.id
+    end
+  end
 end

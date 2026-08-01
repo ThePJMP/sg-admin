@@ -11,18 +11,70 @@ defmodule SgAdminWeb.EventDashboardLive do
 
   alias SgAdmin.Groups
   alias SgAdmin.Groups.EventAttendanceReport
+  alias SgAdminWeb.Helpers.EventScope
 
   def mount(%{"id" => event_id}, _session, socket) do
     actor = socket.assigns.current_user
-    event = Groups.get_event!(event_id, actor: actor, load: [:group])
+    event = Groups.get_event!(event_id, actor: actor, load: [:group, :organization])
+    ensure_meeting_exists(event, actor)
     report = EventAttendanceReport.by_member(event, actor)
+    led_group_id = actor_led_group_id(report.group_tree, actor)
 
     {:ok,
      assign(socket,
        event: event,
        report: report,
-       page_title: "Panel — #{event.title || event.group.name}"
+       group_tree: hoist_led_group(report.group_tree, led_group_id),
+       page_title: "Panel — #{event.title || EventScope.scope_name(event)}"
      )}
+  end
+
+  defp ensure_meeting_exists(event, actor) do
+    if EventScope.attendee_group_ids(event, actor) == [] do
+      Groups.generate_event_meeting!(event, actor: actor, authorize?: false)
+    end
+
+    :ok
+  end
+
+  # Finds the (at most one) node in `tree` the actor directly leads, so it
+  # can be hoisted to the front — walks the whole tree, not just roots,
+  # since a leader's own mentoría is often nested several levels deep.
+  defp actor_led_group_id(tree, actor) do
+    profile_id = SgAdmin.Groups.Checks.ActorProfile.id(actor)
+
+    if profile_id do
+      tree
+      |> flatten_tree()
+      |> Enum.find(&Enum.any?(&1.rows, fn row ->
+        row.membership.profile_id == profile_id and
+          row.membership.role in [:leader, :sub_leader, :coordinator]
+      end))
+      |> case do
+        nil -> nil
+        node -> node.group.id
+      end
+    end
+  end
+
+  defp flatten_tree(tree), do: Enum.flat_map(tree, &[&1 | flatten_tree(&1.children)])
+
+  # Hoists the actor's led group to the front of its sibling list (wherever
+  # it sits in the tree), leaving the rest of the tree's order untouched —
+  # so a leader sees their own roster first, nested mentorías right below
+  # it, and the rest of the event's groups after that.
+  defp hoist_led_group(tree, nil), do: tree
+
+  defp hoist_led_group(tree, led_group_id) do
+    case Enum.split_with(tree, &(&1.group.id == led_group_id)) do
+      {[], _} ->
+        Enum.map(tree, fn node ->
+          Map.update!(node, :children, &hoist_led_group(&1, led_group_id))
+        end)
+
+      {[led], rest} ->
+        [led | rest]
+    end
   end
 
   defp format_percent(nil), do: "—"
@@ -85,16 +137,23 @@ defmodule SgAdminWeb.EventDashboardLive do
 
   defp active_member_count(report), do: length(report.rows)
 
+  defp count_nodes(tree), do: Enum.reduce(tree, length(tree), &(&2 + count_nodes(&1.children)))
+
   def render(assigns) do
+    assigns =
+      assigns
+      |> assign(:scope_name, EventScope.scope_name(assigns.event))
+      |> assign(:multiple_groups?, count_nodes(assigns.group_tree) > 1)
+
     ~H"""
-    <Layouts.dashboard flash={@flash} current_profile={@current_profile} page_title={@event.title || @event.group.name}>
+    <Layouts.dashboard flash={@flash} current_profile={@current_profile} page_title={@event.title || @scope_name}>
       <div class="flex items-center justify-between mb-6">
         <p class="text-sm opacity-70">
-          Panel de asistencia — {@event.title || @event.group.name}
-          <span class="opacity-60">· {@event.group.name}</span>
+          Panel de asistencia — {@event.title || @scope_name}
+          <span class="opacity-60">· {@scope_name}</span>
         </p>
         <div class="flex gap-2">
-          <.link navigate={~p"/groups/#{@event.group.id}/members"} class="link text-sm">Miembros</.link>
+          <.link :if={@event.group_id} navigate={~p"/groups/#{@event.group_id}/members"} class="link text-sm">Miembros</.link>
           <.link navigate={~p"/events/#{@event.id}/attendance"} class="link text-sm">Tomar asistencia</.link>
         </div>
       </div>
@@ -132,61 +191,32 @@ defmodule SgAdminWeb.EventDashboardLive do
         </div>
       </div>
 
-      <div class="card bg-base-100 shadow-sm border border-base-300">
+      <div :if={@multiple_groups?} class="card bg-base-100 shadow-sm border border-base-300 mb-6">
         <div class="overflow-x-auto">
           <table class="table">
             <thead>
               <tr>
-                <th>Miembro</th>
+                <th>Grupo</th>
+                <th>Líder</th>
                 <th>Presente</th>
-                <th>Última reunión</th>
-                <th>Tendencia ({length(@report.weeks)} sem.)</th>
-                <th>Estado</th>
+                <th>Ausente</th>
+                <th>Justificado</th>
+                <th>Sin registrar</th>
               </tr>
             </thead>
             <tbody>
-              <tr :for={row <- @report.rows}>
-                <td class="font-medium">
-                  {row.membership.profile.name}
-                  <span :if={row.membership.role == :leader} class="badge badge-sm ml-1">líder</span>
-                </td>
-                <td>
-                  <span :if={row.meeting_count > 0}>{row.present_count} / {row.meeting_count}</span>
-                  <span :if={row.meeting_count == 0} class="opacity-60">Sin registrar</span>
-                </td>
-                <td>
-                  <span class={"badge badge-sm #{status_badge_class(row.last_status)}"}>
-                    {status_label(row.last_status)}
-                  </span>
-                </td>
-                <td>
-                  <div :if={trend_points(row.statuses)} class="flex items-center gap-2">
-                    <svg viewBox="0 0 60 20" width="60" height="20" class="opacity-80">
-                      <polyline
-                        points={trend_points(row.statuses)}
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        class={if(is_number(trend_delta(row.statuses)) && trend_delta(row.statuses) < 0, do: "text-error", else: "text-success")}
-                      />
-                    </svg>
-                    <span
-                      :if={trend_delta(row.statuses)}
-                      class={"text-xs #{if trend_delta(row.statuses) < 0, do: "text-error", else: "text-success"}"}
-                    >
-                      {if trend_delta(row.statuses) > 0, do: "+"}{trunc(trend_delta(row.statuses))} pts
-                    </span>
-                  </div>
-                  <span :if={!trend_points(row.statuses)} class="opacity-60 text-xs">Sin datos</span>
-                </td>
-                <td>
-                  <% {label, class} = health_label(row.percent) %>
-                  <span class={"badge badge-sm #{class}"}>{label}</span>
-                </td>
-              </tr>
+              <.group_rollup_rows nodes={@group_tree} depth={0} />
             </tbody>
           </table>
         </div>
+      </div>
+
+      <div :if={@multiple_groups?}>
+        <.group_section :for={node <- @group_tree} node={node} weeks={@report.weeks} />
+      </div>
+
+      <div :if={!@multiple_groups?} class="card bg-base-100 shadow-sm border border-base-300">
+        <.member_table rows={@report.rows} weeks={@report.weeks} />
 
         <p :if={@report.rows == []} class="text-sm opacity-70 p-4">
           Este grupo todavía no tiene miembros activos.
@@ -205,6 +235,108 @@ defmodule SgAdminWeb.EventDashboardLive do
         </div>
       </div>
     </Layouts.dashboard>
+    """
+  end
+
+  attr :nodes, :list, required: true
+  attr :depth, :integer, required: true
+
+  defp group_rollup_rows(assigns) do
+    ~H"""
+    <%= for node <- @nodes do %>
+      <tr>
+        <td class="font-medium" style={"padding-left: #{1 + @depth * 1.5}rem"}>{node.group.name}</td>
+        <td>{node.leader_name || "—"}</td>
+        <td>{node.present} / {length(node.rows)}</td>
+        <td>{node.absent}</td>
+        <td>{node.justified}</td>
+        <td>{node.unmarked}</td>
+      </tr>
+      <.group_rollup_rows nodes={node.children} depth={@depth + 1} />
+    <% end %>
+    """
+  end
+
+  attr :node, :map, required: true
+  attr :weeks, :list, required: true
+
+  defp group_section(assigns) do
+    ~H"""
+    <div :if={@node.rows != []} class="card bg-base-100 shadow-sm border border-base-300 mb-6">
+      <div class="card-body pb-2">
+        <h2 class="card-title text-base">
+          {@node.group.name}
+          <span :if={@node.leader_name} class="text-sm font-normal opacity-60">· {@node.leader_name}</span>
+        </h2>
+      </div>
+      <.member_table rows={@node.rows} weeks={@weeks} />
+    </div>
+
+    <div :for={child <- @node.children} class="ml-6">
+      <.group_section node={child} weeks={@weeks} />
+    </div>
+    """
+  end
+
+  attr :rows, :list, required: true
+  attr :weeks, :list, required: true
+
+  defp member_table(assigns) do
+    ~H"""
+    <div class="overflow-x-auto">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Miembro</th>
+            <th>Presente</th>
+            <th>Última reunión</th>
+            <th>Tendencia ({length(@weeks)} sem.)</th>
+            <th>Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr :for={row <- @rows}>
+            <td class="font-medium">
+              {row.membership.profile.name}
+              <span :if={row.membership.role == :leader} class="badge badge-sm ml-1">líder</span>
+            </td>
+            <td>
+              <span :if={row.meeting_count > 0}>{row.present_count} / {row.meeting_count}</span>
+              <span :if={row.meeting_count == 0} class="opacity-60">Sin registrar</span>
+            </td>
+            <td>
+              <span class={"badge badge-sm #{status_badge_class(row.last_status)}"}>
+                {status_label(row.last_status)}
+              </span>
+            </td>
+            <td>
+              <div :if={trend_points(row.statuses)} class="flex items-center gap-2">
+                <svg viewBox="0 0 60 20" width="60" height="20" class="opacity-80">
+                  <polyline
+                    points={trend_points(row.statuses)}
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    class={if(is_number(trend_delta(row.statuses)) && trend_delta(row.statuses) < 0, do: "text-error", else: "text-success")}
+                  />
+                </svg>
+                <span
+                  :if={trend_delta(row.statuses)}
+                  class={"text-xs #{if trend_delta(row.statuses) < 0, do: "text-error", else: "text-success"}"}
+                >
+                  {if trend_delta(row.statuses) > 0, do: "+"}{trunc(trend_delta(row.statuses))} pts
+                </span>
+              </div>
+              <span :if={!trend_points(row.statuses)} class="opacity-60 text-xs">Sin datos</span>
+            </td>
+            <td>
+              <% {label, class} = health_label(row.percent) %>
+              <span class={"badge badge-sm #{class}"}>{label}</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
     """
   end
 end

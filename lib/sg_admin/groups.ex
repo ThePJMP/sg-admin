@@ -52,6 +52,7 @@ defmodule SgAdmin.Groups do
     resource SgAdmin.Groups.Attendance do
       define :list_meeting_attendances, action: :read
       define :update_attendance, action: :update
+      define :set_attendance_status, action: :set_status
     end
 
     resource SgAdmin.Groups.MeetingAttendanceGroup do
