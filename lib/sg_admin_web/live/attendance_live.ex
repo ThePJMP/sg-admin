@@ -264,8 +264,9 @@ defmodule SgAdminWeb.AttendanceLive do
 
   # A group-scoped event's default viewing group is its own organizing
   # group. An organization-scoped event has no single "own" group — default
-  # to the first attached attendance group instead, alphabetically, so the
-  # landing page is deterministic.
+  # to the first attached attendance group the actor manages, alphabetically,
+  # so the landing page is both deterministic and never exposes a group the
+  # actor cannot take attendance for.
   defp default_viewing_group(%{group_id: group_id} = event, _actor) when not is_nil(group_id),
     do: event.group
 
@@ -280,14 +281,13 @@ defmodule SgAdminWeb.AttendanceLive do
         # same as the manual "create meeting for this week" button does for
         # group-scoped events, so the first visit doesn't dead-end here.
         Groups.generate_event_meeting!(event, actor: actor)
-
-        event
-        |> EventScope.attendee_group_ids(actor)
-        |> group_by_ids(actor)
+        EventScope.attendee_group_ids(event, actor)
 
       group_ids ->
-        group_by_ids(group_ids, actor)
+        group_ids
     end
+    |> filter_actor_manageable(event.organization_id, actor)
+    |> group_by_ids(actor)
   end
 
   defp group_by_ids([], _actor), do: nil
@@ -393,6 +393,39 @@ defmodule SgAdminWeb.AttendanceLive do
   defp manages?(group_id, led_group_ids, parent_by_id, hops_left) do
     MapSet.member?(led_group_ids, group_id) or
       manages?(Map.get(parent_by_id, group_id), led_group_ids, parent_by_id, hops_left - 1)
+  end
+
+  # Filters a list of group IDs to only those the actor directly leads or
+  # leads via an ancestor — same ancestor-walk as `managed_attendance_groups`.
+  # Admins pass through all IDs unchanged.
+  defp filter_actor_manageable(group_ids, organization_id, actor) do
+    cond do
+      SgAdmin.Groups.Checks.ActorIsAdmin.match?(actor, nil, []) ->
+        group_ids
+
+      is_nil(SgAdmin.Groups.Checks.ActorProfile.id(actor)) ->
+        []
+
+      true ->
+        profile_id = SgAdmin.Groups.Checks.ActorProfile.id(actor)
+
+        led_group_ids =
+          Groups.list_groups_led_by!(
+            actor: actor,
+            query: [filter: [leaders: [id: profile_id]]]
+          )
+          |> MapSet.new(& &1.id)
+
+        parent_by_id =
+          Groups.list_groups!(
+            actor: actor,
+            authorize?: false,
+            query: [filter: [organization_id: organization_id]]
+          )
+          |> Map.new(&{&1.id, &1.parent_id})
+
+        Enum.filter(group_ids, &manages?(&1, led_group_ids, parent_by_id, @max_hops))
+    end
   end
 
   # Per-group reporting progress for the organizer's dashboard: one row per

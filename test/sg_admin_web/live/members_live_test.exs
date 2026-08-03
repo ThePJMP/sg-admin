@@ -9,7 +9,6 @@ defmodule SgAdminWeb.MembersLiveTest do
   require Ash.Query
 
   import Phoenix.LiveViewTest
-  import ExUnit.CaptureLog
 
   alias SgAdmin.Accounts.{Profile, User}
   alias SgAdmin.Groups.{Group, Membership, Organization}
@@ -143,39 +142,23 @@ defmodule SgAdminWeb.MembersLiveTest do
     assert membership.role == :member
   end
 
-  test "a leader of a different group cannot edit another group's members", %{conn: conn} do
+  test "a leader of a different group cannot see or edit another group's members", %{conn: conn} do
     admin = admin_actor()
     group_a = create_group!(admin, "Grupo A")
     group_b = create_group!(admin, "Grupo B")
     member_b = create_member!(admin, group_b, name: "Miembro B")
     leader_a = leader_actor(group_a)
 
-    # Reads are open to any authenticated actor (per Meeting/Membership/Activity
-    # `action_type(:read)` policies) — only writes are hierarchy-scoped —
-    # so leader_a can see group_b's roster from its members page...
+    # Membership reads are scoped to managed groups — leader_a cannot see
+    # group_b's roster even when navigating to its members page.
     {:ok, view, _html} =
       conn
       |> log_in_user(leader_a)
       |> live(~p"/groups/#{group_b.id}/members")
 
-    assert has_element?(view, "span", member_b.profile.name)
+    refute has_element?(view, "span", member_b.profile.name)
 
-    # ...but cannot toggle another group's member, since Membership's
-    # [:update, :destroy] policy requires ActorManagesVia the activity's
-    # leaders/zone/network hierarchy. The LiveView process crashes on the
-    # Forbidden error, which surfaces to the test as a logged EXIT rather
-    # than a raise in the test process itself.
-    Process.flag(:trap_exit, true)
-
-    log =
-      capture_log(fn ->
-        catch_exit(
-          view
-          |> element("button[phx-click='toggle_active'][phx-value-id='#{member_b.id}']")
-          |> render_click()
-        )
-      end)
-
-    assert log =~ "Ash.Error.Forbidden"
+    # Writes are also forbidden by ActorManagesGroupRecursively.
+    assert {:error, _} = SgAdmin.Groups.update_membership(member_b, %{active: false}, actor: leader_a)
   end
 end

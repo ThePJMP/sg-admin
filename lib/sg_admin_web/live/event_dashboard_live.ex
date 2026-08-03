@@ -37,9 +37,6 @@ defmodule SgAdminWeb.EventDashboardLive do
     :ok
   end
 
-  # Finds the (at most one) node in `tree` the actor directly leads, so it
-  # can be hoisted to the front — walks the whole tree, not just roots,
-  # since a leader's own mentoría is often nested several levels deep.
   defp actor_led_group_id(tree, actor) do
     profile_id = SgAdmin.Groups.Checks.ActorProfile.id(actor)
 
@@ -59,10 +56,6 @@ defmodule SgAdminWeb.EventDashboardLive do
 
   defp flatten_tree(tree), do: Enum.flat_map(tree, &[&1 | flatten_tree(&1.children)])
 
-  # Hoists the actor's led group to the front of its sibling list (wherever
-  # it sits in the tree), leaving the rest of the tree's order untouched —
-  # so a leader sees their own roster first, nested mentorías right below
-  # it, and the rest of the event's groups after that.
   defp hoist_led_group(tree, nil), do: tree
 
   defp hoist_led_group(tree, led_group_id) do
@@ -80,6 +73,20 @@ defmodule SgAdminWeb.EventDashboardLive do
   defp format_percent(nil), do: "—"
   defp format_percent(percent), do: "#{percent}%"
 
+  defp format_delta(nil), do: nil
+  defp format_delta(delta) when delta > 0, do: {"↑ #{trunc(delta)} pts", "text-success"}
+  defp format_delta(delta) when delta < 0, do: {"↓ #{abs(trunc(delta))} pts", "text-error"}
+  defp format_delta(_), do: nil
+
+  defp average_coverage(weeks) do
+    percents = weeks |> Enum.map(& &1.coverage_percent) |> Enum.reject(&is_nil/1)
+
+    case percents do
+      [] -> nil
+      _ -> Float.round(Enum.sum(percents) / length(percents), 1)
+    end
+  end
+
   defp status_label(:present), do: "Presente"
   defp status_label(:absent), do: "Ausente"
   defp status_label(:justified), do: "Justificado"
@@ -95,6 +102,13 @@ defmodule SgAdminWeb.EventDashboardLive do
   defp health_label(percent) when percent >= 80.0, do: {"#{percent}% · Bien", "badge-success"}
   defp health_label(percent) when percent >= 65.0, do: {"#{percent}% · Regular", "badge-warning"}
   defp health_label(percent), do: {"#{percent}% · Bajo", "badge-error"}
+
+  defp reason_label(:illness), do: "Enfermedad"
+  defp reason_label(:travel), do: "Viaje"
+  defp reason_label(:work_or_study), do: "Trabajo / estudio"
+  defp reason_label(:family), do: "Familia"
+  defp reason_label(:other), do: "Otro"
+  defp reason_label(_), do: "Desconocido"
 
   defp trend_points(statuses) do
     marked = Enum.reject(statuses, &(&1 == :unmarked))
@@ -158,14 +172,21 @@ defmodule SgAdminWeb.EventDashboardLive do
         </div>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
         <div class="card bg-base-100 shadow-sm border border-base-300">
           <div class="card-body p-4">
             <p class="text-xs uppercase opacity-60">Asistencia promedio</p>
             <p class="text-2xl font-bold">{format_percent(@report.average_percent)}</p>
-            <p class="text-xs opacity-60">últimas {length(@report.weeks)} semanas</p>
+            <p class="text-xs opacity-60 flex items-center gap-1">
+              últimas {length(@report.weeks)} semanas
+              <% delta_info = format_delta(@report.period_delta) %>
+              <span :if={delta_info} class={"font-medium #{elem(delta_info, 1)}"}>
+                {elem(delta_info, 0)}
+              </span>
+            </p>
           </div>
         </div>
+
         <div class="card bg-base-100 shadow-sm border border-base-300">
           <div class="card-body p-4">
             <p class="text-xs uppercase opacity-60">Miembros en alerta</p>
@@ -173,6 +194,7 @@ defmodule SgAdminWeb.EventDashboardLive do
             <p class="text-xs opacity-60">atención requerida</p>
           </div>
         </div>
+
         <div class="card bg-base-100 shadow-sm border border-base-300">
           <div class="card-body p-4">
             <p class="text-xs uppercase opacity-60">Sin registrar</p>
@@ -182,6 +204,15 @@ defmodule SgAdminWeb.EventDashboardLive do
             <p class="text-xs opacity-60">última reunión</p>
           </div>
         </div>
+
+        <div class="card bg-base-100 shadow-sm border border-base-300">
+          <div class="card-body p-4">
+            <p class="text-xs uppercase opacity-60">Cobertura de registro</p>
+            <p class="text-2xl font-bold">{format_percent(average_coverage(@report.weeks))}</p>
+            <p class="text-xs opacity-60">asistencias marcadas</p>
+          </div>
+        </div>
+
         <div class="card bg-base-100 shadow-sm border border-base-300">
           <div class="card-body p-4">
             <p class="text-xs uppercase opacity-60">Miembros</p>
@@ -198,6 +229,7 @@ defmodule SgAdminWeb.EventDashboardLive do
               <tr>
                 <th>Grupo</th>
                 <th>Líder</th>
+                <th>Promedio</th>
                 <th>Presente</th>
                 <th>Ausente</th>
                 <th>Justificado</th>
@@ -228,10 +260,31 @@ defmodule SgAdminWeb.EventDashboardLive do
           <h2 class="card-title text-base">Alertas</h2>
           <ul class="text-sm divide-y divide-base-200">
             <li :for={alert <- @report.alerts} class="py-2 flex items-center gap-2">
-              <span class="inline-block w-2 h-2 rounded-full bg-error"></span>
-              {alert.membership.profile.name} — por debajo del {trunc(65)}% de asistencia
+              <span class="inline-block w-2 h-2 rounded-full bg-error shrink-0"></span>
+              <span>
+                {alert.membership.profile.name}
+                <span :if={alert.reason == :low_attendance} class="opacity-70">
+                  — por debajo del {trunc(65)}% de asistencia en este evento
+                </span>
+                <span :if={alert.reason == :cross_event_absence} class="opacity-70">
+                  — {alert.streak} semanas consecutivas con ausencias en todos los eventos
+                </span>
+              </span>
             </li>
           </ul>
+        </div>
+      </div>
+
+      <div :if={map_size(@report.absence_reasons) > 0} class="card bg-base-100 shadow-sm border border-base-300 mt-6">
+        <div class="card-body">
+          <h2 class="card-title text-base">Razones de ausencia</h2>
+          <div class="flex flex-wrap gap-3 text-sm">
+            <div :for={{reason, count} <- Enum.sort_by(@report.absence_reasons, fn {_, c} -> c end, :desc)}
+                 class="flex items-center gap-1">
+              <span class="font-semibold">{count}</span>
+              <span class="opacity-70">{reason_label(reason)}</span>
+            </div>
+          </div>
         </div>
       </div>
     </Layouts.dashboard>
@@ -247,6 +300,10 @@ defmodule SgAdminWeb.EventDashboardLive do
       <tr>
         <td class="font-medium" style={"padding-left: #{1 + @depth * 1.5}rem"}>{node.group.name}</td>
         <td>{node.leader_name || "—"}</td>
+        <td>
+          <% {label, class} = health_label(node.average_percent) %>
+          <span class={"badge badge-sm #{class}"}>{label}</span>
+        </td>
         <td>{node.present} / {length(node.rows)}</td>
         <td>{node.absent}</td>
         <td>{node.justified}</td>
@@ -291,6 +348,7 @@ defmodule SgAdminWeb.EventDashboardLive do
             <th>Presente</th>
             <th>Última reunión</th>
             <th>Tendencia ({length(@weeks)} sem.)</th>
+            <th>Racha global</th>
             <th>Estado</th>
           </tr>
         </thead>
@@ -328,6 +386,23 @@ defmodule SgAdminWeb.EventDashboardLive do
                 </span>
               </div>
               <span :if={!trend_points(row.statuses)} class="opacity-60 text-xs">Sin datos</span>
+            </td>
+            <td>
+              <span
+                :if={row.cross_event_streak >= 3}
+                class="badge badge-sm badge-error"
+                title="Semanas consecutivas con ausencias en todos sus eventos"
+              >
+                {row.cross_event_streak} sem.
+              </span>
+              <span
+                :if={row.cross_event_streak == 2}
+                class="badge badge-sm badge-warning"
+                title="Semanas consecutivas con ausencias en todos sus eventos"
+              >
+                {row.cross_event_streak} sem.
+              </span>
+              <span :if={row.cross_event_streak < 2} class="opacity-30 text-xs">—</span>
             </td>
             <td>
               <% {label, class} = health_label(row.percent) %>

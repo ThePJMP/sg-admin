@@ -14,6 +14,7 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
 
   @default_weeks 6
   @low_attendance_threshold 65.0
+  @cross_event_streak_alert 3
 
   @doc """
   For the given event's contributing group(s) active memberships — one
@@ -24,37 +25,51 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
   event's `Meeting`s, plus their overall percentage.
 
       %{
-        weeks: [~D[...], ...],
+        weeks: [%{date: ~D[...], coverage_percent: 90.0}, ...],
         rows: [
           %{
             membership: %Membership{group: %Group{}},
             statuses: [:present, :absent, ...],
+            absence_reasons: [:illness, nil, ...],
             present_count: 5,
             meeting_count: 6,
             percent: 83.3,
-            last_status: :present
+            last_status: :present,
+            absence_streak: 0,
+            cross_event_streak: 1
           },
           ...
         ],
         average_percent: 78.2,
-        alerts: [%{membership: %Membership{}, reason: :low_attendance, percent: 48.0}, ...],
-        group_tree: [
-          %{
-            group: %Group{},
-            leader_name: "Elba Martínez",
-            rows: [...],
-            present: 4,
-            absent: 0,
-            justified: 1,
-            unmarked: 0,
-            children: [%{group: ..., rows: [...], children: [...]}, ...]
-          },
+        period_delta: 5.2,
+        alerts: [
+          %{membership: %Membership{}, reason: :low_attendance, percent: 48.0},
+          %{membership: %Membership{}, reason: :cross_event_absence, streak: 3},
           ...
-        ]
+        ],
+        absence_reasons: %{illness: 3, travel: 1, ...},
+        group_tree: [...]
       }
 
+  `weeks` is now a list of maps with `:date` and `:coverage_percent` (% of
+  attendance rows that were marked in that meeting — not `:unmarked`).
+
+  `absence_streak` counts consecutive trailing `:absent`/`:justified`
+  statuses in *this event's* meetings. `cross_event_streak` counts
+  consecutive recent calendar weeks in which the member was absent from at
+  least one meeting across *all* events they belong to — so a member who
+  misses "Culto" and "Reunión de oración" in the same week appears with a
+  higher cross-event streak even if each event dashboard shows only partial
+  data.
+
+  `period_delta` is the average change in attendance rate between the first
+  half and second half of the reporting window, in percentage points.
+
+  `absence_reasons` aggregates all non-nil `absence_reason` values across
+  every member row.
+
   Members with no meetings yet get `statuses: []` and `percent: nil`, and are
-  excluded from `average_percent` and low-attendance alerts.
+  excluded from `average_percent`, `period_delta`, and low-attendance alerts.
 
   A profile belonging to more than one contributing group (e.g. a mentor
   who's both a direct disciple of one mentoría and the leader of their own
@@ -87,16 +102,144 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
       )
       |> Enum.sort_by(& &1.profile.name)
 
-    rows = Enum.map(memberships, &member_row(&1, meetings))
+    profile_ids = Enum.map(memberships, & &1.profile_id)
+    cross_by_profile = load_cross_event_attendances(profile_ids, meetings, actor)
+
+    rows = Enum.map(memberships, &member_row(&1, meetings, cross_by_profile))
     unique_rows = Enum.uniq_by(rows, & &1.membership.profile_id)
 
     %{
-      weeks: Enum.map(meetings, & &1.week_date),
+      weeks: Enum.map(meetings, &week_summary/1),
       rows: unique_rows,
       average_percent: average(unique_rows),
+      period_delta: period_delta(unique_rows, length(meetings)),
       alerts: alerts(unique_rows),
+      absence_reasons: absence_reasons(unique_rows),
       group_tree: group_tree(rows)
     }
+  end
+
+  # Batch-loads all attendance records for the given profile_ids across every
+  # event/meeting within the current reporting window, so we can compute
+  # cross-event absence streaks without N+1 queries. Returns a map of
+  # %{profile_id => [%Attendance{meeting: %Meeting{}}]}.
+  defp load_cross_event_attendances([], _meetings, _actor), do: %{}
+
+  defp load_cross_event_attendances(profile_ids, meetings, actor) do
+    cutoff =
+      meetings
+      |> Enum.map(& &1.week_date)
+      |> Enum.min(Date, fn -> Date.utc_today() end)
+
+    Groups.list_meeting_attendances!(
+      actor: actor,
+      query: [filter: [profile_id: [in: profile_ids]]],
+      load: [:meeting]
+    )
+    |> Enum.filter(&(Date.compare(&1.meeting.week_date, cutoff) != :lt))
+    |> Enum.group_by(& &1.profile_id)
+  end
+
+  defp week_summary(meeting) do
+    total = length(meeting.attendances)
+
+    coverage_percent =
+      if total > 0 do
+        marked = Enum.count(meeting.attendances, &(&1.status != :unmarked))
+        Float.round(marked / total * 100, 1)
+      end
+
+    %{date: meeting.week_date, coverage_percent: coverage_percent}
+  end
+
+  defp member_row(membership, meetings, cross_by_profile) do
+    {statuses, reasons} =
+      meetings
+      |> Enum.map(fn meeting ->
+        case Enum.find(meeting.attendances, &(&1.profile_id == membership.profile_id)) do
+          %{status: status, absence_reason: reason} -> {status, reason}
+          nil -> {:unmarked, nil}
+        end
+      end)
+      |> Enum.unzip()
+
+    marked = Enum.reject(statuses, &(&1 == :unmarked))
+    present_count = Enum.count(marked, &(&1 == :present))
+    meeting_count = length(marked)
+
+    cross_attendances = Map.get(cross_by_profile, membership.profile_id, [])
+
+    %{
+      membership: membership,
+      statuses: statuses,
+      absence_reasons: reasons,
+      present_count: present_count,
+      meeting_count: meeting_count,
+      percent: percent(present_count, meeting_count),
+      last_status: List.last(statuses),
+      absence_streak: absence_streak(statuses),
+      cross_event_streak: cross_event_streak(cross_attendances)
+    }
+  end
+
+  # Consecutive trailing absences/justified within this event only.
+  defp absence_streak(statuses) do
+    statuses
+    |> Enum.reverse()
+    |> Enum.take_while(&(&1 in [:absent, :justified]))
+    |> length()
+  end
+
+  # Consecutive recent calendar weeks where the member was absent from at
+  # least one meeting across *all* events — regardless of which event this
+  # dashboard is showing.
+  defp cross_event_streak(attendances) do
+    attendances
+    |> Enum.group_by(& &1.meeting.week_date)
+    |> Enum.sort_by(fn {date, _} -> date end, {:desc, Date})
+    |> Enum.map(fn {_date, atts} -> Enum.any?(atts, &(&1.status in [:absent, :justified])) end)
+    |> Enum.take_while(& &1)
+    |> length()
+  end
+
+  defp absence_reasons(rows) do
+    rows
+    |> Enum.flat_map(& &1.absence_reasons)
+    |> Enum.reject(&is_nil/1)
+    |> Enum.frequencies()
+  end
+
+  # Average attendance change between the first and second half of the window.
+  # Returns nil when there are fewer than 2 weeks of data.
+  defp period_delta(rows, week_count) do
+    half = div(week_count, 2)
+    if half < 1, do: nil, else: do_period_delta(rows, half, week_count - half)
+  end
+
+  defp do_period_delta(rows, half, second_len) do
+    deltas =
+      rows
+      |> Enum.filter(& &1.percent)
+      |> Enum.flat_map(fn row ->
+        first = slice_percent(row.statuses, 0, half)
+        second = slice_percent(row.statuses, half, second_len)
+        if first && second, do: [second - first], else: []
+      end)
+
+    case deltas do
+      [] -> nil
+      _ -> Float.round(Enum.sum(deltas) / length(deltas), 1)
+    end
+  end
+
+  defp slice_percent(statuses, start, len) do
+    marked = statuses |> Enum.slice(start, len) |> Enum.reject(&(&1 == :unmarked))
+
+    if marked == [] do
+      nil
+    else
+      Float.round(Enum.count(marked, &(&1 == :present)) / length(marked) * 100, 1)
+    end
   end
 
   defp group_tree(rows) do
@@ -134,30 +277,8 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
       absent: Enum.count(node_rows, &(&1.last_status == :absent)),
       justified: Enum.count(node_rows, &(&1.last_status == :justified)),
       unmarked: Enum.count(node_rows, &(&1.last_status in [:unmarked, nil])),
+      average_percent: average(node_rows),
       children: children
-    }
-  end
-
-  defp member_row(membership, meetings) do
-    statuses =
-      Enum.map(meetings, fn meeting ->
-        case Enum.find(meeting.attendances, &(&1.profile_id == membership.profile_id)) do
-          %{status: status} -> status
-          nil -> :unmarked
-        end
-      end)
-
-    marked = Enum.reject(statuses, &(&1 == :unmarked))
-    present_count = Enum.count(marked, &(&1 == :present))
-    meeting_count = length(marked)
-
-    %{
-      membership: membership,
-      statuses: statuses,
-      present_count: present_count,
-      meeting_count: meeting_count,
-      percent: percent(present_count, meeting_count),
-      last_status: List.last(statuses)
     }
   end
 
@@ -174,8 +295,19 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
   end
 
   defp alerts(rows) do
-    rows
-    |> Enum.filter(&(&1.percent && &1.percent < @low_attendance_threshold))
-    |> Enum.map(&%{membership: &1.membership, reason: :low_attendance, percent: &1.percent})
+    low_attendance =
+      rows
+      |> Enum.filter(&(&1.percent && &1.percent < @low_attendance_threshold))
+      |> Enum.map(&%{membership: &1.membership, reason: :low_attendance, percent: &1.percent})
+
+    low_profile_ids = MapSet.new(low_attendance, & &1.membership.profile_id)
+
+    cross_event =
+      rows
+      |> Enum.filter(&(&1.cross_event_streak >= @cross_event_streak_alert))
+      |> Enum.reject(&MapSet.member?(low_profile_ids, &1.membership.profile_id))
+      |> Enum.map(&%{membership: &1.membership, reason: :cross_event_absence, streak: &1.cross_event_streak})
+
+    low_attendance ++ cross_event
   end
 end

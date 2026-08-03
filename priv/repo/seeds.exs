@@ -235,10 +235,10 @@ norte =
        [
          {"Pablo May", "pablo.may@example.com",
           [
+            "José López",
+            "Abelardo Estrada",
             {"Martín Avelino", "martin.avelino@example.com",
              [
-               "José López",
-               "Abelardo Estrada",
                "Isaí Palma",
                "Yordi Silva",
                "Ángel Olivares",

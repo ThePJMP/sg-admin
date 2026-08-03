@@ -92,12 +92,9 @@ defmodule SgAdminWeb.EventDashboardLiveTest do
     |> Ash.Changeset.for_update(:update, %{status: :present}, actor: admin)
     |> Ash.update!()
 
-    reader = Ash.Seed.seed!(User, %{email: "reader-#{System.unique_integer()}@example.com"})
-    Ash.Seed.seed!(Profile, %{name: "Lector", user_id: reader.id})
-
     {:ok, view, _html} =
       conn
-      |> log_in_user(reader)
+      |> log_in_user(admin)
       |> live(~p"/events/#{event.id}/dashboard")
 
     assert has_element?(view, "td", "Ana")
@@ -317,17 +314,19 @@ defmodule SgAdminWeb.EventDashboardLiveTest do
       |> log_in_user(elba_user)
       |> live(~p"/events/#{event.id}/dashboard")
 
+    # Elba sees her own group and its descendant (Abraham's nested group),
+    # but not the unrelated root group (Eduardo's), since reads are now
+    # scoped to managed groups.
     assert has_element?(view, "h2", "Mentoría de Elba Martínez")
     assert has_element?(view, "td", "Discípula de Elba")
     assert has_element?(view, "td", "Discípulo de Abraham")
-    assert has_element?(view, "td", "Discípulo de Eduardo")
+    refute has_element?(view, "td", "Discípulo de Eduardo")
 
+    # Elba's own group is hoisted to the front, before the nested group.
     elba_index = :binary.match(html, "Mentoría de Elba Martínez") |> elem(0)
     nested_index = :binary.match(html, "Mentoría de Abraham Medina") |> elem(0)
-    other_index = :binary.match(html, "Mentoría de Eduardo Uc") |> elem(0)
 
     assert elba_index < nested_index
-    assert nested_index < other_index
   end
 
   test "a member who is both a direct disciple and a nested group's leader isn't double-counted" do
