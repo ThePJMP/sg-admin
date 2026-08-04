@@ -144,11 +144,20 @@ defmodule SgAdmin.Groups.Checks.ActorManagesGroupRecursively do
       "Group" ->
         Ash.Changeset.get_attribute(changeset, :id) || Ash.Changeset.get_data(changeset, :id)
 
-      resource_name
-      when resource_name in [
-             "MeetingAttendanceGroup",
-             "MeetingAttendanceTitle"
-           ] ->
+      "MeetingAttendanceGroup" ->
+        if changeset.action_type == :update do
+          # For update (e.g., visitor_count), authorize based on the MAG's own group_id
+          Ash.Changeset.get_data(changeset, :group_id)
+        else
+          # For create/destroy, authorize based on meeting's organizing group
+          meeting_id =
+            Ash.Changeset.get_attribute(changeset, :meeting_id) ||
+              Ash.Changeset.get_data(changeset, :meeting_id)
+
+          group_id_via_meeting(meeting_id)
+        end
+
+      "MeetingAttendanceTitle" ->
         meeting_id =
           Ash.Changeset.get_attribute(changeset, :meeting_id) ||
             Ash.Changeset.get_data(changeset, :meeting_id)

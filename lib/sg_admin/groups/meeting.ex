@@ -40,10 +40,10 @@ defmodule SgAdmin.Groups.Meeting do
   end
 
   actions do
-    defaults [:read, :destroy, update: [:visitor_count, :notes]]
+    defaults [:read, :destroy, update: [:notes]]
 
     create :create do
-      accept [:week_date, :visitor_count, :group_id, :organization_id, :event_id]
+      accept [:week_date, :group_id, :organization_id, :event_id]
       validate SgAdmin.Groups.Validations.ExactlyOneScope
       change SgAdmin.Groups.Changes.AttachOwnGroupAsAttendanceSource
     end
@@ -81,12 +81,6 @@ defmodule SgAdmin.Groups.Meeting do
 
     attribute :week_date, :date do
       allow_nil? false
-      public? true
-    end
-
-    attribute :visitor_count, :integer do
-      allow_nil? false
-      default 0
       public? true
     end
 

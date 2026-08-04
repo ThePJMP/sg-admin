@@ -52,6 +52,18 @@ defmodule SgAdminWeb.AdminGroupTypesLive do
     {:noreply, assign_group_types(socket)}
   end
 
+  def handle_event("toggle_setting", %{"id" => id, "setting" => setting}, socket) do
+    actor = socket.assigns.current_user
+    group_type = Groups.get_group_type!(id, actor: actor)
+    current = group_type.settings || %SgAdmin.Groups.GroupTypeSettings{}
+    key = String.to_existing_atom(setting)
+    updated_settings = Map.put(current, key, !Map.get(current, key))
+
+    Groups.update_group_type!(group_type, %{settings: updated_settings}, actor: actor)
+
+    {:noreply, assign_group_types(socket)}
+  end
+
   def handle_event("destroy_group_type", %{"id" => id}, socket) do
     actor = socket.assigns.current_user
     group_type = Groups.get_group_type!(id, actor: actor)
@@ -158,16 +170,38 @@ defmodule SgAdminWeb.AdminGroupTypesLive do
             </p>
 
             <ul :if={@group_types != []} class="divide-y divide-base-200">
-              <li :for={group_type <- @group_types} class="py-2 flex items-center justify-between gap-4">
-                <span>{group_type.name}</span>
+              <li :for={group_type <- @group_types} class="py-3 flex items-center justify-between gap-4">
+                <span class="font-medium">{group_type.name}</span>
                 <div class="flex items-center gap-4">
-                  <label class="label cursor-pointer gap-2">
+                  <label class="label cursor-pointer gap-2" title="Puede crearse directamente bajo la organización">
                     <span class="label-text text-sm">Raíz</span>
                     <input
                       type="checkbox"
                       checked={group_type.allow_root?}
                       phx-click="toggle_allow_root"
                       phx-value-id={group_type.id}
+                      class="checkbox checkbox-sm"
+                    />
+                  </label>
+                  <label class="label cursor-pointer gap-2" title="Muestra miembros de todos los subgrupos de forma recursiva">
+                    <span class="label-text text-sm">Ver anidados</span>
+                    <input
+                      type="checkbox"
+                      checked={group_type.settings && group_type.settings.shows_nested_members?}
+                      phx-click="toggle_setting"
+                      phx-value-id={group_type.id}
+                      phx-value-setting="shows_nested_members?"
+                      class="checkbox checkbox-sm"
+                    />
+                  </label>
+                  <label class="label cursor-pointer gap-2" title="Permite agregar miembros directamente al grupo">
+                    <span class="label-text text-sm">Miembros directos</span>
+                    <input
+                      type="checkbox"
+                      checked={is_nil(group_type.settings) || group_type.settings.allow_direct_members?}
+                      phx-click="toggle_setting"
+                      phx-value-id={group_type.id}
+                      phx-value-setting="allow_direct_members?"
                       class="checkbox checkbox-sm"
                     />
                   </label>

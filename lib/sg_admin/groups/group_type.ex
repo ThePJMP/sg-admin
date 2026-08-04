@@ -24,8 +24,8 @@ defmodule SgAdmin.Groups.GroupType do
     defaults [
       :read,
       :destroy,
-      create: [:name, :organization_id, :allow_root?],
-      update: [:name, :allow_root?]
+      create: [:name, :organization_id, :allow_root?, :settings],
+      update: [:name, :allow_root?, :settings]
     ]
   end
 
@@ -54,6 +54,11 @@ defmodule SgAdmin.Groups.GroupType do
     attribute :allow_root?, :boolean do
       allow_nil? false
       default false
+      public? true
+    end
+
+    attribute :settings, SgAdmin.Groups.GroupTypeSettings do
+      default %{}
       public? true
     end
 

@@ -17,6 +17,12 @@ defmodule SgAdmin.Groups.Checks.ActorManagesMembershipGroup do
   @max_hops 10
 
   @impl true
+  def describe(opts) do
+    roles = Keyword.get(opts, :roles, @default_roles)
+    "actor manages the membership's group (roles: #{inspect(roles)})"
+  end
+
+  @impl true
   def filter(actor, _authorizer, opts) do
     roles = Keyword.get(opts, :roles, @default_roles)
     profile_id = SgAdmin.Groups.Checks.ActorProfile.id(actor)

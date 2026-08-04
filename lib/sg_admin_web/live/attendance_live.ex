@@ -98,7 +98,8 @@ defmodule SgAdminWeb.AttendanceLive do
             attachable_groups: [],
             switchable_attendance_groups: [],
             group_progress: [],
-            total_visitor_count: 0
+            total_visitor_count: 0,
+            current_mag: nil
           )
         end
       end)
@@ -184,27 +185,42 @@ defmodule SgAdminWeb.AttendanceLive do
 
   def handle_event("update_visitor_count", %{"value" => value}, socket) do
     actor = socket.assigns.current_user
+    mag = socket.assigns.current_mag
 
-    case Integer.parse(value) do
-      {count, _} when count >= 0 ->
-        meeting =
-          Groups.update_meeting!(socket.assigns.meeting, %{visitor_count: count}, actor: actor)
+    if is_nil(mag) do
+      {:noreply, socket}
+    else
+      case Integer.parse(value) do
+        {count, _} when count >= 0 ->
+          updated_mag =
+            mag
+            |> Ash.Changeset.for_update(:update, %{visitor_count: count}, actor: actor)
+            |> Ash.update!()
 
-        {:noreply, assign(socket, meeting: meeting)}
+          {:noreply, assign(socket, current_mag: updated_mag)}
 
-      _ ->
-        {:noreply, socket}
+        _ ->
+          {:noreply, socket}
+      end
     end
   end
 
   def handle_event("adjust_visitor_count", %{"delta" => delta}, socket) do
     actor = socket.assigns.current_user
-    new_count = max(socket.assigns.meeting.visitor_count + String.to_integer(delta), 0)
+    mag = socket.assigns.current_mag
 
-    meeting =
-      Groups.update_meeting!(socket.assigns.meeting, %{visitor_count: new_count}, actor: actor)
+    if is_nil(mag) do
+      {:noreply, socket}
+    else
+      new_count = max(mag.visitor_count + String.to_integer(delta), 0)
 
-    {:noreply, assign(socket, meeting: meeting)}
+      updated_mag =
+        mag
+        |> Ash.Changeset.for_update(:update, %{visitor_count: new_count}, actor: actor)
+        |> Ash.update!()
+
+      {:noreply, assign(socket, current_mag: updated_mag)}
+    end
   end
 
   def handle_event("update_notes", %{"value" => notes}, socket) do
@@ -297,9 +313,21 @@ defmodule SgAdminWeb.AttendanceLive do
     |> Enum.min_by(& &1.name)
   end
 
+  defp find_current_mag(meeting_id, group_id, actor) do
+    SgAdmin.Groups.MeetingAttendanceGroup
+    |> Ash.Query.filter(meeting_id == ^meeting_id and group_id == ^group_id)
+    |> Ash.read_one(actor: actor, authorize?: false)
+    |> case do
+      {:ok, mag} -> mag
+      _ -> nil
+    end
+  end
+
   defp assign_attendances(socket) do
     actor = socket.assigns.current_user
-    organizer? = socket.assigns.meeting.group_id == socket.assigns.group.id
+    group = socket.assigns.group
+    organizer? = socket.assigns.meeting.group_id == group.id
+    current_mag = find_current_mag(socket.assigns.meeting.id, group.id, actor)
 
     attendances =
       Groups.list_meeting_attendances!(
@@ -311,15 +339,26 @@ defmodule SgAdminWeb.AttendanceLive do
         if organizer? do
           attendances
         else
+          # Include attendances sourced from this group AND attendances for
+          # profiles that are active members here but whose row was claimed by
+          # another group (e.g. a leader who is also a member of a parent group
+          # that was attached to the meeting first).
+          member_profile_ids =
+            Groups.list_group_memberships!(
+              actor: actor,
+              query: [filter: [group_id: group.id, active: true]]
+            )
+            |> MapSet.new(& &1.profile_id)
+
           Enum.filter(
             attendances,
-            &(source_group_id(&1) == socket.assigns.group.id)
+            &(source_group_id(&1) == group.id or MapSet.member?(member_profile_ids, &1.profile_id))
           )
         end
       end)
       |> Enum.sort_by(&{source_label(&1), &1.profile.name})
 
-    assign(socket, attendances: attendances, organizer?: organizer?)
+    assign(socket, attendances: attendances, organizer?: organizer?, current_mag: current_mag)
   end
 
   defp assign_attendance_groups(socket) do
@@ -474,14 +513,8 @@ defmodule SgAdminWeb.AttendanceLive do
         end)
         |> Enum.sort_by(& &1.name)
 
-      week_date = socket.assigns.week_date
-      event_id = socket.assigns.event.id
-
       total_visitor_count =
-        SgAdmin.Groups.Meeting
-        |> Ash.Query.filter(group_id in ^group_ids and week_date == ^week_date and event_id == ^event_id)
-        |> Ash.read!(actor: actor, authorize?: false)
-        |> Enum.sum_by(& &1.visitor_count)
+        Enum.sum_by(socket.assigns.attendance_groups, & &1.visitor_count)
 
       assign(socket, group_progress: group_progress, total_visitor_count: total_visitor_count)
     else
@@ -831,7 +864,7 @@ defmodule SgAdminWeb.AttendanceLive do
           </div>
 
           <div :if={@meeting && (!@organizer? || @group_progress == [])} class="grid grid-cols-1 sm:grid-cols-2 gap-6">
-            <div>
+            <div :if={@current_mag}>
               <label class="label" for="visitor_count">Visitas / invitados</label>
               <div class="join">
                 <button
@@ -843,7 +876,7 @@ defmodule SgAdminWeb.AttendanceLive do
                   −
                 </button>
                 <span class="btn btn-sm join-item pointer-events-none">
-                  {@meeting.visitor_count}
+                  {@current_mag.visitor_count}
                 </span>
                 <button
                   type="button"
@@ -859,7 +892,7 @@ defmodule SgAdminWeb.AttendanceLive do
                 id="visitor_count"
                 name="value"
                 min="0"
-                value={@meeting.visitor_count}
+                value={@current_mag.visitor_count}
                 phx-blur="update_visitor_count"
                 class="hidden"
               />

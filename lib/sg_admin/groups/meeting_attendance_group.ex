@@ -42,6 +42,11 @@ defmodule SgAdmin.Groups.MeetingAttendanceGroup do
       accept [:meeting_id, :group_id]
       change SgAdmin.Groups.Changes.GenerateAttendancesForGroup
     end
+
+    update :update do
+      accept [:visitor_count]
+      require_atomic? false
+    end
   end
 
   policies do
@@ -56,10 +61,20 @@ defmodule SgAdmin.Groups.MeetingAttendanceGroup do
     policy action_type([:create, :destroy]) do
       authorize_if SgAdmin.Groups.Checks.ActorManagesGroupRecursively
     end
+
+    policy action(:update) do
+      authorize_if SgAdmin.Groups.Checks.ActorManagesGroupRecursively
+    end
   end
 
   attributes do
     uuid_primary_key :id
+
+    attribute :visitor_count, :integer do
+      allow_nil? false
+      default 0
+      public? true
+    end
 
     timestamps()
   end

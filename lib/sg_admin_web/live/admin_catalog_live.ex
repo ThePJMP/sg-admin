@@ -545,24 +545,58 @@ defmodule SgAdminWeb.AdminCatalogLive do
     |> Enum.map(&{&1, SgAdmin.Groups.Queries.SubtreeMemberCount.count(&1.id)})
   end
 
-  defp group_summary(%{id: group_id} = group, actor) do
-    memberships =
+  defp group_summary(%{id: group_id, group_type: group_type} = group, actor) do
+    settings = group_type && group_type.settings
+
+    all_group_ids =
+      if settings && settings.shows_nested_members? do
+        subtree_group_ids(group_id)
+      else
+        [group_id]
+      end
+
+    all_memberships =
       Groups.list_group_memberships!(
         actor: actor,
-        query: [filter: [group_id: group_id]],
-        load: [:profile]
+        query: [filter: [group_id: [in: all_group_ids]]],
+        load: [:profile, :group]
       )
 
-    leaders = Enum.filter(memberships, &(&1.role == :leader))
-    active_memberships = Enum.filter(memberships, & &1.active)
+    leaders =
+      all_memberships
+      |> Enum.filter(&(&1.group_id == group_id and &1.role == :leader))
+      |> Enum.sort_by(& &1.profile.name)
+
+    active_memberships =
+      all_memberships
+      |> Enum.filter(& &1.active)
+      |> Enum.sort_by(&{&1.group.name, &1.profile.name})
 
     %{
-      leaders: Enum.sort_by(leaders, & &1.profile.name),
-      memberships: Enum.sort_by(active_memberships, & &1.profile.name),
-      member_count: length(memberships),
+      leaders: leaders,
+      memberships: active_memberships,
+      member_count: length(active_memberships),
       subgroup_count: Groups.list_groups!(actor: actor) |> Enum.count(&(&1.parent_id == group_id)),
       group: group
     }
+  end
+
+  defp subtree_group_ids(root_id), do: collect_subtree_ids([root_id], [root_id], 10)
+
+  defp collect_subtree_ids([], acc, _hops_left), do: acc
+  defp collect_subtree_ids(_frontier, acc, 0), do: acc
+
+  defp collect_subtree_ids(frontier, acc, hops_left) do
+    require Ash.Query
+
+    child_ids =
+      SgAdmin.Groups.Group
+      |> Ash.Query.filter(parent_id in ^frontier)
+      |> Ash.Query.select([:id])
+      |> Ash.read!(authorize?: false)
+      |> Enum.map(& &1.id)
+
+    collect_subtree_ids(child_ids, acc ++ child_ids, hops_left - 1)
   end
 
   defp reactivate_or_create_membership!(profile_id, group_id, role, actor) do
@@ -635,6 +669,9 @@ defmodule SgAdminWeb.AdminCatalogLive do
 
   defp group_type_label(%{group_type: %SgAdmin.Groups.GroupType{name: name}}), do: name
   defp group_type_label(_group), do: nil
+
+  defp allows_direct_members?(%{group_type: %{settings: %{allow_direct_members?: false}}}), do: false
+  defp allows_direct_members?(_group), do: true
 
   defp list_siblings(nil, _breadcrumbs, _actor), do: []
   defp list_siblings("organization", _breadcrumbs, _actor), do: []
@@ -1225,6 +1262,7 @@ defmodule SgAdminWeb.AdminCatalogLive do
             <div class="flex items-center justify-between mb-4">
               <h2 class="card-title text-lg">Miembros</h2>
               <button
+                :if={allows_direct_members?(@group_summary.group)}
                 type="button"
                 class="btn btn-primary btn-sm gap-1"
                 onclick="add_member_modal.showModal()"
@@ -1255,7 +1293,15 @@ defmodule SgAdminWeb.AdminCatalogLive do
                         <span class="flex items-center justify-center size-8 rounded-full bg-primary/10 text-primary text-xs font-semibold shrink-0">
                           {initials(membership.profile.name)}
                         </span>
-                        {membership.profile.name}
+                        <div>
+                          {membership.profile.name}
+                          <span
+                            :if={membership.group_id != @group_summary.group.id}
+                            class="block text-xs opacity-60"
+                          >
+                            {membership.group.name}
+                          </span>
+                        </div>
                       </div>
                     </td>
                     <td>
@@ -1264,6 +1310,7 @@ defmodule SgAdminWeb.AdminCatalogLive do
                     <td>{format_date(membership.inserted_at)}</td>
                     <td class="text-right">
                       <button
+                        :if={membership.group_id == @group_summary.group.id}
                         type="button"
                         phx-click="remove_member"
                         phx-value-id={membership.id}
@@ -1280,7 +1327,7 @@ defmodule SgAdminWeb.AdminCatalogLive do
           </div>
         </div>
 
-        <dialog :if={@type == "group"} id="add_member_modal" class="modal" phx-update="ignore">
+        <dialog :if={@type == "group" && allows_direct_members?(@group_summary.group)} id="add_member_modal" class="modal" phx-update="ignore">
           <div class="modal-box">
             <h3 class="font-bold text-lg mb-4">Agregar miembro</h3>
 

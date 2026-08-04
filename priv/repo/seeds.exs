@@ -27,6 +27,13 @@ org =
 type_names = ["Red", "Zona", "Grupo pequeño", "Mentoría"]
 root_allowed_names = ["Red"]
 
+type_settings = %{
+  "Red" => %{shows_nested_members?: true, allow_direct_members?: false},
+  "Zona" => %{shows_nested_members?: true, allow_direct_members?: false},
+  "Grupo pequeño" => %{shows_nested_members?: false, allow_direct_members?: true},
+  "Mentoría" => %{shows_nested_members?: false, allow_direct_members?: true}
+}
+
 types =
   Map.new(type_names, fn name ->
     group_type =
@@ -36,7 +43,8 @@ types =
         %{
           name: name,
           organization_id: org.id,
-          allow_root?: name in root_allowed_names
+          allow_root?: name in root_allowed_names,
+          settings: Map.fetch!(type_settings, name)
         },
         authorize?: false
       )
@@ -309,6 +317,7 @@ celebracion =
       is_recurring?: true,
       weekday: 7,
       tracks_attendance?: true,
+      allow_visitors?: false,
       reporting_group_type_id: Map.fetch!(types, "Mentoría").id
     },
     authorize?: false
@@ -350,10 +359,13 @@ Seeded:
 
   Recurring event: #{grupos_pequenos.title} (organization-scoped, every Wednesday)
     Attendance reported by leaders of each Grupo pequeño, rolled up across both independent networks
+    Visitor count tracked per group, summed at organization level
 
   Recurring event: #{celebracion.title} (organization-scoped, every Sunday)
     Attendance reported at Mentoría level
+    Visitor count disabled (counted globally, not per group)
 
   Recurring event: #{tabernaculo_de_oracion.title} (organization-scoped, every Sunday 5am)
     Attendance reported at Mentoría level
+    Visitor count disabled (counted globally, not per group)
 """)

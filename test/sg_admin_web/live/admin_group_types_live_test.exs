@@ -122,6 +122,54 @@ defmodule SgAdminWeb.AdminGroupTypesLiveTest do
            )
   end
 
+  test "an admin can toggle shows_nested_members? on a group type", %{conn: conn} do
+    admin = admin_actor()
+    org = create_organization!(admin)
+    group_type = create_group_type!(admin, org.id, "Red")
+
+    refute group_type.settings && group_type.settings.shows_nested_members?
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/admin/group-types/#{org.id}")
+
+    checkbox_selector =
+      "input[phx-click='toggle_setting'][phx-value-id='#{group_type.id}'][phx-value-setting='shows_nested_members?']"
+
+    refute view |> element(checkbox_selector) |> render() =~ "checked"
+
+    view |> element(checkbox_selector) |> render_click()
+
+    assert Ash.get!(GroupType, group_type.id, actor: admin).settings.shows_nested_members?
+    assert view |> element(checkbox_selector) |> render() =~ "checked"
+
+    view |> element(checkbox_selector) |> render_click()
+
+    refute Ash.get!(GroupType, group_type.id, actor: admin).settings.shows_nested_members?
+  end
+
+  test "an admin can toggle allow_direct_members? on a group type", %{conn: conn} do
+    admin = admin_actor()
+    org = create_organization!(admin)
+    group_type = create_group_type!(admin, org.id, "Red")
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/admin/group-types/#{org.id}")
+
+    checkbox_selector =
+      "input[phx-click='toggle_setting'][phx-value-id='#{group_type.id}'][phx-value-setting='allow_direct_members?']"
+
+    assert view |> element(checkbox_selector) |> render() =~ "checked"
+
+    view |> element(checkbox_selector) |> render_click()
+
+    refute Ash.get!(GroupType, group_type.id, actor: admin).settings.allow_direct_members?
+    refute view |> element(checkbox_selector) |> render() =~ "checked"
+  end
+
   test "an admin can create a group type marked allow_root? and toggle it after creation", %{
     conn: conn
   } do

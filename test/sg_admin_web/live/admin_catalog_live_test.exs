@@ -11,7 +11,7 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
 
   alias SgAdmin.Accounts.{Profile, User}
   alias SgAdmin.Groups
-  alias SgAdmin.Groups.{Group, GroupType, Organization}
+  alias SgAdmin.Groups.{Group, GroupType, GroupTypeNesting, Organization}
 
   defp admin_actor do
     user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
@@ -38,6 +38,12 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
 
     GroupType
     |> Ash.Changeset.for_create(:create, attrs, actor: actor)
+    |> Ash.create!()
+  end
+
+  defp allow_nesting!(actor, parent_type_id, child_type_id) do
+    GroupTypeNesting
+    |> Ash.Changeset.for_create(:create, %{parent_type_id: parent_type_id, child_type_id: child_type_id}, actor: actor)
     |> Ash.create!()
   end
 
@@ -472,6 +478,96 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
 
     refute has_element?(view, "span", "Mentoria")
     assert Ash.get!(SgAdmin.Groups.Event, event.id, actor: admin, not_found_error?: false) == nil
+  end
+
+  test "with shows_nested_members? true, the member list includes members from subgroups with their group name shown",
+       %{conn: conn} do
+    admin = admin_actor()
+    org = create_organization!(admin)
+    red_type = create_group_type!(admin, org.id, "Red", allow_root?: true, settings: %{shows_nested_members?: true})
+    zona_type = create_group_type!(admin, org.id, "Zona")
+    allow_nesting!(admin, red_type.id, zona_type.id)
+
+    red = create_group!(admin, name: "Red Norte", organization_id: org.id, group_type_id: red_type.id)
+    zona = create_group!(admin, name: "Zona Centro", organization_id: org.id, parent_id: red.id, group_type_id: zona_type.id)
+
+    profile = SgAdmin.Accounts.create_roster_member!(%{name: "Ana López"}, actor: admin)
+    Groups.create_membership!(%{profile_id: profile.id, group_id: zona.id, role: :member}, actor: admin)
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/admin/catalog/group/#{red.id}")
+
+    assert render(view) =~ "Ana López"
+    assert render(view) =~ "Zona Centro"
+  end
+
+  test "with shows_nested_members? false (default), the member list only shows direct members",
+       %{conn: conn} do
+    admin = admin_actor()
+    org = create_organization!(admin)
+    red_type = create_group_type!(admin, org.id, "Red", allow_root?: true)
+    zona_type = create_group_type!(admin, org.id, "Zona")
+    allow_nesting!(admin, red_type.id, zona_type.id)
+
+    red = create_group!(admin, name: "Red Norte", organization_id: org.id, group_type_id: red_type.id)
+    zona = create_group!(admin, name: "Zona Centro", organization_id: org.id, parent_id: red.id, group_type_id: zona_type.id)
+
+    nested_profile = SgAdmin.Accounts.create_roster_member!(%{name: "Ana López"}, actor: admin)
+    direct_profile = SgAdmin.Accounts.create_roster_member!(%{name: "Pedro Ruiz"}, actor: admin)
+
+    Groups.create_membership!(%{profile_id: nested_profile.id, group_id: zona.id, role: :member}, actor: admin)
+    Groups.create_membership!(%{profile_id: direct_profile.id, group_id: red.id, role: :member}, actor: admin)
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/admin/catalog/group/#{red.id}")
+
+    # Pedro Ruiz is a direct member — should be in the members table
+    assert has_element?(view, "table tbody tr", "Pedro Ruiz")
+    # Ana López is only in a subgroup — should NOT appear in the members table
+    refute has_element?(view, "table tbody tr", "Ana López")
+  end
+
+  test "with allow_direct_members? false, the Agregar miembro button is not shown", %{conn: conn} do
+    admin = admin_actor()
+    org = create_organization!(admin)
+    red_type = create_group_type!(admin, org.id, "Red", allow_root?: true, settings: %{allow_direct_members?: false})
+    red = create_group!(admin, name: "Red Norte", organization_id: org.id, group_type_id: red_type.id)
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/admin/catalog/group/#{red.id}")
+
+    refute has_element?(view, "button[onclick='add_member_modal.showModal()']")
+  end
+
+  test "nested members show a Quitar button only for direct members", %{conn: conn} do
+    admin = admin_actor()
+    org = create_organization!(admin)
+    red_type = create_group_type!(admin, org.id, "Red", allow_root?: true, settings: %{shows_nested_members?: true})
+    zona_type = create_group_type!(admin, org.id, "Zona")
+    allow_nesting!(admin, red_type.id, zona_type.id)
+
+    red = create_group!(admin, name: "Red Norte", organization_id: org.id, group_type_id: red_type.id)
+    zona = create_group!(admin, name: "Zona Centro", organization_id: org.id, parent_id: red.id, group_type_id: zona_type.id)
+
+    direct = SgAdmin.Accounts.create_roster_member!(%{name: "Pedro Ruiz"}, actor: admin)
+    indirect = SgAdmin.Accounts.create_roster_member!(%{name: "Ana López"}, actor: admin)
+
+    direct_membership = Groups.create_membership!(%{profile_id: direct.id, group_id: red.id, role: :member}, actor: admin)
+    indirect_membership = Groups.create_membership!(%{profile_id: indirect.id, group_id: zona.id, role: :member}, actor: admin)
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/admin/catalog/group/#{red.id}")
+
+    assert has_element?(view, "button[phx-click='remove_member'][phx-value-id='#{direct_membership.id}']")
+    refute has_element?(view, "button[phx-click='remove_member'][phx-value-id='#{indirect_membership.id}']")
   end
 
   test "an admin can create and delete a one-off event from an organization's catalog page",
