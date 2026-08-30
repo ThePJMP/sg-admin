@@ -10,10 +10,10 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
   """
 
   alias SgAdmin.Groups
+  alias SgAdmin.Groups.AttendanceThresholds
   alias SgAdminWeb.Helpers.EventScope
 
   @default_weeks 6
-  @low_attendance_threshold 65.0
   @cross_event_streak_alert 3
 
   @doc """
@@ -21,8 +21,16 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
   organizing group for a group-scoped event, or the union of every attached
   `MeetingAttendanceGroup` roster for an organization-scoped event (see
   `SgAdminWeb.Helpers.EventScope.attendee_group_ids/2`) — returns each
-  member's last `weeks` attendance statuses (oldest to newest) across this
+  member's last `:weeks` attendance statuses (oldest to newest) across this
   event's `Meeting`s, plus their overall percentage.
+
+  Accepts an `opts` keyword list:
+
+    * `:weeks` — how many meetings to include, defaults to #{@default_weeks}.
+    * `:anchor` — the most recent `week_date` to include, defaults to
+      `Date.utc_today/0`. Lets a caller look at a window ending on some past
+      week (e.g. "the 4 weeks up to and including March 5") instead of
+      always the most recent meetings as of today.
 
       %{
         weeks: [%{date: ~D[...], coverage_percent: 90.0}, ...],
@@ -48,11 +56,17 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
           ...
         ],
         absence_reasons: %{illness: 3, travel: 1, ...},
-        group_tree: [...]
+        group_tree: [...],
+        current_week_visitor_count: 4
       }
 
   `weeks` is now a list of maps with `:date` and `:coverage_percent` (% of
-  attendance rows that were marked in that meeting — not `:unmarked`).
+  attendance rows that were marked in that meeting — not `:unmarked`),
+  scoped to the actor's own visible memberships (see `rows` below) rather
+  than every `Attendance` row on the `Meeting` — an organization-scoped
+  event's `Meeting` is shared across every contributing group, so a plain
+  group leader's coverage figure reflects only their own group's roster,
+  not the whole event.
 
   `absence_streak` counts consecutive trailing `:absent`/`:justified`
   statuses in *this event's* meetings. `cross_event_streak` counts
@@ -83,40 +97,76 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
   so unrelated ancestors/descendants outside the event don't show up). Each
   node's `rows` holds only that group's *direct* members, not its
   descendants', so callers can render one section per group instead of one
-  flat table.
+  flat table. Each node also carries `visitor_count` — that group's guest
+  headcount for the most recent meeting in the window (0 if the group wasn't
+  attached to that meeting).
+
+  `current_week_visitor_count` is the same headcount summed across every
+  contributing group the actor can see (same visibility scope as `rows`),
+  for the most recent meeting in the window. Visitors aren't tied to a
+  `Membership`, so they're never counted toward `average_percent` or any
+  per-member figure — callers that care whether an event tracks visitors at
+  all should check `event.allow_visitors?`.
   """
-  def by_member(event, actor, weeks \\ @default_weeks) do
+  def by_member(event, actor, opts \\ []) do
+    weeks = Keyword.get(opts, :weeks, @default_weeks)
+    anchor = Keyword.get(opts, :anchor, Date.utc_today())
+
     meetings =
       Groups.list_group_meetings!(
         actor: actor,
-        query: [filter: [event_id: event.id], sort: [week_date: :desc], limit: weeks],
-        load: [:attendances]
+        query: [
+          filter: [event_id: event.id, week_date: [less_than_or_equal: anchor]],
+          sort: [week_date: :desc],
+          limit: weeks
+        ],
+        load: [:attendances, :meeting_attendance_groups]
       )
       |> Enum.sort_by(& &1.week_date, Date)
 
     memberships =
       Groups.list_group_memberships!(
         actor: actor,
-        query: [filter: [group_id: [in: EventScope.attendee_group_ids(event, actor)], active: true]],
+        query: [
+          filter: [group_id: [in: EventScope.attendee_group_ids(event, actor)], active: true]
+        ],
         load: [:profile, :group]
       )
       |> Enum.sort_by(& &1.profile.name)
 
     profile_ids = Enum.map(memberships, & &1.profile_id)
+    visible_group_ids = memberships |> Enum.map(& &1.group_id) |> Enum.uniq()
     cross_by_profile = load_cross_event_attendances(profile_ids, meetings, actor)
 
     rows = Enum.map(memberships, &member_row(&1, meetings, cross_by_profile))
     unique_rows = Enum.uniq_by(rows, & &1.membership.profile_id)
+    visitor_counts_by_group = current_week_visitor_counts(meetings)
 
     %{
-      weeks: Enum.map(meetings, &week_summary/1),
+      weeks: Enum.map(meetings, &week_summary(&1, profile_ids)),
       rows: unique_rows,
       average_percent: average(unique_rows),
       period_delta: period_delta(unique_rows, length(meetings)),
       alerts: alerts(unique_rows),
       absence_reasons: absence_reasons(unique_rows),
-      group_tree: group_tree(rows)
+      group_tree: group_tree(rows, visitor_counts_by_group),
+      current_week_visitor_count:
+        visitor_counts_by_group |> Map.take(visible_group_ids) |> Map.values() |> Enum.sum()
     }
+  end
+
+  # Visitor headcounts, keyed by group_id, for the most recent meeting in the
+  # window (one per attached `MeetingAttendanceGroup`). Visits aren't tied to
+  # a profile, so summing across several weeks would conflate distinct
+  # guests into one figure — only the current week's headcount means
+  # anything.
+  defp current_week_visitor_counts([]), do: %{}
+
+  defp current_week_visitor_counts(meetings) do
+    meetings
+    |> List.last()
+    |> Map.fetch!(:meeting_attendance_groups)
+    |> Map.new(&{&1.group_id, &1.visitor_count})
   end
 
   # Batch-loads all attendance records for the given profile_ids across every
@@ -140,12 +190,22 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
     |> Enum.group_by(& &1.profile_id)
   end
 
-  defp week_summary(meeting) do
-    total = length(meeting.attendances)
+  # Scoped to `profile_ids` (the actor's own visible memberships) rather
+  # than every `Attendance` row on the meeting — an organization-scoped
+  # event's `Meeting` is shared across every contributing group, so an
+  # unscoped count would mix in other groups' marked/unmarked totals a
+  # plain leader can't otherwise see anywhere else on this dashboard.
+  defp week_summary(meeting, profile_ids) do
+    profile_id_set = MapSet.new(profile_ids)
+
+    relevant_attendances =
+      Enum.filter(meeting.attendances, &MapSet.member?(profile_id_set, &1.profile_id))
+
+    total = length(relevant_attendances)
 
     coverage_percent =
       if total > 0 do
-        marked = Enum.count(meeting.attendances, &(&1.status != :unmarked))
+        marked = Enum.count(relevant_attendances, &(&1.status != :unmarked))
         Float.round(marked / total * 100, 1)
       end
 
@@ -242,7 +302,7 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
     end
   end
 
-  defp group_tree(rows) do
+  defp group_tree(rows, visitor_counts_by_group) do
     rows_by_group = Enum.group_by(rows, & &1.membership.group_id)
     group_ids = Map.keys(rows_by_group)
 
@@ -255,18 +315,20 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
     roots = Enum.filter(group_ids, &(groups_by_id[&1].parent_id not in group_ids))
 
     roots
-    |> Enum.map(&group_node(&1, groups_by_id, rows_by_group, group_ids))
+    |> Enum.map(&group_node(&1, groups_by_id, rows_by_group, group_ids, visitor_counts_by_group))
     |> Enum.sort_by(& &1.group.name)
   end
 
-  defp group_node(group_id, groups_by_id, rows_by_group, group_ids) do
+  defp group_node(group_id, groups_by_id, rows_by_group, group_ids, visitor_counts_by_group) do
     node_rows = Map.get(rows_by_group, group_id, [])
     leader = Enum.find(node_rows, &(&1.membership.role in [:leader, :sub_leader, :coordinator]))
 
     children =
       group_ids
       |> Enum.filter(&(groups_by_id[&1].parent_id == group_id))
-      |> Enum.map(&group_node(&1, groups_by_id, rows_by_group, group_ids))
+      |> Enum.map(
+        &group_node(&1, groups_by_id, rows_by_group, group_ids, visitor_counts_by_group)
+      )
       |> Enum.sort_by(& &1.group.name)
 
     %{
@@ -278,6 +340,7 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
       justified: Enum.count(node_rows, &(&1.last_status == :justified)),
       unmarked: Enum.count(node_rows, &(&1.last_status in [:unmarked, nil])),
       average_percent: average(node_rows),
+      visitor_count: Map.get(visitor_counts_by_group, group_id, 0),
       children: children
     }
   end
@@ -294,11 +357,16 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
     end
   end
 
+  # Each reason's rows are sorted worst-first (lowest percent / longest
+  # streak) so the alert list surfaces the most urgent cases first instead
+  # of falling back to the alphabetical membership order it inherits from
+  # `rows`.
   defp alerts(rows) do
     low_attendance =
       rows
-      |> Enum.filter(&(&1.percent && &1.percent < @low_attendance_threshold))
+      |> Enum.filter(&AttendanceThresholds.low_attendance?(&1.percent))
       |> Enum.map(&%{membership: &1.membership, reason: :low_attendance, percent: &1.percent})
+      |> Enum.sort_by(& &1.percent)
 
     low_profile_ids = MapSet.new(low_attendance, & &1.membership.profile_id)
 
@@ -306,7 +374,10 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
       rows
       |> Enum.filter(&(&1.cross_event_streak >= @cross_event_streak_alert))
       |> Enum.reject(&MapSet.member?(low_profile_ids, &1.membership.profile_id))
-      |> Enum.map(&%{membership: &1.membership, reason: :cross_event_absence, streak: &1.cross_event_streak})
+      |> Enum.map(
+        &%{membership: &1.membership, reason: :cross_event_absence, streak: &1.cross_event_streak}
+      )
+      |> Enum.sort_by(&(-&1.streak))
 
     low_attendance ++ cross_event
   end

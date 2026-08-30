@@ -36,20 +36,29 @@ defmodule SgAdminWeb.MembersLive do
     {:noreply, assign(socket, new_person?: !socket.assigns.new_person?)}
   end
 
-  def handle_event("create", %{"new_name" => name}, socket) when name != "" do
+  def handle_event("create", %{"new_first_name" => first_name} = params, socket)
+      when first_name != "" do
     actor = socket.assigns.current_user
 
     profile =
-      Accounts.create_roster_member!(%{name: name}, actor: actor)
+      Accounts.create_roster_member!(
+        %{
+          first_name: first_name,
+          paternal_last_name: params["new_paternal_last_name"],
+          maternal_last_name: params["new_maternal_last_name"]
+        },
+        actor: actor
+      )
 
-    Groups.create_membership!(
-      %{profile_id: profile.id, group_id: socket.assigns.group.id, role: :member},
-      actor: actor
-    )
+    membership =
+      Groups.create_membership!(
+        %{profile_id: profile.id, group_id: socket.assigns.group.id, role: :member},
+        actor: actor
+      )
 
     {:noreply,
      socket
-     |> put_flash(:info, "Miembro agregado")
+     |> put_flash(:info, creation_flash(membership))
      |> assign(new_person?: false)
      |> assign_memberships()
      |> assign_available_profiles()
@@ -59,20 +68,45 @@ defmodule SgAdminWeb.MembersLive do
   def handle_event("create", %{"profile_id" => profile_id}, socket) when profile_id != "" do
     actor = socket.assigns.current_user
 
-    Groups.create_membership!(
-      %{profile_id: profile_id, group_id: socket.assigns.group.id, role: :member},
-      actor: actor
-    )
+    membership =
+      Groups.create_membership!(
+        %{profile_id: profile_id, group_id: socket.assigns.group.id, role: :member},
+        actor: actor
+      )
 
     {:noreply,
      socket
-     |> put_flash(:info, "Miembro agregado")
+     |> put_flash(:info, creation_flash(membership))
      |> assign_memberships()
      |> assign_available_profiles()
      |> push_event("close_modal", %{id: "add_member_modal"})}
   end
 
   def handle_event("create", _params, socket), do: {:noreply, socket}
+
+  def handle_event("approve", %{"id" => id}, socket) do
+    actor = socket.assigns.current_user
+    membership = Enum.find(socket.assigns.memberships, &(&1.id == id))
+
+    Groups.approve_membership!(membership, actor: actor)
+
+    {:noreply,
+     socket
+     |> put_flash(:info, "Miembro aprobado")
+     |> assign_memberships()}
+  end
+
+  def handle_event("reject", %{"id" => id}, socket) do
+    actor = socket.assigns.current_user
+    membership = Enum.find(socket.assigns.memberships, &(&1.id == id))
+
+    Groups.reject_membership!(membership, actor: actor)
+
+    {:noreply,
+     socket
+     |> put_flash(:info, "Sugerencia rechazada")
+     |> assign_memberships()}
+  end
 
   def handle_event("toggle_role", %{"id" => id}, socket) do
     actor = socket.assigns.current_user
@@ -93,6 +127,11 @@ defmodule SgAdminWeb.MembersLive do
     {:noreply, assign_memberships(socket)}
   end
 
+  defp creation_flash(%{approval_status: :pending}),
+    do: "Sugerencia enviada, pendiente de aprobación"
+
+  defp creation_flash(_membership), do: "Miembro agregado"
+
   defp assign_memberships(socket) do
     memberships =
       Groups.list_group_memberships!(
@@ -103,6 +142,12 @@ defmodule SgAdminWeb.MembersLive do
       |> Enum.sort_by(&{!&1.active, &1.profile.name})
 
     assign(socket, memberships: memberships)
+  end
+
+  defp can_approve?(membership, actor) do
+    membership
+    |> Ash.Changeset.for_update(:approve, %{}, actor: actor)
+    |> Ash.can?(actor)
   end
 
   defp assign_available_profiles(socket) do
@@ -119,7 +164,7 @@ defmodule SgAdminWeb.MembersLive do
 
   def render(assigns) do
     ~H"""
-    <Layouts.dashboard flash={@flash} current_profile={@current_profile} page_title={@group.name}>
+    <Layouts.dashboard flash={@flash} current_profile={@current_profile} person_preview={@person_preview} page_title={@group.name}>
       <div class="card bg-base-100 shadow-sm max-w-3xl mx-auto">
         <div class="card-body">
           <div class="flex items-start justify-between gap-4">
@@ -135,6 +180,9 @@ defmodule SgAdminWeb.MembersLive do
           </div>
 
           <div class="flex flex-wrap gap-2 mt-4">
+            <.link navigate={~p"/groups/#{@group.id}/dashboard"} class="btn btn-soft btn-sm">
+              Panel del grupo
+            </.link>
             <.link
               :for={event <- @tracked_events}
               navigate={~p"/events/#{event.id}/dashboard"}
@@ -156,11 +204,33 @@ defmodule SgAdminWeb.MembersLive do
               <div class="flex items-center justify-between">
                 <div class="flex items-center gap-2">
                   <span class={not membership.active && "opacity-50 line-through"}>
-                    {membership.profile.name}
+                    <.person_link profile={membership.profile} />
                   </span>
                   <span :if={membership.role == :leader} class="badge badge-sm">líder</span>
+                  <span :if={membership.approval_status == :pending} class="badge badge-sm badge-warning">
+                    pendiente
+                  </span>
+                  <span :if={membership.approval_status == :rejected} class="badge badge-sm badge-error">
+                    rechazado
+                  </span>
                 </div>
                 <div class="flex gap-2">
+                  <button
+                    :if={membership.approval_status == :pending && can_approve?(membership, @current_user)}
+                    phx-click="approve"
+                    phx-value-id={membership.id}
+                    class="btn btn-primary btn-xs"
+                  >
+                    Aprobar
+                  </button>
+                  <button
+                    :if={membership.approval_status == :pending && can_approve?(membership, @current_user)}
+                    phx-click="reject"
+                    phx-value-id={membership.id}
+                    class="btn btn-ghost btn-xs"
+                  >
+                    Rechazar
+                  </button>
                   <button
                     phx-click="toggle_role"
                     phx-value-id={membership.id}
@@ -191,8 +261,22 @@ defmodule SgAdminWeb.MembersLive do
           <input
             :if={@new_person?}
             type="text"
-            name="new_name"
-            placeholder="Nombre de la nueva persona"
+            name="new_first_name"
+            placeholder="Nombre(s)"
+            class="input w-full"
+          />
+          <input
+            :if={@new_person?}
+            type="text"
+            name="new_paternal_last_name"
+            placeholder="Apellido paterno"
+            class="input w-full"
+          />
+          <input
+            :if={@new_person?}
+            type="text"
+            name="new_maternal_last_name"
+            placeholder="Apellido materno (opcional)"
             class="input w-full"
           />
           <div class="flex items-center justify-between">

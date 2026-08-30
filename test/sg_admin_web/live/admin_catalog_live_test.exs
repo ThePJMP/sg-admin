@@ -350,7 +350,7 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
     group = create_group!(admin, name: "Grupo Los Olivos")
 
     profile =
-      SgAdmin.Accounts.create_roster_member!(%{name: "Juan Pérez"}, actor: admin)
+      SgAdmin.Accounts.create_roster_member!(%{first_name: "Juan", paternal_last_name: "Pérez"}, actor: admin)
 
     membership =
       Groups.create_membership!(
@@ -382,7 +382,7 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
        %{conn: conn} do
     admin = admin_actor()
     group = create_group!(admin, name: "Grupo Los Olivos")
-    profile = SgAdmin.Accounts.create_roster_member!(%{name: "Juan Pérez"}, actor: admin)
+    profile = SgAdmin.Accounts.create_roster_member!(%{first_name: "Juan", paternal_last_name: "Pérez"}, actor: admin)
 
     {:ok, view, _html} =
       conn
@@ -491,7 +491,7 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
     red = create_group!(admin, name: "Red Norte", organization_id: org.id, group_type_id: red_type.id)
     zona = create_group!(admin, name: "Zona Centro", organization_id: org.id, parent_id: red.id, group_type_id: zona_type.id)
 
-    profile = SgAdmin.Accounts.create_roster_member!(%{name: "Ana López"}, actor: admin)
+    profile = SgAdmin.Accounts.create_roster_member!(%{first_name: "Ana", paternal_last_name: "López"}, actor: admin)
     Groups.create_membership!(%{profile_id: profile.id, group_id: zona.id, role: :member}, actor: admin)
 
     {:ok, view, _html} =
@@ -514,8 +514,8 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
     red = create_group!(admin, name: "Red Norte", organization_id: org.id, group_type_id: red_type.id)
     zona = create_group!(admin, name: "Zona Centro", organization_id: org.id, parent_id: red.id, group_type_id: zona_type.id)
 
-    nested_profile = SgAdmin.Accounts.create_roster_member!(%{name: "Ana López"}, actor: admin)
-    direct_profile = SgAdmin.Accounts.create_roster_member!(%{name: "Pedro Ruiz"}, actor: admin)
+    nested_profile = SgAdmin.Accounts.create_roster_member!(%{first_name: "Ana", paternal_last_name: "López"}, actor: admin)
+    direct_profile = SgAdmin.Accounts.create_roster_member!(%{first_name: "Pedro", paternal_last_name: "Ruiz"}, actor: admin)
 
     Groups.create_membership!(%{profile_id: nested_profile.id, group_id: zona.id, role: :member}, actor: admin)
     Groups.create_membership!(%{profile_id: direct_profile.id, group_id: red.id, role: :member}, actor: admin)
@@ -555,8 +555,8 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
     red = create_group!(admin, name: "Red Norte", organization_id: org.id, group_type_id: red_type.id)
     zona = create_group!(admin, name: "Zona Centro", organization_id: org.id, parent_id: red.id, group_type_id: zona_type.id)
 
-    direct = SgAdmin.Accounts.create_roster_member!(%{name: "Pedro Ruiz"}, actor: admin)
-    indirect = SgAdmin.Accounts.create_roster_member!(%{name: "Ana López"}, actor: admin)
+    direct = SgAdmin.Accounts.create_roster_member!(%{first_name: "Pedro", paternal_last_name: "Ruiz"}, actor: admin)
+    indirect = SgAdmin.Accounts.create_roster_member!(%{first_name: "Ana", paternal_last_name: "López"}, actor: admin)
 
     direct_membership = Groups.create_membership!(%{profile_id: direct.id, group_id: red.id, role: :member}, actor: admin)
     indirect_membership = Groups.create_membership!(%{profile_id: indirect.id, group_id: zona.id, role: :member}, actor: admin)

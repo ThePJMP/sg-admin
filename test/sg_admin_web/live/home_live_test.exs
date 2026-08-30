@@ -1,0 +1,170 @@
+defmodule SgAdminWeb.HomeLiveTest do
+  @moduledoc """
+  Covers the leader landing dashboard at `/`: the empty state for a user
+  with no groups, the admin summary shown to an adminless-of-groups admin,
+  the always-visible "Mis grupos" section (so a leader can always reach
+  their group's dashboard regardless of whether it has tracked events), and
+  the event summary card once attendance is being recorded.
+  """
+  use SgAdminWeb.ConnCase, async: true
+  require Ash.Query
+
+  import Phoenix.LiveViewTest
+
+  alias SgAdmin.Accounts.{Profile, User}
+  alias SgAdmin.Groups.{Event, Group, GroupType, Meeting, Membership, Organization}
+
+  defp admin_actor do
+    user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
+    Ash.Seed.seed!(Profile, %{name: "Admin", admin: true, user_id: user.id})
+    user
+  end
+
+  defp create_group!(actor, name \\ "Grupo A") do
+    org =
+      Organization
+      |> Ash.Changeset.for_create(:create, %{name: "Iglesia"}, actor: actor)
+      |> Ash.create!()
+
+    Group
+    |> Ash.Changeset.for_create(:create, %{name: name, organization_id: org.id}, actor: actor)
+    |> Ash.create!()
+  end
+
+  defp leader_actor(group) do
+    admin = admin_actor()
+    user = Ash.Seed.seed!(User, %{email: "leader-#{System.unique_integer()}@example.com"})
+    profile = Ash.Seed.seed!(Profile, %{name: "Lider", user_id: user.id})
+
+    Membership
+    |> Ash.Changeset.for_create(:create,
+      %{group_id: group.id, profile_id: profile.id, role: :leader},
+      actor: admin
+    )
+    |> Ash.create!()
+
+    user
+  end
+
+  defp create_member!(actor, group, name) do
+    user = Ash.Seed.seed!(User, %{email: "#{name}-#{System.unique_integer()}@example.com"})
+    profile = Ash.Seed.seed!(Profile, %{name: name, user_id: user.id})
+
+    Membership
+    |> Ash.Changeset.for_create(:create, %{profile_id: profile.id, group_id: group.id}, actor: actor)
+    |> Ash.create!()
+
+    profile
+  end
+
+  defp create_tracked_event!(actor, group) do
+    group_type =
+      GroupType
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Mentoria #{System.unique_integer()}", organization_id: group.organization_id},
+        actor: actor
+      )
+      |> Ash.create!()
+
+    Event
+    |> Ash.Changeset.for_create(
+      :create,
+      %{
+        group_id: group.id,
+        is_recurring?: false,
+        title: "Retiro",
+        date: ~D[2026-07-13],
+        tracks_attendance?: true,
+        reporting_group_type_id: group_type.id
+      },
+      actor: actor
+    )
+    |> Ash.create!()
+  end
+
+  defp mark_attendance!(actor, meeting, profile_id, status) do
+    [attendance] =
+      SgAdmin.Groups.Attendance
+      |> Ash.Query.filter(meeting_id == ^meeting.id and profile_id == ^profile_id)
+      |> Ash.read!(actor: actor)
+
+    attendance
+    |> Ash.Changeset.for_update(:update, %{status: status}, actor: actor)
+    |> Ash.update!()
+  end
+
+  test "a user leading no groups and without admin access sees the plain empty state", %{
+    conn: conn
+  } do
+    user = Ash.Seed.seed!(User, %{email: "user-#{System.unique_integer()}@example.com"})
+    Ash.Seed.seed!(Profile, %{name: "Sin Grupo", user_id: user.id})
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(user)
+      |> live(~p"/")
+
+    assert has_element?(view, "p", "No lideras ningún grupo todavía. Contacta a un administrador.")
+  end
+
+  test "an admin leading no groups sees the admin summary cards instead", %{conn: conn} do
+    admin = admin_actor()
+    # Establish some catalog data so the summary counts are non-zero.
+    create_group!(admin)
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/")
+
+    assert has_element?(view, "p", "acceso de administrador")
+    assert has_element?(view, "*", "Organizaciones")
+    assert has_element?(view, "a", "Ver catálogo")
+  end
+
+  test "a leader with no tracked events still sees their group in \"Mis grupos\"", %{conn: conn} do
+    group = create_group!(admin_actor(), "Grupo Sin Eventos")
+    leader = leader_actor(group)
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(leader)
+      |> live(~p"/")
+
+    assert has_element?(view, "a", "Grupo Sin Eventos")
+    refute has_element?(view, "p", "No lideras ningún grupo")
+  end
+
+  test "a leader with a tracked event sees it in both \"Mis grupos\" and the event summary card",
+       %{conn: conn} do
+    admin = admin_actor()
+    group = create_group!(admin, "Grupo Con Evento")
+    leader = leader_actor(group)
+    ana = create_member!(admin, group, "Ana")
+    event = create_tracked_event!(admin, group)
+
+    meeting =
+      Meeting
+      |> Ash.Changeset.for_create(
+        :create,
+        %{group_id: group.id, event_id: event.id, week_date: ~D[2026-07-13]},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    mark_attendance!(admin, meeting, ana.id, :present)
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(leader)
+      |> live(~p"/")
+
+    assert has_element?(view, "h2", "Retiro")
+    assert has_element?(view, "*", "100.0%")
+    assert has_element?(view, "a", "Ver panel")
+    assert has_element?(view, "a", "Tomar asistencia")
+    assert has_element?(view, "h2", "Mis grupos")
+    assert has_element?(view, "a[href='/groups/#{group.id}/dashboard']", "Grupo Con Evento")
+  end
+end

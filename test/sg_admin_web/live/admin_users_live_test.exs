@@ -73,7 +73,11 @@ defmodule SgAdminWeb.AdminUsersLiveTest do
 
     roster_profile =
       Profile
-      |> Ash.Changeset.for_create(:create_roster_member, %{name: "Solo En El Roster"}, actor: admin)
+      |> Ash.Changeset.for_create(
+        :create_roster_member,
+        %{first_name: "Solo", paternal_last_name: "En El Roster"},
+        actor: admin
+      )
       |> Ash.create!()
 
     {:ok, view, _html} =
@@ -100,14 +104,14 @@ defmodule SgAdminWeb.AdminUsersLiveTest do
     |> render_click()
 
     view
-    |> form("form", %{"name" => "Renombrado", "admin" => "on"})
+    |> form("form", %{"first_name" => "Renombrado", "paternal_last_name" => "Persona", "admin" => "on"})
     |> render_submit()
 
-    assert has_element?(view, "h1", "Renombrado")
+    assert has_element?(view, "h1", "Renombrado Persona")
     assert has_element?(view, "span", "admin")
 
     updated = Ash.get!(Profile, profile.id, actor: admin)
-    assert updated.name == "Renombrado"
+    assert updated.name == "Renombrado Persona"
     assert updated.admin == true
   end
 

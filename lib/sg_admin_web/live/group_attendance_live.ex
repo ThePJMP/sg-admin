@@ -51,10 +51,14 @@ defmodule SgAdminWeb.GroupAttendanceLive do
 
   def render(assigns) do
     ~H"""
-    <Layouts.dashboard flash={@flash} current_profile={@current_profile} page_title={@group.name}>
+    <Layouts.dashboard flash={@flash} current_profile={@current_profile} person_preview={@person_preview} page_title={@group.name}>
       <div class="card bg-base-100 shadow-sm max-w-lg mx-auto">
         <div class="card-body gap-4">
           <h1 class="text-xl font-bold">{@group.name}</h1>
+
+          <.link navigate={~p"/groups/#{@group.id}/dashboard"} class="link text-sm opacity-60">
+            Ver panel del grupo
+          </.link>
 
           <p :if={@tracked_events == []} class="opacity-60 text-sm py-6 text-center">
             Este grupo todavía no tiene ningún evento con seguimiento de asistencia.

@@ -7,6 +7,19 @@ defmodule SgAdmin.Groups.Membership do
   flag. One row per profile per group — role changes happen via `:update`,
   not by creating a second row (see `unique_profile_group` below). Any role
   is valid at any group type; there's no per-level restriction.
+
+  `active` and `approval_status` are independent axes: `active` is whether
+  the person is currently in the group (toggled off when someone leaves,
+  without deleting the row); `approval_status` is whether *this signup* was
+  validated by a leader above the group, per
+  `GroupTypeSettings.member_creation_mode` — see
+  `SgAdmin.Groups.Changes.EnforceMemberCreationMode`. A `:pending` or
+  `:rejected` membership is excluded from official counts/attendance even
+  if `active` is true.
+
+  A `GroupType` may also set `settings.exclusive_membership?`, restricting a
+  profile to one active+approved `Membership` per type at a time — see
+  `SgAdmin.Groups.Validations.EnforceExclusiveMembership`.
   """
   use Ash.Resource,
     otp_app: :sg_admin,
@@ -24,12 +37,31 @@ defmodule SgAdmin.Groups.Membership do
   end
 
   actions do
-    defaults [
-      :read,
-      :destroy,
-      create: [:role, :active, :profile_id, :group_id],
-      update: [:role, :active]
-    ]
+    defaults [:read, :destroy]
+
+    create :create do
+      accept [:role, :active, :profile_id, :group_id]
+      change SgAdmin.Groups.Changes.EnforceMemberCreationMode
+      validate SgAdmin.Groups.Validations.EnforceExclusiveMembership
+    end
+
+    update :update do
+      accept [:role, :active]
+      require_atomic? false
+      validate SgAdmin.Groups.Validations.EnforceExclusiveMembership
+    end
+
+    update :approve do
+      accept []
+      require_atomic? false
+      change set_attribute(:approval_status, :approved)
+      validate SgAdmin.Groups.Validations.EnforceExclusiveMembership
+    end
+
+    update :reject do
+      accept []
+      change set_attribute(:approval_status, :rejected)
+    end
   end
 
   policies do
@@ -39,6 +71,10 @@ defmodule SgAdmin.Groups.Membership do
 
     policy action_type(:read) do
       authorize_if SgAdmin.Groups.Checks.ActorManagesMembershipGroup
+    end
+
+    policy action([:approve, :reject]) do
+      authorize_if {SgAdmin.Groups.Checks.ActorManagesGroupRecursively, relation: :ancestor}
     end
 
     policy action_type([:create, :update, :destroy]) do
@@ -59,6 +95,13 @@ defmodule SgAdmin.Groups.Membership do
     attribute :active, :boolean do
       allow_nil? false
       default true
+      public? true
+    end
+
+    attribute :approval_status, :atom do
+      constraints one_of: [:pending, :approved, :rejected]
+      allow_nil? false
+      default :approved
       public? true
     end
 

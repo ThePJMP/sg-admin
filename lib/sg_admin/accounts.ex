@@ -12,11 +12,34 @@ defmodule SgAdmin.Accounts do
       define :create_roster_member, action: :create_roster_member
       define :list_profiles, action: :read
       define :get_profile, action: :read, get_by: :id
+      define :get_profile_detail, action: :get_for_detail, args: [:id]
       define :update_profile, action: :update
+      define :set_profile_admin, action: :set_admin
+    end
+
+    resource SgAdmin.Accounts.PersonPreviewSettings do
+      define :list_person_preview_settings, action: :read
+      define :create_person_preview_settings, action: :create
+      define :update_person_preview_settings, action: :update
     end
   end
 
   forms do
     form :create_profile, args: [:user_id]
+    form :update_profile
+    form :update_person_preview_settings
+  end
+
+  @doc """
+  Fetches the single `PersonPreviewSettings` row, creating it with defaults
+  on first use. There's no admin-facing way to end up with more than one row
+  (only this function and `AdminPersonPreviewSettingsLive` touch the table),
+  so taking the first is safe.
+  """
+  def get_or_create_person_preview_settings(opts \\ []) do
+    case list_person_preview_settings!(opts) do
+      [settings | _] -> settings
+      [] -> create_person_preview_settings!(%{}, Keyword.put(opts, :authorize?, false))
+    end
   end
 end

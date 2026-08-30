@@ -7,15 +7,19 @@ defmodule SgAdmin.Accounts.ProfileTest do
     Ash.Seed.seed!(User, %{email: email})
   end
 
-  test "a user can create their own profile" do
+  test "a user can create their own profile, and :name is composed from the split name fields" do
     user = create_user("owner@example.com")
 
     assert {:ok, profile} =
              Profile
-             |> Ash.Changeset.for_create(:create, %{name: "Owner", user_id: user.id}, actor: user)
+             |> Ash.Changeset.for_create(
+               :create,
+               %{first_name: "Owner", paternal_last_name: "Uno", user_id: user.id},
+               actor: user
+             )
              |> Ash.create()
 
-    assert profile.name == "Owner"
+    assert profile.name == "Owner Uno"
     assert profile.admin == false
   end
 
@@ -25,7 +29,9 @@ defmodule SgAdmin.Accounts.ProfileTest do
 
     assert {:error, %Ash.Error.Forbidden{}} =
              Profile
-             |> Ash.Changeset.for_create(:create, %{name: "Fake", user_id: owner.id},
+             |> Ash.Changeset.for_create(
+               :create,
+               %{first_name: "Fake", paternal_last_name: "Person", user_id: owner.id},
                actor: intruder
              )
              |> Ash.create()
@@ -36,12 +42,18 @@ defmodule SgAdmin.Accounts.ProfileTest do
 
     assert {:ok, _profile} =
              Profile
-             |> Ash.Changeset.for_create(:create, %{name: "First", user_id: user.id}, actor: user)
+             |> Ash.Changeset.for_create(
+               :create,
+               %{first_name: "First", paternal_last_name: "Profile", user_id: user.id},
+               actor: user
+             )
              |> Ash.create()
 
     assert {:error, _} =
              Profile
-             |> Ash.Changeset.for_create(:create, %{name: "Second", user_id: user.id},
+             |> Ash.Changeset.for_create(
+               :create,
+               %{first_name: "Second", paternal_last_name: "Profile", user_id: user.id},
                actor: user
              )
              |> Ash.create()
@@ -55,7 +67,11 @@ defmodule SgAdmin.Accounts.ProfileTest do
 
     assert {:error, %Ash.Error.Forbidden{}} =
              profile
-             |> Ash.Changeset.for_update(:update, %{name: "Hijacked"}, actor: intruder)
+             |> Ash.Changeset.for_update(
+               :update,
+               %{first_name: "Hijacked", paternal_last_name: "Profile"},
+               actor: intruder
+             )
              |> Ash.update()
   end
 
@@ -64,7 +80,9 @@ defmodule SgAdmin.Accounts.ProfileTest do
 
     assert {:ok, profile} =
              Profile
-             |> Ash.Changeset.for_create(:create_roster_member, %{name: "Roster Only", phone: "555-1234"},
+             |> Ash.Changeset.for_create(
+               :create_roster_member,
+               %{first_name: "Roster", paternal_last_name: "Only", phone: "555-1234"},
                actor: actor
              )
              |> Ash.create()
@@ -82,7 +100,7 @@ defmodule SgAdmin.Accounts.ProfileTest do
              Profile
              |> Ash.Changeset.for_create(
                :create_roster_member,
-               %{name: "Sneaky", user_id: other_user.id},
+               %{first_name: "Sneaky", user_id: other_user.id},
                actor: actor
              )
              |> Ash.create()
@@ -93,16 +111,16 @@ defmodule SgAdmin.Accounts.ProfileTest do
 
     assert {:ok, _} =
              Profile
-             |> Ash.Changeset.for_create(:create_roster_member, %{name: "Person A"}, actor: actor)
+             |> Ash.Changeset.for_create(:create_roster_member, %{first_name: "Person A"}, actor: actor)
              |> Ash.create()
 
     assert {:ok, _} =
              Profile
-             |> Ash.Changeset.for_create(:create_roster_member, %{name: "Person B"}, actor: actor)
+             |> Ash.Changeset.for_create(:create_roster_member, %{first_name: "Person B"}, actor: actor)
              |> Ash.create()
   end
 
-  test "an admin can update any profile" do
+  test "an admin can update any profile's contact info and admin flag" do
     admin_user = create_user("admin2@example.com")
     Ash.Seed.seed!(Profile, %{name: "Admin", admin: true, user_id: admin_user.id})
 
@@ -111,12 +129,28 @@ defmodule SgAdmin.Accounts.ProfileTest do
 
     assert {:ok, updated} =
              profile
-             |> Ash.Changeset.for_update(:update, %{name: "Renamed", admin: true},
+             |> Ash.Changeset.for_update(:update, %{first_name: "Renamed", paternal_last_name: "Person"},
                actor: admin_user
              )
              |> Ash.update()
 
-    assert updated.name == "Renamed"
+    assert updated.name == "Renamed Person"
+
+    assert {:ok, updated} =
+             updated
+             |> Ash.Changeset.for_update(:set_admin, %{admin: true}, actor: admin_user)
+             |> Ash.update()
+
     assert updated.admin == true
+  end
+
+  test "a non-admin cannot set the admin flag, even on their own profile" do
+    user = create_user("self-promote@example.com")
+    profile = Ash.Seed.seed!(Profile, %{name: "Self", user_id: user.id})
+
+    assert {:error, %Ash.Error.Forbidden{}} =
+             profile
+             |> Ash.Changeset.for_update(:set_admin, %{admin: true}, actor: user)
+             |> Ash.update()
   end
 end

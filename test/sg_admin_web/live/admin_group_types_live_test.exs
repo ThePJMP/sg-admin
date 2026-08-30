@@ -170,6 +170,33 @@ defmodule SgAdminWeb.AdminGroupTypesLiveTest do
     refute view |> element(checkbox_selector) |> render() =~ "checked"
   end
 
+  test "an admin can change member_creation_mode on a group type", %{conn: conn} do
+    admin = admin_actor()
+    org = create_organization!(admin)
+    group_type = create_group_type!(admin, org.id, "Red")
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/admin/group-types/#{org.id}")
+
+    form_selector = "form[phx-change='set_member_creation_mode'][phx-value-id='#{group_type.id}']"
+
+    view
+    |> element(form_selector)
+    |> render_change(%{"member_creation_mode" => "requires_approval"})
+
+    assert Ash.get!(GroupType, group_type.id, actor: admin).settings.member_creation_mode ==
+             :requires_approval
+
+    view
+    |> element(form_selector)
+    |> render_change(%{"member_creation_mode" => "disabled"})
+
+    assert Ash.get!(GroupType, group_type.id, actor: admin).settings.member_creation_mode ==
+             :disabled
+  end
+
   test "an admin can create a group type marked allow_root? and toggle it after creation", %{
     conn: conn
   } do

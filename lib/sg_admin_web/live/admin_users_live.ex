@@ -19,7 +19,7 @@ defmodule SgAdminWeb.AdminUsersLive do
 
   def render(assigns) do
     ~H"""
-    <Layouts.dashboard flash={@flash} current_profile={@current_profile} page_title="Usuarios">
+    <Layouts.dashboard flash={@flash} current_profile={@current_profile} person_preview={@person_preview} page_title="Usuarios">
       <Cinder.collection
         query={Profile |> Ash.Query.filter(not is_nil(user_id))}
         actor={@current_user}
@@ -27,7 +27,9 @@ defmodule SgAdminWeb.AdminUsersLive do
         theme="daisy_ui"
         click={fn profile -> JS.navigate(~p"/admin/users/#{profile.id}") end}
       >
-        <:col :let={profile} field="name" filter sort search>{profile.name}</:col>
+        <:col :let={profile} field="name" filter sort search>
+          <.person_link profile={profile} />
+        </:col>
         <:col :let={profile} field="user.email" label="Email" search>{profile.user.email}</:col>
         <:col :let={profile} field="admin" filter label="Admin">
           <span :if={profile.admin} class="badge badge-sm">admin</span>

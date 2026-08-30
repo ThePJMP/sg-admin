@@ -13,7 +13,8 @@ defmodule SgAdmin.MixProject do
       compilers: [:phoenix_live_view] ++ Mix.compilers(),
       usage_rules: usage_rules(),
       listeners: [Phoenix.CodeReloader],
-      consolidate_protocols: Mix.env() != :dev
+      consolidate_protocols: Mix.env() != :dev,
+      test_coverage: [tool: ExCoveralls]
     ]
   end
 
@@ -29,7 +30,12 @@ defmodule SgAdmin.MixProject do
 
   def cli do
     [
-      preferred_envs: [precommit: :test]
+      preferred_envs: [
+        precommit: :test,
+        coveralls: :test,
+        "coveralls.html": :test,
+        "coveralls.json": :test
+      ]
     ]
   end
 
@@ -44,6 +50,7 @@ defmodule SgAdmin.MixProject do
     [
       {:picosat_elixir, "~> 0.2"},
       {:sourceror, "~> 1.8", only: [:dev, :test]},
+      {:excoveralls, "~> 0.18", only: :test},
       {:oban, "~> 2.0"},
       {:open_api_spex, "~> 3.0"},
       {:cinder, "~> 0.16"},

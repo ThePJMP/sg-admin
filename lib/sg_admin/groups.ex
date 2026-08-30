@@ -40,6 +40,8 @@ defmodule SgAdmin.Groups do
       define :get_membership, action: :read, get_by: :id
       define :create_membership, action: :create
       define :update_membership, action: :update
+      define :approve_membership, action: :approve
+      define :reject_membership, action: :reject
       define :destroy_membership, action: :destroy
     end
 

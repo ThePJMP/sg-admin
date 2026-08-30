@@ -36,8 +36,13 @@ defmodule SgAdminWeb.OnboardingLive do
     <div class="max-w-md mx-auto mt-16">
       <h1 class="text-xl font-semibold mb-4">Completa tu perfil</h1>
       <.form for={@form} id="onboarding-form" phx-change="validate" phx-submit="submit" class="space-y-4">
-        <.input field={@form[:name]} label="Nombre" required />
+        <.input field={@form[:first_name]} label="Nombre(s)" required />
+        <.input field={@form[:paternal_last_name]} label="Apellido paterno" required />
+        <.input field={@form[:maternal_last_name]} label="Apellido materno (opcional)" />
+        <.input field={@form[:date_of_birth]} type="date" label="Fecha de nacimiento (opcional)" />
+        <.input field={@form[:occupation]} label="Ocupación (opcional)" />
         <.input field={@form[:phone]} label="Teléfono (opcional)" />
+        <.input field={@form[:address]} type="textarea" label="Domicilio (opcional)" />
         <.button variant="primary">Continuar</.button>
       </.form>
     </div>

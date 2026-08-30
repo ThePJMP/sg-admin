@@ -64,6 +64,42 @@ defmodule SgAdminWeb.AdminGroupTypesLive do
     {:noreply, assign_group_types(socket)}
   end
 
+  def handle_event(
+        "set_member_creation_mode",
+        %{"id" => id, "member_creation_mode" => mode},
+        socket
+      ) do
+    actor = socket.assigns.current_user
+    group_type = Groups.get_group_type!(id, actor: actor)
+    current = group_type.settings || %SgAdmin.Groups.GroupTypeSettings{}
+    updated_settings = %{current | member_creation_mode: String.to_existing_atom(mode)}
+
+    Groups.update_group_type!(group_type, %{settings: updated_settings}, actor: actor)
+
+    {:noreply, assign_group_types(socket)}
+  end
+
+  def handle_event("save_role_labels", %{"id" => id} = params, socket) do
+    actor = socket.assigns.current_user
+    group_type = Groups.get_group_type!(id, actor: actor)
+    current = group_type.settings || %SgAdmin.Groups.GroupTypeSettings{}
+
+    updated_settings = %{
+      current
+      | member_label: blank_to_nil(params["member_label"]),
+        sub_leader_label: blank_to_nil(params["sub_leader_label"]),
+        leader_label: blank_to_nil(params["leader_label"]),
+        coordinator_label: blank_to_nil(params["coordinator_label"])
+    }
+
+    Groups.update_group_type!(group_type, %{settings: updated_settings}, actor: actor)
+
+    {:noreply,
+     socket
+     |> put_flash(:info, "Etiquetas actualizadas")
+     |> assign_group_types()}
+  end
+
   def handle_event("destroy_group_type", %{"id" => id}, socket) do
     actor = socket.assigns.current_user
     group_type = Groups.get_group_type!(id, actor: actor)
@@ -141,9 +177,19 @@ defmodule SgAdminWeb.AdminGroupTypesLive do
   defp allowed?(nesting_pairs, parent_id, child_id),
     do: MapSet.member?(nesting_pairs, {parent_id, child_id})
 
+  defp blank_to_nil(nil), do: nil
+  defp blank_to_nil(""), do: nil
+  defp blank_to_nil(value), do: value
+
+  defp label_value(nil, _field), do: nil
+  defp label_value(settings, field), do: Map.get(settings, field)
+
+  defp member_creation_mode(nil), do: :direct
+  defp member_creation_mode(settings), do: settings.member_creation_mode || :direct
+
   def render(assigns) do
     ~H"""
-    <Layouts.dashboard flash={@flash} current_profile={@current_profile} page_title={@page_title}>
+    <Layouts.dashboard flash={@flash} current_profile={@current_profile} person_preview={@person_preview} page_title={@page_title}>
       <div class="space-y-6">
         <.link
           navigate={~p"/admin/catalog/organization/#{@organization.id}"}
@@ -170,7 +216,8 @@ defmodule SgAdminWeb.AdminGroupTypesLive do
             </p>
 
             <ul :if={@group_types != []} class="divide-y divide-base-200">
-              <li :for={group_type <- @group_types} class="py-3 flex items-center justify-between gap-4">
+              <li :for={group_type <- @group_types} class="py-3">
+                <div class="flex items-center justify-between gap-4">
                 <span class="font-medium">{group_type.name}</span>
                 <div class="flex items-center gap-4">
                   <label class="label cursor-pointer gap-2" title="Puede crearse directamente bajo la organización">
@@ -205,6 +252,55 @@ defmodule SgAdminWeb.AdminGroupTypesLive do
                       class="checkbox checkbox-sm"
                     />
                   </label>
+                  <label class="label cursor-pointer gap-2" title="Permite que el líder de este grupo cree subgrupos directamente, sin pasar por un admin">
+                    <span class="label-text text-sm">Subgrupos por líder</span>
+                    <input
+                      type="checkbox"
+                      checked={group_type.settings && group_type.settings.allow_leader_subgroups?}
+                      phx-click="toggle_setting"
+                      phx-value-id={group_type.id}
+                      phx-value-setting="allow_leader_subgroups?"
+                      class="checkbox checkbox-sm"
+                    />
+                  </label>
+                  <label class="label cursor-pointer gap-2" title="Muestra la membresía en este tipo de grupo en la vista previa rápida de la persona">
+                    <span class="label-text text-sm">Vista previa</span>
+                    <input
+                      type="checkbox"
+                      checked={group_type.settings && group_type.settings.show_in_person_preview?}
+                      phx-click="toggle_setting"
+                      phx-value-id={group_type.id}
+                      phx-value-setting="show_in_person_preview?"
+                      class="checkbox checkbox-sm"
+                    />
+                  </label>
+                  <form
+                    id={"member-creation-mode-#{group_type.id}"}
+                    phx-change="set_member_creation_mode"
+                    phx-value-id={group_type.id}
+                    class="label cursor-pointer gap-2"
+                  >
+                    <span
+                      class="label-text text-sm"
+                      title="Controla si el líder del propio grupo puede agregar miembros nuevos, y si quedan pendientes de aprobación"
+                    >
+                      Alta de miembros
+                    </span>
+                    <select name="member_creation_mode" class="select select-sm">
+                      <option value="direct" selected={member_creation_mode(group_type.settings) == :direct}>
+                        Directa
+                      </option>
+                      <option
+                        value="requires_approval"
+                        selected={member_creation_mode(group_type.settings) == :requires_approval}
+                      >
+                        Requiere aprobación
+                      </option>
+                      <option value="disabled" selected={member_creation_mode(group_type.settings) == :disabled}>
+                        Deshabilitada
+                      </option>
+                    </select>
+                  </form>
                   <button
                     phx-click="destroy_group_type"
                     phx-value-id={group_type.id}
@@ -214,6 +310,48 @@ defmodule SgAdminWeb.AdminGroupTypesLive do
                     Eliminar
                   </button>
                 </div>
+                </div>
+
+                <details class="mt-2">
+                  <summary class="text-sm link link-hover w-fit">Etiquetas de rol personalizadas</summary>
+                  <form
+                    phx-submit="save_role_labels"
+                    phx-value-id={group_type.id}
+                    class="grid grid-cols-2 gap-2 mt-2 max-w-md"
+                  >
+                    <input
+                      type="text"
+                      name="member_label"
+                      value={label_value(group_type.settings, :member_label)}
+                      placeholder="Miembro"
+                      class="input input-sm w-full"
+                    />
+                    <input
+                      type="text"
+                      name="sub_leader_label"
+                      value={label_value(group_type.settings, :sub_leader_label)}
+                      placeholder="Sublíder"
+                      class="input input-sm w-full"
+                    />
+                    <input
+                      type="text"
+                      name="leader_label"
+                      value={label_value(group_type.settings, :leader_label)}
+                      placeholder="Líder"
+                      class="input input-sm w-full"
+                    />
+                    <input
+                      type="text"
+                      name="coordinator_label"
+                      value={label_value(group_type.settings, :coordinator_label)}
+                      placeholder="Coordinador"
+                      class="input input-sm w-full"
+                    />
+                    <button type="submit" class="btn btn-primary btn-xs col-span-2 justify-self-end">
+                      Guardar etiquetas
+                    </button>
+                  </form>
+                </details>
               </li>
             </ul>
           </div>

@@ -55,7 +55,8 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     profile = Ash.Seed.seed!(Profile, %{name: "Lider", user_id: user.id})
 
     Membership
-    |> Ash.Changeset.for_create(:create,
+    |> Ash.Changeset.for_create(
+      :create,
       %{group_id: group.id, profile_id: profile.id, role: :leader},
       actor: admin
     )
@@ -131,8 +132,28 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     |> element("#visitor_count")
     |> render_blur(%{"value" => "3"})
 
-    meeting = SgAdmin.Groups.Meeting |> Ash.get!(attendance.meeting_id, actor: admin)
-    assert meeting.visitor_count == 3
+    mag =
+      SgAdmin.Groups.MeetingAttendanceGroup
+      |> Ash.Query.filter(meeting_id == ^attendance.meeting_id and group_id == ^group.id)
+      |> Ash.read_one!(actor: admin)
+
+    assert mag.visitor_count == 3
+  end
+
+  test "the visitor count field is hidden when the event does not allow visitors", %{conn: conn} do
+    admin = admin_actor()
+    group = create_group!(admin)
+    create_member!(admin, group)
+    leader = leader_actor(group)
+    event = create_tracked_event!(admin, group, allow_visitors?: false)
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(leader)
+      |> live(~p"/events/#{event.id}/attendance")
+
+    refute has_element?(view, "#visitor_count")
+    refute has_element?(view, "button[phx-click='adjust_visitor_count']")
   end
 
   test "a group leader can mark a member justified and record the absence reason", %{
@@ -417,7 +438,9 @@ defmodule SgAdminWeb.AttendanceLiveTest do
 
     assert has_element?(view, "p", "No hay una reunión para esta semana todavía.")
 
-    all_meetings = SgAdmin.Groups.Meeting |> Ash.Query.filter(group_id == ^group.id) |> Ash.read!(actor: admin)
+    all_meetings =
+      SgAdmin.Groups.Meeting |> Ash.Query.filter(group_id == ^group.id) |> Ash.read!(actor: admin)
+
     assert all_meetings == []
   end
 
@@ -452,6 +475,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
   test "the manually-created meeting auto-attaches descendants matching the event's reporting group type",
        %{conn: conn} do
     admin = admin_actor()
+
     org =
       SgAdmin.Groups.Organization
       |> Ash.Changeset.for_create(:create, %{name: "Iglesia"}, actor: admin)
@@ -459,19 +483,28 @@ defmodule SgAdminWeb.AttendanceLiveTest do
 
     mentoria_type =
       SgAdmin.Groups.GroupType
-      |> Ash.Changeset.for_create(:create, %{name: "Mentoria", organization_id: org.id}, actor: admin)
+      |> Ash.Changeset.for_create(:create, %{name: "Mentoria", organization_id: org.id},
+        actor: admin
+      )
       |> Ash.create!()
 
     culto =
       SgAdmin.Groups.Group
-      |> Ash.Changeset.for_create(:create, %{name: "Culto", organization_id: org.id}, actor: admin)
+      |> Ash.Changeset.for_create(:create, %{name: "Culto", organization_id: org.id},
+        actor: admin
+      )
       |> Ash.create!()
 
     mentoria =
       SgAdmin.Groups.Group
       |> Ash.Changeset.for_create(
         :create,
-        %{name: "Mentoria A", organization_id: org.id, parent_id: culto.id, group_type_id: mentoria_type.id},
+        %{
+          name: "Mentoria A",
+          organization_id: org.id,
+          parent_id: culto.id,
+          group_type_id: mentoria_type.id
+        },
         actor: admin
       )
       |> Ash.create!()
@@ -594,7 +627,9 @@ defmodule SgAdminWeb.AttendanceLiveTest do
 
     mentoria_type =
       GroupType
-      |> Ash.Changeset.for_create(:create, %{name: "Mentoria", organization_id: org.id}, actor: admin)
+      |> Ash.Changeset.for_create(:create, %{name: "Mentoria", organization_id: org.id},
+        actor: admin
+      )
       |> Ash.create!()
 
     network =
@@ -642,13 +677,210 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       |> log_in_user(admin)
       |> live(~p"/events/#{event.id}/attendance")
 
-    refute has_element?(view, "p", "Este evento todavía no tiene grupos adjuntos para tomar asistencia.")
+    refute has_element?(
+             view,
+             "p",
+             "Este evento todavía no tiene grupos adjuntos para tomar asistencia."
+           )
+
     assert has_element?(view, "span", member.profile.name)
 
     [meeting] =
-      SgAdmin.Groups.Meeting |> Ash.Query.filter(organization_id == ^org.id) |> Ash.read!(actor: admin)
+      SgAdmin.Groups.Meeting
+      |> Ash.Query.filter(organization_id == ^org.id)
+      |> Ash.read!(actor: admin)
 
     assert meeting.event_id == event.id
+  end
+
+  test "an admin can backfill a past week's organization-wide meeting the daily trigger missed",
+       %{conn: conn} do
+    admin = admin_actor()
+
+    org =
+      Organization
+      |> Ash.Changeset.for_create(:create, %{name: "Iglesia"}, actor: admin)
+      |> Ash.create!()
+
+    mentoria_type =
+      GroupType
+      |> Ash.Changeset.for_create(:create, %{name: "Mentoria", organization_id: org.id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    network =
+      Group
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Red Norte", organization_id: org.id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    mentoria =
+      Group
+      |> Ash.Changeset.for_create(
+        :create,
+        %{
+          name: "Mentoria A",
+          organization_id: org.id,
+          parent_id: network.id,
+          group_type_id: mentoria_type.id
+        },
+        actor: admin
+      )
+      |> Ash.create!()
+
+    member = create_member!(admin, mentoria)
+
+    event =
+      SgAdmin.Groups.Event
+      |> Ash.Changeset.for_create(
+        :create,
+        %{
+          organization_id: org.id,
+          is_recurring?: true,
+          tracks_attendance?: true,
+          reporting_group_type_id: mentoria_type.id,
+          weekday: Date.utc_today() |> Date.day_of_week()
+        },
+        actor: admin
+      )
+      |> Ash.create!()
+
+    past_week =
+      Date.utc_today() |> Date.add(-30) |> Date.beginning_of_week() |> Date.to_iso8601()
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(
+        ~p"/events/#{event.id}/attendance?week=#{past_week}&viewing_group_id=#{mentoria.id}"
+      )
+
+    refute has_element?(view, "span", member.profile.name)
+
+    view
+    |> element("button[phx-click='create_meeting_for_week']")
+    |> render_click()
+
+    assert has_element?(view, "span", member.profile.name)
+
+    [meeting] =
+      SgAdmin.Groups.Meeting
+      |> Ash.Query.filter(organization_id == ^org.id)
+      |> Ash.read!(actor: admin)
+
+    assert meeting.week_date == Date.from_iso8601!(past_week)
+    assert is_nil(meeting.group_id)
+  end
+
+  test "a leaf-group leader cannot spin up an organization-wide combined meeting and become organizer of unrelated groups",
+       %{conn: conn} do
+    admin = admin_actor()
+
+    org =
+      Organization
+      |> Ash.Changeset.for_create(:create, %{name: "Iglesia"}, actor: admin)
+      |> Ash.create!()
+
+    small_group_type =
+      GroupType
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Grupo pequeño", organization_id: org.id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    red_norte =
+      Group
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Red Norte", organization_id: org.id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    red_sur =
+      Group
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Red Sur", organization_id: org.id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    los_olivos =
+      Group
+      |> Ash.Changeset.for_create(
+        :create,
+        %{
+          name: "Los Olivos",
+          organization_id: org.id,
+          parent_id: red_norte.id,
+          group_type_id: small_group_type.id
+        },
+        actor: admin
+      )
+      |> Ash.create!()
+
+    las_higueras =
+      Group
+      |> Ash.Changeset.for_create(
+        :create,
+        %{
+          name: "Las Higueras",
+          organization_id: org.id,
+          parent_id: red_sur.id,
+          group_type_id: small_group_type.id
+        },
+        actor: admin
+      )
+      |> Ash.create!()
+
+    leader = leader_actor(los_olivos)
+    other_member = create_member!(admin, las_higueras, name: "Miembro Higueras")
+
+    event =
+      SgAdmin.Groups.Event
+      |> Ash.Changeset.for_create(
+        :create,
+        %{
+          organization_id: org.id,
+          is_recurring?: true,
+          tracks_attendance?: true,
+          reporting_group_type_id: small_group_type.id,
+          weekday: Date.utc_today() |> Date.day_of_week()
+        },
+        actor: admin
+      )
+      |> Ash.create!()
+
+    past_week =
+      Date.utc_today() |> Date.add(-30) |> Date.beginning_of_week() |> Date.to_iso8601()
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(leader)
+      |> live(
+        ~p"/events/#{event.id}/attendance?week=#{past_week}&viewing_group_id=#{los_olivos.id}"
+      )
+
+    refute has_element?(view, "button", "Crear reunión para esta fecha")
+
+    # Even if triggered directly (bypassing the now-hidden button), the leaf
+    # leader can't manufacture an org-wide meeting and become "organizer"
+    # of every other small group's roster.
+    render_click(view, "create_meeting_for_week", %{})
+
+    refute has_element?(view, "span", other_member.profile.name)
+    refute has_element?(view, "button", "Grupos adjuntos")
+
+    assert SgAdmin.Groups.Meeting
+           |> Ash.Query.filter(organization_id == ^org.id)
+           |> Ash.read!(actor: admin) == []
   end
 
   test "a leader with no groups sees an empty state on the home page", %{conn: conn} do

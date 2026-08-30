@@ -1,8 +1,8 @@
 defmodule SgAdmin.Groups.Changes.GenerateAttendancesForGroup do
   @moduledoc """
   After a `MeetingAttendanceGroup` is created, creates an `Attendance` row
-  (default `status: :unmarked`) for every active `Membership`'s `profile`
-  in its attached `group` — every role, not just `:member` — so the
+  (default `status: :unmarked`) for every active, approved `Membership`'s
+  `profile` in its attached `group` — every role, not just `:member` — so the
   attendance-capture screen only needs to toggle existing rows, never
   create them.
 
@@ -25,7 +25,7 @@ defmodule SgAdmin.Groups.Changes.GenerateAttendancesForGroup do
       meeting_id = Ash.Changeset.get_attribute(changeset, :meeting_id)
 
       SgAdmin.Groups.Membership
-      |> Ash.Query.filter(group_id == ^group_id and active == true)
+      |> Ash.Query.filter(group_id == ^group_id and active == true and approval_status == :approved)
       |> Ash.read!(authorize?: false)
       |> Enum.each(fn membership ->
         SgAdmin.Groups.Attendance

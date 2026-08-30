@@ -1,0 +1,9 @@
+{
+  "skip_files": [
+    "test/support/",
+    "lib/sg_admin_web/telemetry.ex",
+    "lib/sg_admin_web/gettext.ex",
+    "priv/repo/migrations/",
+    "priv/resource_snapshots/"
+  ]
+}

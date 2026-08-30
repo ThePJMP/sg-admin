@@ -9,6 +9,7 @@ defmodule SgAdminWeb.GroupChildrenDashboardLive do
   use SgAdminWeb, :live_view
 
   alias SgAdmin.Groups
+  alias SgAdmin.Groups.AttendanceThresholds
 
   def mount(%{"id" => group_id}, _session, socket) do
     actor = socket.assigns.current_user
@@ -74,14 +75,27 @@ defmodule SgAdminWeb.GroupChildrenDashboardLive do
   defp format_percent(nil), do: "—"
   defp format_percent(percent), do: "#{percent}%"
 
-  defp health_label(nil), do: {"Pendiente", "badge-ghost"}
-  defp health_label(p) when p >= 80.0, do: {"Bien", "badge-success"}
-  defp health_label(p) when p >= 65.0, do: {"Regular", "badge-warning"}
-  defp health_label(_p), do: {"Bajo", "badge-error"}
+  defp health_label(percent) do
+    case AttendanceThresholds.status(percent) do
+      :pending -> {"Pendiente", "badge-ghost"}
+      :good -> {"", "badge-success"}
+      :regular -> {"", "badge-warning"}
+      :low -> {"", "badge-error"}
+    end
+  end
+
+  defp progress_class(percent) do
+    case AttendanceThresholds.status(percent) do
+      :pending -> "progress-neutral"
+      :good -> "progress-success"
+      :regular -> "progress-warning"
+      :low -> "progress-error"
+    end
+  end
 
   def render(assigns) do
     ~H"""
-    <Layouts.dashboard flash={@flash} current_profile={@current_profile} page_title={@group.name}>
+    <Layouts.dashboard flash={@flash} current_profile={@current_profile} person_preview={@person_preview} page_title={@group.name}>
       <div class="flex items-center justify-between mb-6">
         <p class="text-sm opacity-70">% de asistencia promedio por subgrupo</p>
         <span :if={@groups_without_leader > 0} class="badge badge-error badge-sm">
@@ -106,9 +120,23 @@ defmodule SgAdminWeb.GroupChildrenDashboardLive do
               {row.group.name}
               <span :if={is_nil(row.leader)} class="badge badge-error badge-xs ml-1">sin líder</span>
             </td>
-            <td class="opacity-70">{if row.leader, do: row.leader.name, else: "—"}</td>
+            <td class="opacity-70">
+              <.person_link :if={row.leader} profile={row.leader} />
+              <span :if={!row.leader}>—</span>
+            </td>
             <td>{row.member_count}</td>
-            <td class="font-semibold">{format_percent(row.average_percent)}</td>
+            <td class="min-w-40">
+              <div class="flex items-center gap-2">
+                <progress
+                  class={"progress w-28 #{progress_class(row.average_percent)}"}
+                  value={row.average_percent || 0}
+                  max="100"
+                />
+                <span class="text-sm font-semibold tabular-nums w-10">
+                  {format_percent(row.average_percent)}
+                </span>
+              </div>
+            </td>
             <td>
               <% {label, class} = health_label(row.average_percent) %>
               <span class={"badge badge-sm #{class}"}>{label}</span>

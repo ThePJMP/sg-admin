@@ -33,7 +33,7 @@ defmodule SgAdmin.Groups.Queries.SubtreeMemberCount do
 
   defp count_distinct_members(group_ids) do
     SgAdmin.Groups.Membership
-    |> Ash.Query.filter(group_id in ^group_ids)
+    |> Ash.Query.filter(group_id in ^group_ids and approval_status == :approved)
     |> Ash.Query.select([:profile_id])
     |> Ash.read!(authorize?: false)
     |> Enum.uniq_by(& &1.profile_id)

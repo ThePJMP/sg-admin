@@ -7,9 +7,9 @@ defmodule SgAdmin.Groups.MemberAttendanceReport do
   """
 
   alias SgAdmin.Groups
+  alias SgAdmin.Groups.AttendanceThresholds
 
   @default_weeks 6
-  @low_attendance_threshold 65.0
 
   @doc """
   For the given group's active memberships, returns each member's last
@@ -100,7 +100,7 @@ defmodule SgAdmin.Groups.MemberAttendanceReport do
 
   defp alerts(rows) do
     rows
-    |> Enum.filter(&(&1.percent && &1.percent < @low_attendance_threshold))
+    |> Enum.filter(&AttendanceThresholds.low_attendance?(&1.percent))
     |> Enum.map(&%{membership: &1.membership, reason: :low_attendance, percent: &1.percent})
   end
 end

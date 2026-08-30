@@ -26,9 +26,10 @@ defmodule SgAdminWeb.AdminCatalogLive do
     "organization" => "Organizaciones",
     "group" => "Grupos"
   }
+  @role_priority %{member: 0, sub_leader: 1, leader: 2, coordinator: 3}
 
   def mount(_params, _session, socket) do
-    {:ok, assign(socket, editing: nil, expanded_ids: MapSet.new(), group_tree_cache: %{})}
+    {:ok, assign(socket, editing: nil, expanded_ids: MapSet.new(), group_tree_cache: %{}, members_query: nil)}
   end
 
   def handle_params(params, _uri, socket) do
@@ -47,6 +48,8 @@ defmodule SgAdminWeb.AdminCatalogLive do
 
     available_profiles =
       if type == "group", do: available_profiles(group_summary.memberships, actor)
+
+    members_query = if type == "group", do: build_members_query(group_summary)
     child_type = if is_nil(type), do: "organization", else: "group"
     group_type_options = group_type_options(child_type, node, actor)
     events = if type in ["group", "organization"], do: list_events(node, actor)
@@ -78,6 +81,7 @@ defmodule SgAdminWeb.AdminCatalogLive do
        siblings: siblings,
        group_summary: group_summary,
        available_profiles: available_profiles,
+       members_query: members_query,
        new_person?: false,
        group_type_options: group_type_options,
        events: events,
@@ -468,10 +472,40 @@ defmodule SgAdminWeb.AdminCatalogLive do
   defp refresh_group_summary(socket, actor) do
     group_summary = group_summary(socket.assigns.node, actor)
 
-    assign(socket,
+    socket
+    |> assign(
       group_summary: group_summary,
-      available_profiles: available_profiles(group_summary.memberships, actor)
+      available_profiles: available_profiles(group_summary.memberships, actor),
+      members_query: build_members_query(group_summary)
     )
+    |> Cinder.Refresh.refresh_table("members-table")
+  end
+
+  # A profile can hold more than one active membership within the subtree
+  # (e.g. a mentee who leads their own downline group is also a member of
+  # their mentor's group). The members table shows one row per person, so we
+  # keep only their highest-role membership and let the nested group name on
+  # that row point back to where it actually lives.
+  defp build_members_query(group_summary) do
+    require Ash.Query
+
+    visible_ids =
+      group_summary.memberships
+      |> Enum.filter(&(&1.approval_status == :approved))
+      |> dedupe_memberships_by_profile()
+      |> Enum.map(& &1.id)
+
+    SgAdmin.Groups.Membership
+    |> Ash.Query.filter(id in ^visible_ids)
+    |> Ash.Query.sort(inserted_at: :desc)
+  end
+
+  defp dedupe_memberships_by_profile(memberships) do
+    memberships
+    |> Enum.group_by(& &1.profile_id)
+    |> Enum.map(fn {_profile_id, profile_memberships} ->
+      Enum.max_by(profile_memberships, &{@role_priority[&1.role], &1.inserted_at})
+    end)
   end
 
   defp blank_to_nil(nil), do: nil
@@ -572,12 +606,19 @@ defmodule SgAdminWeb.AdminCatalogLive do
       |> Enum.filter(& &1.active)
       |> Enum.sort_by(&{&1.group.name, &1.profile.name})
 
+    approved_member_count =
+      active_memberships
+      |> Enum.filter(&(&1.approval_status == :approved))
+      |> Enum.uniq_by(& &1.profile_id)
+      |> Enum.count()
+
     %{
       leaders: leaders,
       memberships: active_memberships,
-      member_count: length(active_memberships),
+      member_count: approved_member_count,
       subgroup_count: Groups.list_groups!(actor: actor) |> Enum.count(&(&1.parent_id == group_id)),
-      group: group
+      group: group,
+      all_group_ids: all_group_ids
     }
   end
 
@@ -625,15 +666,6 @@ defmodule SgAdminWeb.AdminCatalogLive do
     |> Enum.reject(&MapSet.member?(member_profile_ids, &1.id))
     |> Enum.sort_by(& &1.name)
   end
-
-  @role_labels %{
-    member: "Miembro",
-    sub_leader: "Sublíder",
-    leader: "Líder",
-    coordinator: "Coordinador"
-  }
-
-  defp role_label(role), do: Map.get(@role_labels, role, to_string(role))
 
   defp initials(name) do
     name
@@ -796,7 +828,7 @@ defmodule SgAdminWeb.AdminCatalogLive do
 
   def render(assigns) do
     ~H"""
-    <Layouts.dashboard flash={@flash} current_profile={@current_profile}>
+    <Layouts.dashboard flash={@flash} current_profile={@current_profile} person_preview={@person_preview}>
       <div class="space-y-6">
         <nav class="breadcrumbs text-sm px-0">
           <ul>
@@ -1141,6 +1173,13 @@ defmodule SgAdminWeb.AdminCatalogLive do
                   >
                     Asistencia
                   </.link>
+                  <.link
+                    :if={event.tracks_attendance?}
+                    navigate={~p"/events/#{event.id}/dashboard"}
+                    class="btn btn-ghost btn-xs"
+                  >
+                    Panel
+                  </.link>
                   <button
                     :if={event.is_recurring?}
                     type="button"
@@ -1272,58 +1311,64 @@ defmodule SgAdminWeb.AdminCatalogLive do
               </button>
             </div>
 
-            <p :if={@group_summary.memberships == []} class="text-center opacity-60 py-6">
-              Sin miembros todavía
-            </p>
-
-            <div :if={@group_summary.memberships != []} class="overflow-x-auto">
-              <table class="table">
-                <thead>
-                  <tr>
-                    <th>Nombre</th>
-                    <th>Rol</th>
-                    <th>Ingreso</th>
-                    <th class="text-right">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr :for={membership <- @group_summary.memberships}>
-                    <td>
-                      <div class="flex items-center gap-2.5">
-                        <span class="flex items-center justify-center size-8 rounded-full bg-primary/10 text-primary text-xs font-semibold shrink-0">
-                          {initials(membership.profile.name)}
-                        </span>
-                        <div>
-                          {membership.profile.name}
-                          <span
-                            :if={membership.group_id != @group_summary.group.id}
-                            class="block text-xs opacity-60"
-                          >
-                            {membership.group.name}
-                          </span>
-                        </div>
-                      </div>
-                    </td>
-                    <td>
-                      <span class="badge badge-sm">{role_label(membership.role)}</span>
-                    </td>
-                    <td>{format_date(membership.inserted_at)}</td>
-                    <td class="text-right">
-                      <button
-                        :if={membership.group_id == @group_summary.group.id}
-                        type="button"
-                        phx-click="remove_member"
-                        phx-value-id={membership.id}
-                        data-confirm={"¿Quitar a \"#{membership.profile.name}\" del grupo?"}
-                        class="btn btn-ghost btn-xs text-error"
-                      >
-                        Quitar
-                      </button>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+            <Cinder.collection
+              id="members-table"
+              query={@members_query}
+              actor={@current_user}
+              query_opts={[load: [:profile, group: :group_type]]}
+              page_size={25}
+            >
+              <:col :let={membership} label="Nombre" field="profile.name" filter>
+                <div class="flex items-center gap-2.5">
+                  <span class="flex items-center justify-center size-8 rounded-full bg-primary/10 text-primary text-xs font-semibold shrink-0">
+                    {initials(membership.profile.name)}
+                  </span>
+                  <div>
+                    <.person_link profile={membership.profile} />
+                    <span :if={membership.group_id != @node.id} class="block text-xs opacity-60">
+                      {membership.group.name}
+                    </span>
+                  </div>
+                </div>
+              </:col>
+              <:col
+                :let={membership}
+                label="Rol"
+                field="role"
+                filter={:select}
+                filter_options={[
+                  options: [
+                    {"Miembro", "member"},
+                    {"Sublíder", "sub_leader"},
+                    {"Líder", "leader"},
+                    {"Coordinador", "coordinator"}
+                  ],
+                  prompt: "Todos los roles"
+                ]}
+              >
+                <span class="badge badge-sm">
+                  {role_label(membership_role_settings(membership), membership.role)}
+                </span>
+              </:col>
+              <:col :let={membership} label="Ingreso" field="inserted_at" sort>
+                {format_date(membership.inserted_at)}
+              </:col>
+              <:col :let={membership} label="">
+                <button
+                  :if={membership.group_id == @node.id}
+                  type="button"
+                  phx-click="remove_member"
+                  phx-value-id={membership.id}
+                  data-confirm={"¿Quitar a \"#{membership.profile.name}\" del grupo?"}
+                  class="btn btn-ghost btn-xs text-error"
+                >
+                  Quitar
+                </button>
+              </:col>
+              <:empty>
+                <p class="text-center opacity-60 py-6">Sin miembros todavía</p>
+              </:empty>
+            </Cinder.collection>
           </div>
         </div>
 
@@ -1345,7 +1390,7 @@ defmodule SgAdminWeb.AdminCatalogLive do
               />
               <select name="role" class="select w-full">
                 <option :for={role <- [:member, :sub_leader, :leader, :coordinator]} value={role}>
-                  {role_label(role)}
+                  {role_label(@group_summary.group.group_type && @group_summary.group.group_type.settings, role)}
                 </option>
               </select>
               <button type="button" phx-click="toggle_new_person" class="link link-hover text-sm self-start">

@@ -48,7 +48,28 @@ defmodule SgAdmin.Groups.Event do
     end
 
     identity_wheres_to_sql unique_group_weekday: "group_id IS NOT NULL",
-                            unique_organization_weekday: "organization_id IS NOT NULL"
+                           unique_organization_weekday: "organization_id IS NOT NULL"
+  end
+
+  oban do
+    domain SgAdmin.Groups
+
+    triggers do
+      trigger :generate_meeting do
+        action :generate_meeting
+
+        where expr(
+                is_recurring? == true and active? == true and tracks_attendance? == true and
+                  weekday == ^(Date.utc_today() |> Date.day_of_week())
+              )
+
+        scheduler_cron "0 6 * * *"
+        worker_read_action :read
+        queue :default
+        worker_module_name SgAdmin.Groups.Event.AshOban.Worker.GenerateMeeting
+        scheduler_module_name SgAdmin.Groups.Event.AshOban.Scheduler.GenerateMeeting
+      end
+    end
   end
 
   actions do
@@ -100,6 +121,7 @@ defmodule SgAdmin.Groups.Event do
 
     update :generate_meeting do
       require_atomic? false
+      argument :week_date, :date, allow_nil?: true
       change SgAdmin.Groups.Changes.GenerateMeetingForEvent
     end
   end
@@ -119,27 +141,6 @@ defmodule SgAdmin.Groups.Event do
 
     policy action(:generate_meeting) do
       authorize_if always()
-    end
-  end
-
-  oban do
-    domain SgAdmin.Groups
-
-    triggers do
-      trigger :generate_meeting do
-        action :generate_meeting
-
-        where expr(
-                is_recurring? == true and active? == true and tracks_attendance? == true and
-                  weekday == ^(Date.utc_today() |> Date.day_of_week())
-              )
-
-        scheduler_cron "0 6 * * *"
-        worker_read_action :read
-        queue :default
-        worker_module_name SgAdmin.Groups.Event.AshOban.Worker.GenerateMeeting
-        scheduler_module_name SgAdmin.Groups.Event.AshOban.Scheduler.GenerateMeeting
-      end
     end
   end
 

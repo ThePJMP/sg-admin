@@ -11,7 +11,16 @@ defmodule SgAdminWeb.EventDashboardLiveTest do
   require Ash.Query
 
   alias SgAdmin.Accounts.{Profile, User}
-  alias SgAdmin.Groups.{Event, Group, GroupType, GroupTypeNesting, Meeting, Membership, Organization}
+
+  alias SgAdmin.Groups.{
+    Event,
+    Group,
+    GroupType,
+    GroupTypeNesting,
+    Meeting,
+    Membership,
+    Organization
+  }
 
   defp admin_actor do
     user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
@@ -39,7 +48,9 @@ defmodule SgAdminWeb.EventDashboardLiveTest do
     profile = Ash.Seed.seed!(Profile, %{name: name, user_id: user.id})
 
     Membership
-    |> Ash.Changeset.for_create(:create, %{profile_id: profile.id, group_id: group.id}, actor: actor)
+    |> Ash.Changeset.for_create(:create, %{profile_id: profile.id, group_id: group.id},
+      actor: actor
+    )
     |> Ash.create!()
   end
 
@@ -114,10 +125,12 @@ defmodule SgAdminWeb.EventDashboardLiveTest do
     assert has_element?(view, "p", "todavía no tiene miembros")
   end
 
-  test "an organization-scoped event with no meeting yet generates one on-demand and shows nested members", %{
-    conn: conn
-  } do
+  test "an organization-scoped event with no meeting yet generates one on-demand and shows nested members",
+       %{
+         conn: conn
+       } do
     admin = admin_actor()
+
     org =
       Organization
       |> Ash.Changeset.for_create(:create, %{name: "Iglesia"}, actor: admin)
@@ -125,7 +138,11 @@ defmodule SgAdminWeb.EventDashboardLiveTest do
 
     group_type =
       GroupType
-      |> Ash.Changeset.for_create(:create, %{name: "Red", organization_id: org.id, allow_root?: true}, actor: admin)
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Red", organization_id: org.id, allow_root?: true},
+        actor: admin
+      )
       |> Ash.create!()
 
     group =
@@ -164,7 +181,8 @@ defmodule SgAdminWeb.EventDashboardLiveTest do
     refute has_element?(view, "p", "todavía no tiene miembros")
   end
 
-  test "an organization-scoped event with multiple contributing groups shows a per-group breakdown", %{conn: conn} do
+  test "an organization-scoped event with multiple contributing groups shows a per-group breakdown",
+       %{conn: conn} do
     admin = admin_actor()
 
     org =
@@ -174,7 +192,11 @@ defmodule SgAdminWeb.EventDashboardLiveTest do
 
     group_type =
       GroupType
-      |> Ash.Changeset.for_create(:create, %{name: "Red", organization_id: org.id, allow_root?: true}, actor: admin)
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Red", organization_id: org.id, allow_root?: true},
+        actor: admin
+      )
       |> Ash.create!()
 
     red_1 =
@@ -223,6 +245,155 @@ defmodule SgAdminWeb.EventDashboardLiveTest do
     assert has_element?(view, "td", "Red 2")
   end
 
+  defp tile_percent(html, label) do
+    [_before, after_label] = String.split(html, label, parts: 2)
+    [_, value] = Regex.run(~r/<p class="text-2xl font-bold">([^<]+)<\/p>/, after_label)
+    value
+  end
+
+  test "coverage and visitor tiles are scoped to the actor's own groups on a shared organization-wide meeting",
+       %{conn: conn} do
+    admin = admin_actor()
+
+    org =
+      Organization
+      |> Ash.Changeset.for_create(:create, %{name: "Iglesia"}, actor: admin)
+      |> Ash.create!()
+
+    group_type =
+      GroupType
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Red", organization_id: org.id, allow_root?: true},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    red_1 =
+      Group
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Red 1", organization_id: org.id, group_type_id: group_type.id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    red_2 =
+      Group
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Red 2", organization_id: org.id, group_type_id: group_type.id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    leader1_user =
+      Ash.Seed.seed!(User, %{email: "leader1-#{System.unique_integer()}@example.com"})
+
+    leader1_profile = Ash.Seed.seed!(Profile, %{name: "Lider Red 1", user_id: leader1_user.id})
+
+    Membership
+    |> Ash.Changeset.for_create(
+      :create,
+      %{profile_id: leader1_profile.id, group_id: red_1.id, role: :leader},
+      actor: admin
+    )
+    |> Ash.create!()
+
+    ana = create_member!(admin, red_1, "Ana")
+    _beto = create_member!(admin, red_2, "Beto")
+
+    event =
+      Event
+      |> Ash.Changeset.for_create(
+        :create,
+        %{
+          organization_id: org.id,
+          is_recurring?: true,
+          weekday: Date.utc_today() |> Date.day_of_week(),
+          tracks_attendance?: true,
+          reporting_group_type_id: group_type.id
+        },
+        actor: admin
+      )
+      |> Ash.create!()
+
+    week1 = Date.utc_today() |> Date.add(-14) |> Date.beginning_of_week()
+    week2 = Date.utc_today() |> Date.add(-7) |> Date.beginning_of_week()
+
+    week2_mags =
+      for week_date <- [week1, week2] do
+        meeting =
+          Meeting
+          |> Ash.Changeset.for_create(
+            :create,
+            %{organization_id: org.id, event_id: event.id, week_date: week_date},
+            actor: admin
+          )
+          |> Ash.create!()
+
+        for group <- [red_1, red_2] do
+          mag =
+            SgAdmin.Groups.MeetingAttendanceGroup
+            |> Ash.Changeset.for_create(
+              :create,
+              %{meeting_id: meeting.id, group_id: group.id},
+              actor: admin
+            )
+            |> Ash.create!()
+
+          {week_date, mag}
+        end
+      end
+      |> List.last()
+
+    # Red 1 has two members generating attendance rows — the leader
+    # (`leader1_profile`, a `Membership` in its own right) and Ana — while
+    # Red 2 has just Beto. Everyone marks present except Ana in week 2, who
+    # is left unmarked. So: week 1 coverage is 100% for both the combined
+    # event (3/3) and for Red 1 alone (2/2); week 2 coverage is 66.7%
+    # combined (2 of 3 marked) but 50% for Red 1 alone (1 of its 2 members
+    # marked) — distinct enough to prove the tile is scoped per-viewer
+    # rather than always showing the shared meeting's raw totals.
+    SgAdmin.Groups.Attendance
+    |> Ash.Query.filter(meeting.event_id == ^event.id)
+    |> Ash.Query.load(:meeting)
+    |> Ash.read!(actor: admin)
+    |> Enum.reject(&(&1.profile_id == ana.profile_id and &1.meeting.week_date == week2))
+    |> Enum.each(fn attendance ->
+      attendance
+      |> Ash.Changeset.for_update(:update, %{status: :present}, actor: admin)
+      |> Ash.update!()
+    end)
+
+    # Visitor counts on the most recent meeting (week 2): Red 1 had 2
+    # guests, Red 2 had 5 — admin should see both summed (7), Red 1's
+    # leader should see only their own group's count (2).
+    Enum.each(week2_mags, fn {_week_date, mag} ->
+      count = if mag.group_id == red_1.id, do: 2, else: 5
+
+      mag
+      |> Ash.Changeset.for_update(:update, %{visitor_count: count}, actor: admin)
+      |> Ash.update!()
+    end)
+
+    {:ok, _admin_view, admin_html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/events/#{event.id}/dashboard")
+
+    assert tile_percent(admin_html, "Cobertura de registro") == "83.3%"
+    assert tile_percent(admin_html, "Invitados") == "7"
+
+    {:ok, _leader_view, leader_html} =
+      conn
+      |> log_in_user(leader1_user)
+      |> live(~p"/events/#{event.id}/dashboard")
+
+    assert tile_percent(leader_html, "Cobertura de registro") == "75.0%"
+    assert tile_percent(leader_html, "Invitados") == "2"
+  end
+
   test "hoists the leader's own group section to the front, above nested mentorías", %{conn: conn} do
     admin = admin_actor()
 
@@ -233,7 +404,11 @@ defmodule SgAdminWeb.EventDashboardLiveTest do
 
     group_type =
       GroupType
-      |> Ash.Changeset.for_create(:create, %{name: "Mentoria", organization_id: org.id, allow_root?: true}, actor: admin)
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Mentoria", organization_id: org.id, allow_root?: true},
+        actor: admin
+      )
       |> Ash.create!()
 
     GroupTypeNesting
@@ -251,7 +426,11 @@ defmodule SgAdminWeb.EventDashboardLiveTest do
       Group
       |> Ash.Changeset.for_create(
         :create,
-        %{name: "Mentoría de Elba Martínez", organization_id: org.id, group_type_id: group_type.id},
+        %{
+          name: "Mentoría de Elba Martínez",
+          organization_id: org.id,
+          group_type_id: group_type.id
+        },
         actor: admin
       )
       |> Ash.create!()
@@ -339,7 +518,11 @@ defmodule SgAdminWeb.EventDashboardLiveTest do
 
     group_type =
       GroupType
-      |> Ash.Changeset.for_create(:create, %{name: "Mentoria", organization_id: org.id, allow_root?: true}, actor: admin)
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Mentoria", organization_id: org.id, allow_root?: true},
+        actor: admin
+      )
       |> Ash.create!()
 
     GroupTypeNesting
@@ -354,7 +537,11 @@ defmodule SgAdminWeb.EventDashboardLiveTest do
       Group
       |> Ash.Changeset.for_create(
         :create,
-        %{name: "Mentoría de Elba Martínez", organization_id: org.id, group_type_id: group_type.id},
+        %{
+          name: "Mentoría de Elba Martínez",
+          organization_id: org.id,
+          group_type_id: group_type.id
+        },
         actor: admin
       )
       |> Ash.create!()
@@ -435,7 +622,11 @@ defmodule SgAdminWeb.EventDashboardLiveTest do
 
     group_type =
       GroupType
-      |> Ash.Changeset.for_create(:create, %{name: "Mentoria", organization_id: org.id, allow_root?: true}, actor: admin)
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Mentoria", organization_id: org.id, allow_root?: true},
+        actor: admin
+      )
       |> Ash.create!()
 
     GroupTypeNesting
@@ -450,7 +641,11 @@ defmodule SgAdminWeb.EventDashboardLiveTest do
       Group
       |> Ash.Changeset.for_create(
         :create,
-        %{name: "Mentoría de Elba Martínez", organization_id: org.id, group_type_id: group_type.id},
+        %{
+          name: "Mentoría de Elba Martínez",
+          organization_id: org.id,
+          group_type_id: group_type.id
+        },
         actor: admin
       )
       |> Ash.create!()

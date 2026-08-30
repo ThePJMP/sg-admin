@@ -18,6 +18,8 @@ defmodule SgAdmin.Groups.GroupType do
   postgres do
     table "group_types"
     repo SgAdmin.Repo
+
+    migration_defaults settings: "nil"
   end
 
   actions do

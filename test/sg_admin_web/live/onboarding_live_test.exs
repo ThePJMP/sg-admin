@@ -21,7 +21,15 @@ defmodule SgAdminWeb.OnboardingLiveTest do
       |> live(~p"/onboarding")
 
     view
-    |> form("#onboarding-form", form: %{name: "Pablo May", phone: "9981037406"})
+    |> form("#onboarding-form",
+      form: %{
+        first_name: "Pablo",
+        paternal_last_name: "May",
+        phone: "9981037406",
+        occupation: "Ingeniero",
+        address: "Calle Falsa 123"
+      }
+    )
     |> render_submit()
 
     assert_redirect(view, ~p"/")
@@ -29,6 +37,8 @@ defmodule SgAdminWeb.OnboardingLiveTest do
     profile = Ash.load!(user, :profile, authorize?: false).profile
     assert profile.name == "Pablo May"
     assert profile.phone == "9981037406"
+    assert profile.occupation == "Ingeniero"
+    assert profile.address == "Calle Falsa 123"
     assert profile.user_id == user.id
   end
 

@@ -31,9 +31,17 @@ defmodule SgAdmin.Groups.Checks.ActorManagesMembershipGroup do
     expr(group_id in ^group_ids)
   end
 
-  defp managed_group_ids(nil, _roles), do: []
+  @doc """
+  The set of group ids `profile_id` manages: groups they directly lead
+  (`roles`, default leader/sub_leader/coordinator) plus all descendants of
+  those groups. Shared with `ActorManagesProfileGroups`, which needs the
+  same "leads this subtree" semantics for a `Profile` (rather than a
+  `Membership`) read policy.
+  """
+  def managed_group_ids(profile_id, roles \\ @default_roles)
+  def managed_group_ids(nil, _roles), do: []
 
-  defp managed_group_ids(profile_id, roles) do
+  def managed_group_ids(profile_id, roles) do
     led_group_ids =
       SgAdmin.Groups.Membership
       |> Ash.Query.filter(profile_id == ^profile_id and role in ^roles)

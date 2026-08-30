@@ -5,7 +5,12 @@ defmodule SgAdmin.Groups.Changes.GenerateMeetingForEvent do
   (see `oban` block on `SgAdmin.Groups.Event`) — gets-or-creates this week's
   `Meeting`. For a one-off tracked event, invoked directly (e.g. from the
   admin UI on creation) — gets-or-creates its single `Meeting`, dated to the
-  event's own `date`.
+  event's own `date`. Pass the `:week_date` argument to target an arbitrary
+  past week instead (any date within it) — used by `AttendanceLive` to let
+  an admin backfill an organization-scoped event's combined `Meeting` for a
+  week the daily trigger missed (e.g. the server was down), mirroring how a
+  group-scoped event's one-off past-week `Meeting` is already
+  manually creatable via `SgAdmin.Groups.get_or_create_current_meeting/3`.
 
   A group-scoped event gets its `Meeting` via
   `SgAdmin.Groups.get_or_create_current_meeting/3` (which also resolves a
@@ -29,8 +34,8 @@ defmodule SgAdmin.Groups.Changes.GenerateMeetingForEvent do
 
   @impl true
   def change(changeset, _opts, _context) do
-    Ash.Changeset.after_action(changeset, fn _changeset, event ->
-      week_date = week_date(event)
+    Ash.Changeset.after_action(changeset, fn changeset, event ->
+      week_date = week_date(changeset, event)
       {:ok, meeting} = get_or_create_meeting(event, week_date)
 
       :ok = attach_sources(meeting, event)
@@ -39,10 +44,18 @@ defmodule SgAdmin.Groups.Changes.GenerateMeetingForEvent do
     end)
   end
 
-  defp week_date(%{is_recurring?: true}), do: Date.beginning_of_week(Date.utc_today())
-  defp week_date(%{is_recurring?: false, date: date}), do: Date.beginning_of_week(date)
+  defp week_date(changeset, event) do
+    case Ash.Changeset.get_argument(changeset, :week_date) do
+      nil -> default_week_date(event)
+      date -> Date.beginning_of_week(date)
+    end
+  end
 
-  defp get_or_create_meeting(%{group_id: group_id} = event, week_date) when not is_nil(group_id) do
+  defp default_week_date(%{is_recurring?: true}), do: Date.beginning_of_week(Date.utc_today())
+  defp default_week_date(%{is_recurring?: false, date: date}), do: Date.beginning_of_week(date)
+
+  defp get_or_create_meeting(%{group_id: group_id} = event, week_date)
+       when not is_nil(group_id) do
     SgAdmin.Groups.get_or_create_current_meeting(
       group_id,
       %{week_date: week_date, event_id: event.id},

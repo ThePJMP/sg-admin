@@ -1,0 +1,290 @@
+defmodule SgAdminWeb.GroupDashboardLive do
+  @moduledoc """
+  Panel de un `Group`: KPIs cross-event, tarjeta por evento con resumen
+  rápido, lista de alertas y accesos directos (tomar asistencia, miembros,
+  subgrupos). Complementa a `EventDashboardLive` (que va evento por evento
+  con el desglose por semana) ofreciendo una vista del grupo como unidad.
+  """
+  use SgAdminWeb, :live_view
+
+  alias SgAdmin.Groups
+  alias SgAdmin.Groups.{AttendanceThresholds, EventAttendanceReport}
+  alias SgAdminWeb.Helpers.{EventScope, GroupTrackedEvents}
+
+  def mount(%{"id" => group_id}, _session, socket) do
+    actor = socket.assigns.current_user
+    group = Groups.get_group!(group_id, actor: actor)
+
+    member_count =
+      Groups.list_group_memberships!(
+        actor: actor,
+        query: [filter: [group_id: group.id, active: true]]
+      )
+      |> length()
+
+    has_children? =
+      Groups.list_groups!(actor: actor, query: [filter: [parent_id: group.id]])
+      |> Enum.any?()
+
+    {events, shared_event_ids} = GroupTrackedEvents.resolve(group, actor)
+
+    event_summaries =
+      Enum.map(events, fn event ->
+        event = Ash.load!(event, [:group, :organization], actor: actor, authorize?: false)
+        report = EventAttendanceReport.by_member(event, actor)
+        group_rows = Enum.filter(report.rows, &(&1.membership.group_id == group.id))
+        build_event_summary(event, group_rows, shared_event_ids, group)
+      end)
+
+    all_alerts =
+      event_summaries
+      |> Enum.flat_map(& &1.alerts)
+      |> Enum.uniq_by(& &1.membership.profile_id)
+      |> Enum.sort_by(& &1.percent)
+
+    avg_across_events =
+      event_summaries
+      |> Enum.map(& &1.average_percent)
+      |> Enum.reject(&is_nil/1)
+      |> case do
+        [] -> nil
+        percents -> Float.round(Enum.sum(percents) / length(percents), 1)
+      end
+
+    {:ok,
+     assign(socket,
+       group: group,
+       member_count: member_count,
+       has_children?: has_children?,
+       event_summaries: event_summaries,
+       all_alerts: all_alerts,
+       avg_across_events: avg_across_events,
+       page_title: "Panel — #{group.name}"
+     )}
+  end
+
+  defp build_event_summary(event, group_rows, shared_event_ids, group) do
+    %{
+      event: event,
+      rows: group_rows,
+      average_percent: average(group_rows),
+      alerts: alerts(group_rows),
+      weekly_percents: weekly_group_percents(group_rows),
+      last_present: Enum.count(group_rows, &(&1.last_status == :present)),
+      last_absent: Enum.count(group_rows, &(&1.last_status == :absent)),
+      last_unmarked: Enum.count(group_rows, &(&1.last_status in [:unmarked, nil])),
+      attendance_path: GroupTrackedEvents.attendance_path(event, group, shared_event_ids),
+      dashboard_path: ~p"/events/#{event.id}/dashboard",
+      scope_name: EventScope.scope_name(event)
+    }
+  end
+
+  defp weekly_group_percents(rows) do
+    week_count = rows |> Enum.map(&length(&1.statuses)) |> Enum.max(fn -> 0 end)
+
+    Enum.map(0..(week_count - 1)//1, fn idx ->
+      statuses =
+        rows
+        |> Enum.map(&Enum.at(&1.statuses, idx))
+        |> Enum.reject(&(&1 == :unmarked))
+
+      case statuses do
+        [] -> nil
+        marked -> Float.round(Enum.count(marked, &(&1 == :present)) / length(marked) * 100, 1)
+      end
+    end)
+  end
+
+  defp sparkline_points([]), do: nil
+  defp sparkline_points(percents) do
+    pairs = percents |> Enum.with_index() |> Enum.reject(fn {p, _} -> is_nil(p) end)
+
+    case pairs do
+      [] -> nil
+      [{pct, _}] ->
+        y = trunc(24 - pct / 100 * 24)
+        "0,#{y} 80,#{y}"
+      _ ->
+        count = length(pairs)
+        Enum.map_join(pairs, " ", fn {pct, i} ->
+          x = Float.round(i * 80 / (count - 1), 1)
+          y = Float.round(24 - pct / 100 * 24, 1)
+          "#{x},#{y}"
+        end)
+    end
+  end
+
+  defp sparkline_trend(percents) do
+    marked = Enum.reject(percents, &is_nil/1)
+    half = div(length(marked), 2)
+
+    case marked do
+      list when length(list) < 2 -> :neutral
+      list ->
+        avg = fn xs -> Enum.sum(xs) / length(xs) end
+        {first, second} = Enum.split(list, half)
+        if avg.(second) >= avg.(first), do: :up, else: :down
+    end
+  end
+
+  defp average(rows) do
+    percents = rows |> Enum.map(& &1.percent) |> Enum.reject(&is_nil/1)
+
+    case percents do
+      [] -> nil
+      _ -> Float.round(Enum.sum(percents) / length(percents), 1)
+    end
+  end
+
+  defp alerts(rows) do
+    rows
+    |> Enum.filter(&AttendanceThresholds.low_attendance?(&1.percent))
+    |> Enum.map(&%{membership: &1.membership, reason: :low_attendance, percent: &1.percent})
+    |> Enum.sort_by(& &1.percent)
+  end
+
+  defp format_percent(nil), do: "—"
+  defp format_percent(percent), do: "#{percent}%"
+
+  defp health_label(percent) do
+    case AttendanceThresholds.status(percent) do
+      :pending -> {"Pendiente", "badge-ghost"}
+      :good -> {"#{percent}%", "badge-success"}
+      :regular -> {"#{percent}%", "badge-warning"}
+      :low -> {"#{percent}%", "badge-error"}
+    end
+  end
+
+  def render(assigns) do
+    ~H"""
+    <Layouts.dashboard flash={@flash} current_profile={@current_profile} person_preview={@person_preview} page_title={@group.name}>
+      <div class="flex items-center justify-between mb-6">
+        <p class="text-sm opacity-70">Panel del grupo · {@group.name}</p>
+        <div class="flex gap-3">
+          <.link :if={@has_children?} navigate={~p"/groups/#{@group.id}/children"} class="link text-sm">
+            Subgrupos
+          </.link>
+          <.link navigate={~p"/groups/#{@group.id}/members"} class="link text-sm">Miembros</.link>
+          <.link navigate={~p"/groups/#{@group.id}/attendance"} class="link text-sm">
+            Tomar asistencia
+          </.link>
+        </div>
+      </div>
+
+      <%!-- KPIs cross-event --%>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <div class="card bg-base-100 shadow-sm border border-base-300">
+          <div class="card-body p-4">
+            <p class="text-xs uppercase opacity-60">Asistencia promedio</p>
+            <p class="text-2xl font-bold">{format_percent(@avg_across_events)}</p>
+            <p class="text-xs opacity-60">entre todos los eventos</p>
+          </div>
+        </div>
+
+        <div class="card bg-base-100 shadow-sm border border-base-300">
+          <div class="card-body p-4">
+            <p class="text-xs uppercase opacity-60">Miembros activos</p>
+            <p class="text-2xl font-bold">{@member_count}</p>
+            <p class="text-xs opacity-60">en este grupo</p>
+          </div>
+        </div>
+
+        <div class="card bg-base-100 shadow-sm border border-base-300">
+          <div class="card-body p-4">
+            <p class="text-xs uppercase opacity-60">Miembros en alerta</p>
+            <p class="text-2xl font-bold">{length(@all_alerts)}</p>
+            <p class="text-xs opacity-60">atención requerida</p>
+          </div>
+        </div>
+
+        <div class="card bg-base-100 shadow-sm border border-base-300">
+          <div class="card-body p-4">
+            <p class="text-xs uppercase opacity-60">Eventos seguidos</p>
+            <p class="text-2xl font-bold">{length(@event_summaries)}</p>
+            <p class="text-xs opacity-60">con registro de asistencia</p>
+          </div>
+        </div>
+      </div>
+
+      <%!-- Sin eventos --%>
+      <p :if={@event_summaries == []} class="text-sm opacity-60 text-center py-8">
+        Este grupo todavía no tiene eventos con seguimiento de asistencia.
+      </p>
+
+      <%!-- Tarjetas por evento --%>
+      <div :if={@event_summaries != []} class="grid gap-4 mb-6">
+        <div :for={summary <- @event_summaries} class="card bg-base-100 shadow-sm border border-base-300">
+          <div class="card-body p-4">
+            <div class="flex items-start justify-between gap-4">
+              <div>
+                <h2 class="font-semibold">{summary.event.title || summary.scope_name}</h2>
+                <p :if={summary.event.title} class="text-xs opacity-60">{summary.scope_name}</p>
+              </div>
+              <div class="flex items-center gap-3 shrink-0">
+                <svg
+                  :if={sparkline_points(summary.weekly_percents)}
+                  viewBox="0 0 80 24"
+                  width="80"
+                  height="24"
+                  class="opacity-70"
+                >
+                  <polyline
+                    points={sparkline_points(summary.weekly_percents)}
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    class={if sparkline_trend(summary.weekly_percents) == :up, do: "text-success", else: "text-error"}
+                  />
+                </svg>
+                <% {label, class} = health_label(summary.average_percent) %>
+                <span class={"badge badge-sm #{class}"}>{label}</span>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-6 mt-3 text-sm">
+              <div>
+                <span class="font-semibold text-success">{summary.last_present}</span>
+                <span class="opacity-60"> presentes</span>
+              </div>
+              <div>
+                <span class="font-semibold text-error">{summary.last_absent}</span>
+                <span class="opacity-60"> ausentes</span>
+              </div>
+              <div :if={summary.last_unmarked > 0}>
+                <span class="font-semibold">{summary.last_unmarked}</span>
+                <span class="opacity-60"> sin registrar</span>
+              </div>
+              <p class="text-xs opacity-50">última reunión</p>
+            </div>
+
+            <div class="flex gap-3 mt-3">
+              <.link navigate={summary.dashboard_path} class="link text-sm">Ver panel completo</.link>
+              <.link navigate={summary.attendance_path} class="link text-sm opacity-70">
+                Tomar asistencia
+              </.link>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <%!-- Alertas cross-event --%>
+      <div :if={@all_alerts != []} class="card bg-base-100 shadow-sm border border-base-300">
+        <div class="card-body">
+          <h2 class="card-title text-base">Alertas</h2>
+          <ul class="text-sm divide-y divide-base-200">
+            <li :for={alert <- @all_alerts} class="py-2 flex items-center gap-2">
+              <span class="inline-block w-2 h-2 rounded-full bg-error shrink-0"></span>
+              <span>
+                <.person_link profile={alert.membership.profile} />
+                <span class="opacity-70">
+                  — {alert.percent}% de asistencia (bajo el {trunc(AttendanceThresholds.low_attendance_threshold())}%)
+                </span>
+              </span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </Layouts.dashboard>
+    """
+  end
+end

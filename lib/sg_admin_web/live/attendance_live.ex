@@ -58,13 +58,7 @@ defmodule SgAdminWeb.AttendanceLive do
       case params["week"] do
         nil ->
           week_date = Date.beginning_of_week(Date.utc_today())
-
-          meeting =
-            Groups.get_or_create_current_meeting!(
-              group.id,
-              %{event_id: event_id},
-              actor: actor
-            )
+          meeting = current_week_meeting(event, group, event_id, actor)
 
           {week_date, meeting}
 
@@ -107,6 +101,47 @@ defmodule SgAdminWeb.AttendanceLive do
     {:noreply, socket}
   end
 
+  # A group-scoped event's current-week `Meeting` always exists on demand —
+  # `group` is a group the actor already had to manage to be viewing it, so
+  # get-or-create is safe. An organization-scoped event has no per-group
+  # `Meeting` to get-or-create: minting one keyed on whatever group is being
+  # viewed (as `get_or_create_current_meeting!` does) would wrongly become
+  # that group's own private `Meeting` instead of the shared org-wide one,
+  # so bootstrap it the same coordinator-gated way `default_viewing_group/2`
+  # does for a first-ever visit — `Groups.generate_event_meeting/2`, which a
+  # plain (non-coordinator) group leader isn't authorized to run, in which
+  # case this returns `nil` (same "no meeting yet" state as a past week).
+  defp current_week_meeting(%{group_id: group_id} = _event, group, event_id, actor)
+       when not is_nil(group_id) do
+    Groups.get_or_create_current_meeting!(group.id, %{event_id: event_id}, actor: actor)
+  end
+
+  defp current_week_meeting(event, group, event_id, actor) do
+    case SgAdmin.Groups.Actions.GetOrCreateCurrentMeeting.find(
+           group.id,
+           Date.beginning_of_week(Date.utc_today()),
+           event_id,
+           actor
+         ) do
+      nil ->
+        case Groups.generate_event_meeting(event, actor: actor) do
+          {:ok, _event} ->
+            SgAdmin.Groups.Actions.GetOrCreateCurrentMeeting.find(
+              group.id,
+              Date.beginning_of_week(Date.utc_today()),
+              event_id,
+              actor
+            )
+
+          {:error, _error} ->
+            nil
+        end
+
+      meeting ->
+        meeting
+    end
+  end
+
   def handle_event("jump_to_week", %{"week" => date_string}, socket) do
     case Date.from_iso8601(date_string) do
       {:ok, date} ->
@@ -117,35 +152,34 @@ defmodule SgAdminWeb.AttendanceLive do
     end
   end
 
+  # For a group-scoped event, offered to any leader viewing the "no meeting
+  # yet" empty state below. For an organization-scoped event, only offered
+  # to admins there (see `@current_profile.admin` in the template) — a
+  # plain leader gets the "not_supported" flash below if somehow triggered
+  # anyway (e.g. a stale render).
   def handle_event("create_meeting_for_week", _params, socket) do
-    actor = socket.assigns.current_user
+    case create_week_meeting(
+           socket.assigns.event,
+           socket.assigns.group,
+           socket.assigns.week_date,
+           socket.assigns.current_user
+         ) do
+      {:ok, meeting} ->
+        {:noreply,
+         socket
+         |> assign(meeting: meeting)
+         |> assign_attendances()
+         |> assign_attendance_groups()
+         |> assign_group_progress()}
 
-    meeting =
-      Groups.get_or_create_current_meeting!(
-        socket.assigns.group.id,
-        %{week_date: socket.assigns.week_date, event_id: socket.assigns.event.id},
-        actor: actor
-      )
-
-    # The real authorization gate for "can this person create a meeting for
-    # this week" is `get_or_create_current_meeting!` above
-    # (`ActorManagesGroupRecursively`, no role restriction); `Event`'s own
-    # `:generate_meeting` action requires `roles: [:coordinator]`, which
-    # would wrongly block a plain group leader from this button, so source
-    # attachment runs with `authorize?: false` here rather than through
-    # `generate_event_meeting!`.
-    :ok =
-      SgAdmin.Groups.Changes.GenerateMeetingForEvent.attach_sources(
-        meeting,
-        socket.assigns.event
-      )
-
-    {:noreply,
-     socket
-     |> assign(meeting: meeting)
-     |> assign_attendances()
-     |> assign_attendance_groups()
-     |> assign_group_progress()}
+      {:error, :not_supported} ->
+        {:noreply,
+         put_flash(
+           socket,
+           :error,
+           "No se pudo generar la reunión de este evento para esta fecha. Contacta a un administrador."
+         )}
+    end
   end
 
   # `status`/`absence_reason` arrive as strings from phx-value-* bindings;
@@ -187,7 +221,7 @@ defmodule SgAdminWeb.AttendanceLive do
     actor = socket.assigns.current_user
     mag = socket.assigns.current_mag
 
-    if is_nil(mag) do
+    if is_nil(mag) or not socket.assigns.event.allow_visitors? do
       {:noreply, socket}
     else
       case Integer.parse(value) do
@@ -209,7 +243,7 @@ defmodule SgAdminWeb.AttendanceLive do
     actor = socket.assigns.current_user
     mag = socket.assigns.current_mag
 
-    if is_nil(mag) do
+    if is_nil(mag) or not socket.assigns.event.allow_visitors? do
       {:noreply, socket}
     else
       new_count = max(mag.visitor_count + String.to_integer(delta), 0)
@@ -265,6 +299,52 @@ defmodule SgAdminWeb.AttendanceLive do
      |> put_flash(:info, "Grupo desadjuntado")
      |> assign_attendance_groups()
      |> assign_group_progress()}
+  end
+
+  # A group-scoped event's `Meeting` belongs to one group the actor must
+  # already manage to be viewing this page — get-or-create it and attach its
+  # descendant reporting-type groups, same as any other week.
+  defp create_week_meeting(%{group_id: group_id} = event, group, week_date, actor)
+       when not is_nil(group_id) do
+    meeting =
+      Groups.get_or_create_current_meeting!(
+        group.id,
+        %{week_date: week_date, event_id: event.id},
+        actor: actor
+      )
+
+    :ok = SgAdmin.Groups.Changes.GenerateMeetingForEvent.attach_sources(meeting, event)
+
+    {:ok, meeting}
+  end
+
+  # An organization-scoped event's `Meeting` has no group to scope creation
+  # to: attaching every group of the reporting type across the whole
+  # organization is the same privileged, `authorize?: false` fan-out
+  # `Event.generate_meeting`'s policy guards (see
+  # `ActorManagesGroupRecursively`'s moduledoc on org-scoped resources
+  # always falling through to the admin bypass) — so this goes through that
+  # authorized action itself (passing `:week_date` to target this
+  # particular week instead of the current one) rather than replicating the
+  # fan-out here with `authorize?: false`. A plain leaf-group leader gets
+  # `{:error, :not_supported}` from the policy check; the template only
+  # offers this button to admins in the first place (see
+  # `@current_profile.admin`), so this is a defense-in-depth fallback, not
+  # the primary gate.
+  defp create_week_meeting(event, group, week_date, actor) do
+    with {:ok, _event} <-
+           Groups.generate_event_meeting(event, %{week_date: week_date}, actor: actor),
+         meeting when not is_nil(meeting) <-
+           SgAdmin.Groups.Actions.GetOrCreateCurrentMeeting.find(
+             group.id,
+             week_date,
+             event.id,
+             actor
+           ) do
+      {:ok, meeting}
+    else
+      _ -> {:error, :not_supported}
+    end
   end
 
   defp week_path(%{event: event, group: group}, date) do
@@ -333,7 +413,11 @@ defmodule SgAdminWeb.AttendanceLive do
       Groups.list_meeting_attendances!(
         actor: actor,
         query: [filter: [meeting_id: socket.assigns.meeting.id]],
-        load: [:profile, source_meeting_attendance_group: [:group], source_meeting_attendance_title: [:title]]
+        load: [
+          :profile,
+          source_meeting_attendance_group: [:group],
+          source_meeting_attendance_title: [:title]
+        ]
       )
       |> then(fn attendances ->
         if organizer? do
@@ -411,18 +495,25 @@ defmodule SgAdminWeb.AttendanceLive do
         []
 
       true ->
-      led_group_ids =
-        Groups.list_groups_led_by!(
-          actor: actor,
-          query: [filter: [leaders: [id: profile_id]]]
+        led_group_ids =
+          Groups.list_groups_led_by!(
+            actor: actor,
+            query: [filter: [leaders: [id: profile_id]]]
+          )
+          |> MapSet.new(& &1.id)
+
+        parent_by_id =
+          Groups.list_groups!(
+            actor: actor,
+            authorize?: false,
+            query: [filter: [organization_id: organization_id]]
+          )
+          |> Map.new(&{&1.id, &1.parent_id})
+
+        Enum.filter(
+          attendance_groups,
+          &manages?(&1.group_id, led_group_ids, parent_by_id, @max_hops)
         )
-        |> MapSet.new(& &1.id)
-
-      parent_by_id =
-        Groups.list_groups!(actor: actor, authorize?: false, query: [filter: [organization_id: organization_id]])
-        |> Map.new(&{&1.id, &1.parent_id})
-
-      Enum.filter(attendance_groups, &manages?(&1.group_id, led_group_ids, parent_by_id, @max_hops))
     end
   end
 
@@ -477,7 +568,8 @@ defmodule SgAdminWeb.AttendanceLive do
   # "Mentoria" group attached alongside its own members), and the flat
   # person list below remains the better view for that handful of names.
   defp assign_group_progress(socket) do
-    own_roster? = Enum.any?(socket.assigns.attendances, &(source_group_id(&1) == socket.assigns.group.id))
+    own_roster? =
+      Enum.any?(socket.assigns.attendances, &(source_group_id(&1) == socket.assigns.group.id))
 
     reporting_groups =
       Enum.reject(socket.assigns.attendance_groups, &(&1.group_id == socket.assigns.group.id))
@@ -567,7 +659,10 @@ defmodule SgAdminWeb.AttendanceLive do
   defp count_by_status(attendances, status), do: Enum.count(attendances, &(&1.status == status))
 
   defp group_report_status(%{total: 0}), do: :empty
-  defp group_report_status(%{unmarked: unmarked, total: total}) when unmarked == total, do: :not_started
+
+  defp group_report_status(%{unmarked: unmarked, total: total}) when unmarked == total,
+    do: :not_started
+
   defp group_report_status(%{unmarked: 0}), do: :complete
   defp group_report_status(_progress), do: :in_progress
 
@@ -613,7 +708,7 @@ defmodule SgAdminWeb.AttendanceLive do
     assigns = assign(assigns, :absence_reasons, @absence_reasons)
 
     ~H"""
-    <Layouts.dashboard flash={@flash} current_profile={@current_profile} page_title={@group.name}>
+    <Layouts.dashboard flash={@flash} current_profile={@current_profile} person_preview={@person_preview} page_title={@group.name}>
       <div class="card bg-base-100 shadow-sm max-w-3xl mx-auto">
         <div class="card-body gap-5">
           <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
@@ -626,17 +721,22 @@ defmodule SgAdminWeb.AttendanceLive do
               </h1>
 
               <div :if={length(@switchable_attendance_groups) > 1} class="dropdown">
-                <div tabindex="0" role="button" class={["btn btn-ghost btn-sm px-2 -ml-2 normal-case", group_label_class(@event)]}>
+                <div
+                  tabindex="0"
+                  role="button"
+                  class={["btn btn-ghost btn-sm px-2 -ml-2 normal-case", group_label_class(@event)]}
+                >
                   {group_label(@group)}
                   <span class="opacity-60">▾</span>
                 </div>
-                <ul tabindex="0" class="dropdown-content menu bg-base-100 rounded-box z-10 w-52 p-2 shadow-sm">
+                <ul
+                  tabindex="0"
+                  class="dropdown-content menu bg-base-100 rounded-box z-10 w-52 p-2 shadow-sm"
+                >
                   <li :for={attendance_group <- @switchable_attendance_groups}>
-                    <.link
-                      patch={
-                        ~p"/events/#{@event.id}/attendance?week=#{Date.to_iso8601(@week_date)}&viewing_group_id=#{attendance_group.group_id}"
-                      }
-                    >
+                    <.link patch={
+                      ~p"/events/#{@event.id}/attendance?week=#{Date.to_iso8601(@week_date)}&viewing_group_id=#{attendance_group.group_id}"
+                    }>
                       <span :if={attendance_group.group_id == @group.id}>✓</span>
                       {attendance_group.group.name}
                     </.link>
@@ -676,15 +776,43 @@ defmodule SgAdminWeb.AttendanceLive do
                 </.link>
               </div>
               <form phx-change="jump_to_week" id="jump_to_week_form" class="mt-1">
-                <input type="date" name="week" value={@week_date} class="input input-xs w-full sm:w-auto" />
+                <input
+                  type="date"
+                  name="week"
+                  value={@week_date}
+                  class="input input-xs w-full sm:w-auto"
+                />
               </form>
             </div>
           </div>
 
-          <div :if={is_nil(@meeting)} class="text-center py-10">
+          <div :if={is_nil(@meeting) && @event.group_id} class="text-center py-10">
             <p class="opacity-60 mb-4">No hay una reunión para esta semana todavía.</p>
             <button type="button" phx-click="create_meeting_for_week" class="btn btn-primary btn-sm">
               Crear reunión para esta fecha
+            </button>
+          </div>
+
+          <div
+            :if={is_nil(@meeting) && is_nil(@event.group_id) && !@current_profile.admin}
+            class="text-center py-10"
+          >
+            <p class="opacity-60">
+              Esta reunión combina varios grupos de la organización y se genera automáticamente
+              cada semana. Si falta la de esta fecha, contacta a un administrador.
+            </p>
+          </div>
+
+          <div
+            :if={is_nil(@meeting) && is_nil(@event.group_id) && @current_profile.admin}
+            class="text-center py-10"
+          >
+            <p class="opacity-60 mb-4">
+              Esta reunión combina varios grupos de la organización y no se generó para esta
+              fecha (por ejemplo, si el servidor no estaba activo esa semana).
+            </p>
+            <button type="button" phx-click="create_meeting_for_week" class="btn btn-primary btn-sm">
+              Generar reunión para esta fecha
             </button>
           </div>
 
@@ -759,10 +887,8 @@ defmodule SgAdminWeb.AttendanceLive do
                 <div class="flex items-center gap-3">
                   <div :if={progress.total > 0} class="text-xs opacity-60 text-right">
                     <span class="text-success font-semibold">{progress.present}</span>
-                    P ·
-                    <span class="text-error font-semibold">{progress.absent}</span>
-                    A ·
-                    <span class="text-warning font-semibold">{progress.justified}</span>
+                    P · <span class="text-error font-semibold">{progress.absent}</span>
+                    A · <span class="text-warning font-semibold">{progress.justified}</span>
                     J
                   </div>
                   <span class={["badge", group_status_badge_class(group_report_status(progress))]}>
@@ -795,7 +921,7 @@ defmodule SgAdminWeb.AttendanceLive do
                           <span class="text-xs">{initials(attendance.profile.name)}</span>
                         </div>
                       </div>
-                      <span>{attendance.profile.name}</span>
+                      <.person_link profile={attendance.profile} />
                     </div>
 
                     <div class="grid grid-cols-3 sm:flex gap-2">
@@ -863,8 +989,11 @@ defmodule SgAdminWeb.AttendanceLive do
             </div>
           </div>
 
-          <div :if={@meeting && (!@organizer? || @group_progress == [])} class="grid grid-cols-1 sm:grid-cols-2 gap-6">
-            <div :if={@current_mag}>
+          <div
+            :if={@meeting && (!@organizer? || @group_progress == [])}
+            class="grid grid-cols-1 sm:grid-cols-2 gap-6"
+          >
+            <div :if={@current_mag && @event.allow_visitors?}>
               <label class="label" for="visitor_count">Visitas / invitados</label>
               <div class="join">
                 <button

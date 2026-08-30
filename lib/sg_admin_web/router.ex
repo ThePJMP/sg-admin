@@ -28,14 +28,17 @@ defmodule SgAdminWeb.Router do
     ash_authentication_live_session :authenticated_routes,
       on_mount: [
         {SgAdminWeb.LiveUserAuth, :live_user_required},
-        {SgAdminWeb.LiveUserAuth, :ensure_profile}
+        {SgAdminWeb.LiveUserAuth, :ensure_profile},
+        SgAdminWeb.PersonPreviewHook
       ] do
       live "/", HomeLive, :index
       live "/onboarding", OnboardingLive, :index
+      live "/profiles/:id", ProfileLive, :show
       live "/events/:id/dashboard", EventDashboardLive, :show
       live "/events/:event_id/attendance", AttendanceLive, :show
       live "/groups/:id/attendance", GroupAttendanceLive, :show
       live "/groups/:id/members", MembersLive, :index
+      live "/groups/:id/dashboard", GroupDashboardLive, :show
       live "/groups/:id/children", GroupChildrenDashboardLive, :show
     end
 
@@ -43,10 +46,12 @@ defmodule SgAdminWeb.Router do
       on_mount: [
         {SgAdminWeb.LiveUserAuth, :live_user_required},
         {SgAdminWeb.LiveUserAuth, :ensure_profile},
-        {SgAdminWeb.LiveUserAuth, :ensure_admin}
+        {SgAdminWeb.LiveUserAuth, :ensure_admin},
+        SgAdminWeb.PersonPreviewHook
       ] do
       live "/admin/users", AdminUsersLive, :index
       live "/admin/users/:id", AdminUserLive, :show
+      live "/admin/person-preview-settings", AdminPersonPreviewSettingsLive, :show
       live "/admin/catalog", AdminCatalogLive, :index
       live "/admin/catalog/:type/:id", AdminCatalogLive, :show
       live "/admin/group-types/:organization_id", AdminGroupTypesLive, :show

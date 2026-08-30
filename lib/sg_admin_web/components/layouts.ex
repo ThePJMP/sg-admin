@@ -85,6 +85,7 @@ defmodule SgAdminWeb.Layouts do
   attr :flash, :map, required: true, doc: "the map of flash messages"
   attr :current_profile, :map, required: true, doc: "the current user's Profile"
   attr :page_title, :string, default: nil
+  attr :person_preview, :map, default: %{status: :closed, profile: nil}
 
   slot :inner_block, required: true
 
@@ -110,6 +111,9 @@ defmodule SgAdminWeb.Layouts do
                 <span class="hidden sm:inline text-sm">{@current_profile.name}</span>
               </div>
               <ul tabindex="0" class="dropdown-content menu bg-base-100 rounded-box z-10 mt-3 w-52 p-2 shadow border border-base-300">
+                <li>
+                  <.link navigate={~p"/profiles/#{@current_profile.id}"}>Mi perfil</.link>
+                </li>
                 <li>
                   <.link href={~p"/sign-out"} method="delete">Cerrar sesión</.link>
                 </li>
@@ -162,10 +166,22 @@ defmodule SgAdminWeb.Layouts do
                 <span class="is-drawer-close:hidden">Catálogo</span>
               </.link>
             </li>
+            <li :if={@current_profile.admin}>
+              <.link
+                navigate={~p"/admin/person-preview-settings"}
+                class="is-drawer-close:tooltip is-drawer-close:tooltip-right"
+                data-tip="Vista previa"
+              >
+                <.icon name="hero-identification" class="my-1.5 inline-block size-4" />
+                <span class="is-drawer-close:hidden">Vista previa</span>
+              </.link>
+            </li>
           </ul>
         </div>
       </div>
     </div>
+
+    <.person_preview_panel person_preview={@person_preview} />
     """
   end
 

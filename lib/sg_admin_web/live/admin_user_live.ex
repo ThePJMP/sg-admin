@@ -1,8 +1,9 @@
 defmodule SgAdminWeb.AdminUserLive do
   @moduledoc """
-  Admin-only detail view for a single user (`Profile`): edit name/phone/admin
-  flag, and assign/remove leadership over `Group`s. Reached by clicking a row
-  in `AdminUsersLive`.
+  Admin-only detail view for a single user (`Profile`): edit contact info,
+  toggle the admin flag, and assign/remove leadership over `Group`s. Reached
+  by clicking a row in `AdminUsersLive`. See `ProfileLive` for the
+  non-admin-only counterpart (self-service and leader access).
   """
   use SgAdminWeb, :live_view
 
@@ -14,7 +15,8 @@ defmodule SgAdminWeb.AdminUserLive do
      socket
      |> assign(editing: false)
      |> assign_catalog()
-     |> assign_profile(id)}
+     |> assign_profile(id)
+     |> assign_memberships()}
   end
 
   def handle_event("edit", _params, socket) do
@@ -30,7 +32,19 @@ defmodule SgAdminWeb.AdminUserLive do
 
     Accounts.update_profile!(
       socket.assigns.profile,
-      %{name: params["name"], phone: params["phone"], admin: Map.has_key?(params, "admin")},
+      %{
+        first_name: params["first_name"],
+        paternal_last_name: params["paternal_last_name"],
+        maternal_last_name: params["maternal_last_name"],
+        phone: params["phone"],
+        date_of_birth: blank_to_nil(params["date_of_birth"]),
+        occupation: params["occupation"],
+        address: params["address"]
+      },
+      actor: actor
+    )
+
+    Accounts.set_profile_admin!(socket.assigns.profile, %{admin: Map.has_key?(params, "admin")},
       actor: actor
     )
 
@@ -93,13 +107,30 @@ defmodule SgAdminWeb.AdminUserLive do
     )
   end
 
+  defp assign_memberships(socket) do
+    actor = socket.assigns.current_user
+
+    memberships =
+      Groups.list_group_memberships!(
+        actor: actor,
+        query: [filter: [profile_id: socket.assigns.profile.id]],
+        load: [:group]
+      )
+      |> Enum.sort_by(&{!&1.active, &1.group.name})
+
+    assign(socket, memberships: memberships)
+  end
+
   defp leader_ids(leaders, fk), do: MapSet.new(leaders, &Map.fetch!(&1, fk))
 
   defp leads?(leader_ids, entity_id), do: MapSet.member?(leader_ids, entity_id)
 
+  defp blank_to_nil(""), do: nil
+  defp blank_to_nil(value), do: value
+
   def render(assigns) do
     ~H"""
-    <Layouts.dashboard flash={@flash} current_profile={@current_profile} page_title={@profile.name}>
+    <Layouts.dashboard flash={@flash} current_profile={@current_profile} person_preview={@person_preview} page_title={@profile.name}>
       <.link navigate={~p"/admin/users"} class="link text-sm">
         &larr; Volver a usuarios
       </.link>
@@ -110,14 +141,48 @@ defmodule SgAdminWeb.AdminUserLive do
             <span :if={@profile.user} class="text-sm opacity-70">{@profile.user.email}</span>
             <span :if={!@profile.user} class="text-sm opacity-50 italic">Sin cuenta (solo en el roster)</span>
             <span :if={@profile.admin} class="badge badge-sm ml-2">admin</span>
-            <p :if={@profile.phone} class="text-sm opacity-70 mt-1">{@profile.phone}</p>
+            <p :if={@profile.phone} class="text-sm opacity-70 mt-1">Teléfono: {@profile.phone}</p>
+            <p :if={@profile.date_of_birth} class="text-sm opacity-70">
+              Fecha de nacimiento: {Calendar.strftime(@profile.date_of_birth, "%d/%m/%Y")}
+            </p>
+            <p :if={@profile.occupation} class="text-sm opacity-70">Ocupación: {@profile.occupation}</p>
+            <p :if={@profile.address} class="text-sm opacity-70">Domicilio: {@profile.address}</p>
           </div>
           <button phx-click="edit" class="link text-sm">Editar</button>
         </div>
 
         <form :if={@editing} phx-submit="save" class="space-y-2">
-          <input type="text" name="name" value={@profile.name} class="input w-full" placeholder="Nombre" />
+          <input
+            type="text"
+            name="first_name"
+            value={@profile.first_name}
+            class="input w-full"
+            placeholder="Nombre(s)"
+          />
+          <input
+            type="text"
+            name="paternal_last_name"
+            value={@profile.paternal_last_name}
+            class="input w-full"
+            placeholder="Apellido paterno"
+          />
+          <input
+            type="text"
+            name="maternal_last_name"
+            value={@profile.maternal_last_name}
+            class="input w-full"
+            placeholder="Apellido materno"
+          />
+          <input type="date" name="date_of_birth" value={@profile.date_of_birth} class="input w-full" />
+          <input
+            type="text"
+            name="occupation"
+            value={@profile.occupation}
+            class="input w-full"
+            placeholder="Ocupación"
+          />
           <input type="text" name="phone" value={@profile.phone} class="input w-full" placeholder="Teléfono" />
+          <textarea name="address" class="textarea w-full" placeholder="Domicilio">{@profile.address}</textarea>
           <label class="flex items-center gap-2 text-sm">
             <input type="checkbox" name="admin" checked={@profile.admin} class="checkbox" />
             Administrador
@@ -127,6 +192,17 @@ defmodule SgAdminWeb.AdminUserLive do
             <button type="button" phx-click="cancel_edit" class="btn btn-soft btn-sm">Cancelar</button>
           </div>
         </form>
+      </div>
+
+      <div class="mt-8 max-w-3xl">
+        <p class="opacity-70 mb-3 font-medium">Grupos</p>
+        <p :if={@memberships == []} class="text-center opacity-60 py-6">Sin grupos todavía</p>
+        <ul :if={@memberships != []} class="divide-y">
+          <li :for={membership <- @memberships} class="py-2 flex items-center justify-between">
+            <span class={not membership.active && "opacity-50 line-through"}>{membership.group.name}</span>
+            <span :if={membership.role == :leader} class="badge badge-sm">líder</span>
+          </li>
+        </ul>
       </div>
 
       <div class="mt-8 max-w-3xl">

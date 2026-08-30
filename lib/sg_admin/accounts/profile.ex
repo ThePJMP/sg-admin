@@ -13,16 +13,56 @@ defmodule SgAdmin.Accounts.Profile do
   end
 
   actions do
-    defaults [
-      :read,
-      :destroy,
-      create: [:name, :phone, :admin, :user_id],
-      update: [:name, :phone, :admin]
-    ]
+    defaults [:read, :destroy]
+
+    create :create do
+      accept [
+        :first_name,
+        :paternal_last_name,
+        :maternal_last_name,
+        :phone,
+        :date_of_birth,
+        :occupation,
+        :address,
+        :user_id
+      ]
+
+      validate present([:first_name, :paternal_last_name])
+      change SgAdmin.Accounts.Changes.ComposeFullName
+    end
+
+    update :update do
+      accept [
+        :first_name,
+        :paternal_last_name,
+        :maternal_last_name,
+        :phone,
+        :date_of_birth,
+        :occupation,
+        :address
+      ]
+
+      require_atomic? false
+      validate present([:first_name, :paternal_last_name])
+      change SgAdmin.Accounts.Changes.ComposeFullName
+    end
+
+    update :set_admin do
+      accept [:admin]
+    end
 
     create :create_roster_member do
       description "Creates a Profile with no linked User — a roster-only person added directly from an activity's member list."
-      accept [:name, :phone]
+      accept [:first_name, :paternal_last_name, :maternal_last_name, :phone]
+      validate present(:first_name)
+      change SgAdmin.Accounts.Changes.ComposeFullName
+    end
+
+    read :get_for_detail do
+      description "Fetches a single Profile for the full profile-detail view, gated to admins, the profile's own linked user, and leaders managing a group the profile belongs to."
+      argument :id, :uuid, allow_nil?: false
+      get? true
+      filter expr(id == ^arg(:id))
     end
   end
 
@@ -35,11 +75,16 @@ defmodule SgAdmin.Accounts.Profile do
       authorize_if always()
     end
 
+    policy action([:get_for_detail, :update]) do
+      authorize_if relates_to_actor_via(:user)
+      authorize_if SgAdmin.Groups.Checks.ActorManagesProfileGroups
+    end
+
     policy action(:create_roster_member) do
       authorize_if actor_present()
     end
 
-    policy action([:create, :update, :destroy]) do
+    policy action([:create, :destroy]) do
       authorize_if relates_to_actor_via(:user)
     end
   end
@@ -49,6 +94,30 @@ defmodule SgAdmin.Accounts.Profile do
 
     attribute :name, :string do
       allow_nil? false
+      public? true
+    end
+
+    attribute :first_name, :string do
+      public? true
+    end
+
+    attribute :paternal_last_name, :string do
+      public? true
+    end
+
+    attribute :maternal_last_name, :string do
+      public? true
+    end
+
+    attribute :date_of_birth, :date do
+      public? true
+    end
+
+    attribute :occupation, :string do
+      public? true
+    end
+
+    attribute :address, :string do
       public? true
     end
 

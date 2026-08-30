@@ -32,11 +32,12 @@ defmodule SgAdmin.Groups.Group do
   end
 
   actions do
-    defaults [
-      :read,
-      :destroy,
-      create: [:name, :group_type_id, :organization_id, :parent_id]
-    ]
+    defaults [:read, :destroy]
+
+    create :create do
+      accept [:name, :group_type_id, :organization_id, :parent_id]
+      change SgAdmin.Groups.Changes.EnforceSubgroupCreationSetting
+    end
 
     update :update do
       accept [:name, :group_type_id]
@@ -59,7 +60,7 @@ defmodule SgAdmin.Groups.Group do
       authorize_if always()
     end
 
-    policy action_type([:update, :destroy]) do
+    policy action_type([:create, :update, :destroy]) do
       authorize_if {SgAdmin.Groups.Checks.ActorManagesGroupRecursively, []}
     end
   end

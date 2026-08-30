@@ -115,7 +115,7 @@ defmodule SgAdminWeb.AdminTitleLive do
 
   def render(assigns) do
     ~H"""
-    <Layouts.dashboard flash={@flash} current_profile={@current_profile} page_title={@page_title}>
+    <Layouts.dashboard flash={@flash} current_profile={@current_profile} person_preview={@person_preview} page_title={@page_title}>
       <div class="space-y-6">
         <.link
           navigate={~p"/admin/titles/organization/#{@title.organization_id}"}
@@ -166,7 +166,7 @@ defmodule SgAdminWeb.AdminTitleLive do
             <ul :if={@grants != []} class="divide-y divide-base-200">
               <li :for={grant <- @grants} class="py-2 flex items-center justify-between gap-4">
                 <span>
-                  {grant.profile.name}
+                  <.person_link profile={grant.profile} />
                   <span :if={grant.scope_group} class="opacity-60 text-sm">
                     · {grant.scope_group.name}
                   </span>

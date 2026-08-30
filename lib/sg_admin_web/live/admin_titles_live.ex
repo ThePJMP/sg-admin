@@ -68,7 +68,7 @@ defmodule SgAdminWeb.AdminTitlesLive do
 
   def render(assigns) do
     ~H"""
-    <Layouts.dashboard flash={@flash} current_profile={@current_profile} page_title={@page_title}>
+    <Layouts.dashboard flash={@flash} current_profile={@current_profile} person_preview={@person_preview} page_title={@page_title}>
       <div class="space-y-6">
         <.link
           navigate={~p"/admin/catalog/organization/#{@organization.id}"}
