@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="_ds/modernist-14f23433-0723-45a1-b76e-9dbb56dc0011/styles.css">
+<script src="_ds/modernist-14f23433-0723-45a1-b76e-9dbb56dc0011/_ds_bundle.js"></script>
+<style>
+  body { margin: 0; }
+  a { color: var(--color-accent); }
+  a:hover { color: var(--color-accent-700); }
+  @keyframes sheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  .tapfx { -webkit-tap-highlight-color: transparent; }
+</style>
+</helmet>
+
+<div style="min-height:100vh;background:var(--color-neutral-200);padding:40px 32px 64px;font-family:var(--font-body);color:var(--color-text)">
+
+  <div style="max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:24px">
+
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <div style="font-size:12px;letter-spacing:0.09em;text-transform:uppercase;color:var(--color-accent-700);font-family:var(--font-heading)">Fase 1 · Asistencia y base de datos</div>
+      <h1 style="margin:0;font-size:40px;max-width:640px;text-wrap:pretty">Registro de asistencia y métricas de red</h1>
+      <p style="margin:0;max-width:620px;font-size:15px;color:var(--color-neutral-800)">Prototipo móvil navegable. Marca asistencia, entra a un perfil, cambia de rol: los números de arriba responden.</p>
+    </div>
+
+    <hr class="hr" style="margin:0">
+
+    <div style="display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start">
+
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div style="display:flex;gap:0;border:1px solid var(--color-divider);background:var(--color-bg)">
+          <button class="tapfx" onClick="{{ useMentor }}" style="{{ tabMentorStyle }}">Mentor</button>
+          <button class="tapfx" onClick="{{ useRed }}" style="{{ tabRedStyle }}">Líder de Red</button>
+        </div>
+
+        <div style="width:390px;height:812px;border:2px solid var(--color-text);background:var(--color-bg);display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow-lg);position:relative">
+
+          <div style="flex:none;padding:14px 16px 12px;border-bottom:2px solid var(--color-divider);background:var(--color-bg)">
+            <div style="display:flex;align-items:center;gap:10px;min-height:22px">
+              <sc-if value="{{ showBack }}" hint-placeholder-val="{{ false }}">
+                <button class="tapfx" onClick="{{ back }}" style="border:0;background:transparent;padding:0;cursor:pointer;font-family:var(--font-heading);font-weight:800;font-size:13px;color:var(--color-accent-700)">← Atrás</button>
+              </sc-if>
+              <div style="font-size:11px;letter-spacing:0.09em;text-transform:uppercase;color:var(--color-neutral-700);font-family:var(--font-heading)">{{ actorLine }}</div>
+            </div>
+            <h2 style="margin:6px 0 0;font-size:24px;line-height:1.1">{{ headerTitle }}</h2>
+            <div style="font-size:13px;color:var(--color-neutral-800);margin-top:2px">{{ headerSub }}</div>
+          </div>
+
+          <div style="flex:1;overflow-y:auto;overflow-x:hidden">
+
+            <sc-if value="{{ isHoyMentor }}" hint-placeholder-val="{{ true }}">
+              <div style="display:flex;flex-direction:column">
+                <div style="padding:16px;border-bottom:2px solid var(--color-divider);display:flex;flex-direction:column;gap:10px">
+                  <div style="font-size:11px;letter-spacing:0.09em;text-transform:uppercase;font-family:var(--font-heading);color:var(--color-accent-700)">Por registrar</div>
+                  <sc-for list="{{ pendientes }}" as="p" hint-placeholder-count="2">
+                    <button class="tapfx" onClick="{{ p.open }}" style="width:100%;text-align:left;border:1px solid var(--color-divider);background:var(--color-surface);padding:14px;cursor:pointer;display:flex;flex-direction:column;gap:4px;font-family:var(--font-body);color:var(--color-text)">
+                      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;width:100%">
+                        <span style="font-family:var(--font-heading);font-weight:800;font-size:16px">{{ p.title }}</span>
+                        <span style="{{ p.tagStyle }}">{{ p.tag }}</span>
+                      </div>
+                      <span style="font-size:13px;color:var(--color-neutral-800)">{{ p.sub }}</span>
+                    </button>
+                  </sc-for>
+                </div>
+
+                <div style="padding:16px;border-bottom:2px solid var(--color-divider);display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--color-divider)">
+                  <sc-for list="{{ mentorStats }}" as="s" hint-placeholder-count="4">
+                    <div style="background:var(--color-bg);padding:12px 12px 14px">
+                      <div style="font-family:var(--font-heading);font-weight:800;font-size:28px;line-height:1">{{ s.value }}</div>
+                      <div style="font-size:11px;letter-spacing:0.05em;text-transform:uppercase;color:var(--color-neutral-700);margin-top:4px">{{ s.label }}</div>
+                    </div>
+                  </sc-for>
+                </div>
+
+                <div style="padding:16px;display:flex;flex-direction:column;gap:12px">
+                  <div style="font-size:11px;letter-spacing:0.09em;text-transform:uppercase;font-family:var(--font-heading);color:var(--color-accent-700)">Pide atención</div>
+                  <sc-for list="{{ alertas }}" as="a" hint-placeholder-count="2">
+                    <button class="tapfx" onClick="{{ a.open }}" style="width:100%;text-align:left;border:0;border-left:2px solid var(--color-accent);background:var(--color-accent-100);padding:12px 14px;cursor:pointer;font-family:var(--font-body);color:var(--color-text)">
+                      <div style="font-family:var(--font-heading);font-weight:800;font-size:15px">{{ a.name }}</div>
+                      <div style="font-size:13px;color:var(--color-accent-800)">{{ a.why }}</div>
+                    </button>
+                  </sc-for>
+                </div>
+              </div>
+            </sc-if>
+
+            <sc-if value="{{ isHoyRed }}" hint-placeholder-val="{{ false }}">
+              <div style="display:flex;flex-direction:column">
+                <div style="padding:16px;border-bottom:2px solid var(--color-divider)">
+                  <div style="display:flex;align-items:baseline;justify-content:space-between">
+                    <div style="font-family:var(--font-heading);font-weight:800;font-size:32px;line-height:1">{{ reportados }}<span style="font-size:18px;color:var(--color-neutral-700)">/8</span></div>
+                    <div style="font-size:12px;color:var(--color-neutral-800);text-align:right;max-width:190px">grupos ya reportaron el culto de esta semana</div>
+                  </div>
+                  <div style="height:8px;background:var(--color-neutral-300);margin-top:12px;display:flex">
+                    <div style="width:{{ reportadosPct }}%;background:var(--color-accent)"></div>
+                  </div>
+                </div>
+
+                <sc-for list="{{ grupos }}" as="g" hint-placeholder-count="8">
+                  <button class="tapfx" onClick="{{ g.open }}" style="width:100%;text-align:left;border:0;border-bottom:1px solid var(--color-divider);background:var(--color-bg);padding:13px 16px;cursor:pointer;display:flex;gap:12px;align-items:center;font-family:var(--font-body);color:var(--color-text)">
+                    <div style="flex:1;min-width:0">
+                      <div style="font-family:var(--font-heading);font-weight:800;font-size:15px">{{ g.name }}</div>
+                      <div style="font-size:12px;color:var(--color-neutral-700)">{{ g.mentor }} · {{ g.total }} miembros</div>
+                    </div>
+                    <div style="flex:none;text-align:right">
+                      <div style="{{ g.tagStyle }}">{{ g.tag }}</div>
+                      <div style="font-size:12px;color:var(--color-neutral-700);margin-top:3px">{{ g.pctLabel }}</div>
+                    </div>
+                  </button>
+                </sc-for>
+
+                <div style="padding:16px;font-size:12px;color:var(--color-neutral-700);line-height:1.5">Como líder de Red puedes marcar por un mentor que no reportó. Queda registrado a tu nombre.</div>
+              </div>
+            </sc-if>
+
+            <sc-if value="{{ isRegistro }}" hint-placeholder-val="{{ false }}">
+              <div style="display:flex;flex-direction:column">
+                <sc-if value="{{ onBehalf }}" hint-placeholder-val="{{ false }}">
+                  <div style="background:var(--color-accent-100);border-bottom:2px solid var(--color-accent);padding:11px 16px;font-size:12px;color:var(--color-accent-800);line-height:1.45">Estás marcando en nombre de <strong>{{ onBehalfName }}</strong>. Se guardará con tu nombre como quien registró.</div>
+                </sc-if>
+
+                <div style="padding:12px 16px;border-bottom:2px solid var(--color-divider);display:flex;flex-direction:column;gap:10px">
+                  <div style="display:flex;justify-content:space-between;align-items:baseline">
+                    <div style="font-family:var(--font-heading);font-weight:800;font-size:15px">{{ markedCount }} de {{ rosterCount }} marcados</div>
+                    <button class="tapfx" onClick="{{ markAll }}" style="border:0;background:transparent;padding:0;cursor:pointer;font-family:var(--font-heading);font-weight:800;font-size:13px;color:var(--color-accent-700)">Todos presentes</button>
+                  </div>
+                  <div style="height:6px;background:var(--color-neutral-300);display:flex">
+                    <div style="width:{{ markedPct }}%;background:var(--color-text)"></div>
+                  </div>
+                </div>
+
+                <sc-for list="{{ roster }}" as="r" hint-placeholder-count="6">
+                  <div style="border-bottom:1px solid var(--color-divider);padding:11px 16px;display:flex;flex-direction:column;gap:8px">
+                    <div style="display:flex;align-items:center;gap:10px">
+                      <div style="flex:1;min-width:0" onClick="{{ r.openProfile }}">
+                        <div style="font-family:var(--font-heading);font-weight:800;font-size:15px">{{ r.name }}</div>
+                        <div style="font-size:12px;color:var(--color-neutral-700)">{{ r.meta }}</div>
+                      </div>
+                      <div style="flex:none;display:flex;gap:0">
+                        <button class="tapfx" onClick="{{ r.setPresent }}" style="{{ r.presentStyle }}">Presente</button>
+                        <button class="tapfx" onClick="{{ r.setAbsent }}" style="{{ r.absentStyle }}">Ausente</button>
+                      </div>
+                    </div>
+                    <sc-if value="{{ r.showReason }}" hint-placeholder-val="{{ false }}">
+                      <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--color-accent-800)">
+                        <span style="font-family:var(--font-heading);font-weight:800">Justificada</span>
+                        <span>· {{ r.reasonLabel }}</span>
+                        <button class="tapfx" onClick="{{ r.editReason }}" style="border:0;background:transparent;padding:0;cursor:pointer;font-size:12px;color:var(--color-accent-700);text-decoration:underline;text-underline-offset:3px">cambiar</button>
+                      </div>
+                    </sc-if>
+                  </div>
+                </sc-for>
+
+                <div style="padding:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:2px solid var(--color-divider)">
+                  <div>
+                    <div style="font-family:var(--font-heading);font-weight:800;font-size:15px">Visitas</div>
+                    <div style="font-size:12px;color:var(--color-neutral-700)">Personas que no están en la lista</div>
+                  </div>
+                  <div style="display:flex;align-items:center;border:1px solid var(--color-divider)">
+                    <button class="tapfx" onClick="{{ visitorsDown }}" style="width:44px;height:44px;border:0;border-right:1px solid var(--color-divider);background:var(--color-bg);cursor:pointer;font-size:20px;font-family:var(--font-heading);color:var(--color-text)">−</button>
+                    <div style="width:48px;text-align:center;font-family:var(--font-heading);font-weight:800;font-size:18px">{{ visitors }}</div>
+                    <button class="tapfx" onClick="{{ visitorsUp }}" style="width:44px;height:44px;border:0;border-left:1px solid var(--color-divider);background:var(--color-bg);cursor:pointer;font-size:20px;font-family:var(--font-heading);color:var(--color-text)">+</button>
+                  </div>
+                </div>
+
+                <div style="padding:16px">
+                  <button class="btn btn-primary btn-block tapfx" onClick="{{ save }}" style="min-height:48px;font-size:15px;margin-top:0">{{ saveLabel }}</button>
+                  <div style="font-size:12px;color:var(--color-neutral-700);margin-top:8px;line-height:1.45">{{ saveHint }}</div>
+                </div>
+              </div>
+            </sc-if>
+
+            <sc-if value="{{ isGente }}" hint-placeholder-val="{{ false }}">
+              <div style="display:flex;flex-direction:column">
+                <div style="padding:12px 16px;border-bottom:2px solid var(--color-divider)">
+                  <input class="input" placeholder="Buscar por nombre" style="min-height:44px">
+                </div>
+                <sc-for list="{{ gente }}" as="m" hint-placeholder-count="6">
+                  <button class="tapfx" onClick="{{ m.open }}" style="width:100%;text-align:left;border:0;border-bottom:1px solid var(--color-divider);background:var(--color-bg);padding:13px 16px;cursor:pointer;display:flex;align-items:center;gap:12px;font-family:var(--font-body);color:var(--color-text)">
+                    <div style="flex:1;min-width:0">
+                      <div style="font-family:var(--font-heading);font-weight:800;font-size:15px">{{ m.name }}</div>
+                      <div style="font-size:12px;color:var(--color-neutral-700)">{{ m.meta }}</div>
+                    </div>
+                    <div style="flex:none;display:flex;gap:3px;align-items:center">
+                      <sc-for list="{{ m.strip }}" as="c" hint-placeholder-count="6">
+                        <div style="{{ c.style }}"></div>
+                      </sc-for>
+                      <div style="width:44px;text-align:right;font-family:var(--font-heading);font-weight:800;font-size:14px;color:{{ m.pctColor }}">{{ m.pct }}</div>
+                    </div>
+                  </button>
+                </sc-for>
+              </div>
+            </sc-if>
+
+            <sc-if value="{{ isMiembro }}" hint-placeholder-val="{{ false }}">
+              <div style="display:flex;flex-direction:column">
+                <div style="padding:16px;border-bottom:2px solid var(--color-divider);display:flex;flex-direction:column;gap:12px">
+                  <div style="display:flex;gap:12px;align-items:baseline">
+                    <div style="font-family:var(--font-heading);font-weight:800;font-size:44px;line-height:1">{{ member.pct }}</div>
+                    <div style="font-size:12px;color:var(--color-neutral-700);line-height:1.35">asistencia<br>últimas 6 semanas</div>
+                  </div>
+                  <div style="display:flex;gap:4px">
+                    <sc-for list="{{ member.strip }}" as="c" hint-placeholder-count="6">
+                      <div style="flex:1;display:flex;flex-direction:column;gap:4px">
+                        <div style="height:46px;display:flex;align-items:flex-end">
+                          <div style="{{ c.barStyle }}"></div>
+                        </div>
+                        <div style="font-size:10px;color:var(--color-neutral-700);text-align:center">{{ c.week }}</div>
+                      </div>
+                    </sc-for>
+                  </div>
+                </div>
+
+                <sc-for list="{{ member.facts }}" as="f" hint-placeholder-count="5">
+                  <div style="padding:11px 16px;border-bottom:1px solid var(--color-divider);display:flex;gap:12px">
+                    <div style="flex:none;width:104px;font-size:11px;letter-spacing:0.06em;text-transform:uppercase;color:var(--color-neutral-700);padding-top:2px">{{ f.k }}</div>
+                    <div style="flex:1;font-size:14px">{{ f.v }}</div>
+                  </div>
+                </sc-for>
+
+                <div style="padding:16px;display:flex;flex-direction:column;gap:10px">
+                  <div style="font-size:11px;letter-spacing:0.09em;text-transform:uppercase;font-family:var(--font-heading);color:var(--color-accent-700)">Notas del líder</div>
+                  <sc-for list="{{ member.notes }}" as="n" hint-placeholder-count="2">
+                    <div style="border-left:2px solid var(--color-divider);padding:2px 0 2px 12px">
+                      <div style="font-size:14px;text-wrap:pretty">{{ n.text }}</div>
+                      <div style="font-size:11px;color:var(--color-neutral-700);margin-top:3px">{{ n.who }}</div>
+                    </div>
+                  </sc-for>
+                  <button class="btn btn-secondary btn-block tapfx" style="min-height:44px">Agregar una nota</button>
+                </div>
+              </div>
+            </sc-if>
+
+            <sc-if value="{{ isGrupo }}" hint-placeholder-val="{{ false }}">
+              <div style="display:flex;flex-direction:column">
+                <sc-if value="{{ grupoPendiente }}" hint-placeholder-val="{{ false }}">
+                  <div style="padding:14px 16px;border-bottom:2px solid var(--color-divider);background:var(--color-accent-100)">
+                    <div style="font-size:13px;color:var(--color-accent-800);line-height:1.45;margin-bottom:10px">{{ grupoPendienteText }}</div>
+                    <button class="btn btn-primary tapfx" onClick="{{ markForMentor }}" style="min-height:44px;width:100%;justify-content:flex-start">Marcar por el mentor</button>
+                  </div>
+                </sc-if>
+
+                <div style="padding:16px;border-bottom:2px solid var(--color-divider);display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--color-divider)">
+                  <sc-for list="{{ grupoStats }}" as="s" hint-placeholder-count="4">
+                    <div style="background:var(--color-bg);padding:12px 12px 14px">
+                      <div style="font-family:var(--font-heading);font-weight:800;font-size:26px;line-height:1">{{ s.value }}</div>
+                      <div style="font-size:11px;letter-spacing:0.05em;text-transform:uppercase;color:var(--color-neutral-700);margin-top:4px">{{ s.label }}</div>
+                    </div>
+                  </sc-for>
+                </div>
+
+                <div style="padding:14px 16px 6px;font-size:11px;letter-spacing:0.09em;text-transform:uppercase;font-family:var(--font-heading);color:var(--color-accent-700)">Semana por semana</div>
+                <div style="padding:0 16px 16px">
+                  <div style="display:flex;gap:3px;padding-left:118px;margin-bottom:5px">
+                    <sc-for list="{{ gridWeeks }}" as="w" hint-placeholder-count="6">
+                      <div style="flex:1;font-size:10px;color:var(--color-neutral-700);text-align:center">{{ w }}</div>
+                    </sc-for>
+                  </div>
+                  <sc-for list="{{ gridRows }}" as="row" hint-placeholder-count="9">
+                    <button class="tapfx" onClick="{{ row.open }}" style="width:100%;border:0;background:transparent;padding:0 0 5px;cursor:pointer;display:flex;align-items:center;gap:3px;font-family:var(--font-body);color:var(--color-text);text-align:left">
+                      <div style="flex:none;width:115px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:3px">{{ row.name }}</div>
+                      <sc-for list="{{ row.cells }}" as="c" hint-placeholder-count="6">
+                        <div style="{{ c.style }}"></div>
+                      </sc-for>
+                    </button>
+                  </sc-for>
+                  <div style="display:flex;gap:14px;margin-top:12px;flex-wrap:wrap;font-size:11px;color:var(--color-neutral-700)">
+                    <span style="display:flex;align-items:center;gap:5px"><span style="width:12px;height:12px;background:var(--color-text)"></span>Presente</span>
+                    <span style="display:flex;align-items:center;gap:5px"><span style="width:12px;height:12px;background:var(--color-accent-300)"></span>Justificada</span>
+                    <span style="display:flex;align-items:center;gap:5px"><span style="width:12px;height:12px;background:var(--color-accent)"></span>Ausente</span>
+                    <span style="display:flex;align-items:center;gap:5px"><span style="width:12px;height:12px;border:1px solid var(--color-divider)"></span>Sin marcar</span>
+                  </div>
+                </div>
+              </div>
+            </sc-if>
+
+            <sc-if value="{{ isMetricas }}" hint-placeholder-val="{{ false }}">
+              <div style="display:flex;flex-direction:column">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--color-divider);border-bottom:2px solid var(--color-divider)">
+                  <sc-for list="{{ kpis }}" as="k" hint-placeholder-count="4">
+                    <div style="background:var(--color-bg);padding:14px">
+                      <div style="font-family:var(--font-heading);font-weight:800;font-size:32px;line-height:1;color:{{ k.color }}">{{ k.value }}</div>
+                      <div style="font-size:11px;letter-spacing:0.05em;text-transform:uppercase;color:var(--color-neutral-700);margin-top:5px;line-height:1.3">{{ k.label }}</div>
+                      <div style="font-size:11px;color:var(--color-neutral-700);margin-top:4px">{{ k.delta }}</div>
+                    </div>
+                  </sc-for>
+                </div>
+
+                <div style="padding:16px;border-bottom:2px solid var(--color-divider);display:flex;flex-direction:column;gap:11px">
+                  <div style="display:flex;justify-content:space-between;align-items:baseline">
+                    <div style="font-size:11px;letter-spacing:0.09em;text-transform:uppercase;font-family:var(--font-heading);color:var(--color-accent-700)">Asistencia por grupo</div>
+                    <div style="font-size:11px;color:var(--color-neutral-700)">6 semanas</div>
+                  </div>
+                  <sc-for list="{{ ranking }}" as="g" hint-placeholder-count="8">
+                    <button class="tapfx" onClick="{{ g.open }}" style="width:100%;border:0;background:transparent;padding:0;cursor:pointer;display:flex;align-items:center;gap:10px;font-family:var(--font-body);color:var(--color-text);text-align:left">
+                      <div style="flex:none;width:118px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ g.name }}</div>
+                      <div style="flex:1;height:14px;background:var(--color-neutral-300);display:flex">
+                        <div style="{{ g.barStyle }}"></div>
+                      </div>
+                      <div style="flex:none;width:38px;text-align:right;font-family:var(--font-heading);font-weight:800;font-size:13px">{{ g.pct }}</div>
+                    </button>
+                  </sc-for>
+                </div>
+
+                <div style="padding:16px;display:flex;flex-direction:column;gap:10px">
+                  <div style="font-size:11px;letter-spacing:0.09em;text-transform:uppercase;font-family:var(--font-heading);color:var(--color-accent-700)">Ausentes dos semanas o más</div>
+                  <sc-for list="{{ ausentes }}" as="a" hint-placeholder-count="4">
+                    <button class="tapfx" onClick="{{ a.open }}" style="width:100%;border:0;border-left:2px solid var(--color-accent);background:var(--color-accent-100);padding:11px 13px;cursor:pointer;text-align:left;font-family:var(--font-body);color:var(--color-text);display:flex;justify-content:space-between;gap:10px;align-items:center">
+                      <div>
+                        <div style="font-family:var(--font-heading);font-weight:800;font-size:14px">{{ a.name }}</div>
+                        <div style="font-size:12px;color:var(--color-accent-800)">{{ a.group }}</div>
+                      </div>
+                      <div style="flex:none;font-family:var(--font-heading);font-weight:800;font-size:13px;color:var(--color-accent-800)">{{ a.weeks }}</div>
+                    </button>
+                  </sc-for>
+                </div>
+              </div>
+            </sc-if>
+
+          </div>
+
+          <div style="flex:none;display:flex;border-top:2px solid var(--color-divider);background:var(--color-bg)">
+            <button class="tapfx" onClick="{{ goHoy }}" style="{{ navHoyStyle }}">Hoy</button>
+            <button class="tapfx" onClick="{{ goGente }}" style="{{ navGenteStyle }}">Gente</button>
+            <button class="tapfx" onClick="{{ goMetricas }}" style="{{ navMetricasStyle }}">Métricas</button>
+          </div>
+
+          <sc-if value="{{ sheetOpen }}" hint-placeholder-val="{{ false }}">
+            <div style="position:absolute;inset:0;background:color-mix(in srgb, var(--color-text) 45%, transparent);display:flex;align-items:flex-end" onClick="{{ closeSheet }}">
+              <div style="width:100%;background:var(--color-bg);border-top:2px solid var(--color-text);padding:16px;animation:sheetUp 180ms ease-out" onClick="{{ stop }}">
+                <div style="font-family:var(--font-heading);font-weight:800;font-size:19px">¿Sabes por qué faltó {{ sheetName }}?</div>
+                <div style="font-size:13px;color:var(--color-neutral-800);margin:4px 0 14px;line-height:1.45">Con un motivo la falta queda como justificada. Sin motivo, cuenta como ausencia.</div>
+                <div style="display:flex;flex-wrap:wrap;gap:8px">
+                  <sc-for list="{{ reasons }}" as="r" hint-placeholder-count="5">
+                    <button class="tapfx" onClick="{{ r.pick }}" style="min-height:44px;padding:0 14px;border:1px solid var(--color-divider);background:var(--color-bg);cursor:pointer;font-family:var(--font-heading);font-weight:800;font-size:13px;color:var(--color-text)">{{ r.label }}</button>
+                  </sc-for>
+                </div>
+                <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--color-divider);display:flex;justify-content:space-between;align-items:center;gap:12px">
+                  <button class="tapfx" onClick="{{ closeSheet }}" style="border:0;background:transparent;padding:0;cursor:pointer;font-family:var(--font-heading);font-weight:800;font-size:14px;color:var(--color-accent-700)">No sé por qué</button>
+                  <div style="font-size:12px;color:var(--color-neutral-700)">Se guarda como ausente</div>
+                </div>
+              </div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ toast }}" hint-placeholder-val="{{ false }}">
+            <div style="position:absolute;left:16px;right:16px;bottom:74px;background:var(--color-text);color:var(--color-bg);padding:12px 14px;font-size:13px;font-family:var(--font-heading);font-weight:800">{{ toastText }}</div>
+          </sc-if>
+
+        </div>
+      </div>
+
+      <div style="flex:1;min-width:300px;max-width:420px;display:flex;flex-direction:column;gap:0">
+        <sc-for list="{{ notas }}" as="n" hint-placeholder-count="5">
+          <div style="border-top:2px solid var(--color-divider);padding:14px 0">
+            <div style="font-size:11px;letter-spacing:0.09em;text-transform:uppercase;font-family:var(--font-heading);color:var(--color-accent-700);margin-bottom:5px">{{ n.k }}</div>
+            <div style="font-size:14px;color:var(--color-neutral-900);text-wrap:pretty;line-height:1.5">{{ n.v }}</div>
+          </div>
+        </sc-for>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1180,&quot;height&quot;:980}}">
+const WEEKS = ["21/07","28/07","04/08","11/08","18/08","25/08"];
+
+const REASONS = [
+  {key:"illness", label:"Enfermedad"},
+  {key:"travel", label:"Viaje"},
+  {key:"work_or_study", label:"Trabajo o estudio"},
+  {key:"family", label:"Familia"},
+  {key:"other", label:"Otro"}
+];
+
+const MENTEES = [
+  {id:"m1", name:"Camila Restrepo", meta:"GP Alameda · discípula desde feb 2025", h:[1,0,1,2,0,0]},
+  {id:"m2", name:"Jorge Nieto", meta:"GP Alameda · discípulo desde ene 2025", h:[1,1,1,1,1,1]},
+  {id:"m3", name:"Valeria Cano", meta:"GP El Roble · discípula desde mar 2026", h:[1,1,2,1,1,1]},
+  {id:"m4", name:"Tomás Herrera", meta:"GP Villa Luz · discípulo desde ago 2025", h:[1,1,1,0,1,1]},
+  {id:"m5", name:"Isabela Ruiz", meta:"GP Alameda · discípula desde may 2026", h:[0,1,1,1,1,2]},
+  {id:"m6", name:"Mateo Salas", meta:"GP La Cima · discípulo desde nov 2025", h:[1,1,1,1,1,1]}
+];
+
+const ALMENDROS = [
+  {id:"a1", name:"Lucía Prado", meta:"Líder del grupo", h:[1,1,1,1,1,1]},
+  {id:"a2", name:"Óscar Benítez", meta:"Miembro desde 2024", h:[1,1,0,1,1,1]},
+  {id:"a3", name:"Rocío Alfaro", meta:"Miembro desde 2025", h:[1,2,1,1,1,1]},
+  {id:"a4", name:"Daniel Zapata", meta:"Miembro desde 2023", h:[0,0,1,1,0,1]},
+  {id:"a5", name:"Fernanda Loaiza", meta:"Miembro desde 2026", h:[1,1,1,1,1,1]},
+  {id:"a6", name:"Hugo Márquez", meta:"Miembro desde 2025", h:[1,1,1,0,0,0]},
+  {id:"a7", name:"Sara Betancur", meta:"Miembro desde 2024", h:[1,1,1,1,2,1]},
+  {id:"a8", name:"Emilio Quintero", meta:"Miembro desde 2026", h:[2,1,1,1,1,1]},
+  {id:"a9", name:"Antonia Vélez", meta:"Miembro desde 2022", h:[1,1,1,1,1,0]}
+];
+
+const GRUPOS = [
+  {id:"g1", name:"GP Los Almendros", mentor:"Lucía Prado", total:9, marked:0, pct:81, reported:false},
+  {id:"g2", name:"GP Alameda", mentor:"Diego Fuentes", total:11, marked:11, pct:88, reported:true},
+  {id:"g3", name:"GP El Roble", mentor:"Paula Serna", total:8, marked:8, pct:74, reported:true},
+  {id:"g4", name:"GP Villa Luz", mentor:"Rafael Ocampo", total:10, marked:10, pct:69, reported:true},
+  {id:"g5", name:"GP San Miguel", mentor:"Noelia Bravo", total:12, marked:12, pct:91, reported:true},
+  {id:"g6", name:"GP Bellavista", mentor:"Iván Cordero", total:9, marked:4, pct:58, reported:false},
+  {id:"g7", name:"GP La Cima", mentor:"Mariana Téllez", total:10, marked:10, pct:83, reported:true},
+  {id:"g8", name:"GP Puerto Nuevo", mentor:"Samuel Aguirre", total:11, marked:11, pct:77, reported:true}
+];
+
+// Regla única: solo `present` cuenta como asistencia; `justified` no suma.
+const HIST = {"m1": [1,0,1,2,0,0]};
+const PCT = (h) => Math.round(h.filter(v => v === 1).length / h.length * 100) + "%";
+
+const MEMBER = {
+  name: "Camila Restrepo",
+  h: HIST.m1,
+  facts: [
+    {k:"Teléfono", v:"+57 310 448 2917"},
+    {k:"Cumpleaños", v:"14 de marzo"},
+    {k:"Ingresó", v:"Febrero 2025"},
+    {k:"Grupos", v:"GP Alameda (miembro) · Mentoría Andrés V. (discípula)"},
+    {k:"Familia", v:"Hermana de Jorge Nieto"}
+  ],
+  notes: [
+    {text:"Cambió de turno en el trabajo, ahora le queda difícil el culto de la mañana. Hablar de pasarla a la noche.", who:"Andrés Villalba · 18 ago"},
+    {text:"Pidió oración por su mamá. Seguimiento la próxima semana.", who:"Andrés Villalba · 4 ago"}
+  ]
+};
+
+const NOTAS = [
+  {k:"Quién marca", v:"Marca quien conoce a la gente. El mentor abre su lista de seis y la despacha en veinte segundos; el líder de Red no ve ochenta nombres, ve ocho grupos con su estado."},
+  {k:"Dos toques, tres estados", v:"Presente o Ausente. Al marcar ausente aparece el motivo: si el líder elige uno, la fila se guarda como justificada. \"No sé por qué\" también es una respuesta válida y queda como ausente."},
+  {k:"El supervisor puede marcar", v:"Si un mentor no reportó, el líder de Red entra al grupo y marca por él. La pantalla lo dice en voz alta y el registro queda a nombre de quien lo hizo."},
+  {k:"Cumplimiento es una pantalla, no un número", v:"El KPI de \"registro por líder\" es la vista de trabajo del líder de Red: seis de ocho reportaron, y los dos que faltan están arriba de la lista."},
+  {k:"Ventana y umbral", v:"Seis semanas y alerta bajo 65%, los mismos valores que ya usa MemberAttendanceReport, para que la pantalla y el reporte nunca digan cosas distintas."}
+];
+
+class Component extends DCLogic {
+  state = {
+    role: "mentor",
+    screen: "hoy",
+    stack: [],
+    statuses: {},
+    reasons: {},
+    sheetFor: null,
+    visitors: 0,
+    onBehalf: null,
+    memberId: null,
+    grupoId: null,
+    toast: null
+  };
+
+  go = (screen) => this.setState(s => ({screen, stack: s.stack.concat([s.screen]), toast: null}));
+  back = () => this.setState(s => {
+    const stack = s.stack.slice();
+    const prev = stack.pop() || "hoy";
+    return {screen: prev, stack, toast: null, onBehalf: prev === "registro" ? s.onBehalf : s.onBehalf};
+  });
+
+  tab = (screen) => this.setState({screen, stack: [], toast: null});
+
+  roster() {
+    return this.state.onBehalf ? ALMENDROS : MENTEES;
+  }
+
+  mark = (id, status) => {
+    this.setState(s => {
+      const statuses = Object.assign({}, s.statuses, {[id]: status});
+      const reasons = Object.assign({}, s.reasons);
+      if (status !== "justified") delete reasons[id];
+      return {statuses, reasons, sheetFor: status === "absent" ? id : null, toast: null};
+    });
+  };
+
+  pickReason = (id, key) => this.setState(s => ({
+    statuses: Object.assign({}, s.statuses, {[id]: "justified"}),
+    reasons: Object.assign({}, s.reasons, {[id]: key}),
+    sheetFor: null
+  }));
+
+  renderVals() {
+    const st = this.state;
+    const isRed = st.role === "red";
+    const roster = this.roster();
+    const marked = roster.filter(p => st.statuses[p.id] && st.statuses[p.id] !== "unmarked").length;
+
+    const btnBase = "min-height:44px;min-width:82px;padding:0 10px;border:1px solid var(--color-divider);cursor:pointer;font-family:var(--font-heading);font-weight:800;font-size:13px;text-align:left;";
+    const styleFor = (status, kind) => {
+      const on = status === kind || (kind === "absent" && status === "justified");
+      if (!on) return btnBase + "background:var(--color-bg);color:var(--color-neutral-700);" + (kind === "absent" ? "border-left:0;" : "");
+      if (kind === "present") return btnBase + "background:var(--color-text);color:var(--color-bg);border-color:var(--color-text);";
+      if (status === "justified") return btnBase + "border-left:0;background:var(--color-accent-200);color:var(--color-accent-800);border-color:var(--color-accent);";
+      return btnBase + "border-left:0;background:var(--color-accent);color:var(--color-bg);border-color:var(--color-accent);";
+    };
+
+    const cell = (v, size) => {
+      const s = "flex:1;height:" + size + "px;";
+      if (v === 1) return s + "background:var(--color-text);";
+      if (v === 2) return s + "background:var(--color-accent-300);";
+      if (v === 0) return s + "background:var(--color-accent);";
+      return s + "border:1px solid var(--color-divider);";
+    };
+
+    const strip = (h) => h.map(v => ({style: "width:9px;height:16px;" + (v === 1 ? "background:var(--color-text)" : v === 2 ? "background:var(--color-accent-300)" : "background:var(--color-accent)")}));
+    const pctOf = (h) => Math.round(h.filter(v => v === 1).length / h.length * 100);
+
+    const tag = (text, tone) => tone === "hot"
+      ? "display:inline-block;font-family:var(--font-heading);font-weight:800;font-size:11px;letter-spacing:0.04em;text-transform:uppercase;padding:2px 7px;background:var(--color-accent);color:var(--color-bg)"
+      : tone === "warn"
+      ? "display:inline-block;font-family:var(--font-heading);font-weight:800;font-size:11px;letter-spacing:0.04em;text-transform:uppercase;padding:2px 7px;background:var(--color-accent-200);color:var(--color-accent-800)"
+      : "display:inline-block;font-family:var(--font-heading);font-weight:800;font-size:11px;letter-spacing:0.04em;text-transform:uppercase;padding:2px 7px;border:1px solid var(--color-divider);color:var(--color-neutral-700)";
+
+    const navStyle = (active) => "flex:1;min-height:56px;border:0;background:" + (active ? "var(--color-text)" : "var(--color-bg)") + ";color:" + (active ? "var(--color-bg)" : "var(--color-neutral-700)") + ";cursor:pointer;font-family:var(--font-heading);font-weight:800;font-size:13px;letter-spacing:0.04em;text-transform:uppercase";
+
+    const tabStyle = (active) => "min-height:40px;padding:0 18px;border:0;background:" + (active ? "var(--color-text)" : "transparent") + ";color:" + (active ? "var(--color-bg)" : "var(--color-neutral-800)") + ";cursor:pointer;font-family:var(--font-heading);font-weight:800;font-size:13px";
+
+    const grupo = GRUPOS.find(g => g.id === st.grupoId) || GRUPOS[0];
+
+    const titles = {
+      hoy: isRed ? "Culto dominical" : "Hoy",
+      registro: st.onBehalf ? grupo.name : "Culto dominical",
+      gente: isRed ? "Ausentes de la red" : "Mis discípulos",
+      miembro: MEMBER.name,
+      grupo: grupo.name,
+      metricas: isRed ? "Red Norte" : "Mi mentoría"
+    };
+    const subs = {
+      hoy: isRed ? "Semana del 25 de agosto · quién ya reportó" : "Domingo 30 de agosto",
+      registro: "Semana del 25 de agosto · " + marked + " de " + roster.length,
+      gente: isRed ? "Dos semanas o más sin venir" : "Seis discípulos activos",
+      miembro: "GP Alameda · Mentoría Andrés V.",
+      grupo: grupo.mentor + " · " + grupo.total + " miembros",
+      metricas: isRed ? "8 grupos · 80 miembros · 6 semanas" : "6 discípulos · 6 semanas"
+    };
+
+    return {
+      actorLine: isRed ? "Sofía Marín · Líder de Red Norte" : "Andrés Villalba · Mentor",
+      tabMentorStyle: tabStyle(!isRed),
+      tabRedStyle: tabStyle(isRed),
+      useMentor: () => this.setState({role:"mentor", screen:"hoy", stack:[], onBehalf:null, toast:null}),
+      useRed: () => this.setState({role:"red", screen:"hoy", stack:[], onBehalf:null, toast:null}),
+
+      headerTitle: titles[st.screen],
+      headerSub: subs[st.screen],
+      showBack: st.stack.length > 0,
+      back: this.back,
+
+      isHoyMentor: st.screen === "hoy" && !isRed,
+      isHoyRed: st.screen === "hoy" && isRed,
+      isRegistro: st.screen === "registro",
+      isGente: st.screen === "gente",
+      isMiembro: st.screen === "miembro",
+      isGrupo: st.screen === "grupo",
+      isMetricas: st.screen === "metricas",
+
+      pendientes: [
+        {title:"Culto dominical", sub:"Mentoría Andrés V. · 6 discípulos", tag:"Sin marcar", tagStyle: tag("", "hot"), open: () => this.setState(s => ({screen:"registro", stack:s.stack.concat(["hoy"]), onBehalf:null}))},
+        {title:"Reunión de mentoría", sub:"Martes 25 · ya registrada", tag:"5 de 6", tagStyle: tag("", "plain"), open: () => this.setState({toast:"Reunión del martes ya registrada"})}
+      ],
+      mentorStats: [
+        {value:"83%", label:"Asistencia 6 semanas"},
+        {value:"1", label:"En riesgo"},
+        {value:"6", label:"Discípulos activos"},
+        {value:"5/6", label:"Semanas registradas"}
+      ],
+      alertas: [
+        {name:"Camila Restrepo", why:"Dos domingos seguidos sin venir · " + PCT(MEMBER.h), open: () => this.setState(s => ({screen:"miembro", stack:s.stack.concat([s.screen])}))},
+        {name:"Hugo Márquez", why:"Tres semanas sin venir · GP Los Almendros", open: () => this.setState(s => ({screen:"miembro", stack:s.stack.concat([s.screen])}))}
+      ],
+
+      reportados: 6,
+      reportadosPct: 75,
+      grupos: GRUPOS.map(g => ({
+        name: g.name,
+        mentor: g.mentor,
+        total: g.total,
+        tag: g.reported ? g.marked + " de " + g.total : (g.marked > 0 ? "Incompleto" : "Sin marcar"),
+        tagStyle: tag("", g.reported ? "plain" : (g.marked > 0 ? "warn" : "hot")),
+        pctLabel: g.pct + "% promedio",
+        open: () => this.setState(s => ({screen:"grupo", grupoId:g.id, stack:s.stack.concat([s.screen])}))
+      })),
+
+      onBehalf: !!st.onBehalf,
+      onBehalfName: st.onBehalf || "",
+      markedCount: marked,
+      rosterCount: roster.length,
+      markedPct: Math.round(marked / roster.length * 100),
+      markAll: () => this.setState(s => {
+        const statuses = Object.assign({}, s.statuses);
+        this.roster().forEach(p => { statuses[p.id] = "present"; });
+        return {statuses, reasons: {}, toast: "Todos marcados presentes. Cambia los que falten."};
+      }),
+      roster: roster.map(p => {
+        const status = st.statuses[p.id] || "unmarked";
+        const rk = st.reasons[p.id];
+        return {
+          name: p.name,
+          meta: p.meta,
+          presentStyle: styleFor(status, "present"),
+          absentStyle: styleFor(status, "absent"),
+          setPresent: () => this.mark(p.id, "present"),
+          setAbsent: () => this.mark(p.id, "absent"),
+          showReason: status === "justified",
+          reasonLabel: (REASONS.find(r => r.key === rk) || {label:""}).label,
+          editReason: () => this.setState({sheetFor: p.id}),
+          openProfile: () => this.setState(s => ({screen:"miembro", stack:s.stack.concat([s.screen])}))
+        };
+      }),
+      visitors: st.visitors,
+      visitorsUp: () => this.setState(s => ({visitors: s.visitors + 1})),
+      visitorsDown: () => this.setState(s => ({visitors: Math.max(0, s.visitors - 1)})),
+      saveLabel: marked === roster.length ? "Guardar asistencia" : "Guardar " + marked + " de " + roster.length,
+      saveHint: marked === roster.length
+        ? "Puedes volver a editar esta semana hasta el domingo siguiente."
+        : "Se guarda incompleto: los que faltan quedan sin marcar y aparecen como pendientes.",
+      save: () => this.setState({toast: "Asistencia guardada · " + marked + " marcados, " + st.visitors + " visitas"}),
+
+      gente: (isRed ? [
+        {id:"a4", name:"Daniel Zapata", meta:"GP Los Almendros · 3 semanas", h:[0,0,1,1,0,0]},
+        {id:"a6", name:"Hugo Márquez", meta:"GP Los Almendros · 3 semanas", h:[1,1,1,0,0,0]},
+        {id:"m1", name:"Camila Restrepo", meta:"GP Alameda · 2 semanas", h:[1,0,1,2,0,0]},
+        {id:"x1", name:"Renata Ospina", meta:"GP Bellavista · 4 semanas", h:[1,0,0,0,0,0]},
+        {id:"x2", name:"Julián Arboleda", meta:"GP Villa Luz · 2 semanas", h:[1,1,1,1,0,0]},
+        {id:"x3", name:"Marcela Duque", meta:"GP Bellavista · 2 semanas", h:[1,2,1,1,0,0]},
+        {id:"x4", name:"Ricardo Peña", meta:"GP El Roble · 2 semanas", h:[1,1,0,1,0,0]}
+      ] : MENTEES).map(p => {
+        const pct = pctOf(p.h);
+        return {
+          name: p.name,
+          meta: p.meta,
+          strip: strip(p.h),
+          pct: pct + "%",
+          pctColor: pct < 65 ? "var(--color-accent-700)" : "var(--color-text)",
+          open: () => this.setState(s => ({screen:"miembro", stack:s.stack.concat([s.screen])}))
+        };
+      }),
+
+      member: {
+        pct: PCT(MEMBER.h),
+        strip: MEMBER.h.map((v,i) => ({barStyle: "width:100%;height:" + (v === 1 ? 46 : v === 2 ? 30 : 14) + "px;" + (v === 1 ? "background:var(--color-text)" : v === 2 ? "background:var(--color-accent-300)" : "background:var(--color-accent)"), week: WEEKS[i]})),
+        facts: MEMBER.facts,
+        notes: MEMBER.notes
+      },
+
+      grupoPendiente: !grupo.reported,
+      grupoPendienteText: grupo.marked > 0
+        ? grupo.mentor + " marcó " + grupo.marked + " de " + grupo.total + " y no cerró el registro de esta semana."
+        : grupo.mentor + " no ha registrado el culto de esta semana.",
+      markForMentor: () => this.setState(s => ({screen:"registro", stack:s.stack.concat([s.screen]), onBehalf: grupo.mentor})),
+      grupoStats: [
+        {value: grupo.pct + "%", label:"Promedio 6 semanas"},
+        {value: String(grupo.total), label:"Miembros activos"},
+        {value:"2", label:"En riesgo"},
+        {value:"+1", label:"Nuevos este mes"}
+      ],
+      gridWeeks: WEEKS,
+      gridRows: ALMENDROS.map(p => ({
+        name: p.name,
+        cells: p.h.map(v => ({style: cell(v, 18)})),
+        open: () => this.setState(s => ({screen:"miembro", stack:s.stack.concat([s.screen])}))
+      })),
+
+      kpis: [
+        {value:"78%", label:"Asistencia promedio", delta:"+4 pts vs. mes pasado", color:"var(--color-text)"},
+        {value:"7", label:"Ausentes 2+ semanas", delta:"de 80 miembros", color:"var(--color-accent-700)"},
+        {value:"6/8", label:"Grupos que reportaron", delta:"esta semana", color:"var(--color-accent-700)"},
+        {value:"+5", label:"Nuevos en 30 días", delta:"80 miembros en total", color:"var(--color-text)"},
+        {value:"88%", label:"Retención de discípulos", delta:"siguen activos a 6 meses", color:"var(--color-text)"},
+        {value:"16", label:"Mentores activos", delta:"14 registran cada semana", color:"var(--color-text)"}
+      ],
+      ranking: GRUPOS.slice().sort((a,b) => b.pct - a.pct).map(g => ({
+        name: g.name,
+        pct: g.pct + "%",
+        barStyle: "width:" + g.pct + "%;background:" + (g.pct < 65 ? "var(--color-accent)" : "var(--color-text)"),
+        open: () => this.setState(s => ({screen:"grupo", grupoId:g.id, stack:s.stack.concat([s.screen])}))
+      })),
+      ausentes: [
+        {name:"Renata Ospina", group:"GP Bellavista", weeks:"4 sem", open: () => this.setState(s => ({screen:"miembro", stack:s.stack.concat([s.screen])}))},
+        {name:"Daniel Zapata", group:"GP Los Almendros", weeks:"3 sem", open: () => this.setState(s => ({screen:"miembro", stack:s.stack.concat([s.screen])}))},
+        {name:"Hugo Márquez", group:"GP Los Almendros", weeks:"3 sem", open: () => this.setState(s => ({screen:"miembro", stack:s.stack.concat([s.screen])}))},
+        {name:"Camila Restrepo", group:"GP Alameda", weeks:"2 sem", open: () => this.setState(s => ({screen:"miembro", stack:s.stack.concat([s.screen])}))}
+      ],
+
+      navHoyStyle: navStyle(st.screen === "hoy"),
+      navGenteStyle: navStyle(st.screen === "gente"),
+      navMetricasStyle: navStyle(st.screen === "metricas"),
+      goHoy: () => this.tab("hoy"),
+      goGente: () => this.tab("gente"),
+      goMetricas: () => this.tab("metricas"),
+
+      sheetOpen: !!st.sheetFor,
+      sheetName: ((roster.find(p => p.id === st.sheetFor) || {name:""}).name || "").split(" ")[0],
+      reasons: REASONS.map(r => ({label: r.label, pick: () => this.pickReason(st.sheetFor, r.key)})),
+      closeSheet: () => this.setState({sheetFor: null}),
+      stop: (e) => e.stopPropagation(),
+
+      toast: !!st.toast,
+      toastText: st.toast || "",
+
+      notas: NOTAS
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -36,7 +36,7 @@ defmodule SgAdminWeb.Router do
       live "/profiles/:id", ProfileLive, :show
       live "/events/:id/dashboard", EventDashboardLive, :show
       live "/events/:event_id/attendance", AttendanceLive, :show
-      live "/groups/:id/attendance", GroupAttendanceLive, :show
+      live "/groups/:id/attendance", AttendanceLive, :show
       live "/groups/:id/members", MembersLive, :index
       live "/groups/:id/dashboard", GroupDashboardLive, :show
       live "/groups/:id/children", GroupChildrenDashboardLive, :show

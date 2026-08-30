@@ -283,14 +283,10 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     |> form("form[phx-submit='attach_group']", %{"group_id" => mentoria.id})
     |> render_submit()
 
-    assert {:error, {:live_redirect, %{to: to}}} =
-             conn
-             |> log_in_user(mentor)
-             |> live(~p"/groups/#{mentoria.id}/attendance")
-
-    assert to == ~p"/events/#{culto_event.id}/attendance?viewing_group_id=#{mentoria.id}"
-
-    {:ok, mentor_view, _html} = conn |> log_in_user(mentor) |> live(to)
+    {:ok, mentor_view, _html} =
+      conn
+      |> log_in_user(mentor)
+      |> live(~p"/groups/#{mentoria.id}/attendance")
 
     assert has_element?(mentor_view, "span", mentoria_member.profile.name)
     refute has_element?(mentor_view, "span", culto_member.profile.name)
@@ -584,36 +580,38 @@ defmodule SgAdminWeb.AttendanceLiveTest do
            )
   end
 
-  test "a group with one tracked event redirects straight to its attendance page", %{conn: conn} do
+  test "a group with one tracked event renders that event's roster directly", %{conn: conn} do
     admin = admin_actor()
     group = create_group!(admin)
+    member = create_member!(admin, group)
     leader = leader_actor(group)
-    event = create_tracked_event!(admin, group)
-
-    conn = conn |> log_in_user(leader)
-
-    assert {:error, {:live_redirect, %{to: to}}} = live(conn, ~p"/groups/#{group.id}/attendance")
-    assert to == ~p"/events/#{event.id}/attendance"
-
-    {:ok, view, _html} = live(conn, to)
-    assert has_element?(view, "h1", event.title || group.name)
-  end
-
-  test "a group with two tracked events shows a picker at /groups/:id/attendance", %{conn: conn} do
-    admin = admin_actor()
-    group = create_group!(admin)
-    leader = leader_actor(group)
-
-    event_a = create_tracked_event!(admin, group, title: "Culto", weekday: 7)
-    event_b = create_tracked_event!(admin, group, title: "Oración", weekday: 3)
+    event = create_tracked_event!(admin, group, title: "Culto")
 
     {:ok, view, _html} =
       conn
       |> log_in_user(leader)
       |> live(~p"/groups/#{group.id}/attendance")
 
-    assert has_element?(view, "a[href='/events/#{event_a.id}/attendance']", "Culto")
-    assert has_element?(view, "a[href='/events/#{event_b.id}/attendance']", "Oración")
+    assert has_element?(view, "h1", event.title)
+    assert has_element?(view, "span", member.profile.name)
+    refute has_element?(view, "#pick_event_form")
+  end
+
+  test "a group with two tracked events shows an event select in the header", %{conn: conn} do
+    admin = admin_actor()
+    group = create_group!(admin)
+    leader = leader_actor(group)
+
+    _event_a = create_tracked_event!(admin, group, title: "Culto", weekday: 7)
+    _event_b = create_tracked_event!(admin, group, title: "Oración", weekday: 3)
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(leader)
+      |> live(~p"/groups/#{group.id}/attendance")
+
+    assert has_element?(view, "#pick_event_form select option", "Culto")
+    assert has_element?(view, "#pick_event_form select option", "Oración")
   end
 
   test "an admin visiting an organization-scoped event's attendance page for the first time gets a meeting generated on demand",
