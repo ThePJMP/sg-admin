@@ -85,16 +85,22 @@ defmodule SgAdminWeb.Layouts do
   attr :flash, :map, required: true, doc: "the map of flash messages"
   attr :current_profile, :map, required: true, doc: "the current user's Profile"
   attr :page_title, :string, default: nil
-  attr :crumb, :string, default: nil, doc: "small context line above the screen title (§1 breadcrumb bar)"
+
+  attr :crumb, :string,
+    default: nil,
+    doc: "small context line above the screen title (§1 breadcrumb bar)"
 
   attr :active, :atom,
     default: nil,
-    doc: "which sidebar nav item to mark active (:panel, :attendance, :people, :users, :catalog, :preview)"
+    doc:
+      "which sidebar nav item to mark active (:panel, :attendance, :people, :users, :catalog, :preview)"
 
   attr :person_preview, :map, default: %{status: :closed, profile: nil}
 
   slot :inner_block, required: true
-  slot :controls, doc: "right-aligned controls for the breadcrumb bar (event/period selectors, CTA)"
+
+  slot :controls,
+    doc: "right-aligned controls for the breadcrumb bar (event/period selectors, CTA)"
 
   def dashboard(assigns) do
     ~H"""
@@ -196,7 +202,8 @@ defmodule SgAdminWeb.Layouts do
       aria-current={@active && "page"}
       class={[
         "rounded-[7px] px-3 py-2 text-[13px] transition-colors",
-        @active && "bg-base-100 font-semibold text-base-content shadow-[0_1px_2px_rgba(32,30,29,.10)] ring-1 ring-inset ring-base-300",
+        @active &&
+          "bg-base-100 font-semibold text-base-content shadow-[0_1px_2px_rgba(32,30,29,.10)] ring-1 ring-inset ring-base-300",
         !@active && "font-medium text-base-content/70 hover:bg-base-100/60"
       ]}
     >

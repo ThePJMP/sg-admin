@@ -1,9 +1,8 @@
 defmodule SgAdmin.Groups.MemberAttendanceReport do
   @moduledoc """
-  Builds the member-by-week attendance table used by the group dashboard —
-  the per-group equivalent of `AttendanceReport.by_group/3`, but broken
-  down by membership instead of by group. Not an Ash resource — a
-  read-only aggregation over `Meeting`/`Attendance` for one group.
+  Builds the member-by-week attendance table used by the group dashboard,
+  broken down by membership. Not an Ash resource — a read-only aggregation
+  over `Meeting`/`Attendance` for one group.
   """
 
   alias SgAdmin.Groups

@@ -1,49 +1,105 @@
 defmodule SgAdminWeb.HomeLive do
   @moduledoc """
-  Landing dashboard for a logged-in leader: one summary card per tracked
-  `Event` relevant to every `Group` they lead — events their own roster
-  contributes to (`GroupTrackedEvents`, with an "Tomar asistencia" link)
-  plus events aggregating a supervised descendant group's roster
-  (`SupervisedEvents`, view-only — the descendant's own leader is the one
-  who takes its attendance). Each card links to that event's full
-  `EventDashboardLive` panel. Attendance is the only card type today, but
-  this page is meant to grow other leader-facing sections over time
-  (avisos, follow-up actions, class progress, etc.) — each such section
-  should be its own card block here, not a takeover of the page the way
-  the old auto-redirect-to-attendance behavior was.
+  The leader's landing screen (`/`) — the **network panel** of
+  `design_handoff_asistencia` §2 (PLAN.md Etapa 3). Everything on it is
+  scoped to one event, chosen in the header `<select>`: KPIs, a weekly
+  registration-compliance table, an attendance-by-group ranking, the
+  person-level alert summary, and absence reasons.
+
+  Scope is whatever `Group`s the actor leads (their network for a network
+  leader, their group for a group leader) plus every descendant. Admins who
+  lead nothing get a small catalog summary instead.
+
+  `SgAdmin.Groups.NetworkAttendancePanel` does the aggregation; this module
+  is query-param plumbing (`?event_id`, `?rango`, `?week`) and rendering.
   """
   use SgAdminWeb, :live_view
 
   alias SgAdmin.Accounts
   alias SgAdmin.Groups
-  alias SgAdmin.Groups.EventAttendanceReport
-  alias SgAdminWeb.Helpers.{EventScope, GroupTrackedEvents, SupervisedEvents}
+  alias SgAdmin.Groups.{AttendanceThresholds, NetworkAttendancePanel}
 
   def mount(_params, _session, socket) do
     actor = socket.assigns.current_user
     profile = socket.assigns.current_profile
 
-    groups =
+    scope_groups =
       Groups.list_groups_led_by!(
         actor: actor,
         query: [filter: [leaders: [id: profile.id]]]
       )
 
-    event_cards =
-      groups
-      |> Enum.flat_map(&event_cards_for_group(&1, actor))
-      |> Enum.uniq_by(& &1.event.id)
-
-    admin_summary = if profile.admin && groups == [], do: admin_summary(actor)
+    admin_summary = if profile.admin && scope_groups == [], do: admin_summary(actor)
 
     {:ok,
      assign(socket,
-       groups: groups,
-       event_cards: event_cards,
+       scope_groups: scope_groups,
        admin_summary: admin_summary,
+       panel: nil,
        page_title: "Panel"
      )}
   end
+
+  def handle_params(_params, _uri, %{assigns: %{scope_groups: []}} = socket),
+    do: {:noreply, socket}
+
+  def handle_params(params, _uri, socket) do
+    panel =
+      NetworkAttendancePanel.build(socket.assigns.scope_groups, socket.assigns.current_user,
+        event_id: params["event_id"],
+        period: params["rango"],
+        compliance_week: parse_date(params["week"])
+      )
+
+    {:noreply, assign(socket, panel: panel)}
+  end
+
+  defp parse_date(nil), do: nil
+
+  defp parse_date(string) do
+    case Date.from_iso8601(string) do
+      {:ok, date} -> date
+      _ -> nil
+    end
+  end
+
+  # --- navigation ----------------------------------------------------------
+
+  def handle_event("pick-event", %{"event_id" => event_id}, socket) do
+    {:noreply, push_patch(socket, to: panel_path(socket, event_id: event_id))}
+  end
+
+  def handle_event("pick-period", %{"rango" => rango}, socket) do
+    {:noreply, push_patch(socket, to: panel_path(socket, rango: rango))}
+  end
+
+  def handle_event("shift-week", %{"by" => by}, socket) do
+    current = socket.assigns.panel.compliance_week
+    week = Date.add(current, String.to_integer(by) * 7)
+
+    if Date.compare(week, Date.beginning_of_week(Date.utc_today())) == :gt do
+      {:noreply, socket}
+    else
+      {:noreply, push_patch(socket, to: panel_path(socket, week: Date.to_iso8601(week)))}
+    end
+  end
+
+  defp panel_path(socket, overrides) do
+    panel = socket.assigns.panel
+
+    params =
+      %{
+        "event_id" => panel.selected_event && panel.selected_event.id,
+        "rango" => panel.period,
+        "week" => Date.to_iso8601(panel.compliance_week)
+      }
+      |> Map.merge(Map.new(overrides, fn {k, v} -> {to_string(k), v} end))
+      |> Enum.reject(fn {_, v} -> is_nil(v) end)
+
+    ~p"/?#{params}"
+  end
+
+  # --- formatting --------------------------------------------------------
 
   defp admin_summary(actor) do
     %{
@@ -53,90 +109,77 @@ defmodule SgAdminWeb.HomeLive do
     }
   end
 
-  defp event_cards_for_group(group, actor) do
-    {contributed_events, shared_event_ids} = GroupTrackedEvents.resolve(group, actor)
-    supervised_events = SupervisedEvents.resolve(group)
-
-    contributed_cards =
-      Enum.map(contributed_events, fn event ->
-        build_card(event, group, actor,
-          attendance_path: GroupTrackedEvents.attendance_path(event, group, shared_event_ids)
-        )
-      end)
-
-    supervised_cards = Enum.map(supervised_events, &build_card(&1, group, actor, attendance_path: nil))
-
-    contributed_cards ++ supervised_cards
-  end
-
-  defp build_card(event, group, actor, attendance_path: attendance_path) do
-    event = Ash.load!(event, [:group, :organization], actor: actor, authorize?: false)
-    report = EventAttendanceReport.by_member(event, actor)
-
-    %{
-      event: event,
-      group: group,
-      scope_name: EventScope.scope_name(event),
-      report: report,
-      weekly_percents: weekly_group_percents(report),
-      attendance_path: attendance_path
-    }
-  end
-
-  # Average attendance % per week across all members, oldest to newest.
-  defp weekly_group_percents(report) do
-    Enum.with_index(report.weeks)
-    |> Enum.map(fn {_week, idx} ->
-      statuses =
-        report.rows
-        |> Enum.map(&Enum.at(&1.statuses, idx))
-        |> Enum.reject(&(&1 == :unmarked))
-
-      case statuses do
-        [] -> nil
-        marked -> Float.round(Enum.count(marked, &(&1 == :present)) / length(marked) * 100, 1)
-      end
-    end)
-  end
-
-  defp sparkline_points(percents) do
-    pairs = percents |> Enum.with_index() |> Enum.reject(fn {p, _} -> is_nil(p) end)
-
-    case pairs do
-      [] -> nil
-      [{pct, _}] ->
-        y = trunc(24 - pct / 100 * 24)
-        "0,#{y} 80,#{y}"
-
-      _ ->
-        count = length(pairs)
-        Enum.map_join(pairs, " ", fn {pct, i} ->
-          x = Float.round(i * 80 / (count - 1), 1)
-          y = Float.round(24 - pct / 100 * 24, 1)
-          "#{x},#{y}"
-        end)
-    end
-  end
-
-  defp sparkline_trend(percents) do
-    marked = Enum.reject(percents, &is_nil/1)
-    half = div(length(marked), 2)
-
-    case marked do
-      list when length(list) < 2 -> :neutral
-      list ->
-        avg = fn xs -> Enum.sum(xs) / length(xs) end
-        {first, second} = Enum.split(list, half)
-        if avg.(second) >= avg.(first), do: :up, else: :down
-    end
-  end
-
   defp format_percent(nil), do: "—"
   defp format_percent(percent), do: "#{percent}%"
 
-  defp unmarked_count(report), do: Enum.count(report.rows, &(&1.last_status in [:unmarked, nil]))
+  defp format_delta(nil), do: nil
+  defp format_delta(delta) when delta > 0, do: "▲ #{abs(round(delta))} pts"
+  defp format_delta(delta) when delta < 0, do: "▼ #{abs(round(delta))} pts"
+  defp format_delta(_), do: nil
 
-  def render(assigns) do
+  defp event_option_label(%{label: label, group_count: 0}), do: label
+  defp event_option_label(%{label: label, group_count: 1}), do: "#{label} · 1 grupo"
+  defp event_option_label(%{label: label, group_count: n}), do: "#{label} · #{n} grupos"
+
+  @period_labels %{"6w" => "6 semanas", "3m" => "3 meses", "12m" => "12 meses"}
+  defp period_label(key), do: Map.fetch!(@period_labels, key)
+
+  defp week_label(date) do
+    if Date.compare(date, Date.beginning_of_week(Date.utc_today())) == :eq do
+      "esta semana"
+    else
+      Calendar.strftime(date, "semana del %d %b")
+    end
+  end
+
+  # {text, classes} — the design uses a chip, not a hue: neutral ink for
+  # "bien", accent tint for "regular", solid accent for "bajo".
+  defp health_chip(nil), do: {"Sin datos", "bg-base-300 text-base-content/60"}
+
+  defp health_chip(percent) do
+    case AttendanceThresholds.status(percent) do
+      :pending -> {"Sin datos", "bg-base-300 text-base-content/60"}
+      :good -> {"#{percent}% · Bien", "bg-base-300 text-base-content/80"}
+      :regular -> {"#{percent}% · Regular", "bg-[#fff2ef] text-[#7c1405]"}
+      :low -> {"#{percent}% · Bajo", "bg-primary text-primary-content"}
+    end
+  end
+
+  defp bar_class(nil), do: "bg-base-300"
+
+  defp bar_class(percent) do
+    if AttendanceThresholds.low_attendance?(percent), do: "bg-primary", else: "bg-secondary"
+  end
+
+  defp alert_tone(:disconnecting), do: "bg-primary text-primary-content"
+  defp alert_tone(:dropped_event), do: "bg-[#fff2ef] text-[#7c1405]"
+  defp alert_tone(_), do: "bg-base-300 text-base-content/70"
+
+  defp alert_weeks_label(%{events: []}), do: "—"
+
+  defp alert_weeks_label(%{events: events}) do
+    weeks = events |> Enum.map(& &1.weeks) |> Enum.max()
+    "#{weeks} sem."
+  end
+
+  defp alert_reason_line(%{events: events}) do
+    events
+    |> Enum.sort_by(&(-&1.weeks))
+    |> Enum.map_join(", ", fn %{event: event, weeks: weeks} ->
+      "#{weeks} sem. sin #{event.title || "el evento"}"
+    end)
+  end
+
+  defp reason_label(:illness), do: "Enfermedad"
+  defp reason_label(:travel), do: "Viaje"
+  defp reason_label(:work_or_study), do: "Trabajo / estudio"
+  defp reason_label(:family), do: "Familia"
+  defp reason_label(:other), do: "Otro"
+  defp reason_label(_), do: "Otro"
+
+  # --- render ----------------------------------------------------------
+
+  def render(%{scope_groups: []} = assigns) do
     ~H"""
     <Layouts.dashboard
       flash={@flash}
@@ -145,104 +188,386 @@ defmodule SgAdminWeb.HomeLive do
       page_title="Panel"
       active={:panel}
     >
-      <div :if={@groups != []} class="mb-6">
-        <h2 class="text-sm font-semibold uppercase opacity-60 mb-2">Mis grupos</h2>
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div :if={@admin_summary} class="flex flex-col gap-4">
+        <p class="text-sm opacity-70">
+          No lideras ningún grupo todavía, pero tienes acceso de administrador.
+        </p>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <.link
-            :for={group <- @groups}
-            navigate={~p"/groups/#{group.id}/dashboard"}
-            class="card bg-base-100 shadow-sm border border-base-300 hover:border-primary/50 hover:shadow-md transition-all"
+            navigate={~p"/admin/catalog"}
+            class="card border border-base-300 bg-base-100 p-4 shadow-sm transition-all hover:border-primary/50"
           >
-            <div class="card-body p-4 gap-1">
-              <p class="font-semibold">{group.name}</p>
-              <p class="text-sm link">Ver panel</p>
-            </div>
+            <p class="text-xs uppercase opacity-60">Organizaciones</p>
+            <p class="text-2xl font-bold">{@admin_summary.organization_count}</p>
+            <p class="text-sm link">Ver catálogo</p>
+          </.link>
+          <.link
+            navigate={~p"/admin/catalog"}
+            class="card border border-base-300 bg-base-100 p-4 shadow-sm transition-all hover:border-primary/50"
+          >
+            <p class="text-xs uppercase opacity-60">Grupos</p>
+            <p class="text-2xl font-bold">{@admin_summary.group_count}</p>
+            <p class="text-sm link">Ver catálogo</p>
+          </.link>
+          <.link
+            navigate={~p"/admin/users"}
+            class="card border border-base-300 bg-base-100 p-4 shadow-sm transition-all hover:border-primary/50"
+          >
+            <p class="text-xs uppercase opacity-60">Usuarios</p>
+            <p class="text-2xl font-bold">{@admin_summary.user_count}</p>
+            <p class="text-sm link">Ver usuarios</p>
           </.link>
         </div>
       </div>
 
-      <div :if={@event_cards != []} class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-        <div :for={card <- @event_cards} class="card bg-base-100 shadow-sm border border-base-300">
-          <div class="card-body p-4 gap-2">
-            <p class="text-xs uppercase opacity-60">{card.group.name}</p>
-            <h2 class="card-title text-base">{card.event.title || card.scope_name}</h2>
-
-            <div class="flex items-center justify-between gap-4 py-2">
-              <div class="flex items-center gap-4">
-                <div>
-                  <p class="text-xl font-bold">{format_percent(card.report.average_percent)}</p>
-                  <p class="text-xs opacity-60">asistencia prom.</p>
-                </div>
-                <div :if={card.report.alerts != []}>
-                  <p class="text-xl font-bold text-error">{length(card.report.alerts)}</p>
-                  <p class="text-xs opacity-60">en alerta</p>
-                </div>
-                <div :if={unmarked_count(card.report) > 0}>
-                  <p class="text-xl font-bold">{unmarked_count(card.report)}</p>
-                  <p class="text-xs opacity-60">sin registrar</p>
-                </div>
-              </div>
-              <svg
-                :if={sparkline_points(card.weekly_percents)}
-                viewBox="0 0 80 24"
-                width="80"
-                height="24"
-                class="shrink-0 opacity-70"
-              >
-                <polyline
-                  points={sparkline_points(card.weekly_percents)}
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  class={if sparkline_trend(card.weekly_percents) == :up, do: "text-success", else: "text-error"}
-                />
-              </svg>
-            </div>
-
-            <div class="card-actions justify-end mt-2">
-              <.link navigate={~p"/events/#{card.event.id}/dashboard"} class="link text-sm">
-                Ver panel
-              </.link>
-              <.link :if={card.attendance_path} navigate={card.attendance_path} class="link text-sm">
-                Tomar asistencia
-              </.link>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div :if={@admin_summary} class="space-y-4">
-        <p class="text-sm opacity-70">No lideras ningún grupo todavía, pero tienes acceso de administrador.</p>
-
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <.link navigate={~p"/admin/catalog"} class="card bg-base-100 shadow-sm border border-base-300 hover:border-primary/50 hover:shadow-md transition-all">
-            <div class="card-body p-4 gap-1">
-              <p class="text-xs uppercase opacity-60">Organizaciones</p>
-              <p class="text-2xl font-bold">{@admin_summary.organization_count}</p>
-              <p class="text-sm link">Ver catálogo</p>
-            </div>
-          </.link>
-          <.link navigate={~p"/admin/catalog"} class="card bg-base-100 shadow-sm border border-base-300 hover:border-primary/50 hover:shadow-md transition-all">
-            <div class="card-body p-4 gap-1">
-              <p class="text-xs uppercase opacity-60">Grupos</p>
-              <p class="text-2xl font-bold">{@admin_summary.group_count}</p>
-              <p class="text-sm link">Ver catálogo</p>
-            </div>
-          </.link>
-          <.link navigate={~p"/admin/users"} class="card bg-base-100 shadow-sm border border-base-300 hover:border-primary/50 hover:shadow-md transition-all">
-            <div class="card-body p-4 gap-1">
-              <p class="text-xs uppercase opacity-60">Usuarios</p>
-              <p class="text-2xl font-bold">{@admin_summary.user_count}</p>
-              <p class="text-sm link">Ver usuarios</p>
-            </div>
-          </.link>
-        </div>
-      </div>
-
-      <p :if={@groups == [] and !@admin_summary} class="text-sm opacity-70">
+      <p :if={!@admin_summary} class="text-sm opacity-70">
         No lideras ningún grupo todavía. Contacta a un administrador.
       </p>
     </Layouts.dashboard>
     """
   end
+
+  def render(assigns) do
+    assigns = assign(assigns, :cta_path, cta_path(assigns.panel))
+
+    ~H"""
+    <Layouts.dashboard
+      flash={@flash}
+      current_profile={@current_profile}
+      person_preview={@person_preview}
+      page_title="Panel"
+      crumb={@panel.selected_event && week_label(@panel.compliance_week)}
+      active={:panel}
+    >
+      <:controls>
+        <div :if={@panel.events != []} class="flex items-center gap-2">
+          <span class="text-[11px] font-semibold text-base-content/60">Evento</span>
+          <form id="panel-event-form" phx-change="pick-event">
+            <select
+              name="event_id"
+              class="h-8 rounded-[7px] border border-base-content/25 bg-base-100 px-2 text-[13px] font-semibold"
+            >
+              <option
+                :for={opt <- @panel.events}
+                value={opt.event.id}
+                selected={@panel.selected_event && opt.event.id == @panel.selected_event.id}
+              >
+                {event_option_label(opt)}
+              </option>
+            </select>
+          </form>
+        </div>
+
+        <div :if={@panel.selected_event} class="flex items-center gap-2">
+          <span class="text-[11px] font-semibold text-base-content/60">Periodo</span>
+          <div class="flex gap-0.5 rounded-[7px] border border-base-300 bg-base-200 p-0.5">
+            <button
+              :for={key <- ~w(6w 3m 12m)}
+              type="button"
+              phx-click="pick-period"
+              phx-value-rango={key}
+              class={[
+                "rounded-[5px] px-2.5 py-1 text-xs font-medium transition-colors",
+                @panel.period == key && "bg-base-100 font-semibold shadow-sm",
+                @panel.period != key && "text-base-content/60"
+              ]}
+            >
+              {period_label(key)}
+            </button>
+          </div>
+        </div>
+
+        <.link
+          :if={@cta_path}
+          navigate={@cta_path}
+          class="btn btn-sm btn-primary whitespace-nowrap rounded-[7px]"
+        >
+          Tomar asistencia
+        </.link>
+      </:controls>
+
+      <div :if={@panel.events == []} class="card border border-base-300 bg-base-100 p-8 text-center">
+        <p class="text-sm opacity-70">
+          Ningún grupo de tu red reporta un evento con seguimiento de asistencia todavía.
+        </p>
+      </div>
+
+      <div :if={@panel.selected_event} class="flex flex-col gap-[18px]">
+        <%!-- KPIs --%>
+        <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
+          <div class="rounded-lg border border-base-300 bg-base-100 px-3.5 pb-4 pt-3.5">
+            <div class="min-h-[26px] text-[11px] leading-tight text-base-content/60">
+              Asistencia a {event_title(@panel.selected_event)} · {period_label(@panel.period)}
+            </div>
+            <div class="text-[27px] font-bold leading-none tracking-tight">
+              {format_percent(@panel.kpis.event_attendance)}
+            </div>
+            <div class="mt-1 text-[11px] text-base-content/60">
+              {format_delta(@panel.kpis.event_attendance_delta) || "sin cambio"}
+            </div>
+          </div>
+
+          <div class="rounded-lg border border-base-300 bg-base-100 px-3.5 pb-4 pt-3.5">
+            <div class="min-h-[26px] text-[11px] leading-tight text-base-content/60">
+              Grupos que reportaron {week_label(@panel.compliance_week)}
+            </div>
+            <div class="text-[27px] font-bold leading-none tracking-tight">
+              {elem(@panel.kpis.groups_reported, 0)}<span class="text-base-content/40">/{elem(
+                @panel.kpis.groups_reported,
+                1
+              )}</span>
+            </div>
+            <div class="mt-1 text-[11px] text-base-content/60">registro semanal</div>
+          </div>
+
+          <div class="rounded-lg border border-base-300 bg-base-100 px-3.5 pb-4 pt-3.5">
+            <div class="min-h-[26px] text-[11px] leading-tight text-base-content/60">
+              Personas en alerta
+            </div>
+            <div class={[
+              "text-[27px] font-bold leading-none tracking-tight",
+              @panel.kpis.people_in_alert > 0 && "text-primary"
+            ]}>
+              {@panel.kpis.people_in_alert}
+            </div>
+            <div class="mt-1 text-[11px] text-base-content/60">racha ≥ umbral</div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-start gap-4">
+          <%!-- left column --%>
+          <div class="flex min-w-0 flex-1 basis-[600px] flex-col gap-4">
+            <%!-- compliance --%>
+            <div class="rounded-lg border border-base-300 bg-base-100">
+              <div class="flex flex-wrap items-center justify-between gap-3 border-b border-base-200 px-4 py-3">
+                <div>
+                  <div class="text-sm font-semibold">
+                    Cumplimiento de registro · {event_title(@panel.selected_event)}
+                  </div>
+                  <div class="mt-px text-xs text-base-content/60">
+                    {week_label(@panel.compliance_week)} · {elem(@panel.kpis.groups_reported, 0)} de {elem(
+                      @panel.kpis.groups_reported,
+                      1
+                    )} al día
+                  </div>
+                </div>
+                <div class="flex items-center overflow-hidden rounded-[7px] border border-base-300">
+                  <button
+                    type="button"
+                    phx-click="shift-week"
+                    phx-value-by="-1"
+                    class="h-[30px] w-[30px] border-r border-base-200 text-[13px] text-base-content/70 hover:bg-base-200"
+                  >
+                    ‹
+                  </button>
+                  <div class="whitespace-nowrap px-3 text-xs font-semibold">
+                    {Calendar.strftime(@panel.compliance_week, "%d %b")}
+                  </div>
+                  <button
+                    type="button"
+                    phx-click="shift-week"
+                    phx-value-by="1"
+                    class="h-[30px] w-[30px] border-l border-base-200 text-[13px] text-base-content/70 hover:bg-base-200 disabled:opacity-30"
+                    disabled={
+                      Date.compare(@panel.compliance_week, Date.beginning_of_week(Date.utc_today())) !=
+                        :lt
+                    }
+                  >
+                    ›
+                  </button>
+                </div>
+              </div>
+
+              <div class="overflow-x-auto">
+                <table class="w-full min-w-[600px] text-[13px]">
+                  <thead>
+                    <tr class="text-[11px] font-semibold text-base-content/60 [&>th]:border-b [&>th]:border-base-200 [&>th]:px-2.5 [&>th]:py-2.5 [&>th:first-child]:pl-4">
+                      <th class="text-left">Grupo</th>
+                      <th class="text-left">Líder</th>
+                      <th class="text-left">Tipo</th>
+                      <th class="text-left">Promedio</th>
+                      <th class="text-right">Pres.</th>
+                      <th class="text-right">Aus.</th>
+                      <th class="text-right">Just.</th>
+                      <th class="text-right">Sin marcar</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr
+                      :for={row <- @panel.compliance}
+                      class="[&>td]:border-b [&>td]:border-base-200 [&>td]:px-2.5 [&>td]:py-2.5 [&>td:first-child]:pl-4"
+                    >
+                      <td class="font-semibold">{row.group.name}</td>
+                      <td class="text-base-content/70">{row.leader_name || "—"}</td>
+                      <td class="text-base-content/70">{row.type_name || "—"}</td>
+                      <td>
+                        <% {label, chip} = health_chip(row.average_percent) %>
+                        <span class={["rounded-full px-2 py-0.5 text-xs font-semibold", chip]}>
+                          {label}
+                        </span>
+                      </td>
+                      <td class="text-right tabular-nums">{row.present}</td>
+                      <td class="text-right tabular-nums">{row.absent}</td>
+                      <td class="text-right tabular-nums">{row.justified}</td>
+                      <td class={[
+                        "text-right tabular-nums",
+                        row.unmarked > 0 && "text-primary font-semibold"
+                      ]}>
+                        {row.unmarked}
+                      </td>
+                      <td class="whitespace-nowrap py-2 pr-3 text-right">
+                        <.link
+                          navigate={
+                            ~p"/groups/#{row.group.id}/attendance?event_id=#{@panel.selected_event.id}"
+                          }
+                          class={[
+                            "rounded-[7px] border px-2.5 py-1 text-xs font-semibold",
+                            row.reported? && "border-base-300 bg-base-100 text-base-content/70",
+                            !row.reported? && "border-primary bg-[#fff2ef] text-[#7c1405]"
+                          ]}
+                        >
+                          {if row.reported?, do: "Ver", else: "Marcar"}
+                        </.link>
+                      </td>
+                    </tr>
+                    <tr :if={@panel.compliance == []}>
+                      <td colspan="9" class="px-4 py-6 text-center text-sm text-base-content/60">
+                        Ningún grupo reporta este evento.
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <%!-- ranking --%>
+            <div
+              :if={@panel.ranking != []}
+              class="rounded-lg border border-base-300 bg-base-100 px-4 pb-[18px] pt-3.5"
+            >
+              <div class="mb-3.5 text-sm font-semibold">
+                Asistencia a {event_title(@panel.selected_event)} · {period_label(@panel.period)}
+              </div>
+              <div class="flex flex-col gap-2.5">
+                <div :for={row <- @panel.ranking} class="flex items-center gap-3.5">
+                  <div class="min-w-[88px] flex-[0_1_170px] truncate text-[13px] text-base-content/80">
+                    {row.name}
+                  </div>
+                  <div class="h-2 min-w-[150px] flex-1 overflow-hidden rounded-full bg-base-300">
+                    <div
+                      class={["h-full rounded-full", bar_class(row.percent)]}
+                      style={"width:#{row.percent || 0}%"}
+                    >
+                    </div>
+                  </div>
+                  <div class="w-10 flex-none text-right text-[13px] font-semibold tabular-nums">
+                    {format_percent(row.percent)}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <%!-- right column --%>
+          <div class="flex min-w-[300px] flex-1 basis-[320px] flex-col gap-4">
+            <%!-- people in alert --%>
+            <div class="rounded-lg border border-base-300 bg-base-100 px-4 pb-4 pt-3.5">
+              <div class="flex flex-wrap items-baseline justify-between gap-2.5">
+                <div class="text-sm font-semibold">Personas en alerta</div>
+              </div>
+              <div class="mb-3 mt-0.5 text-xs leading-snug text-base-content/60">
+                {alert_summary_line(@panel.alerts)}
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <button
+                  :for={alert <- Enum.take(@panel.alerts.alerts, 4)}
+                  type="button"
+                  phx-click={JS.navigate(~p"/profiles/#{alert.profile.id}")}
+                  class="flex items-center justify-between gap-2.5 rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-2 text-left hover:border-base-content/25 hover:bg-base-200"
+                >
+                  <span class="min-w-0">
+                    <span class="block text-[13px] font-semibold">{alert.profile.name}</span>
+                    <span class="block truncate text-xs text-base-content/60">
+                      {alert_reason_line(alert)}
+                    </span>
+                  </span>
+                  <span class={[
+                    "flex-none rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                    alert_tone(alert.level)
+                  ]}>
+                    {alert_weeks_label(alert)}
+                  </span>
+                </button>
+                <p
+                  :if={@panel.alerts.alerts == []}
+                  class="py-3 text-center text-xs text-base-content/50"
+                >
+                  Nadie en alerta con el umbral actual.
+                </p>
+              </div>
+            </div>
+
+            <%!-- absence reasons --%>
+            <div class="rounded-lg border border-base-300 bg-base-100 px-4 pb-4 pt-3.5">
+              <div class="mb-3 text-sm font-semibold">Razones de ausencia</div>
+              <% reasons = Enum.sort_by(@panel.absence_reasons, fn {_, c} -> -c end) %>
+              <% max_count = reasons |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> 1 end) %>
+              <div class="flex flex-col gap-2.5">
+                <div :for={{reason, count} <- reasons} class="flex items-center gap-3 text-[13px]">
+                  <div class="w-28 flex-none text-base-content/80">{reason_label(reason)}</div>
+                  <div class="h-2 flex-1 overflow-hidden rounded-full bg-base-300">
+                    <div
+                      class="h-full rounded-full bg-secondary"
+                      style={"width:#{round(count / max_count * 100)}%"}
+                    >
+                    </div>
+                  </div>
+                  <div class="w-6 flex-none text-right font-semibold tabular-nums">{count}</div>
+                </div>
+                <p :if={reasons == []} class="text-xs text-base-content/50">
+                  Sin ausencias justificadas en el periodo.
+                </p>
+              </div>
+              <div class="mt-3 border-t border-base-200 pt-2.5 text-xs text-base-content/60">
+                {@panel.absences_without_reason} ausencias sin motivo registrado
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Layouts.dashboard>
+    """
+  end
+
+  defp event_title(nil), do: "el evento"
+  defp event_title(%{title: title}) when is_binary(title) and title != "", do: title
+  defp event_title(_), do: "el evento"
+
+  defp alert_summary_line(%{alerts: [], no_data: []}),
+    do: "Nadie en alerta y todos los registros al día."
+
+  defp alert_summary_line(%{alerts: alerts, no_data: no_data}) do
+    disc = Enum.count(alerts, &(&1.level == :disconnecting))
+    dropped = Enum.count(alerts, &(&1.level == :dropped_event))
+
+    [
+      disc > 0 && "#{disc} desconectándose",
+      dropped > 0 && "#{dropped} apagándose en un evento",
+      no_data != [] && "#{length(no_data)} sin datos"
+    ]
+    |> Enum.filter(& &1)
+    |> Enum.join(" · ")
+  end
+
+  # The capture CTA only shows when there's a concrete group+event to
+  # capture for — a network leader has no single group, so it targets the
+  # first group in the compliance list.
+  defp cta_path(%{selected_event: nil}), do: nil
+
+  defp cta_path(%{selected_event: event, compliance: [%{group: group} | _]}) do
+    ~p"/groups/#{group.id}/attendance?event_id=#{event.id}"
+  end
+
+  defp cta_path(_), do: nil
 end

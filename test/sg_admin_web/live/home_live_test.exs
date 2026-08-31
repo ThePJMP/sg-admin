@@ -1,10 +1,10 @@
 defmodule SgAdminWeb.HomeLiveTest do
   @moduledoc """
-  Covers the leader landing dashboard at `/`: the empty state for a user
-  with no groups, the admin summary shown to an adminless-of-groups admin,
-  the always-visible "Mis grupos" section (so a leader can always reach
-  their group's dashboard regardless of whether it has tracked events), and
-  the event summary card once attendance is being recorded.
+  Covers the leader landing dashboard at `/` — the network panel of
+  `design_handoff_asistencia` §2 (PLAN.md Etapa 3): the empty state for a
+  user with no groups, the admin summary shown to an adminless-of-groups
+  admin, the "no tracked event" state, and the event-scoped panel (event
+  <select> + weekly compliance table) once attendance is being recorded.
   """
   use SgAdminWeb.ConnCase, async: true
   require Ash.Query
@@ -37,7 +37,8 @@ defmodule SgAdminWeb.HomeLiveTest do
     profile = Ash.Seed.seed!(Profile, %{name: "Lider", user_id: user.id})
 
     Membership
-    |> Ash.Changeset.for_create(:create,
+    |> Ash.Changeset.for_create(
+      :create,
       %{group_id: group.id, profile_id: profile.id, role: :leader},
       actor: admin
     )
@@ -51,7 +52,9 @@ defmodule SgAdminWeb.HomeLiveTest do
     profile = Ash.Seed.seed!(Profile, %{name: name, user_id: user.id})
 
     Membership
-    |> Ash.Changeset.for_create(:create, %{profile_id: profile.id, group_id: group.id}, actor: actor)
+    |> Ash.Changeset.for_create(:create, %{profile_id: profile.id, group_id: group.id},
+      actor: actor
+    )
     |> Ash.create!()
 
     profile
@@ -105,7 +108,11 @@ defmodule SgAdminWeb.HomeLiveTest do
       |> log_in_user(user)
       |> live(~p"/")
 
-    assert has_element?(view, "p", "No lideras ningún grupo todavía. Contacta a un administrador.")
+    assert has_element?(
+             view,
+             "p",
+             "No lideras ningún grupo todavía. Contacta a un administrador."
+           )
   end
 
   test "an admin leading no groups sees the admin summary cards instead", %{conn: conn} do
@@ -123,7 +130,7 @@ defmodule SgAdminWeb.HomeLiveTest do
     assert has_element?(view, "a", "Ver catálogo")
   end
 
-  test "a leader with no tracked events still sees their group in \"Mis grupos\"", %{conn: conn} do
+  test "a leader whose groups report no tracked event sees the empty-panel notice", %{conn: conn} do
     group = create_group!(admin_actor(), "Grupo Sin Eventos")
     leader = leader_actor(group)
 
@@ -132,12 +139,11 @@ defmodule SgAdminWeb.HomeLiveTest do
       |> log_in_user(leader)
       |> live(~p"/")
 
-    assert has_element?(view, "a", "Grupo Sin Eventos")
+    assert has_element?(view, "*", "Ningún grupo de tu red reporta un evento")
     refute has_element?(view, "p", "No lideras ningún grupo")
   end
 
-  test "a leader with a tracked event sees it in both \"Mis grupos\" and the event summary card",
-       %{conn: conn} do
+  test "a leader with a tracked event sees the event-scoped panel", %{conn: conn} do
     admin = admin_actor()
     group = create_group!(admin, "Grupo Con Evento")
     leader = leader_actor(group)
@@ -160,11 +166,42 @@ defmodule SgAdminWeb.HomeLiveTest do
       |> log_in_user(leader)
       |> live(~p"/")
 
-    assert has_element?(view, "h2", "Retiro")
+    # Event <select> in the breadcrumb bar
+    assert has_element?(view, "select[name='event_id'] option", "Retiro")
+    # Weekly compliance table lists the contributing group
+    assert has_element?(view, "td", "Grupo Con Evento")
+    # KPI reflects the event-scoped average
     assert has_element?(view, "*", "100.0%")
-    assert has_element?(view, "a", "Ver panel")
     assert has_element?(view, "a", "Tomar asistencia")
-    assert has_element?(view, "h2", "Mis grupos")
-    assert has_element?(view, "a[href='/groups/#{group.id}/dashboard']", "Grupo Con Evento")
+  end
+
+  test "picking a different period patches the ?rango param", %{conn: conn} do
+    admin = admin_actor()
+    group = create_group!(admin, "Grupo Periodo")
+    leader = leader_actor(group)
+    create_member!(admin, group, "Ana")
+    event = create_tracked_event!(admin, group)
+
+    Meeting
+    |> Ash.Changeset.for_create(
+      :create,
+      %{group_id: group.id, event_id: event.id, week_date: ~D[2026-07-13]},
+      actor: admin
+    )
+    |> Ash.create!()
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(leader)
+      |> live(~p"/")
+
+    view
+    |> element("button", "3 meses")
+    |> render_click()
+
+    assert_patched(
+      view,
+      ~p"/?event_id=#{event.id}&rango=3m&week=#{Date.to_iso8601(Date.beginning_of_week(Date.utc_today()))}"
+    )
   end
 end

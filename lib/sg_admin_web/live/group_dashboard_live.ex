@@ -22,10 +22,6 @@ defmodule SgAdminWeb.GroupDashboardLive do
       )
       |> length()
 
-    has_children? =
-      Groups.list_groups!(actor: actor, query: [filter: [parent_id: group.id]])
-      |> Enum.any?()
-
     {events, shared_event_ids} = GroupTrackedEvents.resolve(group, actor)
 
     event_summaries =
@@ -55,7 +51,6 @@ defmodule SgAdminWeb.GroupDashboardLive do
      assign(socket,
        group: group,
        member_count: member_count,
-       has_children?: has_children?,
        event_summaries: event_summaries,
        all_alerts: all_alerts,
        avg_across_events: avg_across_events,
@@ -161,9 +156,6 @@ defmodule SgAdminWeb.GroupDashboardLive do
       <div class="flex items-center justify-between mb-6">
         <p class="text-sm opacity-70">Panel del grupo · {@group.name}</p>
         <div class="flex gap-3">
-          <.link :if={@has_children?} navigate={~p"/groups/#{@group.id}/children"} class="link text-sm">
-            Subgrupos
-          </.link>
           <.link navigate={~p"/groups/#{@group.id}/members"} class="link text-sm">Miembros</.link>
           <.link navigate={~p"/groups/#{@group.id}/attendance"} class="link text-sm">
             Tomar asistencia

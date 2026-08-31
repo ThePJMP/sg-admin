@@ -39,7 +39,6 @@ defmodule SgAdminWeb.Router do
       live "/groups/:id/attendance", AttendanceLive, :show
       live "/groups/:id/members", MembersLive, :index
       live "/groups/:id/dashboard", GroupDashboardLive, :show
-      live "/groups/:id/children", GroupChildrenDashboardLive, :show
     end
 
     ash_authentication_live_session :admin_routes,

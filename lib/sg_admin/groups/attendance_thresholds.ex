@@ -1,12 +1,11 @@
 defmodule SgAdmin.Groups.AttendanceThresholds do
   @moduledoc """
   Single source of truth for the attendance-health thresholds shown across
-  every dashboard (`EventDashboardLive`, `GroupDashboardLive`,
-  `GroupChildrenDashboardLive`) and report module (`EventAttendanceReport`,
-  `MemberAttendanceReport`). Previously each of those five modules hardcoded
-  its own `80.0`/`65.0` literals — changing what counts as "low attendance"
-  meant editing all five and hoping none drifted. Now they all classify
-  through `status/1`.
+  every dashboard (`EventDashboardLive`, `GroupDashboardLive`, `HomeLive`)
+  and report module (`EventAttendanceReport`, `MemberAttendanceReport`).
+  Previously each hardcoded its own `80.0`/`65.0` literals — changing what
+  counts as "low attendance" meant editing all of them and hoping none
+  drifted. Now they all classify through `status/1`.
   """
 
   @good 80.0
