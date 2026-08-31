@@ -1,0 +1,198 @@
+defmodule SgAdminWeb.PersonasLive do
+  @moduledoc """
+  The Personas directory (`/personas`) — `design_handoff_asistencia` §6,
+  PLAN.md Etapa 7. Every person in the leader's managed subtree with a
+  six-week attendance pulse; the entry point to a profile, so the profile
+  is never reached without a listing.
+
+  Search by name + a `Todas / En riesgo / Líderes` segment, both as query
+  params. "En riesgo" is the `AttendanceAlerts` streak set, not `< 65%`.
+  """
+  use SgAdminWeb, :live_view
+
+  alias SgAdmin.Groups
+  alias SgAdmin.Groups.NetworkPeople
+  alias SgAdminWeb.Helpers.EsDate
+
+  @segments [{"todas", "Todas"}, {"riesgo", "En riesgo"}, {"lideres", "Líderes"}]
+
+  @impl true
+  def mount(_params, _session, socket) do
+    actor = socket.assigns.current_user
+    profile = socket.assigns.current_profile
+
+    scope_groups =
+      Groups.list_groups_led_by!(actor: actor, query: [filter: [leaders: [id: profile.id]]])
+
+    {:ok, assign(socket, scope_groups: scope_groups, page_title: "Personas")}
+  end
+
+  @impl true
+  def handle_params(params, _uri, socket) do
+    query = params["q"] || ""
+    filter = if params["filtro"] in ~w(todas riesgo lideres), do: params["filtro"], else: "todas"
+
+    people =
+      NetworkPeople.list(socket.assigns.scope_groups, socket.assigns.current_user,
+        query: query,
+        filter: filter
+      )
+
+    {:noreply, assign(socket, people: people, query: query, filter: filter)}
+  end
+
+  @impl true
+  def handle_event("search", %{"q" => q}, socket) do
+    {:noreply, push_patch(socket, to: personas_path(q, socket.assigns.filter))}
+  end
+
+  def handle_event("filter", %{"filtro" => filtro}, socket) do
+    {:noreply, push_patch(socket, to: personas_path(socket.assigns.query, filtro))}
+  end
+
+  defp personas_path(query, filter) do
+    params = Enum.reject([q: query, filtro: filter], fn {_, v} -> v in [nil, "", "todas"] end)
+    if params == [], do: ~p"/personas", else: ~p"/personas?#{params}"
+  end
+
+  # --- rendering helpers ---------------------------------------------
+
+  defp segments, do: @segments
+
+  defp cell_class(:present), do: "bg-secondary"
+  defp cell_class(:justified), do: "bg-[#ffe0d9]"
+  defp cell_class(:absent), do: "bg-primary"
+  defp cell_class(_), do: "bg-[#eae7e7]"
+
+  defp format_percent(nil), do: "—"
+  defp format_percent(p), do: "#{p}%"
+
+  defp last_seen_label(nil), do: {"—", "bg-[#eae7e7] text-base-content/60"}
+
+  defp last_seen_label(date) do
+    if Date.compare(Date.beginning_of_week(date), Date.beginning_of_week(Date.utc_today())) == :eq do
+      {EsDate.short(date), "bg-[#eae7e7] text-base-content/70"}
+    else
+      {EsDate.short(date), "bg-[#fff2ef] text-[#7c1405]"}
+    end
+  end
+
+  defp role_label(true), do: "Líder"
+  defp role_label(false), do: "Miembro"
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <Layouts.dashboard
+      flash={@flash}
+      current_profile={@current_profile}
+      person_preview={@person_preview}
+      page_title="Personas"
+      crumb={"#{length(@people)} #{(length(@people) == 1 && "persona") || "personas"}"}
+      active={:people}
+    >
+      <div class="rounded-lg border border-base-300 bg-base-100">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-base-200 px-4 py-3">
+          <div class="text-sm font-semibold">
+            {length(@people)} {(length(@people) == 1 && "persona") || "personas"} en tu red
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <form id="personas-search" phx-change="search" phx-submit="search">
+              <input
+                type="text"
+                name="q"
+                value={@query}
+                placeholder="Buscar por nombre"
+                autocomplete="off"
+                phx-debounce="200"
+                class="h-8 w-52 rounded-[7px] border border-[#bab6b6] bg-base-100 px-2.5 text-[13px]"
+              />
+            </form>
+            <div class="flex gap-0.5 rounded-[7px] border border-base-300 bg-base-200 p-0.5">
+              <button
+                :for={{key, label} <- segments()}
+                type="button"
+                phx-click="filter"
+                phx-value-filtro={key}
+                class={[
+                  "rounded-[5px] px-2.5 py-1 text-xs transition-colors",
+                  (@filter == key && "bg-base-100 font-semibold shadow-sm") ||
+                    "font-medium text-base-content/60"
+                ]}
+              >
+                {label}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[720px] text-[13px]">
+            <thead>
+              <tr class="text-[11px] font-semibold text-base-content/60 [&>th]:border-b [&>th]:border-base-200 [&>th]:px-2.5 [&>th]:py-2.5 [&>th:first-child]:pl-4">
+                <th class="text-left">Persona</th>
+                <th class="text-left">Grupo</th>
+                <th class="text-left">Mentor</th>
+                <th class="text-left">Últimas 6</th>
+                <th class="text-right">%</th>
+                <th class="text-left">Última vez</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                :for={person <- @people}
+                class="[&>td]:border-b [&>td]:border-base-200 [&>td]:px-2.5 [&>td]:py-2.5 [&>td:first-child]:pl-4"
+              >
+                <td>
+                  <.link
+                    navigate={~p"/profiles/#{person.profile.id}"}
+                    class="font-semibold hover:text-primary"
+                  >
+                    {person.profile.name}
+                  </.link>
+                  <div class="text-xs text-base-content/60">
+                    {role_label(person.leader?)}
+                    <span :if={person.at_risk?} class="ml-1 text-[#7c1405]">· en riesgo</span>
+                  </div>
+                </td>
+                <td class="text-base-content/70">{person.group_name}</td>
+                <td class="text-base-content/70">{person.mentor_name || "—"}</td>
+                <td>
+                  <div class="flex gap-[3px]">
+                    <span
+                      :for={status <- person.strip}
+                      class={["h-4 w-[9px] rounded-[2px]", cell_class(status)]}
+                    />
+                  </div>
+                </td>
+                <td class="text-right font-semibold tabular-nums">
+                  {format_percent(person.percent)}
+                </td>
+                <td>
+                  <% {label, chip} = last_seen_label(person.last_seen) %>
+                  <span class={["rounded-full px-2 py-0.5 text-xs font-semibold", chip]}>{label}</span>
+                </td>
+                <td class="whitespace-nowrap py-2 pr-3 text-right">
+                  <.link
+                    navigate={~p"/profiles/#{person.profile.id}"}
+                    class="rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-1 text-xs font-semibold text-base-content/70 hover:bg-base-200"
+                  >
+                    Ver perfil
+                  </.link>
+                </td>
+              </tr>
+              <tr :if={@people == []}>
+                <td colspan="7" class="px-4 py-8 text-center text-sm text-base-content/60">
+                  {(@scope_groups == [] && "No lideras ningún grupo todavía.") ||
+                    "Nadie coincide con esta búsqueda."}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </Layouts.dashboard>
+    """
+  end
+end
