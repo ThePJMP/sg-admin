@@ -98,8 +98,15 @@ etiqueta en el evento correcto.
 
 ## Etapa 5 · Motor de alertas · **migración**
 
+> **Estado: motor implementado** (rama `etapa-5-motor-alertas`). Plan en
+> `ETAPA_5.md`. `AttendanceAlertSettings` embebido en `Organization` (JSONB,
+> acción `update_attendance_alert_settings` gated por admin). `AttendanceAlerts.for_groups/2`
+> devuelve `%{alerts, no_data, settings}` con racha por evento y niveles
+> `:disconnecting` / `:dropped_event`. 6 tests. **Falta:** la pantalla (Etapa
+> 6, sin mockup) y `AttendanceContact`.
+
 **Archivos nuevos:** `lib/sg_admin/groups/attendance_alerts.ex`,
-`lib/sg_admin/groups/attendance_alert_setting.ex`
+`lib/sg_admin/groups/attendance_alert_settings.ex`
 
 Configuración por organización, con defaults:
 

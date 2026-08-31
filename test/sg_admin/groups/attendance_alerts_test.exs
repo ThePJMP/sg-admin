@@ -1,0 +1,227 @@
+defmodule SgAdmin.Groups.AttendanceAlertsTest do
+  @moduledoc """
+  Covers the person-attendance alert engine (PLAN.md Etapa 5): per-event
+  streaks against a base line, the `:disconnecting` / `:dropped_event`
+  classification, the `justified_breaks_streak?` toggle, and the `:no_data`
+  list for rows the leader never marked.
+  """
+  use SgAdmin.DataCase, async: true
+  require Ash.Query
+
+  alias SgAdmin.Accounts.{Profile, User}
+  alias SgAdmin.Groups.{AttendanceAlerts, AttendanceAlertSettings}
+  alias SgAdmin.Groups.{Event, Group, GroupType, Meeting, Membership, Organization}
+
+  defp admin_actor do
+    user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
+    Ash.Seed.seed!(Profile, %{name: "Admin", admin: true, user_id: user.id})
+    user
+  end
+
+  defp org!(actor) do
+    Organization
+    |> Ash.Changeset.for_create(:create, %{name: "Iglesia"}, actor: actor)
+    |> Ash.create!()
+  end
+
+  defp type!(actor, org, name) do
+    GroupType
+    |> Ash.Changeset.for_create(
+      :create,
+      %{name: name, organization_id: org.id, allow_root?: true},
+      actor: actor
+    )
+    |> Ash.create!()
+  end
+
+  defp group!(actor, org, name, type) do
+    Group
+    |> Ash.Changeset.for_create(
+      :create,
+      %{name: name, organization_id: org.id, group_type_id: type.id},
+      actor: actor
+    )
+    |> Ash.create!()
+  end
+
+  defp event!(actor, group, type, title, weekday \\ 7) do
+    Event
+    |> Ash.Changeset.for_create(
+      :create,
+      %{
+        group_id: group.id,
+        title: title,
+        is_recurring?: true,
+        tracks_attendance?: true,
+        reporting_group_type_id: type.id,
+        weekday: weekday
+      },
+      actor: actor
+    )
+    |> Ash.create!()
+  end
+
+  defp member!(actor, group, name) do
+    user = Ash.Seed.seed!(User, %{email: "#{name}-#{System.unique_integer()}@example.com"})
+    profile = Ash.Seed.seed!(Profile, %{name: name, user_id: user.id})
+
+    Membership
+    |> Ash.Changeset.for_create(:create, %{profile_id: profile.id, group_id: group.id},
+      actor: actor
+    )
+    |> Ash.create!()
+  end
+
+  defp meeting!(actor, group, event, week_date) do
+    Meeting
+    |> Ash.Changeset.for_create(
+      :create,
+      %{group_id: group.id, event_id: event.id, week_date: week_date},
+      actor: actor
+    )
+    |> Ash.create!()
+  end
+
+  defp mark!(actor, meeting, membership, status) do
+    SgAdmin.Groups.Attendance
+    |> Ash.Query.filter(meeting_id == ^meeting.id and profile_id == ^membership.profile_id)
+    |> Ash.read_one!(actor: actor)
+    |> Ash.Changeset.for_update(:set_status, %{status: status}, actor: actor)
+    |> Ash.update!()
+  end
+
+  # Four consecutive Sundays ending last week.
+  defp weeks do
+    base = Date.beginning_of_week(Date.add(Date.utc_today(), -7))
+    for i <- 3..0//-1, do: Date.add(base, -7 * i)
+  end
+
+  # Creates one meeting per week for `event` and marks `membership` with the
+  # given status list (oldest first). `nil` leaves the row unmarked.
+  defp history!(actor, group, event, membership, statuses) do
+    weeks()
+    |> Enum.zip(statuses)
+    |> Enum.each(fn {week, status} ->
+      m = meeting!(actor, group, event, week)
+      if status, do: mark!(actor, m, membership, status)
+    end)
+  end
+
+  defp run(group, opts \\ []) do
+    AttendanceAlerts.for_groups([group.id], opts)
+  end
+
+  test ":dropped_event when one applicable event is fallen but another is still active" do
+    actor = admin_actor()
+    org = org!(actor)
+    type = type!(actor, org, "Grupo pequeño")
+    group = group!(actor, org, "Los Olivos", type)
+    culto = event!(actor, group, type, "Culto")
+    casa = event!(actor, group, type, "Reunión de casa", 3)
+    ana = member!(actor, group, "Ana")
+
+    history!(actor, group, culto, ana, [:present, :absent, :absent, :absent])
+    history!(actor, group, casa, ana, [:present, :present, :present, :present])
+
+    %{alerts: [alert]} = run(group)
+
+    assert alert.level == :dropped_event
+    assert [%{event: %{title: "Culto"}, weeks: 3}] = alert.events
+    assert alert.action =~ "horario"
+  end
+
+  test ":disconnecting when every applicable event with a base line is fallen" do
+    actor = admin_actor()
+    org = org!(actor)
+    type = type!(actor, org, "Grupo pequeño")
+    group = group!(actor, org, "Los Olivos", type)
+    culto = event!(actor, group, type, "Culto")
+    casa = event!(actor, group, type, "Reunión de casa", 3)
+    ana = member!(actor, group, "Ana")
+
+    history!(actor, group, culto, ana, [:present, :absent, :absent, :absent])
+    history!(actor, group, casa, ana, [:present, :absent, :absent, :absent])
+
+    %{alerts: [alert]} = run(group)
+
+    assert alert.level == :disconnecting
+    assert alert.action =~ "Llamar"
+    assert MapSet.new(alert.events, & &1.event.title) == MapSet.new(["Culto", "Reunión de casa"])
+  end
+
+  test "a row the leader never marked lands in :no_data, not as an absence" do
+    actor = admin_actor()
+    org = org!(actor)
+    type = type!(actor, org, "Grupo pequeño")
+    group = group!(actor, org, "Los Olivos", type)
+    culto = event!(actor, group, type, "Culto")
+    ana = member!(actor, group, "Ana")
+
+    history!(actor, group, culto, ana, [:present, nil, nil, nil])
+
+    %{alerts: alerts, no_data: no_data} = run(group)
+
+    assert alerts == []
+    assert [%{profile: %{name: "Ana"}, events: [%{title: "Culto"}]}] = no_data
+  end
+
+  test "justified_breaks_streak? toggles whether a run of justified absences fires" do
+    actor = admin_actor()
+    org = org!(actor)
+    type = type!(actor, org, "Grupo pequeño")
+    group = group!(actor, org, "Los Olivos", type)
+    culto = event!(actor, group, type, "Culto")
+    ana = member!(actor, group, "Ana")
+
+    history!(actor, group, culto, ana, [:present, :justified, :justified, :justified])
+
+    breaks = %AttendanceAlertSettings{justified_breaks_streak?: true}
+    counts = %AttendanceAlertSettings{justified_breaks_streak?: false}
+
+    assert %{alerts: []} = run(group, settings: breaks)
+    assert %{alerts: [%{level: :disconnecting}]} = run(group, settings: counts)
+  end
+
+  test "an event the person never attended in the window generates no alert" do
+    actor = admin_actor()
+    org = org!(actor)
+    type = type!(actor, org, "Grupo pequeño")
+    group = group!(actor, org, "Los Olivos", type)
+    culto = event!(actor, group, type, "Culto")
+    casa = event!(actor, group, type, "Reunión de casa", 3)
+    ana = member!(actor, group, "Ana")
+
+    # Never present at Culto → no base line there.
+    history!(actor, group, culto, ana, [:absent, :absent, :absent, :absent])
+    history!(actor, group, casa, ana, [:present, :absent, :absent, :absent])
+
+    %{alerts: [alert]} = run(group)
+
+    assert alert.level == :disconnecting
+    assert [%{event: %{title: "Reunión de casa"}}] = alert.events
+  end
+
+  test "settings come from the organization when not passed explicitly" do
+    actor = admin_actor()
+    org = org!(actor)
+
+    org
+    |> Ash.Changeset.for_update(
+      :update_attendance_alert_settings,
+      %{attendance_alert_settings: %{consecutive_absences_threshold: 2}},
+      actor: actor
+    )
+    |> Ash.update!()
+
+    type = type!(actor, org, "Grupo pequeño")
+    group = group!(actor, org, "Los Olivos", type)
+    culto = event!(actor, group, type, "Culto")
+    ana = member!(actor, group, "Ana")
+
+    # Two absences — below the default 3, at the org's configured 2.
+    history!(actor, group, culto, ana, [:present, :present, :absent, :absent])
+
+    %{alerts: [%{level: :disconnecting}], settings: settings} = run(group)
+    assert settings.consecutive_absences_threshold == 2
+  end
+end
