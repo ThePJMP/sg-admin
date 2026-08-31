@@ -1,10 +1,11 @@
 defmodule SgAdmin.Groups.Checks.ActorManagesProfileGroups do
   @moduledoc """
-  SimpleCheck for `Profile`'s `:get_for_detail`/`:update` policies: true when
-  the target profile (resolved from the `:id` argument for reads, or from
-  the changeset's `:id` for updates) holds an active, approved `Membership`
-  in a group the actor manages — directly leads, or any of its descendants —
-  per `ActorManagesMembershipGroup.managed_group_ids/2`.
+  SimpleCheck for `Profile`'s `:get_for_detail`/`:update` policies (and
+  `AttendanceContact`'s `:log`): true when the target profile — resolved
+  from the `:id` argument for reads, or from the changeset's `:id` /
+  `:profile_id` for writes — holds an active, approved `Membership` in a
+  group the actor manages (directly leads, or any of its descendants), per
+  `ActorManagesMembershipGroup.managed_group_ids/2`.
 
   This lets a leader open the full profile-detail view (contact info + group
   list) and edit contact info for people in their own managed subtree,
@@ -39,7 +40,8 @@ defmodule SgAdmin.Groups.Checks.ActorManagesProfileGroups do
   end
 
   defp target_profile_id(%{subject: %Ash.Changeset{} = changeset}) do
-    Ash.Changeset.get_attribute(changeset, :id) || Ash.Changeset.get_data(changeset, :id)
+    Ash.Changeset.get_attribute(changeset, :id) || Ash.Changeset.get_data(changeset, :id) ||
+      Ash.Changeset.get_attribute(changeset, :profile_id)
   end
 
   defp target_profile_id(_context), do: nil

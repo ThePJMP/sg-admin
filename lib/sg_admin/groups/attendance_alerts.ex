@@ -179,6 +179,7 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
 
     based = Enum.filter(per_event, & &1.base?)
     fallen = Enum.filter(based, &(&1.streak >= settings.consecutive_absences_threshold))
+    still_active = based -- fallen
 
     level =
       cond do
@@ -192,6 +193,7 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
       membership: display_membership(profile_memberships),
       level: level,
       events: Enum.map(fallen, &%{event: &1.event, weeks: &1.streak}),
+      active_events: Enum.map(still_active, & &1.event),
       action: level && @actions[level],
       no_data_events: per_event |> Enum.filter(& &1.latest_unmarked?) |> Enum.map(& &1.event)
     }

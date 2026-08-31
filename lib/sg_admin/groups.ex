@@ -3,6 +3,22 @@ defmodule SgAdmin.Groups do
     otp_app: :sg_admin,
     extensions: [AshPhoenix]
 
+  forms do
+    form :create_group, args: [:organization_id]
+    form :update_group
+
+    form :create_membership, args: [:group_id]
+    form :update_membership
+
+    form :create_organization
+    form :update_organization
+
+    form :create_group_type, args: [:organization_id]
+    form :update_group_type
+
+    form :create_group_type_nesting, args: [:parent_type_id, :child_type_id]
+  end
+
   resources do
     resource SgAdmin.Groups.Organization do
       define :get_organization, action: :read, get_by: :id
@@ -91,21 +107,10 @@ defmodule SgAdmin.Groups do
       define :create_profile_title, action: :create
       define :destroy_profile_title, action: :destroy
     end
-  end
 
-  forms do
-    form :create_group, args: [:organization_id]
-    form :update_group
-
-    form :create_membership, args: [:group_id]
-    form :update_membership
-
-    form :create_organization
-    form :update_organization
-
-    form :create_group_type, args: [:organization_id]
-    form :update_group_type
-
-    form :create_group_type_nesting, args: [:parent_type_id, :child_type_id]
+    resource SgAdmin.Groups.AttendanceContact do
+      define :list_attendance_contacts, action: :read
+      define :log_attendance_contact, action: :log, args: [:profile_id]
+    end
   end
 end
