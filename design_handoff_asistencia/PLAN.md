@@ -103,7 +103,7 @@ etiqueta en el evento correcto.
 > acción `update_attendance_alert_settings` gated por admin). `AttendanceAlerts.for_groups/2`
 > devuelve `%{alerts, no_data, settings}` con racha por evento y niveles
 > `:disconnecting` / `:dropped_event`. 6 tests. **Falta:** la pantalla (Etapa
-> 6, sin mockup) y `AttendanceContact`.
+> 6, ya con mockup en el re-sync del 31 ago) y `AttendanceContact`.
 
 **Archivos nuevos:** `lib/sg_admin/groups/attendance_alerts.ex`,
 `lib/sg_admin/groups/attendance_alert_settings.ex`
