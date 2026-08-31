@@ -959,6 +959,9 @@ defmodule SgAdminWeb.AttendanceLive do
                 <span :if={group_type_name(@group)} class="badge badge-ghost badge-sm">
                   {group_type_name(@group)}
                 </span>
+                <span :if={@event.defines_presence?} class="badge badge-primary badge-sm">
+                  define presencia
+                </span>
               </p>
 
               <div :if={length(@switchable_attendance_groups) > 1} class="dropdown">

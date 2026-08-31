@@ -102,6 +102,16 @@ bloque de cumplimiento; ningún cálculo de porcentaje se puede llamar sin
 
 ## Etapa 4 · Evento que define presencia · **migración**
 
+> **Estado: implementada** (rama `etapa-1-captura-group-first`). `Event`
+> gana `defines_presence?` (bool, default false); `Validations.SinglePresenceEvent`
+> exige a lo sumo uno activo por `reporting_group_type_id` y organización
+> (resolviendo la org vía `group` para eventos group-scoped), y exige que
+> `defines_presence?` traiga un `reporting_group_type_id`. Etiqueta "define
+> presencia" en `EventDashboardLive`, el catálogo admin y la cabecera de
+> captura; toggle en el form de creación de eventos del catálogo.
+> **Pendiente:** ordenar por este flag y usarlo como default del `<select>`
+> de la Etapa 1 y del panel de la Etapa 3.
+
 **Archivos:** `lib/sg_admin/groups/event.ex` + migración + validación
 
 ```elixir

@@ -1009,4 +1009,140 @@ defmodule SgAdmin.Groups.EventTest do
       assert found.id == event.id
     end
   end
+
+  describe "defines_presence?" do
+    test "a second active presence-defining event for the same group type in the same org is rejected" do
+      admin = admin_actor()
+      org = create_organization!(admin)
+      pequeno = create_group_type!(admin, org.id, "Grupo pequeño")
+      network = create_group!(admin, name: "Red Norte", organization_id: org.id)
+
+      _culto =
+        Event
+        |> Ash.Changeset.for_create(
+          :create,
+          %{
+            group_id: network.id,
+            is_recurring?: true,
+            tracks_attendance?: true,
+            defines_presence?: true,
+            reporting_group_type_id: pequeno.id,
+            weekday: 7
+          },
+          actor: admin
+        )
+        |> Ash.create!()
+
+      assert {:error, %Ash.Error.Invalid{} = error} =
+               Event
+               |> Ash.Changeset.for_create(
+                 :create,
+                 %{
+                   organization_id: org.id,
+                   is_recurring?: true,
+                   tracks_attendance?: true,
+                   defines_presence?: true,
+                   reporting_group_type_id: pequeno.id,
+                   weekday: 3
+                 },
+                 actor: admin
+               )
+               |> Ash.create()
+
+      assert Exception.message(error) =~ "define presencia"
+    end
+
+    test "a presence-defining event for a different group type is allowed" do
+      admin = admin_actor()
+      org = create_organization!(admin)
+      pequeno = create_group_type!(admin, org.id, "Grupo pequeño")
+      mentoria = create_group_type!(admin, org.id, "Mentoría")
+      network = create_group!(admin, name: "Red Norte", organization_id: org.id)
+
+      make = fn type_id, weekday ->
+        Event
+        |> Ash.Changeset.for_create(
+          :create,
+          %{
+            group_id: network.id,
+            is_recurring?: true,
+            tracks_attendance?: true,
+            defines_presence?: true,
+            reporting_group_type_id: type_id,
+            weekday: weekday
+          },
+          actor: admin
+        )
+        |> Ash.create!()
+      end
+
+      assert %Event{defines_presence?: true} = make.(pequeno.id, 7)
+      assert %Event{defines_presence?: true} = make.(mentoria.id, 3)
+    end
+
+    test "defines_presence? requires a reporting group type" do
+      admin = admin_actor()
+      org = create_organization!(admin)
+      title = create_title!(admin, org.id, "Anciano")
+
+      assert {:error, %Ash.Error.Invalid{} = error} =
+               Event
+               |> Ash.Changeset.for_create(
+                 :create,
+                 %{
+                   organization_id: org.id,
+                   is_recurring?: true,
+                   tracks_attendance?: true,
+                   defines_presence?: true,
+                   reporting_title_id: title.id,
+                   weekday: 7
+                 },
+                 actor: admin
+               )
+               |> Ash.create()
+
+      assert Exception.message(error) =~ "tipo de grupo"
+    end
+
+    test "an inactive presence-defining event does not block a new one" do
+      admin = admin_actor()
+      org = create_organization!(admin)
+      pequeno = create_group_type!(admin, org.id, "Grupo pequeño")
+      network = create_group!(admin, name: "Red Norte", organization_id: org.id)
+
+      old =
+        Event
+        |> Ash.Changeset.for_create(
+          :create,
+          %{
+            group_id: network.id,
+            is_recurring?: true,
+            tracks_attendance?: true,
+            defines_presence?: true,
+            reporting_group_type_id: pequeno.id,
+            weekday: 7
+          },
+          actor: admin
+        )
+        |> Ash.create!()
+
+      old |> Ash.Changeset.for_update(:update, %{active?: false}, actor: admin) |> Ash.update!()
+
+      assert %Event{} =
+               Event
+               |> Ash.Changeset.for_create(
+                 :create,
+                 %{
+                   organization_id: org.id,
+                   is_recurring?: true,
+                   tracks_attendance?: true,
+                   defines_presence?: true,
+                   reporting_group_type_id: pequeno.id,
+                   weekday: 3
+                 },
+                 actor: admin
+               )
+               |> Ash.create!()
+    end
+  end
 end
