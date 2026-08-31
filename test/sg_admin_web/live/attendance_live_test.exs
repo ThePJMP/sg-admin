@@ -156,7 +156,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     refute has_element?(view, "button[phx-click='adjust_visitor_count']")
   end
 
-  test "a group leader can mark a member justified and record the absence reason", %{
+  test "marking a member absent then picking a reason promotes the row to justified", %{
     conn: conn
   } do
     admin = admin_actor()
@@ -175,9 +175,15 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       |> Ash.Query.filter(profile_id == ^member.profile_id)
       |> Ash.read!(actor: admin)
 
+    # No reason select until the row is marked absent.
+    refute has_element?(view, "select[phx-value-id='#{attendance.id}']")
+
     view
-    |> element("button[phx-value-id='#{attendance.id}'][phx-value-status='justified']")
+    |> element("button[phx-value-id='#{attendance.id}'][phx-value-status='absent']")
     |> render_click()
+
+    assert SgAdmin.Groups.Attendance |> Ash.get!(attendance.id, actor: admin) |> Map.get(:status) ==
+             :absent
 
     view
     |> element("select[phx-value-id='#{attendance.id}']")
@@ -198,6 +204,98 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     updated = SgAdmin.Groups.Attendance |> Ash.get!(attendance.id, actor: admin)
     assert updated.absence_reason == :other
     assert updated.absence_reason_note == "Se mudó de ciudad"
+
+    # Clearing the reason drops it back to a plain absence.
+    view
+    |> element("select[phx-value-id='#{attendance.id}']")
+    |> render_change(%{"id" => attendance.id, "value" => ""})
+
+    updated = SgAdmin.Groups.Attendance |> Ash.get!(attendance.id, actor: admin)
+    assert updated.status == :absent
+    assert is_nil(updated.absence_reason)
+  end
+
+  test "'todos presentes' marks only the still-unmarked rows", %{conn: conn} do
+    admin = admin_actor()
+    group = create_group!(admin)
+    present_member = create_member!(admin, group, name: "Ya Presente")
+    absent_member = create_member!(admin, group, name: "Ya Ausente")
+    pending_member = create_member!(admin, group, name: "Sin Marcar")
+    leader = leader_actor(group)
+    event = create_tracked_event!(admin, group)
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(leader)
+      |> live(~p"/events/#{event.id}/attendance")
+
+    by_profile = fn profile_id ->
+      SgAdmin.Groups.Attendance
+      |> Ash.Query.filter(profile_id == ^profile_id)
+      |> Ash.read!(actor: admin)
+      |> hd()
+    end
+
+    a_absent = by_profile.(absent_member.profile.id)
+
+    view
+    |> element("button[phx-value-id='#{a_absent.id}'][phx-value-status='absent']")
+    |> render_click()
+
+    view |> element("button", "Todos presentes") |> render_click()
+
+    assert by_profile.(pending_member.profile.id).status == :present
+    assert by_profile.(present_member.profile.id).status == :present
+    assert by_profile.(absent_member.profile.id).status == :absent
+  end
+
+  test "the on-behalf banner shows for a supervisor but not the group's own leader", %{conn: conn} do
+    admin = admin_actor()
+    org = Ash.Seed.seed!(Organization, %{name: "Iglesia #{System.unique_integer()}"})
+
+    small_type =
+      GroupType
+      |> Ash.Changeset.for_create(:create, %{name: "Grupo pequeño", organization_id: org.id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    red =
+      Group
+      |> Ash.Changeset.for_create(:create, %{name: "Red Norte", organization_id: org.id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    grupo =
+      Group
+      |> Ash.Changeset.for_create(
+        :create,
+        %{
+          name: "Los Olivos",
+          organization_id: org.id,
+          parent_id: red.id,
+          group_type_id: small_type.id
+        },
+        actor: admin
+      )
+      |> Ash.create!()
+
+    create_member!(admin, grupo)
+    grupo_leader = leader_actor(grupo)
+    red_leader = leader_actor(red)
+    event = create_tracked_event!(admin, grupo)
+
+    {:ok, own_view, _} =
+      conn |> log_in_user(grupo_leader) |> live(~p"/events/#{event.id}/attendance")
+
+    refute render(own_view) =~ "Estás marcando en nombre de"
+
+    {:ok, sup_view, _} =
+      conn |> log_in_user(red_leader) |> live(~p"/groups/#{grupo.id}/attendance")
+
+    assert render(sup_view) =~ "Estás marcando en nombre de"
+    assert has_element?(sup_view, "strong", "Lider")
   end
 
   test "a leader can attach another group to the meeting and see attendances for both", %{
