@@ -1,7 +1,7 @@
 defmodule SgAdmin.Groups do
   use Ash.Domain,
     otp_app: :sg_admin,
-    extensions: [AshPhoenix]
+    extensions: [AshPhoenix, AshPaperTrail.Domain]
 
   forms do
     form :create_group, args: [:organization_id]
@@ -17,6 +17,10 @@ defmodule SgAdmin.Groups do
     form :update_group_type
 
     form :create_group_type_nesting, args: [:parent_type_id, :child_type_id]
+  end
+
+  paper_trail do
+    include_versions? true
   end
 
   resources do

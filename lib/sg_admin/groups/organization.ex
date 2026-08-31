@@ -3,13 +3,25 @@ defmodule SgAdmin.Groups.Organization do
     otp_app: :sg_admin,
     domain: SgAdmin.Groups,
     data_layer: AshPostgres.DataLayer,
-    authorizers: [Ash.Policy.Authorizer]
+    authorizers: [Ash.Policy.Authorizer],
+    extensions: [AshPaperTrail.Resource]
 
   postgres do
     table "organizations"
     repo SgAdmin.Repo
 
     migration_defaults attendance_alert_settings: "nil"
+  end
+
+  # Audit trail for org config — chiefly who tuned the attendance-alert
+  # thresholds (`update_attendance_alert_settings`) and when.
+  paper_trail do
+    change_tracking_mode :changes_only
+    store_action_name? true
+    ignore_attributes [:inserted_at, :updated_at]
+    # organizations can be genuinely deleted; keep their history rather than
+    # blocking the delete on a FK from the version rows.
+    reference_source? false
   end
 
   actions do
