@@ -1,0 +1,248 @@
+defmodule SgAdmin.Groups.AttendanceAlerts do
+  @moduledoc """
+  Identifies, for a set of managed groups, which people a leader should
+  contact and why — the engine behind the Alertas screen (PLAN.md Etapa 6).
+  Read-only aggregation, not an Ash resource; batch-loads to avoid N+1.
+
+  Starts from a *profile* and looks across *every tracked event that applies
+  to them* (their groups' own events plus shared ancestor/organization
+  events). For each such event, inside the configured window:
+
+    * `base?` — the person attended (`:present`) that event at least once.
+      "Quien nunca fue al culto no dejó de ir."
+    * `streak` — trailing consecutive absences. `:unmarked` neither counts
+      nor breaks it (a missing record is the leader's problem);
+      `:justified` breaks it or counts as an absence per
+      `AttendanceAlertSettings.justified_breaks_streak?`; `:present` breaks
+      it.
+    * `fallen?` — `base?` and `streak >= consecutive_absences_threshold`.
+
+  Classification per profile:
+
+    * `:disconnecting` — has events with a base line and **all** of them are
+      fallen. Action: call this week.
+    * `:dropped_event` — some fallen, at least one still active. Action: ask
+      what changed; it might be a scheduling clash.
+
+  `:no_data` is reported separately, never as an absence: profiles whose
+  most recent status in some applicable event is `:unmarked`.
+
+  This is *not* the low-attendance-percentage indicator — that stays in
+  `EventAttendanceReport.alerts/1` for the group detail view. Someone at
+  60% who came last week doesn't need a call; someone at 80% who's been
+  gone three weeks does.
+  """
+  require Ash.Query
+
+  alias SgAdmin.Groups
+  alias SgAdmin.Groups.AttendanceAlertSettings
+  alias SgAdmin.Groups.Queries.AncestorSharedEventByType
+
+  @actions %{
+    disconnecting: "Llamar esta semana.",
+    dropped_event: "Preguntar qué cambió; puede ser horario."
+  }
+
+  @doc """
+  Builds the alert set for `group_ids` — the subtree a leader manages
+  (network leader → the whole network; group leader → their group). The
+  caller is trusted to pass an already-authorized list; reads here run
+  unauthorized and scope purely by `group_ids`.
+
+  Options:
+
+    * `:settings` — an `AttendanceAlertSettings` struct. Defaults to the
+      organization's stored settings.
+    * `:anchor` — the most recent week to include. Defaults to today.
+  """
+  def for_groups(group_ids, opts \\ [])
+
+  def for_groups([], _opts), do: %{alerts: [], no_data: [], settings: %AttendanceAlertSettings{}}
+
+  def for_groups(group_ids, opts) do
+    anchor = Keyword.get(opts, :anchor, Date.utc_today())
+
+    memberships = load_memberships(group_ids)
+    settings = Keyword.get_lazy(opts, :settings, fn -> resolve_settings(memberships) end)
+
+    cutoff = Date.beginning_of_week(Date.add(anchor, -7 * settings.window_weeks))
+
+    events_by_group = events_by_group(memberships)
+    all_events = events_by_group |> Map.values() |> List.flatten() |> Enum.uniq_by(& &1.id)
+    meetings_by_event = meetings_by_event(all_events, cutoff, anchor)
+
+    memberships_by_profile = Enum.group_by(memberships, & &1.profile_id)
+
+    evaluations =
+      Enum.map(memberships_by_profile, fn {_profile_id, profile_memberships} ->
+        evaluate_profile(profile_memberships, events_by_group, meetings_by_event, settings)
+      end)
+
+    %{
+      alerts: evaluations |> Enum.filter(& &1.level) |> sort_alerts(),
+      no_data: evaluations |> Enum.filter(&(&1.no_data_events != [])) |> Enum.map(&no_data_row/1),
+      settings: settings
+    }
+  end
+
+  # --- loading ---------------------------------------------------------------
+
+  defp load_memberships(group_ids) do
+    Groups.list_group_memberships!(
+      authorize?: false,
+      query: [
+        filter: [group_id: [in: group_ids], active: true],
+        load: [:profile, group: [:parent, :group_type]]
+      ]
+    )
+  end
+
+  defp resolve_settings([]), do: %AttendanceAlertSettings{}
+
+  defp resolve_settings([membership | _]) do
+    case Groups.get_organization(membership.group.organization_id, authorize?: false) do
+      {:ok, %{attendance_alert_settings: %AttendanceAlertSettings{} = settings}} -> settings
+      _ -> %AttendanceAlertSettings{}
+    end
+  end
+
+  # Every tracked event each distinct group in the roster contributes to —
+  # its own tracked events plus shared ancestor/organization events reached
+  # by type. Mirrors `SgAdminWeb.Helpers.GroupTrackedEvents` minus the
+  # meeting-generation side effects (this is a read-only report).
+  defp events_by_group(memberships) do
+    memberships
+    |> Enum.map(& &1.group)
+    |> Enum.uniq_by(& &1.id)
+    |> Map.new(&{&1.id, applicable_events(&1)})
+  end
+
+  defp applicable_events(group) do
+    own =
+      Groups.list_events!(
+        authorize?: false,
+        query: [filter: [group_id: group.id, tracks_attendance?: true, active?: true]]
+      )
+
+    shared =
+      AncestorSharedEventByType.find_with_org_fallback(
+        group.parent_id,
+        group.group_type_id,
+        group.organization_id
+      )
+
+    Enum.uniq_by(shared ++ own, & &1.id)
+  end
+
+  defp meetings_by_event([], _cutoff, _anchor), do: %{}
+
+  defp meetings_by_event(events, cutoff, anchor) do
+    event_ids = Enum.map(events, & &1.id)
+
+    Groups.list_group_meetings!(
+      authorize?: false,
+      query: [
+        filter: [
+          event_id: [in: event_ids],
+          week_date: [greater_than_or_equal: cutoff, less_than_or_equal: anchor]
+        ],
+        sort: [week_date: :asc],
+        load: [:attendances]
+      ]
+    )
+    |> Enum.group_by(& &1.event_id)
+  end
+
+  # --- evaluation ----------------------------------------------------------
+
+  defp evaluate_profile(profile_memberships, events_by_group, meetings_by_event, settings) do
+    profile = hd(profile_memberships).profile
+
+    events =
+      profile_memberships
+      |> Enum.flat_map(&Map.get(events_by_group, &1.group_id, []))
+      |> Enum.uniq_by(& &1.id)
+
+    per_event =
+      Enum.map(events, fn event ->
+        statuses = profile_statuses(profile.id, Map.get(meetings_by_event, event.id, []))
+
+        %{
+          event: event,
+          base?: :present in statuses,
+          streak: trailing_absence_streak(statuses, settings.justified_breaks_streak?),
+          latest_unmarked?: List.last(statuses) == :unmarked
+        }
+      end)
+
+    based = Enum.filter(per_event, & &1.base?)
+    fallen = Enum.filter(based, &(&1.streak >= settings.consecutive_absences_threshold))
+
+    level =
+      cond do
+        based != [] and length(fallen) == length(based) -> :disconnecting
+        fallen != [] -> :dropped_event
+        true -> nil
+      end
+
+    %{
+      profile: profile,
+      membership: display_membership(profile_memberships),
+      level: level,
+      events: Enum.map(fallen, &%{event: &1.event, weeks: &1.streak}),
+      action: level && @actions[level],
+      no_data_events: per_event |> Enum.filter(& &1.latest_unmarked?) |> Enum.map(& &1.event)
+    }
+  end
+
+  defp profile_statuses(profile_id, meetings) do
+    Enum.map(meetings, fn meeting ->
+      case Enum.find(meeting.attendances, &(&1.profile_id == profile_id)) do
+        %{status: status} -> status
+        nil -> :unmarked
+      end
+    end)
+  end
+
+  # `:unmarked` is skipped (neither counts nor breaks). `:justified` breaks
+  # or counts per config. `:present` breaks. `:absent` counts.
+  defp trailing_absence_streak(statuses, justified_breaks?) do
+    statuses
+    |> Enum.reverse()
+    |> Enum.reduce_while(0, fn
+      :unmarked, acc -> {:cont, acc}
+      :absent, acc -> {:cont, acc + 1}
+      :justified, acc -> if justified_breaks?, do: {:halt, acc}, else: {:cont, acc + 1}
+      :present, acc -> {:halt, acc}
+      _other, acc -> {:halt, acc}
+    end)
+  end
+
+  # The membership shown next to the alert — prefer a group that holds
+  # direct members (a real small group) over a container type, then the
+  # alphabetically-first, so the row names a group a leader can act on.
+  defp display_membership(memberships) do
+    Enum.min_by(memberships, &{(container?(&1.group) && 1) || 0, &1.group.name})
+  end
+
+  defp container?(%{group_type: %{settings: %{allow_direct_members?: false}}}), do: true
+  defp container?(_group), do: false
+
+  defp no_data_row(evaluation) do
+    %{
+      profile: evaluation.profile,
+      membership: evaluation.membership,
+      events: evaluation.no_data_events
+    }
+  end
+
+  defp sort_alerts(alerts) do
+    Enum.sort_by(alerts, fn a ->
+      max_weeks = a.events |> Enum.map(& &1.weeks) |> Enum.max(fn -> 0 end)
+      {level_rank(a.level), -max_weeks, a.profile.name}
+    end)
+  end
+
+  defp level_rank(:disconnecting), do: 0
+  defp level_rank(:dropped_event), do: 1
+end

@@ -8,15 +8,25 @@ defmodule SgAdmin.Groups.Organization do
   postgres do
     table "organizations"
     repo SgAdmin.Repo
+
+    migration_defaults attendance_alert_settings: "nil"
   end
 
   actions do
     defaults [:read, :destroy, create: [:name], update: [:name]]
+
+    update :update_attendance_alert_settings do
+      accept [:attendance_alert_settings]
+    end
   end
 
   policies do
     bypass SgAdmin.Groups.Checks.ActorIsAdmin do
       authorize_if always()
+    end
+
+    policy action(:update_attendance_alert_settings) do
+      authorize_if SgAdmin.Groups.Checks.ActorIsAdmin
     end
 
     policy action_type(:read) do
@@ -33,6 +43,13 @@ defmodule SgAdmin.Groups.Organization do
 
     attribute :name, :string do
       allow_nil? false
+      public? true
+    end
+
+    # Per-org config for the person-attendance alert engine. See
+    # `SgAdmin.Groups.AttendanceAlertSettings`.
+    attribute :attendance_alert_settings, SgAdmin.Groups.AttendanceAlertSettings do
+      default %{}
       public? true
     end
 
