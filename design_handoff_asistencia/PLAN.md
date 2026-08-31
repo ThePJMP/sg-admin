@@ -164,7 +164,15 @@ asistió a un evento en la ventana no genera alerta por ese evento.
 
 ## Etapa 6 · Pantalla de alertas y registro de contacto · **migración**
 
-**Archivos:** `lib/sg_admin_web/live/` (LiveView nueva), `router.ex`,
+> **Estado: implementada** (commits `1008b95`..`<contacto>`). `AttendanceContact`
+> (acción `:log`, gated por `ActorManagesProfileGroups`) + migración.
+> `AttendanceAlertsLive` en `/alertas`, ítem de nav. Config en vivo → persiste
+> en `AttendanceAlertSettings`, solo admin. `Queries.GroupSubtree` compartido
+> con `HomeLive`. Cambios de config auditados con `ash_paper_trail` en
+> `Organization`. **Pendiente**: contador "Alertas · N" en el nav; sin "undo"
+> del contacto (solo admin puede borrar).
+
+**Archivos:** `lib/sg_admin_web/live/attendance_alerts_live.ex`, `router.ex`,
 recurso nuevo `AttendanceContact` (`profile_id`, `by_profile_id`,
 `contacted_at`, `note`)
 
