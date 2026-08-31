@@ -156,7 +156,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     refute has_element?(view, "button[phx-click='adjust_visitor_count']")
   end
 
-  test "a group leader can mark a member justified and record the absence reason", %{
+  test "marking a member absent then picking a reason promotes the row to justified", %{
     conn: conn
   } do
     admin = admin_actor()
@@ -175,29 +175,127 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       |> Ash.Query.filter(profile_id == ^member.profile_id)
       |> Ash.read!(actor: admin)
 
-    view
-    |> element("button[phx-value-id='#{attendance.id}'][phx-value-status='justified']")
-    |> render_click()
+    # No reason form until the row is marked absent.
+    refute has_element?(view, "#reason_form_#{attendance.id}")
 
     view
-    |> element("select[phx-value-id='#{attendance.id}']")
-    |> render_change(%{"id" => attendance.id, "value" => "illness"})
+    |> element("button[phx-value-id='#{attendance.id}'][phx-value-status='absent']")
+    |> render_click()
+
+    assert SgAdmin.Groups.Attendance |> Ash.get!(attendance.id, actor: admin) |> Map.get(:status) ==
+             :absent
+
+    view
+    |> form("#reason_form_#{attendance.id}", %{"reason" => "illness"})
+    |> render_change()
 
     updated = SgAdmin.Groups.Attendance |> Ash.get!(attendance.id, actor: admin)
     assert updated.status == :justified
     assert updated.absence_reason == :illness
 
     view
-    |> element("select[phx-value-id='#{attendance.id}']")
-    |> render_change(%{"id" => attendance.id, "value" => "other"})
+    |> form("#reason_form_#{attendance.id}", %{"reason" => "other"})
+    |> render_change()
 
     view
-    |> element("input[phx-value-id='#{attendance.id}'][name='absence_reason_note']")
+    |> element("input[phx-blur='set_absence_reason_note'][phx-value-id='#{attendance.id}']")
     |> render_blur(%{"id" => attendance.id, "value" => "Se mudó de ciudad"})
 
     updated = SgAdmin.Groups.Attendance |> Ash.get!(attendance.id, actor: admin)
     assert updated.absence_reason == :other
     assert updated.absence_reason_note == "Se mudó de ciudad"
+
+    # Clearing the reason drops it back to a plain absence.
+    view
+    |> form("#reason_form_#{attendance.id}", %{"reason" => ""})
+    |> render_change()
+
+    updated = SgAdmin.Groups.Attendance |> Ash.get!(attendance.id, actor: admin)
+    assert updated.status == :absent
+    assert is_nil(updated.absence_reason)
+  end
+
+  test "'todos presentes' marks only the still-unmarked rows", %{conn: conn} do
+    admin = admin_actor()
+    group = create_group!(admin)
+    present_member = create_member!(admin, group, name: "Ya Presente")
+    absent_member = create_member!(admin, group, name: "Ya Ausente")
+    pending_member = create_member!(admin, group, name: "Sin Marcar")
+    leader = leader_actor(group)
+    event = create_tracked_event!(admin, group)
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(leader)
+      |> live(~p"/events/#{event.id}/attendance")
+
+    by_profile = fn profile_id ->
+      SgAdmin.Groups.Attendance
+      |> Ash.Query.filter(profile_id == ^profile_id)
+      |> Ash.read!(actor: admin)
+      |> hd()
+    end
+
+    a_absent = by_profile.(absent_member.profile.id)
+
+    view
+    |> element("button[phx-value-id='#{a_absent.id}'][phx-value-status='absent']")
+    |> render_click()
+
+    view |> element("button", "Todos presentes") |> render_click()
+
+    assert by_profile.(pending_member.profile.id).status == :present
+    assert by_profile.(present_member.profile.id).status == :present
+    assert by_profile.(absent_member.profile.id).status == :absent
+  end
+
+  test "the on-behalf banner shows for a supervisor but not the group's own leader", %{conn: conn} do
+    admin = admin_actor()
+    org = Ash.Seed.seed!(Organization, %{name: "Iglesia #{System.unique_integer()}"})
+
+    small_type =
+      GroupType
+      |> Ash.Changeset.for_create(:create, %{name: "Grupo pequeño", organization_id: org.id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    red =
+      Group
+      |> Ash.Changeset.for_create(:create, %{name: "Red Norte", organization_id: org.id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    grupo =
+      Group
+      |> Ash.Changeset.for_create(
+        :create,
+        %{
+          name: "Los Olivos",
+          organization_id: org.id,
+          parent_id: red.id,
+          group_type_id: small_type.id
+        },
+        actor: admin
+      )
+      |> Ash.create!()
+
+    create_member!(admin, grupo)
+    grupo_leader = leader_actor(grupo)
+    red_leader = leader_actor(red)
+    event = create_tracked_event!(admin, grupo)
+
+    {:ok, own_view, _} =
+      conn |> log_in_user(grupo_leader) |> live(~p"/events/#{event.id}/attendance")
+
+    refute render(own_view) =~ "Estás marcando en nombre de"
+
+    {:ok, sup_view, _} =
+      conn |> log_in_user(red_leader) |> live(~p"/groups/#{grupo.id}/attendance")
+
+    assert render(sup_view) =~ "Estás marcando en nombre de"
+    assert has_element?(sup_view, "strong", "Lider")
   end
 
   test "a leader can attach another group to the meeting and see attendances for both", %{
@@ -283,14 +381,10 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     |> form("form[phx-submit='attach_group']", %{"group_id" => mentoria.id})
     |> render_submit()
 
-    assert {:error, {:live_redirect, %{to: to}}} =
-             conn
-             |> log_in_user(mentor)
-             |> live(~p"/groups/#{mentoria.id}/attendance")
-
-    assert to == ~p"/events/#{culto_event.id}/attendance?viewing_group_id=#{mentoria.id}"
-
-    {:ok, mentor_view, _html} = conn |> log_in_user(mentor) |> live(to)
+    {:ok, mentor_view, _html} =
+      conn
+      |> log_in_user(mentor)
+      |> live(~p"/groups/#{mentoria.id}/attendance")
 
     assert has_element?(mentor_view, "span", mentoria_member.profile.name)
     refute has_element?(mentor_view, "span", culto_member.profile.name)
@@ -584,36 +678,38 @@ defmodule SgAdminWeb.AttendanceLiveTest do
            )
   end
 
-  test "a group with one tracked event redirects straight to its attendance page", %{conn: conn} do
+  test "a group with one tracked event renders that event's roster directly", %{conn: conn} do
     admin = admin_actor()
     group = create_group!(admin)
+    member = create_member!(admin, group)
     leader = leader_actor(group)
-    event = create_tracked_event!(admin, group)
-
-    conn = conn |> log_in_user(leader)
-
-    assert {:error, {:live_redirect, %{to: to}}} = live(conn, ~p"/groups/#{group.id}/attendance")
-    assert to == ~p"/events/#{event.id}/attendance"
-
-    {:ok, view, _html} = live(conn, to)
-    assert has_element?(view, "h1", event.title || group.name)
-  end
-
-  test "a group with two tracked events shows a picker at /groups/:id/attendance", %{conn: conn} do
-    admin = admin_actor()
-    group = create_group!(admin)
-    leader = leader_actor(group)
-
-    event_a = create_tracked_event!(admin, group, title: "Culto", weekday: 7)
-    event_b = create_tracked_event!(admin, group, title: "Oración", weekday: 3)
+    event = create_tracked_event!(admin, group, title: "Culto")
 
     {:ok, view, _html} =
       conn
       |> log_in_user(leader)
       |> live(~p"/groups/#{group.id}/attendance")
 
-    assert has_element?(view, "a[href='/events/#{event_a.id}/attendance']", "Culto")
-    assert has_element?(view, "a[href='/events/#{event_b.id}/attendance']", "Oración")
+    assert has_element?(view, "h1", event.title)
+    assert has_element?(view, "span", member.profile.name)
+    refute has_element?(view, "#pick_event_form")
+  end
+
+  test "a group with two tracked events shows an event select in the header", %{conn: conn} do
+    admin = admin_actor()
+    group = create_group!(admin)
+    leader = leader_actor(group)
+
+    _event_a = create_tracked_event!(admin, group, title: "Culto", weekday: 7)
+    _event_b = create_tracked_event!(admin, group, title: "Oración", weekday: 3)
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(leader)
+      |> live(~p"/groups/#{group.id}/attendance")
+
+    assert has_element?(view, "#pick_event_form select option", "Culto")
+    assert has_element?(view, "#pick_event_form select option", "Oración")
   end
 
   test "an admin visiting an organization-scoped event's attendance page for the first time gets a meeting generated on demand",

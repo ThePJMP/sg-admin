@@ -239,6 +239,9 @@ defmodule SgAdminWeb.EventDashboardLive do
         <p class="text-sm opacity-70">
           Panel de asistencia — {@event.title || @scope_name}
           <span class="opacity-60">· {@scope_name}</span>
+          <span :if={@event.defines_presence?} class="badge badge-sm badge-primary ml-1">
+            define presencia
+          </span>
         </p>
         <div class="flex gap-2">
           <.link :if={@event.group_id} navigate={~p"/groups/#{@event.group_id}/members"} class="link text-sm">Miembros</.link>

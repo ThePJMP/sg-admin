@@ -374,6 +374,7 @@ defmodule SgAdminWeb.AdminCatalogLive do
       if tracks_attendance? do
         Map.merge(attrs, %{
           allow_visitors?: params["allow_visitors?"] == "true",
+          defines_presence?: params["defines_presence?"] == "true",
           reporting_group_type_id: blank_to_nil(params["reporting_group_type_id"]),
           reporting_title_id: blank_to_nil(params["reporting_title_id"]),
           reporting_title_scope_group_id: blank_to_nil(params["reporting_title_scope_group_id"])
@@ -1164,6 +1165,9 @@ defmodule SgAdminWeb.AdminCatalogLive do
                     {format_date(event.date)}{if event.time, do: " · #{Calendar.strftime(event.time, "%H:%M")}"} · {event.title}
                   </span>
                   <span :if={event.tracks_attendance?} class="badge badge-sm ml-1">asistencia</span>
+                  <span :if={event.defines_presence?} class="badge badge-sm badge-primary ml-1">
+                    define presencia
+                  </span>
                 </span>
                 <div class="flex gap-2">
                   <.link
@@ -1256,6 +1260,14 @@ defmodule SgAdminWeb.AdminCatalogLive do
                 <label class="label cursor-pointer justify-start gap-2">
                   <input type="checkbox" name="allow_visitors?" value="true" class="toggle toggle-sm" checked />
                   <span class="label-text">Permitir conteo de visitantes</span>
+                </label>
+
+                <label class="label cursor-pointer justify-start gap-2">
+                  <input type="checkbox" name="defines_presence?" value="true" class="toggle toggle-sm" />
+                  <span class="label-text">
+                    Define la presencia del tipo de grupo
+                    <span class="opacity-60">(su promedio es la cifra principal)</span>
+                  </span>
                 </label>
 
                 <div class="flex flex-col gap-1">

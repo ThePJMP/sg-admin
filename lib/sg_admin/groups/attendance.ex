@@ -31,6 +31,7 @@ defmodule SgAdmin.Groups.Attendance do
       reference :meeting, on_delete: :delete
       reference :source_meeting_attendance_group, on_delete: :delete
       reference :source_meeting_attendance_title, on_delete: :delete
+      reference :marked_by, on_delete: :nilify
     end
   end
 
@@ -50,11 +51,13 @@ defmodule SgAdmin.Groups.Attendance do
     update :set_status do
       accept [:status, :absence_reason, :absence_reason_note]
       require_atomic? false
+      change SgAdmin.Groups.Changes.StampAttendanceMarker
     end
 
     update :update do
       accept [:status, :absence_reason, :absence_reason_note]
       require_atomic? false
+      change SgAdmin.Groups.Changes.StampAttendanceMarker
     end
   end
 
@@ -91,6 +94,13 @@ defmodule SgAdmin.Groups.Attendance do
       public? true
     end
 
+    # Set by `Changes.StampAttendanceMarker` on every status change, from the
+    # actor's profile — never client-accepted.
+    attribute :marked_at, :utc_datetime_usec do
+      public? true
+      writable? false
+    end
+
     timestamps()
   end
 
@@ -108,6 +118,14 @@ defmodule SgAdmin.Groups.Attendance do
     end
 
     belongs_to :source_meeting_attendance_title, SgAdmin.Groups.MeetingAttendanceTitle do
+      allow_nil? true
+    end
+
+    # Who last set this row's status. Populated by
+    # `Changes.StampAttendanceMarker` from the actor's profile.
+    belongs_to :marked_by, SgAdmin.Accounts.Profile do
+      source_attribute :marked_by_profile_id
+      attribute_writable? false
       allow_nil? true
     end
   end

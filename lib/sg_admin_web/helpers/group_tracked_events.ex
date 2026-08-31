@@ -32,13 +32,14 @@ defmodule SgAdminWeb.Helpers.GroupTrackedEvents do
     {events, shared_event_ids}
   end
 
-  @doc "The attendance-taking path for `event`, tagging shared events with `viewing_group_id`."
-  def attendance_path(event, group, shared_event_ids) do
-    if MapSet.member?(shared_event_ids, event.id) do
-      "/events/#{event.id}/attendance?viewing_group_id=#{group.id}"
-    else
-      "/events/#{event.id}/attendance"
-    end
+  @doc """
+  The attendance-taking path for `event` taken in the context of `group` —
+  always group-first now (`AttendanceLive` renders the roster with an event
+  `<select>` in the header). `shared_event_ids` is kept in the signature for
+  callers that still branch on it elsewhere.
+  """
+  def attendance_path(event, group, _shared_event_ids) do
+    "/groups/#{group.id}/attendance?event_id=#{event.id}"
   end
 
   defp attached_shared_events(group, actor) do

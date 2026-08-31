@@ -3,7 +3,7 @@ defmodule SgAdminWeb.AttendanceLive do
   require Ash.Query
 
   alias SgAdmin.Groups
-  alias SgAdminWeb.Helpers.EventScope
+  alias SgAdminWeb.Helpers.{EventScope, GroupTrackedEvents}
 
   @absence_reasons [
     {:illness, "Enfermedad"},
@@ -13,30 +13,62 @@ defmodule SgAdminWeb.AttendanceLive do
     {:other, "Otro"}
   ]
 
+  # Event-first entry (`/events/:event_id/attendance`): the event is fixed by
+  # the route, the group comes from `?viewing_group_id`. Reached from an
+  # event's dashboard.
   def mount(%{"event_id" => event_id}, _session, socket) do
     actor = socket.assigns.current_user
     event = Groups.get_event!(event_id, actor: actor, load: [group: [:parent], organization: []])
 
+    {:ok, assign(socket, entry: :event, event: event, events: [event], attachable_group_id: nil)}
+  end
+
+  # Group-first entry (`/groups/:id/attendance`): the group is fixed by the
+  # route, the event is picked from a `<select>` in the header (query param
+  # `?event_id`, defaulting to the first applicable one). `resolve/2` also
+  # generates and attaches this week's shared `Meeting`s on demand.
+  def mount(%{"id" => group_id}, _session, socket) do
+    actor = socket.assigns.current_user
+    group = Groups.get_group!(group_id, actor: actor, load: [:parent, :group_type])
+    {events, shared_event_ids} = GroupTrackedEvents.resolve(group, actor)
+
     {:ok,
-     socket
-     |> assign(
-       event: event,
+     assign(socket,
+       entry: :group,
+       group: group,
+       events: events,
+       shared_event_ids: shared_event_ids,
        attachable_group_id: nil
      )}
   end
 
   def handle_params(params, _uri, socket) do
     actor = socket.assigns.current_user
+    {event, group} = resolve_event_and_group(socket.assigns.entry, params, socket, actor)
+
+    handle_params_with_group(group, event, event && event.id, params, actor, socket)
+  end
+
+  defp resolve_event_and_group(:event, params, socket, actor) do
     event = socket.assigns.event
-    event_id = event.id
 
     group =
       case params["viewing_group_id"] do
-        nil -> default_viewing_group(event, actor)
-        viewing_group_id -> Groups.get_group!(viewing_group_id, actor: actor, load: [:parent])
+        nil ->
+          default_viewing_group(event, actor)
+
+        viewing_group_id ->
+          Groups.get_group!(viewing_group_id, actor: actor, load: [:parent, :group_type])
       end
 
-    handle_params_with_group(group, event, event_id, params, actor, socket)
+    {event, group}
+  end
+
+  defp resolve_event_and_group(:group, params, socket, _actor) do
+    events = socket.assigns.events
+    event = Enum.find(events, &(&1.id == params["event_id"])) || List.first(events)
+
+    {event, socket.assigns.group}
   end
 
   defp handle_params_with_group(nil, event, _event_id, _params, _actor, socket) do
@@ -46,11 +78,36 @@ defmodule SgAdminWeb.AttendanceLive do
      |> push_navigate(to: ~p"/events/#{event.id}/dashboard")}
   end
 
+  # Group-first entry where the group contributes to no tracked event yet.
+  defp handle_params_with_group(group, nil, _event_id, _params, _actor, socket) do
+    {:noreply,
+     assign(socket,
+       group: group,
+       event: nil,
+       meeting: nil,
+       week_date: Date.beginning_of_week(Date.utc_today()),
+       page_title: "Asistencia — #{group.name}",
+       attendances: [],
+       attendance_groups: [],
+       attachable_groups: [],
+       switchable_attendance_groups: [],
+       group_progress: [],
+       total_visitor_count: 0,
+       current_mag: nil,
+       member_history: %{},
+       leads_directly?: true,
+       group_leader_name: nil
+     )}
+  end
+
   defp handle_params_with_group(group, event, event_id, params, actor, socket) do
     socket =
       assign(socket,
         group: group,
+        event: event,
         organizer?: event.group_id == group.id,
+        leads_directly?: leads_directly?(group, actor),
+        group_leader_name: group_leader_name(group, actor),
         page_title: "Asistencia — #{group.name}"
       )
 
@@ -93,7 +150,8 @@ defmodule SgAdminWeb.AttendanceLive do
             switchable_attendance_groups: [],
             group_progress: [],
             total_visitor_count: 0,
-            current_mag: nil
+            current_mag: nil,
+            member_history: %{}
           )
         end
       end)
@@ -142,10 +200,30 @@ defmodule SgAdminWeb.AttendanceLive do
     end
   end
 
+  def handle_event("pick_event", %{"event_id" => event_id}, socket) do
+    {:noreply, push_patch(socket, to: attendance_path(socket.assigns, event_id: event_id))}
+  end
+
+  # Marks only the still-unmarked rows, so a "Todos presentes" tap never
+  # silently overwrites an absence the leader already recorded.
+  def handle_event("mark_all_present", _params, socket) do
+    actor = socket.assigns.current_user
+
+    socket.assigns.attendances
+    |> Enum.filter(&(&1.status == :unmarked))
+    |> Enum.each(&Groups.set_attendance_status!(&1, %{status: :present}, actor: actor))
+
+    {:noreply,
+     socket
+     |> assign_attendances()
+     |> assign_group_progress()
+     |> put_flash(:info, "Marcados los pendientes como presentes. Cambia los que falten.")}
+  end
+
   def handle_event("jump_to_week", %{"week" => date_string}, socket) do
     case Date.from_iso8601(date_string) do
       {:ok, date} ->
-        {:noreply, push_patch(socket, to: week_path(socket.assigns, date))}
+        {:noreply, push_patch(socket, to: attendance_path(socket.assigns, week: date))}
 
       {:error, _} ->
         {:noreply, socket}
@@ -182,39 +260,40 @@ defmodule SgAdminWeb.AttendanceLive do
     end
   end
 
-  # `status`/`absence_reason` arrive as strings from phx-value-* bindings;
-  # `Ash.Type.Atom` casts them to the resource's atoms on update.
+  # Two-button roster: Presente / Ausente. `:justified` is never set directly
+  # from a button — it's reached by picking a reason on an absent row (see
+  # `set_absence_reason` below). `status` arrives as a string from
+  # phx-value-*; `Ash.Type.Atom` casts it on update.
   def handle_event("set_status", %{"id" => attendance_id, "status" => status}, socket) do
+    {:noreply,
+     update_attendance(
+       socket,
+       attendance_id,
+       %{status: status, absence_reason: nil, absence_reason_note: nil},
+       &Groups.set_attendance_status!/3
+     )}
+  end
+
+  # Picking a reason promotes an absent row to `:justified`; clearing it
+  # (empty option) demotes it back to plain `:absent`. The `<select>` lives
+  # in a tiny form alongside a hidden `attendance_id`, so `phx-change` sends
+  # `%{"attendance_id" => id, "reason" => reason}`.
+  def handle_event("set_absence_reason", %{"attendance_id" => attendance_id} = params, socket) do
     attrs =
-      if status == "justified" do
-        %{status: status}
-      else
-        %{status: status, absence_reason: nil, absence_reason_note: nil}
+      case params["reason"] do
+        blank when blank in [nil, ""] ->
+          %{status: :absent, absence_reason: nil, absence_reason_note: nil}
+
+        reason ->
+          %{status: :justified, absence_reason: reason}
       end
 
     {:noreply, update_attendance(socket, attendance_id, attrs, &Groups.set_attendance_status!/3)}
   end
 
-  def handle_event(
-        "set_absence_reason",
-        %{"id" => attendance_id, "value" => reason},
-        socket
-      ) do
+  def handle_event("set_absence_reason_note", %{"id" => attendance_id} = params, socket) do
     {:noreply,
-     update_attendance(
-       socket,
-       attendance_id,
-       %{absence_reason: reason},
-       &Groups.set_attendance_status!/3
-     )}
-  end
-
-  def handle_event(
-        "set_absence_reason_note",
-        %{"id" => attendance_id, "value" => note},
-        socket
-      ) do
-    {:noreply, update_attendance(socket, attendance_id, %{absence_reason_note: note})}
+     update_attendance(socket, attendance_id, %{absence_reason_note: params["value"] || ""})}
   end
 
   def handle_event("update_visitor_count", %{"value" => value}, socket) do
@@ -347,11 +426,51 @@ defmodule SgAdminWeb.AttendanceLive do
     end
   end
 
-  defp week_path(%{event: event, group: group}, date) do
-    if group.id == event.group_id do
-      ~p"/events/#{event.id}/attendance?week=#{Date.to_iso8601(date)}"
-    else
-      ~p"/events/#{event.id}/attendance?week=#{Date.to_iso8601(date)}&viewing_group_id=#{group.id}"
+  # Builds a link back to this same screen, preserving the entry style
+  # (group-first vs event-first). `opts` may override `:group_id`, `:event_id`
+  # and `:week`.
+  defp attendance_path(assigns, opts) do
+    week = Keyword.get(opts, :week, assigns.week_date)
+    group_id = Keyword.get(opts, :group_id, assigns.group.id)
+    event_id = Keyword.get(opts, :event_id, assigns.event.id)
+    week_string = Date.to_iso8601(week)
+
+    case assigns.entry do
+      :group ->
+        ~p"/groups/#{group_id}/attendance?#{[event_id: event_id, week: week_string]}"
+
+      :event ->
+        params =
+          if group_id == assigns.event.group_id,
+            do: [week: week_string],
+            else: [week: week_string, viewing_group_id: group_id]
+
+        ~p"/events/#{event_id}/attendance?#{params}"
+    end
+  end
+
+  defp leads_directly?(group, actor) do
+    case SgAdmin.Groups.Checks.ActorProfile.id(actor) do
+      nil ->
+        false
+
+      profile_id ->
+        Groups.list_groups_led_by!(
+          actor: actor,
+          query: [filter: [id: group.id, leaders: [id: profile_id]]]
+        ) != []
+    end
+  end
+
+  defp group_leader_name(group, actor) do
+    Groups.list_group_memberships!(
+      actor: actor,
+      query: [filter: [group_id: group.id, role: :leader, active: true]],
+      load: [:profile]
+    )
+    |> case do
+      [%{profile: %{name: name}} | _] -> name
+      _ -> nil
     end
   end
 
@@ -389,7 +508,11 @@ defmodule SgAdminWeb.AttendanceLive do
   defp group_by_ids([], _actor), do: nil
 
   defp group_by_ids(group_ids, actor) do
-    Groups.list_groups!(actor: actor, query: [filter: [id: [in: group_ids]]], load: [:parent])
+    Groups.list_groups!(
+      actor: actor,
+      query: [filter: [id: [in: group_ids]]],
+      load: [:parent, :group_type]
+    )
     |> Enum.min_by(& &1.name)
   end
 
@@ -442,7 +565,21 @@ defmodule SgAdminWeb.AttendanceLive do
       end)
       |> Enum.sort_by(&{source_label(&1), &1.profile.name})
 
-    assign(socket, attendances: attendances, organizer?: organizer?, current_mag: current_mag)
+    assign(socket,
+      attendances: attendances,
+      organizer?: organizer?,
+      current_mag: current_mag,
+      member_history: member_history(group, actor)
+    )
+  end
+
+  # Per-member recent history (last-6 strip + %) shown alongside each roster
+  # row. Reuses `MemberAttendanceReport` — for now it aggregates across the
+  # group's meetings regardless of event; Etapa 3 scopes reports by event.
+  defp member_history(group, actor) do
+    SgAdmin.Groups.MemberAttendanceReport.by_member(group, actor)
+    |> Map.fetch!(:rows)
+    |> Map.new(&{&1.membership.profile_id, &1})
   end
 
   defp assign_attendance_groups(socket) do
@@ -658,6 +795,13 @@ defmodule SgAdminWeb.AttendanceLive do
 
   defp count_by_status(attendances, status), do: Enum.count(attendances, &(&1.status == status))
 
+  defp marked_pct([]), do: 0
+
+  defp marked_pct(attendances) do
+    marked = Enum.count(attendances, &(&1.status != :unmarked))
+    round(marked / length(attendances) * 100)
+  end
+
   defp group_report_status(%{total: 0}), do: :empty
 
   defp group_report_status(%{unmarked: unmarked, total: total}) when unmarked == total,
@@ -671,6 +815,29 @@ defmodule SgAdminWeb.AttendanceLive do
   end
 
   defp event_date(week_date, _event), do: week_date
+
+  # Human-readable "when" line for the event's occurrence this week.
+  defp event_when(week_date, event) do
+    date = Calendar.strftime(event_date(week_date, event), "%d %b %Y")
+
+    case event do
+      %{time: %Time{} = time} -> "#{date} · #{Calendar.strftime(time, "%H:%M")}"
+      _ -> date
+    end
+  end
+
+  defp group_type_name(%{group_type: %{name: name}}), do: name
+  defp group_type_name(_group), do: nil
+
+  defp history_strip(%{statuses: statuses}), do: Enum.take(statuses, -6)
+
+  defp history_dot_class(:present), do: "bg-neutral"
+  defp history_dot_class(:justified), do: "bg-warning"
+  defp history_dot_class(:absent), do: "bg-error"
+  defp history_dot_class(_unmarked), do: "bg-base-300"
+
+  defp history_percent(%{percent: nil}), do: "—"
+  defp history_percent(%{percent: percent}), do: "#{round(percent)}%"
 
   defp group_status_badge_class(:complete), do: "badge-success"
   defp group_status_badge_class(:in_progress), do: "badge-warning"
@@ -704,11 +871,53 @@ defmodule SgAdminWeb.AttendanceLive do
     end
   end
 
+  # The Ausente button reads as "on" for both a plain absence and a justified
+  # one (justified is reached through it), tinted differently for each.
+  defp absent_pill_class(:absent), do: "btn btn-sm rounded-full btn-error"
+  defp absent_pill_class(:justified), do: "btn btn-sm rounded-full btn-warning"
+  defp absent_pill_class(_status), do: "btn btn-sm btn-outline rounded-full"
+
+  # Group-first entry, group contributes to no tracked event yet.
+  def render(%{entry: :group, event: nil} = assigns) do
+    ~H"""
+    <Layouts.dashboard
+      flash={@flash}
+      current_profile={@current_profile}
+      person_preview={@person_preview}
+      page_title={@group.name}
+    >
+      <div class="card bg-base-100 shadow-sm max-w-lg mx-auto">
+        <div class="card-body gap-4">
+          <h1 class="text-xl font-bold">{@group.name}</h1>
+          <.link navigate={~p"/groups/#{@group.id}/dashboard"} class="link text-sm opacity-60">
+            Ver panel del grupo
+          </.link>
+          <p class="opacity-60 text-sm py-6 text-center">
+            Este grupo todavía no tiene ningún evento con seguimiento de asistencia.
+          </p>
+        </div>
+      </div>
+    </Layouts.dashboard>
+    """
+  end
+
   def render(assigns) do
     assigns = assign(assigns, :absence_reasons, @absence_reasons)
 
     ~H"""
-    <Layouts.dashboard flash={@flash} current_profile={@current_profile} person_preview={@person_preview} page_title={@group.name}>
+    <Layouts.dashboard
+      flash={@flash}
+      current_profile={@current_profile}
+      person_preview={@person_preview}
+      page_title={@group.name}
+    >
+      <div
+        :if={not @leads_directly? && @group_leader_name}
+        class="max-w-3xl mx-auto mb-3 rounded-box border border-warning/40 bg-warning/10 px-4 py-2 text-sm"
+      >
+        Estás marcando en nombre de <strong>{@group_leader_name}</strong>.
+        El registro queda con tu nombre.
+      </div>
       <div class="card bg-base-100 shadow-sm max-w-3xl mx-auto">
         <div class="card-body gap-5">
           <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
@@ -716,9 +925,36 @@ defmodule SgAdminWeb.AttendanceLive do
               <p class="text-xs font-semibold tracking-wide text-primary uppercase">
                 Toma de asistencia
               </p>
-              <h1 :if={@event.title} class="text-xl font-bold">
+
+              <form
+                :if={@entry == :group && length(@events) > 1}
+                id="pick_event_form"
+                phx-change="pick_event"
+                class="mb-1"
+              >
+                <select name="event_id" class="select select-sm font-bold text-base">
+                  <option :for={e <- @events} value={e.id} selected={e.id == @event.id}>
+                    {e.title || @group.name}
+                  </option>
+                </select>
+              </form>
+
+              <h1
+                :if={@event.title && (@entry != :group || length(@events) <= 1)}
+                class="text-xl font-bold"
+              >
                 {@event.title}
               </h1>
+
+              <p class="text-xs opacity-60 mt-0.5 flex flex-wrap items-center gap-2">
+                <span>{event_when(@week_date, @event)}</span>
+                <span :if={group_type_name(@group)} class="badge badge-ghost badge-sm">
+                  {group_type_name(@group)}
+                </span>
+                <span :if={@event.defines_presence?} class="badge badge-primary badge-sm">
+                  define presencia
+                </span>
+              </p>
 
               <div :if={length(@switchable_attendance_groups) > 1} class="dropdown">
                 <div
@@ -734,9 +970,7 @@ defmodule SgAdminWeb.AttendanceLive do
                   class="dropdown-content menu bg-base-100 rounded-box z-10 w-52 p-2 shadow-sm"
                 >
                   <li :for={attendance_group <- @switchable_attendance_groups}>
-                    <.link patch={
-                      ~p"/events/#{@event.id}/attendance?week=#{Date.to_iso8601(@week_date)}&viewing_group_id=#{attendance_group.group_id}"
-                    }>
+                    <.link patch={attendance_path(assigns, group_id: attendance_group.group_id)}>
                       <span :if={attendance_group.group_id == @group.id}>✓</span>
                       {attendance_group.group.name}
                     </.link>
@@ -760,7 +994,7 @@ defmodule SgAdminWeb.AttendanceLive do
               <p class="opacity-60">Semana de la reunión</p>
               <div class="flex items-center gap-2 sm:justify-end mt-1">
                 <.link
-                  patch={week_path(assigns, Date.add(@week_date, -7))}
+                  patch={attendance_path(assigns, week: Date.add(@week_date, -7))}
                   class="btn btn-ghost btn-xs"
                 >
                   ‹
@@ -769,7 +1003,7 @@ defmodule SgAdminWeb.AttendanceLive do
                   {Calendar.strftime(event_date(@week_date, @event), "%d %b %Y")}
                 </span>
                 <.link
-                  patch={week_path(assigns, Date.add(@week_date, 7))}
+                  patch={attendance_path(assigns, week: Date.add(@week_date, 7))}
                   class="btn btn-ghost btn-xs"
                 >
                   ›
@@ -783,6 +1017,30 @@ defmodule SgAdminWeb.AttendanceLive do
                   class="input input-xs w-full sm:w-auto"
                 />
               </form>
+            </div>
+          </div>
+
+          <div :if={@meeting} class="flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-3 text-sm">
+              <span class="opacity-60">
+                {count_by_status(@attendances, :present) + count_by_status(@attendances, :absent) +
+                  count_by_status(@attendances, :justified)} de {length(@attendances)} marcados
+              </span>
+              <button
+                :if={count_by_status(@attendances, :unmarked) > 0}
+                type="button"
+                phx-click="mark_all_present"
+                class="btn btn-sm btn-outline"
+              >
+                Todos presentes
+              </button>
+            </div>
+            <div class="h-0.75 w-full rounded-full bg-base-200 overflow-hidden">
+              <div
+                class="h-full bg-primary transition-all"
+                style={"width: #{marked_pct(@attendances)}%"}
+              >
+              </div>
             </div>
           </div>
 
@@ -874,7 +1132,7 @@ defmodule SgAdminWeb.AttendanceLive do
           >
             <li :for={progress <- @group_progress} class="p-2">
               <.link
-                patch={week_path(%{event: @event, group: %{id: progress.id}}, @week_date)}
+                patch={attendance_path(assigns, group_id: progress.id)}
                 class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 px-2 py-2 rounded-box hover:bg-base-200"
               >
                 <div>
@@ -921,10 +1179,24 @@ defmodule SgAdminWeb.AttendanceLive do
                           <span class="text-xs">{initials(attendance.profile.name)}</span>
                         </div>
                       </div>
-                      <.person_link profile={attendance.profile} />
+                      <div>
+                        <.person_link profile={attendance.profile} />
+                        <div
+                          :if={@member_history[attendance.profile.id]}
+                          class="flex items-center gap-1.5 mt-0.5"
+                        >
+                          <span
+                            :for={status <- history_strip(@member_history[attendance.profile.id])}
+                            class={["inline-block size-2 rounded-xs", history_dot_class(status)]}
+                          />
+                          <span class="text-xs opacity-60 tabular-nums ml-1">
+                            {history_percent(@member_history[attendance.profile.id])}
+                          </span>
+                        </div>
+                      </div>
                     </div>
 
-                    <div class="grid grid-cols-3 sm:flex gap-2">
+                    <div class="grid grid-cols-2 sm:flex gap-2">
                       <button
                         type="button"
                         phx-click="set_status"
@@ -939,51 +1211,42 @@ defmodule SgAdminWeb.AttendanceLive do
                         phx-click="set_status"
                         phx-value-id={attendance.id}
                         phx-value-status="absent"
-                        class={status_pill_class(attendance.status, :absent, "btn-error")}
+                        class={absent_pill_class(attendance.status)}
                       >
                         Ausente
-                      </button>
-                      <button
-                        type="button"
-                        phx-click="set_status"
-                        phx-value-id={attendance.id}
-                        phx-value-status="justified"
-                        class={status_pill_class(attendance.status, :justified, "btn-warning")}
-                      >
-                        Justificado
                       </button>
                     </div>
                   </div>
 
-                  <form
-                    :if={attendance.status == :justified}
+                  <div
+                    :if={attendance.status in [:absent, :justified]}
                     class="mt-2 sm:ml-12 flex flex-wrap gap-2 items-center bg-base-200/50 rounded-box p-2"
                   >
-                    <select
-                      phx-change="set_absence_reason"
-                      phx-value-id={attendance.id}
-                      name="absence_reason"
-                      class="select select-sm w-44"
-                    >
-                      <option value="">Motivo…</option>
-                      <option
-                        :for={{value, label} <- @absence_reasons}
-                        value={value}
-                        selected={attendance.absence_reason == value}
-                      >
-                        {label}
-                      </option>
-                    </select>
+                    <form id={"reason_form_#{attendance.id}"} phx-change="set_absence_reason">
+                      <input type="hidden" name="attendance_id" value={attendance.id} />
+                      <select name="reason" class="select select-sm w-52">
+                        <option value="" selected={is_nil(attendance.absence_reason)}>
+                          Sin motivo — ausente
+                        </option>
+                        <option
+                          :for={{value, label} <- @absence_reasons}
+                          value={value}
+                          selected={attendance.absence_reason == value}
+                        >
+                          {label}
+                        </option>
+                      </select>
+                    </form>
                     <input
                       type="text"
                       phx-blur="set_absence_reason_note"
                       phx-value-id={attendance.id}
-                      name="absence_reason_note"
+                      name="value"
                       value={attendance.absence_reason_note}
                       placeholder="Detalle del motivo"
                       class="input input-sm flex-1 min-w-40"
                     />
-                  </form>
+                  </div>
                 </li>
               </ul>
             </div>

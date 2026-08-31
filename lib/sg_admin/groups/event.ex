@@ -88,6 +88,7 @@ defmodule SgAdmin.Groups.Event do
         :active?,
         :tracks_attendance?,
         :allow_visitors?,
+        :defines_presence?,
         :reporting_group_type_id,
         :reporting_title_id,
         :reporting_title_scope_group_id
@@ -96,6 +97,7 @@ defmodule SgAdmin.Groups.Event do
       validate SgAdmin.Groups.Validations.ValidateEventMode
       validate SgAdmin.Groups.Validations.HasReportingSource
       validate SgAdmin.Groups.Validations.ExactlyOneScope
+      validate SgAdmin.Groups.Validations.SinglePresenceEvent
     end
 
     update :update do
@@ -110,6 +112,7 @@ defmodule SgAdmin.Groups.Event do
         :active?,
         :tracks_attendance?,
         :allow_visitors?,
+        :defines_presence?,
         :reporting_group_type_id,
         :reporting_title_id,
         :reporting_title_scope_group_id
@@ -117,6 +120,7 @@ defmodule SgAdmin.Groups.Event do
 
       validate SgAdmin.Groups.Validations.ValidateEventMode
       validate SgAdmin.Groups.Validations.HasReportingSource
+      validate SgAdmin.Groups.Validations.SinglePresenceEvent
     end
 
     update :generate_meeting do
@@ -193,6 +197,16 @@ defmodule SgAdmin.Groups.Event do
     attribute :allow_visitors?, :boolean do
       allow_nil? false
       default true
+      public? true
+    end
+
+    # The one event whose average is this group type's headline attendance
+    # figure. At most one active per `reporting_group_type_id` per
+    # organization — see `Validations.SinglePresenceEvent`. Ordering/display
+    # only; not the alerts trigger (PLAN.md Etapa 5).
+    attribute :defines_presence?, :boolean do
+      allow_nil? false
+      default false
       public? true
     end
 
