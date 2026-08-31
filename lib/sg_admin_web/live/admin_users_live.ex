@@ -19,7 +19,7 @@ defmodule SgAdminWeb.AdminUsersLive do
 
   def render(assigns) do
     ~H"""
-    <Layouts.dashboard flash={@flash} current_profile={@current_profile} person_preview={@person_preview} page_title="Usuarios">
+    <Layouts.dashboard flash={@flash} current_profile={@current_profile} person_preview={@person_preview} page_title="Usuarios" active={:users}>
       <Cinder.collection
         query={Profile |> Ash.Query.filter(not is_nil(user_id))}
         actor={@current_user}

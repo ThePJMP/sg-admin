@@ -64,33 +64,37 @@
   default: true;
   prefersdark: false;
   color-scheme: "light";
-  --color-base-100: oklch(98% 0 0);
-  --color-base-200: oklch(96% 0.001 286.375);
-  --color-base-300: oklch(92% 0.004 286.32);
-  --color-base-content: oklch(21% 0.006 285.885);
-  --color-primary: oklch(70% 0.213 47.604);
-  --color-primary-content: oklch(98% 0.016 73.684);
-  --color-secondary: oklch(55% 0.027 264.364);
-  --color-secondary-content: oklch(98% 0.002 247.839);
-  --color-accent: oklch(0% 0 0);
-  --color-accent-content: oklch(100% 0 0);
-  --color-neutral: oklch(44% 0.017 285.786);
-  --color-neutral-content: oklch(98% 0 0);
-  --color-info: oklch(62% 0.214 259.815);
-  --color-info-content: oklch(97% 0.014 254.604);
-  --color-success: oklch(70% 0.14 182.503);
-  --color-success-content: oklch(98% 0.014 180.72);
-  --color-warning: oklch(66% 0.179 58.318);
-  --color-warning-content: oklch(98% 0.022 95.277);
-  --color-error: oklch(58% 0.253 17.585);
-  --color-error-content: oklch(96% 0.015 12.422);
-  --radius-selector: 0.25rem;
-  --radius-field: 0.25rem;
+  /* Modernist tokens (design_handoff_asistencia/README.md §Tokens), with the
+     two deliberate deviations: 7-8px radius instead of 0, 1px borders. The
+     system deliberately avoids green/blue — color appears only where the user
+     must act, so `success`/`info` map to neutral ink, not a hue. */
+  --color-base-100: #eae9e9;
+  --color-base-200: #f8f4f4;
+  --color-base-300: #d7d3d3;
+  --color-base-content: #201e1d;
+  --color-primary: #ec3013;
+  --color-primary-content: #ffffff;
+  --color-secondary: #605d5d;
+  --color-secondary-content: #f8f4f4;
+  --color-accent: #ec3013;
+  --color-accent-content: #ffffff;
+  --color-neutral: #2d2b2b;
+  --color-neutral-content: #f8f4f4;
+  --color-info: #605d5d;
+  --color-info-content: #f8f4f4;
+  --color-success: #d7d3d3;
+  --color-success-content: #2d2b2b;
+  --color-warning: #ffe0d9;
+  --color-warning-content: #7c1405;
+  --color-error: #ec3013;
+  --color-error-content: #ffffff;
+  --radius-selector: 0.4375rem;
+  --radius-field: 0.4375rem;
   --radius-box: 0.5rem;
   --size-selector: 0.21875rem;
   --size-field: 0.21875rem;
-  --border: 1.5px;
-  --depth: 1;
+  --border: 1px;
+  --depth: 0;
   --noise: 0;
 }
 
@@ -101,6 +105,24 @@
 
 /* Use the data attribute for dark mode  */
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+/* Modernist type: Archivo everywhere, tight headings, tabular figures.
+   The <link> to Google Fonts lives in root.html.heex. */
+@layer base {
+  html {
+    font-family: "Archivo", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  body {
+    background: #eae7e7;
+  }
+  h1, h2, h3, h4 {
+    letter-spacing: -0.01em;
+  }
+  .tabular-nums,
+  th, td {
+    font-variant-numeric: tabular-nums;
+  }
+}
 
 /* Make LiveView wrapper divs transparent for layout */
 [data-phx-session], [data-phx-teleported-src] { display: contents }

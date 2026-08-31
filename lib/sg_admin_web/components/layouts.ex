@@ -85,103 +85,123 @@ defmodule SgAdminWeb.Layouts do
   attr :flash, :map, required: true, doc: "the map of flash messages"
   attr :current_profile, :map, required: true, doc: "the current user's Profile"
   attr :page_title, :string, default: nil
+  attr :crumb, :string, default: nil, doc: "small context line above the screen title (§1 breadcrumb bar)"
+
+  attr :active, :atom,
+    default: nil,
+    doc: "which sidebar nav item to mark active (:panel, :attendance, :people, :users, :catalog, :preview)"
+
   attr :person_preview, :map, default: %{status: :closed, profile: nil}
 
   slot :inner_block, required: true
+  slot :controls, doc: "right-aligned controls for the breadcrumb bar (event/period selectors, CTA)"
 
   def dashboard(assigns) do
     ~H"""
     <div class="drawer lg:drawer-open">
       <input id="sidebar-drawer" type="checkbox" class="drawer-toggle" />
 
-      <div class="drawer-content flex flex-col">
-        <nav class="navbar w-full bg-base-100">
-          <label for="sidebar-drawer" aria-label="Abrir menú" class="btn btn-square btn-ghost drawer-button">
-            <.icon name="hero-bars-3" class="my-1.5 inline-block size-4" />
-          </label>
-
-          <div class="flex-1 px-4">SG Admin</div>
-
-          <div class="flex-none flex items-center gap-2">
-            <.theme_toggle />
-
-            <div class="dropdown dropdown-end">
-              <div tabindex="0" role="button" class="btn btn-ghost gap-2">
-                <.icon name="hero-user-circle" class="size-5" />
-                <span class="hidden sm:inline text-sm">{@current_profile.name}</span>
-              </div>
-              <ul tabindex="0" class="dropdown-content menu bg-base-100 rounded-box z-10 mt-3 w-52 p-2 shadow border border-base-300">
-                <li>
-                  <.link navigate={~p"/profiles/#{@current_profile.id}"}>Mi perfil</.link>
-                </li>
-                <li>
-                  <.link href={~p"/sign-out"} method="delete">Cerrar sesión</.link>
-                </li>
-              </ul>
+      <div class="drawer-content flex min-h-screen flex-col bg-base-200">
+        <div class="flex flex-none flex-wrap items-center justify-between gap-x-5 gap-y-2.5 border-b border-base-300 px-4 py-3 lg:px-[22px]">
+          <div class="flex min-w-0 flex-1 basis-[260px] items-center gap-2">
+            <label
+              for="sidebar-drawer"
+              aria-label="Abrir menú"
+              class="btn btn-square btn-ghost btn-sm drawer-button lg:hidden"
+            >
+              <.icon name="hero-bars-3" class="size-4" />
+            </label>
+            <div class="min-w-0">
+              <div :if={@crumb} class="truncate text-xs text-base-content/60">{@crumb}</div>
+              <h1 :if={@page_title} class="mt-px truncate text-xl font-bold tracking-tight">
+                {@page_title}
+              </h1>
             </div>
           </div>
-        </nav>
 
-        <main class="flex-1 overflow-y-auto md:pt-4 pt-4 px-6  bg-base-200">
-          <div class="card">
-            <h1 :if={@page_title} class="text-xl font-semibold">{@page_title}</h1>
-            {render_slot(@inner_block)}
+          <div class="flex flex-wrap items-center gap-x-2.5 gap-y-2">
+            {render_slot(@controls)}
+            <.theme_toggle />
           </div>
+        </div>
+
+        <main class="flex-1 overflow-y-auto bg-base-200 px-4 py-[18px] lg:px-[22px]">
+          {render_slot(@inner_block)}
         </main>
 
         <.flash_group flash={@flash} />
       </div>
 
-      <div class="drawer-side is-drawer-close:overflow-visible">
+      <div class="drawer-side">
         <label for="sidebar-drawer" aria-label="Cerrar menú" class="drawer-overlay"></label>
 
-        <div class="flex min-h-full flex-col items-start bg-base-100 is-drawer-close:w-14 is-drawer-open:w-64">
-          <ul class="menu w-full grow">
-            <li>
-              <.link navigate={~p"/"} class="is-drawer-close:tooltip is-drawer-close:tooltip-right" data-tip="Inicio">
-                <.icon name="hero-home" class="my-1.5 inline-block size-4" />
-                <span class="is-drawer-close:hidden">Inicio</span>
-              </.link>
-            </li>
+        <div class="flex min-h-full w-[228px] flex-col border-r border-base-300 bg-base-200">
+          <div class="px-[18px] pb-4 pt-[18px]">
+            <div class="flex items-center gap-2.5">
+              <div class="flex size-[26px] items-center justify-center rounded-md bg-primary text-[12px] font-bold text-primary-content">
+                SG
+              </div>
+              <div class="leading-tight">
+                <div class="text-sm font-bold">SG Admin</div>
+                <div class="text-[11px] text-base-content/60">Asistencia y seguimiento</div>
+              </div>
+            </div>
+          </div>
 
-            <li :if={@current_profile.admin} class="menu-title is-drawer-close:hidden">Administración</li>
+          <nav class="flex flex-col gap-0.5 px-2.5">
+            <.nav_item label="Panel" href={~p"/"} active={@active == :panel} />
 
-            <li :if={@current_profile.admin}>
-              <.link
-                navigate={~p"/admin/users"}
-                class="is-drawer-close:tooltip is-drawer-close:tooltip-right"
-                data-tip="Usuarios"
-              >
-                <.icon name="hero-users" class="my-1.5 inline-block size-4" />
-                <span class="is-drawer-close:hidden">Usuarios</span>
+            <%= if @current_profile.admin do %>
+              <div class="mt-3 px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-base-content/50">
+                Administración
+              </div>
+              <.nav_item label="Usuarios" href={~p"/admin/users"} active={@active == :users} />
+              <.nav_item label="Catálogo" href={~p"/admin/catalog"} active={@active == :catalog} />
+              <.nav_item
+                label="Vista previa"
+                href={~p"/admin/person-preview-settings"}
+                active={@active == :preview}
+              />
+            <% end %>
+          </nav>
+
+          <div class="mt-auto border-t border-base-300 px-3.5 py-3">
+            <div class="text-[13px] font-semibold">{@current_profile.name}</div>
+            <div class="mb-2 text-[11px] leading-snug text-base-content/60">
+              {if @current_profile.admin, do: "Administrador", else: "Líder"}
+            </div>
+            <div class="flex gap-3 text-xs">
+              <.link navigate={~p"/profiles/#{@current_profile.id}"} class="link link-hover">
+                Mi perfil
               </.link>
-            </li>
-            <li :if={@current_profile.admin}>
-              <.link
-                navigate={~p"/admin/catalog"}
-                class="is-drawer-close:tooltip is-drawer-close:tooltip-right"
-                data-tip="Catálogo"
-              >
-                <.icon name="hero-rectangle-stack" class="my-1.5 inline-block size-4" />
-                <span class="is-drawer-close:hidden">Catálogo</span>
-              </.link>
-            </li>
-            <li :if={@current_profile.admin}>
-              <.link
-                navigate={~p"/admin/person-preview-settings"}
-                class="is-drawer-close:tooltip is-drawer-close:tooltip-right"
-                data-tip="Vista previa"
-              >
-                <.icon name="hero-identification" class="my-1.5 inline-block size-4" />
-                <span class="is-drawer-close:hidden">Vista previa</span>
-              </.link>
-            </li>
-          </ul>
+              <.link href={~p"/sign-out"} method="delete" class="link link-hover">Salir</.link>
+            </div>
+          </div>
         </div>
       </div>
     </div>
 
     <.person_preview_panel person_preview={@person_preview} />
+    """
+  end
+
+  attr :label, :string, required: true
+  attr :href, :string, required: true
+  attr :active, :boolean, default: false
+
+  defp nav_item(assigns) do
+    ~H"""
+    <.link
+      navigate={@href}
+      aria-current={@active && "page"}
+      class={[
+        "rounded-[7px] px-3 py-2 text-[13px] transition-colors",
+        @active && "bg-base-100 font-semibold text-base-content shadow-[0_1px_2px_rgba(32,30,29,.10)] ring-1 ring-inset ring-base-300",
+        !@active && "font-medium text-base-content/70 hover:bg-base-100/60"
+      ]}
+    >
+      {@label}
+    </.link>
     """
   end
 

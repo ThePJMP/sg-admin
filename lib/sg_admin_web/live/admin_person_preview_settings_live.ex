@@ -37,7 +37,7 @@ defmodule SgAdminWeb.AdminPersonPreviewSettingsLive do
 
   def render(assigns) do
     ~H"""
-    <Layouts.dashboard flash={@flash} current_profile={@current_profile} person_preview={@person_preview} page_title={@page_title}>
+    <Layouts.dashboard flash={@flash} current_profile={@current_profile} person_preview={@person_preview} page_title={@page_title} active={:preview}>
       <div class="card bg-base-100 shadow-sm border border-base-300">
         <div class="card-body">
           <h2 class="card-title text-lg mb-2">Campos visibles en la vista previa</h2>

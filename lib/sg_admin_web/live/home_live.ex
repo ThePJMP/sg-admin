@@ -138,7 +138,13 @@ defmodule SgAdminWeb.HomeLive do
 
   def render(assigns) do
     ~H"""
-    <Layouts.dashboard flash={@flash} current_profile={@current_profile} person_preview={@person_preview} page_title="Panel">
+    <Layouts.dashboard
+      flash={@flash}
+      current_profile={@current_profile}
+      person_preview={@person_preview}
+      page_title="Panel"
+      active={:panel}
+    >
       <div :if={@groups != []} class="mb-6">
         <h2 class="text-sm font-semibold uppercase opacity-60 mb-2">Mis grupos</h2>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
