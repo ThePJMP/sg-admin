@@ -50,9 +50,18 @@ la banda "Estás marcando en nombre de X".
 
 ## Etapa 3 · Panel acotado por evento
 
-**Archivos:** `lib/sg_admin_web/live/event_dashboard_live.ex`,
-`lib/sg_admin/groups/attendance_report.ex`,
-`lib/sg_admin/groups/event_attendance_report.ex`
+> **Estado: implementada** (commits `8418f60`, `03a2473`, `fe2c433`, `e26892f`).
+> **Opción A:** el panel vive en `/` (`HomeLive`), no en una ruta aparte.
+> `NetworkAttendancePanel.build/3` arma todo sobre `EventAttendanceReport` +
+> `AttendanceAlerts`. Tokens Modernist en el tema claro de DaisyUI + shell §1
+> en `Layouts.dashboard` (`:crumb`/`:active`/`:controls`). Se eliminaron
+> `AttendanceReport` (promediaba mezclando eventos) y `GroupChildrenDashboardLive`.
+> **Pendiente**: ítems de nav Alertas/Personas/Grupos + conmutador de rol
+> (Etapas 6/7); pasada de fidelidad a los demás paneles.
+
+**Archivos:** `lib/sg_admin_web/live/home_live.ex`,
+`lib/sg_admin/groups/network_attendance_panel.ex`,
+`lib/sg_admin_web/components/layouts.ex`, `assets/css/app.css`
 
 1. Toda función de porcentaje lleva `event_id` en la firma. Un promedio que
    mezcla eventos cambia cuando el admin agrega un evento al tipo de grupo, no
