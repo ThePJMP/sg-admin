@@ -74,9 +74,10 @@ la banda "Estás marcando en nombre de X".
 
 ## Etapa 3 · Panel acotado por evento
 
-> Plan y decisión bloqueante (selector de evento sin mockup) en `ETAPA_3.md`.
-> `EventAttendanceReport` ya es event-scoped; el trabajo real está en
-> `GroupChildrenDashboardLive` y `AttendanceReport.by_group/3`.
+> Plan en `ETAPA_3.md`. El selector de Evento y la columna Tipo **sí están**
+> en el mockup vigente (el snapshot de `mockups/` está viejo). `EventAttendanceReport`
+> ya es event-scoped; el trabajo real está en `GroupChildrenDashboardLive` y
+> `AttendanceReport.by_group/3`.
 
 **Archivos:** `lib/sg_admin_web/live/event_dashboard_live.ex`,
 `lib/sg_admin/groups/attendance_report.ex`,
@@ -90,8 +91,8 @@ la banda "Estás marcando en nombre de X".
    params. La tabla lista solo grupos cuyo tipo reporta el evento elegido.
 3. El cumplimiento de registro se mantiene **semanal**, con su propia
    navegación de semana, independiente del periodo.
-4. Columna "Tipo" en la tabla, para que se entienda por qué un grupo aparece.
-   (No está en el mockup — ver README, sección Fidelidad.)
+4. Columna "Tipo" en la tabla (3ª, entre Líder y Promedio, texto plano
+   `#605d5d`), para que se entienda por qué un grupo aparece.
 
 **Aceptación:** con el evento "Reunión de grupo" seleccionado, los grupos cuyo
 tipo no lo reporta no aparecen (ni con 0); cambiar el periodo no altera el

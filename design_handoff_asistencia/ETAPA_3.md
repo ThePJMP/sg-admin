@@ -1,8 +1,9 @@
 # Etapa 3 · Panel acotado por evento — plan
 
-Detalle de la Etapa 3 del `PLAN.md`. **No implementada aún** — este documento
-existe para fijar el alcance y desbloquear la decisión de diseño antes de
-tocar código.
+Detalle de la Etapa 3 del `PLAN.md`. **No implementada aún.** El diseño **no
+bloquea** — la barra (Evento + Periodo) y la columna Tipo ya están en el
+mockup vigente; el snapshot bajo `mockups/` está desactualizado. Refrescarlo
+o trabajar contra `CRM Iglesia - Escritorio v2.dc.html` vigente.
 
 ---
 
@@ -28,13 +29,16 @@ grupo.
 El "Panel de red" del README es mucho más rico que la tabla actual de
 `GroupChildrenDashboardLive`:
 
-- barra superior: selector de **Evento** + segmentado de **Periodo**
-  (6 semanas / 3 meses / 12 meses) — **ambos sin mockup**;
+- barra superior, en orden: **Evento** (etiqueta 11px + `<select>` nativo
+  32px alto, borde `#bab6b6`, radio 7px, texto 13px/600; opciones "nombre ·
+  N grupos") + **Periodo** (segmentado 3 pastillas: 6 semanas / 3 meses /
+  12 meses) + **Tomar asistencia** (botón acento, derecha);
 - **KPIs**: asistencia al evento en el periodo, grupos que reportaron esa
   semana, personas en alerta;
-- **Cumplimiento de registro**: tabla semanal (Grupo, Líder, Tipo, Promedio,
-  Pres., Aus., Just., Sin marcar, acción "Ver"/"Marcar") con navegación de
-  semana propia, independiente del periodo;
+- **Cumplimiento de registro**: tabla semanal (Grupo, Líder, **Tipo** 3ª col
+  en texto plano `#605d5d` sin pastilla, Promedio, Pres., Aus., Just., Sin
+  marcar, acción "Ver"/"Marcar") con navegación de semana propia,
+  independiente del periodo;
 - **Asistencia por grupo**: ranking de barras;
 - **Personas en alerta**: resumen + top 4, enlace a Alertas (Etapa 6);
 - **Razones de ausencia**: barras + conteo sin motivo.
@@ -42,22 +46,21 @@ El "Panel de red" del README es mucho más rico que la tabla actual de
 Regla central: **la tabla solo lista grupos cuyo tipo reporta el evento
 elegido** — no aparecen los demás con 0.
 
-## 3. Decisión bloqueante
+## 3. Alcance del `<select>` de Evento
 
-**El selector de Evento del panel no tiene mockup** (README, sección
-Fidelidad). Antes de construir hay que decidir:
+Qué eventos ofrece: los de `SupervisedEvents.resolve(group)` (eventos de
+organización que algún descendiente reporta) más los propios del grupo. La
+opción muestra "nombre · N grupos" donde N = subgrupos cuyo tipo reporta ese
+evento. Default: el `defines_presence?` del tipo del grupo (Etapa 4); si no
+hay, el primero. Query param `?scopeEventId`.
 
-- **(a)** Dibujar la barra del panel (evento + periodo) en el mockup de
-  escritorio y luego implementar en hifi. *Recomendado.*
-- **(b)** Implementar contra la spec de texto, con los tokens del sistema,
-  aceptando que la fidelidad visual de esa barra se revisa después.
-- **(c)** Slice mínimo: acotar `GroupChildrenDashboardLive` por evento con un
-  `<select>` simple (sin periodo, sin KPIs nuevos, sin cumplimiento) y dejar
-  el panel rico para más adelante.
+Decisión de tamaño del primer PR (no de diseño):
 
-Qué eventos ofrece el `<select>`: los de `SupervisedEvents.resolve(group)`
-(eventos de organización que algún descendiente reporta) más los propios del
-grupo. Default: el primero; con Etapa 4, el `defines_presence?`.
+- **completo** — barra + KPIs + cumplimiento + ranking + razones + alertas.
+  Es una reconstrucción de `GroupChildrenDashboardLive`.
+- **slice** — solo barra (Evento + Periodo) + tabla de cumplimiento acotada
+  por evento + columna Tipo, dejando KPIs/ranking/razones para un 2º PR.
+  *Recomendado* para poder mergear antes.
 
 ## 4. Cambios de backend (sirven a cualquier opción)
 

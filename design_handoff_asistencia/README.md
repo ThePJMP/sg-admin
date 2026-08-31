@@ -30,26 +30,26 @@ reemplazar cualquier marcado del mockup por los componentes del repo cuando
 exista uno equivalente (tablas, botones, inputs), manteniendo los valores
 visuales de esta guía.
 
-**Qué tiene mockup y qué no.** Los mockups cubren shell, panel de red,
-captura, detalle de grupo, personas y perfil. **No** cubren tres cosas que
-solo están especificadas por texto:
+**Qué tiene mockup y qué no.** La versión vigente del mockup de escritorio
+cubre shell, panel de red (**con** selector de Evento y columna Tipo — ver
+§2), captura, detalle de grupo, personas y perfil. La **pantalla de Alertas**
+(§3) es la única superficie que puede seguir sin dibujar — verificar contra
+la versión vigente antes de construirla en hifi.
 
-- la **pantalla de Alertas** (§3) — no está dibujada en ningún prototipo;
-- el **selector de Evento** de la barra superior del panel (§2) — el
-  prototipo de escritorio solo dibuja el segmentado de Periodo;
-- la **columna Tipo** de la tabla de cumplimiento (§2).
+> **Ojo con la copia del repo.** El archivo bajo `mockups/` es un *snapshot
+> desactualizado*. No incluye el selector de Evento del panel ni la columna
+> Tipo, que sí existen en el `CRM Iglesia - Escritorio v2.dc.html` vigente
+> del proyecto. Trabajar contra el archivo vigente, no contra `mockups/`, y
+> refrescar ese snapshot.
 
-Las tres son centrales al rediseño y deberían pasar por diseño antes de
-construirse en hifi. Hasta entonces, la fidelidad ahí es contra esta guía y
-los tokens, no contra un dibujo. Lo que el prototipo dibuja como "Ausentes dos
-semanas o más" / "Pide atención" es un placeholder de la pantalla de Alertas,
-no su diseño final.
+Lo que el prototipo dibuja como "Ausentes dos semanas o más" / "Pide
+atención" es un placeholder de la pantalla de Alertas, no su diseño final.
 
 ## Archivos
 
 | Archivo | Qué contiene |
 | --- | --- |
-| `mockups/CRM Iglesia - Escritorio v2.dc.html` | Referencia principal: shell, panel, captura, detalle de grupo, personas, perfil. **No incluye** la pantalla de Alertas ni el selector de Evento del panel |
+| `mockups/CRM Iglesia - Escritorio v2.dc.html` | **Snapshot desactualizado.** Referencia principal: shell, panel, captura, detalle de grupo, personas, perfil. La versión vigente del proyecto tiene además el selector de Evento y la columna Tipo del panel; refrescar este archivo |
 | `mockups/CRM Iglesia - Fase 1.dc.html` | Versión móvil de la captura y del home del líder (mentor / líder de red) |
 | `PLAN.md` | Plan de implementación por etapas, con criterios de aceptación |
 
@@ -75,14 +75,16 @@ ventanas de ~900px.
 
 ### 2. Panel de red
 
-**Controles de la barra superior:** selector de **Evento** (`<select>`) y
-segmentado de **Periodo** (6 semanas / 3 meses / 12 meses). Solo se muestran en
-esta pantalla.
+**Controles de la barra superior**, en este orden (barra `12px/22px`):
 
-> **Sin mockup.** El prototipo de escritorio solo dibuja el segmentado de
-> Periodo. El selector de Evento y la columna Tipo (abajo) son adiciones de
-> esta guía; su tratamiento visual usa los mismos tokens que el resto de la
-> barra y de la tabla.
+1. **Evento** — etiqueta 11px + `<select>` nativo de 32px de alto (borde
+   `#bab6b6`, radio 7px, texto 13px/600). Las opciones muestran nombre +
+   alcance: "Culto dominical · 6 grupos", "Reunión de grupo · 5 grupos". El
+   `when` del evento no va aquí (va en la barra de captura).
+2. **Periodo** — segmentado de 3 pastillas (6 semanas / 3 meses / 12 meses).
+3. **Tomar asistencia** — botón acento, alineado a la derecha.
+
+Solo se muestran en esta pantalla.
 
 Regla central: **todo porcentaje está acotado a un evento**. Al elegir un
 evento, la tabla lista solo los grupos cuyo tipo reporta ese evento — no
@@ -95,9 +97,9 @@ cambia de comportamiento.
   asistencia al evento seleccionado en el periodo elegido; el segundo, grupos
   que reportaron esa semana; el tercero, personas en alerta.
 - **Cumplimiento de registro**: tabla con Grupo, Líder, Tipo, Promedio, Pres.,
-  Aus., Just., Sin marcar, acción. (El mockup dibuja esta tabla **sin** la
-  columna Tipo; se agrega para que se entienda por qué un grupo aparece bajo
-  un evento y otro no.) Encabezados 11px/600 `#7d7979`, filas 13px,
+  Aus., Just., Sin marcar, acción. **Tipo** es la 3ª columna, entre Líder y
+  Promedio, en texto plano `#605d5d` — sin pastilla (la pastilla se reserva
+  para el estado de riesgo). Encabezados 11px/600 `#7d7979`, filas 13px,
   divisores 1px `#eae7e7`. Es la única tarjeta **semanal**: lleva navegación
   propia `‹ 25 ago ›` en su cabecera y no depende del selector de periodo.
   Acción por fila: "Ver" (grupo que ya reportó) o "Marcar" (pendiente, en
@@ -110,10 +112,11 @@ cambia de comportamiento.
 
 ### 3. Alertas (pantalla nueva)
 
-> **Sin mockup.** Esta pantalla no está dibujada en ningún prototipo. Lo que
-> sigue es especificación de comportamiento y del motor; necesita una pasada
-> de diseño (escritorio y móvil) antes de construirse en hifi. Es la Etapa 6
-> del PLAN.
+> **Verificar contra el mockup vigente** (no el snapshot de `mockups/`).
+> Si la versión vigente aún no la dibuja, lo que sigue es especificación de
+> comportamiento y del motor y necesita una pasada de diseño (escritorio y
+> móvil) antes de hifi. El motor (Etapa 5) ya está construido; la pantalla
+> es la Etapa 6.
 
 Resuelve el problema que el porcentaje no resuelve: **identificar de inmediato
 a quién contactar**. Tres señales separadas, con acciones distintas:
