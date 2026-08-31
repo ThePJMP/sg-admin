@@ -18,6 +18,7 @@ defmodule SgAdminWeb.HomeLive do
   alias SgAdmin.Accounts
   alias SgAdmin.Groups
   alias SgAdmin.Groups.{AttendanceThresholds, NetworkAttendancePanel}
+  alias SgAdminWeb.Helpers.EsDate
 
   def mount(_params, _session, socket) do
     actor = socket.assigns.current_user
@@ -137,11 +138,17 @@ defmodule SgAdminWeb.HomeLive do
   @period_labels %{"6w" => "6 semanas", "3m" => "3 meses", "12m" => "12 meses"}
   defp period_label(key), do: Map.fetch!(@period_labels, key)
 
-  defp week_label(date) do
-    if Date.compare(date, Date.beginning_of_week(Date.utc_today())) == :eq do
-      "esta semana"
+  defp week_label(date), do: EsDate.week_of(date)
+
+  # The compliance table shows whatever meeting `week_report` resolved to;
+  # when that isn't the selected week (no meeting that week), say so.
+  defp stale_week_note(nil, _selected), do: "Este evento no tiene reuniones registradas."
+
+  defp stale_week_note(meeting_date, selected) do
+    if Date.beginning_of_week(meeting_date) == Date.beginning_of_week(selected) do
+      nil
     else
-      Calendar.strftime(date, "semana del %d %b")
+      "No hubo reunión esa semana — se muestra la del #{EsDate.short(meeting_date)}."
     end
   end
 
@@ -373,7 +380,7 @@ defmodule SgAdminWeb.HomeLive do
                     ‹
                   </button>
                   <div class="whitespace-nowrap px-3 text-xs font-semibold">
-                    {Calendar.strftime(@panel.compliance_week, "%d %b")}
+                    {EsDate.short(@panel.compliance_week)}
                   </div>
                   <button
                     type="button"
@@ -388,6 +395,14 @@ defmodule SgAdminWeb.HomeLive do
                     ›
                   </button>
                 </div>
+              </div>
+
+              <% stale = stale_week_note(@panel.compliance_meeting_date, @panel.compliance_week) %>
+              <div
+                :if={stale}
+                class="border-b border-base-200 bg-[#fff2ef] px-4 py-2 text-xs text-[#7c1405]"
+              >
+                {stale}
               </div>
 
               <div class="overflow-x-auto">

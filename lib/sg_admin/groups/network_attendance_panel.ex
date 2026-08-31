@@ -153,6 +153,15 @@ defmodule SgAdmin.Groups.NetworkAttendancePanel do
     week_nodes = flatten_tree(week_report.group_tree) |> Map.new(&{&1.group.id, &1})
     type_names = type_names(period_nodes)
 
+    # `week_report` falls back to the most recent meeting on or before the
+    # selected week, so its date can be an earlier week — the compliance
+    # table is then showing a stale week and the view flags it.
+    week_meeting_date =
+      case week_report.weeks do
+        [%{date: date} | _] -> date
+        _ -> nil
+      end
+
     compliance =
       period_nodes
       |> Enum.map(fn node ->
@@ -190,6 +199,7 @@ defmodule SgAdmin.Groups.NetworkAttendancePanel do
         people_in_alert: length(alerts.alerts)
       },
       compliance: compliance,
+      compliance_meeting_date: week_meeting_date,
       ranking: ranking,
       absence_reasons: report.absence_reasons,
       absences_without_reason: absences_without_reason(report.rows)
@@ -266,6 +276,7 @@ defmodule SgAdmin.Groups.NetworkAttendancePanel do
         people_in_alert: 0
       },
       compliance: [],
+      compliance_meeting_date: nil,
       ranking: [],
       absence_reasons: %{},
       absences_without_reason: 0

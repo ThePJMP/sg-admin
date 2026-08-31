@@ -131,7 +131,9 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
         group.organization_id
       )
 
-    Enum.uniq_by(shared ++ own, & &1.id)
+    (shared ++ own)
+    |> Enum.uniq_by(& &1.id)
+    |> Ash.load!([:group, :organization], authorize?: false)
   end
 
   defp meetings_by_event([], _cutoff, _anchor), do: %{}
