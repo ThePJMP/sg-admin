@@ -1,5 +1,9 @@
 # Handoff · Asistencia, panel de red y alertas (Fase 1)
 
+**Mockups sincronizados el 31 de agosto de 2026.** Si algo del README no aparece
+en los archivos de `mockups/`, el archivo es viejo: pedir una copia fresca antes
+de asumir que el diseño falta.
+
 ## Qué es esto
 
 Rediseño de la captura de asistencia y del panel de red de **sg-admin**, más una
@@ -24,33 +28,17 @@ mapear contra el dominio real; ver la tabla de mapeo más abajo.
 
 ## Fidelidad
 
-**Alta (hifi)** para lo que está dibujado. Colores, tipografía, escalas y
-estados están definidos y deben respetarse. Lo que sí debe adaptarse:
-reemplazar cualquier marcado del mockup por los componentes del repo cuando
-exista uno equivalente (tablas, botones, inputs), manteniendo los valores
-visuales de esta guía.
-
-**Qué tiene mockup y qué no.** La versión vigente del mockup de escritorio
-cubre shell, panel de red (**con** selector de Evento y columna Tipo — ver
-§2), captura, detalle de grupo, personas y perfil. La **pantalla de Alertas**
-(§3) es la única superficie que puede seguir sin dibujar — verificar contra
-la versión vigente antes de construirla en hifi.
-
-> **Ojo con la copia del repo.** El archivo bajo `mockups/` es un *snapshot
-> desactualizado*. No incluye el selector de Evento del panel ni la columna
-> Tipo, que sí existen en el `CRM Iglesia - Escritorio v2.dc.html` vigente
-> del proyecto. Trabajar contra el archivo vigente, no contra `mockups/`, y
-> refrescar ese snapshot.
-
-Lo que el prototipo dibuja como "Ausentes dos semanas o más" / "Pide
-atención" es un placeholder de la pantalla de Alertas, no su diseño final.
+**Alta (hifi).** Colores, tipografía, escalas y estados están definidos y deben
+respetarse. Lo que sí debe adaptarse: reemplazar cualquier marcado del mockup
+por los componentes del repo cuando exista uno equivalente (tablas, botones,
+inputs), manteniendo los valores visuales de esta guía.
 
 ## Archivos
 
 | Archivo | Qué contiene |
 | --- | --- |
-| `mockups/CRM Iglesia - Escritorio v2.dc.html` | **Snapshot desactualizado.** Referencia principal: shell, panel, captura, detalle de grupo, personas, perfil. La versión vigente del proyecto tiene además el selector de Evento y la columna Tipo del panel; refrescar este archivo |
-| `mockups/CRM Iglesia - Fase 1.dc.html` | Versión móvil de la captura y del home del líder (mentor / líder de red) |
+| `mockups/CRM Iglesia - Escritorio v2.dc.html` | Referencia principal: shell, panel, alertas, captura, grupo, personas, perfil |
+| `mockups/CRM Iglesia - Fase 1.dc.html` | Versión móvil de la captura y del home del líder |
 | `PLAN.md` | Plan de implementación por etapas, con criterios de aceptación |
 
 Ambos abren directo en el navegador (doble clic). Para navegar entre pantallas
@@ -75,16 +63,20 @@ ventanas de ~900px.
 
 ### 2. Panel de red
 
-**Controles de la barra superior**, en este orden (barra `12px/22px`):
+**Controles de la barra superior**, en este orden de izquierda a derecha, y solo
+en esta pantalla:
 
-1. **Evento** — etiqueta 11px + `<select>` nativo de 32px de alto (borde
-   `#bab6b6`, radio 7px, texto 13px/600). Las opciones muestran nombre +
-   alcance: "Culto dominical · 6 grupos", "Reunión de grupo · 5 grupos". El
-   `when` del evento no va aquí (va en la barra de captura).
-2. **Periodo** — segmentado de 3 pastillas (6 semanas / 3 meses / 12 meses).
-3. **Tomar asistencia** — botón acento, alineado a la derecha.
+1. **Evento** — etiqueta 11px/600 `#7d7979` + `<select>` nativo de 32px de alto,
+   borde 1px `#bab6b6`, radio 7px, texto 13px/600. Cada opción es
+   `nombre del evento · N grupos` ("Culto dominical · 6 grupos") para que se vea
+   de entrada cuántos grupos reportan lo que se está mirando. La fecha/hora del
+   evento **no** va aquí; va en la barra de captura (§4).
+2. **Periodo** — segmentado de tres pastillas (6 semanas / 3 meses / 12 meses)
+   sobre riel `#f8f4f4` con borde 1px, radio 7px, padding 2px.
+3. **Tomar asistencia** — botón de acento, pegado a la derecha.
 
-Solo se muestran en esta pantalla.
+Ambos controles viven en el mismo row envolvente que el título (§1); en ventanas
+angostas bajan a una segunda línea antes de que el botón se salga.
 
 Regla central: **todo porcentaje está acotado a un evento**. Al elegir un
 evento, la tabla lista solo los grupos cuyo tipo reporta ese evento — no
@@ -97,10 +89,10 @@ cambia de comportamiento.
   asistencia al evento seleccionado en el periodo elegido; el segundo, grupos
   que reportaron esa semana; el tercero, personas en alerta.
 - **Cumplimiento de registro**: tabla con Grupo, Líder, Tipo, Promedio, Pres.,
-  Aus., Just., Sin marcar, acción. **Tipo** es la 3ª columna, entre Líder y
-  Promedio, en texto plano `#605d5d` — sin pastilla (la pastilla se reserva
-  para el estado de riesgo). Encabezados 11px/600 `#7d7979`, filas 13px,
-  divisores 1px `#eae7e7`. Es la única tarjeta **semanal**: lleva navegación
+  Aus., Just., Sin marcar, acción. Encabezados 11px/600 `#7d7979`, filas 13px,
+  divisores 1px `#eae7e7`. **Tipo** es la tercera columna, entre Líder y
+  Promedio, en texto plano `#605d5d` — no pastilla: la pastilla se reserva para
+  el estado de riesgo de la columna Promedio. Es la única tarjeta **semanal**: lleva navegación
   propia `‹ 25 ago ›` en su cabecera y no depende del selector de periodo.
   Acción por fila: "Ver" (grupo que ya reportó) o "Marcar" (pendiente, en
   acento tenue).
@@ -111,12 +103,6 @@ cambia de comportamiento.
   no tienen motivo.
 
 ### 3. Alertas (pantalla nueva)
-
-> **Verificar contra el mockup vigente** (no el snapshot de `mockups/`).
-> Si la versión vigente aún no la dibuja, lo que sigue es especificación de
-> comportamiento y del motor y necesita una pasada de diseño (escritorio y
-> móvil) antes de hifi. El motor (Etapa 5) ya está construido; la pantalla
-> es la Etapa 6.
 
 Resuelve el problema que el porcentaje no resuelve: **identificar de inmediato
 a quién contactar**. Tres señales separadas, con acciones distintas:
@@ -177,9 +163,7 @@ Dos columnas: lista de grupos (284px) + roster.
   pasa el estado de `absent` a `justified`, y limpiarlo lo devuelve a
   `absent`. Sin motivo se guarda igual.
 - **Pie**: contador de visitas (− / valor / +, 34px por control) y la nota de
-  qué implica guardar incompleto. El contador solo aparece si el evento
-  permite visitas (`Event.allow_visitors?`); el valor persiste en
-  `MeetingAttendanceGroup.visitor_count`, no en `Meeting`.
+  qué implica guardar incompleto.
 - **Toast** al guardar: banda inferior `#2d2b2b` con texto claro, nombrando
   evento, grupo, marcados y visitas.
 
@@ -226,10 +210,10 @@ regreso "← Todas las personas".
 | `scopeEventId` | Evento del panel | Query param |
 | `rango` | Periodo de análisis | Query param |
 | `weekIdx` | Semana del cumplimiento | Query param |
-| `eventId` | Evento de la captura | Estado de la LiveView (el `<select>` de cabecera); el `Meeting` se resuelve de (grupo, evento, semana). **No** es segmento de ruta |
-| `groupId` | Grupo en captura | Ruta (`/groups/:id/attendance`) |
+| `eventId` | Evento de la captura | `meeting_id` de la ruta |
+| `groupId` | Grupo en captura | Ruta |
 | `statuses`, `reasons` | Marcas del roster | `Attendance.set_status` |
-| `visitors` | Visitas del meeting | `visitor_count` en `MeetingAttendanceGroup`, gated por `Event.allow_visitors?` |
+| `visitors` | Visitas del meeting | Contador en `Meeting` |
 | `umbral`, `justCuts` | Configuración de alertas | Config por organización (ver PLAN) |
 | `contacted` | Contacto registrado | Persistencia nueva (ver PLAN) |
 | `query`, `filtro` | Filtros de Personas | Query params |
