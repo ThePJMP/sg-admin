@@ -112,10 +112,23 @@ defmodule SgAdminWeb.HomeLive do
   defp format_percent(nil), do: "—"
   defp format_percent(percent), do: "#{percent}%"
 
-  defp format_delta(nil), do: nil
-  defp format_delta(delta) when delta > 0, do: "▲ #{abs(round(delta))} pts"
-  defp format_delta(delta) when delta < 0, do: "▼ #{abs(round(delta))} pts"
-  defp format_delta(_), do: nil
+  defp delta_line(nil, _period), do: "sin datos previos"
+
+  defp delta_line(delta, period) do
+    cond do
+      delta > 0 -> "+#{round(delta)} pts vs. #{period_label(period)} previas"
+      delta < 0 -> "−#{abs(round(delta))} pts vs. #{period_label(period)} previas"
+      true -> "igual que las #{period_label(period)} previas"
+    end
+  end
+
+  defp alert_breakdown(%{alerts: alerts, no_data: no_data}) do
+    {
+      Enum.count(alerts, &(&1.level == :disconnecting)),
+      Enum.count(alerts, &(&1.level == :dropped_event)),
+      length(no_data)
+    }
+  end
 
   defp event_option_label(%{label: label, group_count: 0}), do: label
   defp event_option_label(%{label: label, group_count: 1}), do: "#{label} · 1 grupo"
@@ -139,7 +152,7 @@ defmodule SgAdminWeb.HomeLive do
   defp health_chip(percent) do
     case AttendanceThresholds.status(percent) do
       :pending -> {"Sin datos", "bg-base-300 text-base-content/60"}
-      :good -> {"#{percent}% · Bien", "bg-base-300 text-base-content/80"}
+      :good -> {"#{percent}% · Bien", "bg-[#eae7e7] text-base-content/80"}
       :regular -> {"#{percent}% · Regular", "bg-[#fff2ef] text-[#7c1405]"}
       :low -> {"#{percent}% · Bajo", "bg-primary text-primary-content"}
     end
@@ -159,16 +172,16 @@ defmodule SgAdminWeb.HomeLive do
 
   defp alert_weeks_label(%{events: events}) do
     weeks = events |> Enum.map(& &1.weeks) |> Enum.max()
-    "#{weeks} sem."
+    "#{weeks} sem"
   end
 
-  defp alert_reason_line(%{events: events}) do
-    events
-    |> Enum.sort_by(&(-&1.weeks))
-    |> Enum.map_join(", ", fn %{event: event, weeks: weeks} ->
-      "#{weeks} sem. sin #{event.title || "el evento"}"
-    end)
+  defp alert_context_line(%{level: :disconnecting}), do: "Sin aparecer en ninguno de sus eventos"
+
+  defp alert_context_line(%{level: :dropped_event, events: events}) do
+    "Dejó " <> (events |> Enum.map(&event_title(&1.event)) |> Enum.join(" y "))
   end
+
+  defp alert_context_line(_), do: "—"
 
   defp reason_label(:illness), do: "Enfermedad"
   defp reason_label(:travel), do: "Viaje"
@@ -245,7 +258,7 @@ defmodule SgAdminWeb.HomeLive do
           <form id="panel-event-form" phx-change="pick-event">
             <select
               name="event_id"
-              class="h-8 rounded-[7px] border border-base-content/25 bg-base-100 px-2 text-[13px] font-semibold"
+              class="h-8 rounded-[7px] border border-[#bab6b6] bg-base-100 px-2 text-[13px] font-semibold"
             >
               <option
                 :for={opt <- @panel.events}
@@ -292,45 +305,47 @@ defmodule SgAdminWeb.HomeLive do
         </p>
       </div>
 
-      <div :if={@panel.selected_event} class="flex flex-col gap-[18px]">
+      <div :if={@panel.selected_event} class="flex flex-col gap-4.5">
         <%!-- KPIs --%>
+        <% {disc, dropped, _no_data} = alert_breakdown(@panel.alerts) %>
+        <% {reported, total_groups} = @panel.kpis.groups_reported %>
         <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
-          <div class="rounded-lg border border-base-300 bg-base-100 px-3.5 pb-4 pt-3.5">
+          <div class="rounded-lg border border-base-300 bg-base-100 px-3.5 pb-3.5 pt-3.5">
             <div class="min-h-[26px] text-[11px] leading-tight text-base-content/60">
               Asistencia a {event_title(@panel.selected_event)} · {period_label(@panel.period)}
             </div>
-            <div class="text-[27px] font-bold leading-none tracking-tight">
+            <div class="text-[27px] font-bold leading-none -tracking-[0.02em]">
               {format_percent(@panel.kpis.event_attendance)}
             </div>
             <div class="mt-1 text-[11px] text-base-content/60">
-              {format_delta(@panel.kpis.event_attendance_delta) || "sin cambio"}
+              {delta_line(@panel.kpis.event_attendance_delta, @panel.period)}
             </div>
           </div>
 
-          <div class="rounded-lg border border-base-300 bg-base-100 px-3.5 pb-4 pt-3.5">
+          <div class="rounded-lg border border-base-300 bg-base-100 px-3.5 pb-3.5 pt-3.5">
             <div class="min-h-[26px] text-[11px] leading-tight text-base-content/60">
-              Grupos que reportaron {week_label(@panel.compliance_week)}
+              Grupos que reportaron
             </div>
-            <div class="text-[27px] font-bold leading-none tracking-tight">
-              {elem(@panel.kpis.groups_reported, 0)}<span class="text-base-content/40">/{elem(
-                @panel.kpis.groups_reported,
-                1
-              )}</span>
+            <div class="text-[27px] font-bold leading-none -tracking-[0.02em] text-[#ae1800]">
+              {reported}<span class="text-base-content/40">/{total_groups}</span>
             </div>
-            <div class="mt-1 text-[11px] text-base-content/60">registro semanal</div>
+            <div class="mt-1 text-[11px] text-base-content/60">
+              {week_label(@panel.compliance_week)}
+            </div>
           </div>
 
-          <div class="rounded-lg border border-base-300 bg-base-100 px-3.5 pb-4 pt-3.5">
+          <div class="rounded-lg border border-base-300 bg-base-100 px-3.5 pb-3.5 pt-3.5">
             <div class="min-h-[26px] text-[11px] leading-tight text-base-content/60">
               Personas en alerta
             </div>
-            <div class={[
-              "text-[27px] font-bold leading-none tracking-tight",
-              @panel.kpis.people_in_alert > 0 && "text-primary"
-            ]}>
+            <div class="text-[27px] font-bold leading-none -tracking-[0.02em] text-[#ae1800]">
               {@panel.kpis.people_in_alert}
             </div>
-            <div class="mt-1 text-[11px] text-base-content/60">racha ≥ umbral</div>
+            <div class="mt-1 text-[11px] text-base-content/60">
+              {disc} se {(disc == 1 && "desconecta") || "desconectan"} · {dropped} {(dropped == 1 &&
+                                                                                       "dejó") ||
+                "dejaron"} un evento
+            </div>
           </div>
         </div>
 
@@ -345,10 +360,7 @@ defmodule SgAdminWeb.HomeLive do
                     Cumplimiento de registro · {event_title(@panel.selected_event)}
                   </div>
                   <div class="mt-px text-xs text-base-content/60">
-                    {week_label(@panel.compliance_week)} · {elem(@panel.kpis.groups_reported, 0)} de {elem(
-                      @panel.kpis.groups_reported,
-                      1
-                    )} al día
+                    {elem(@panel.kpis.groups_reported, 0)} de {elem(@panel.kpis.groups_reported, 1)} grupos que reportan este evento ya marcaron · semanal, no depende del periodo
                   </div>
                 </div>
                 <div class="flex items-center overflow-hidden rounded-[7px] border border-base-300">
@@ -412,9 +424,9 @@ defmodule SgAdminWeb.HomeLive do
                       <td class="text-right tabular-nums">{row.justified}</td>
                       <td class={[
                         "text-right tabular-nums",
-                        row.unmarked > 0 && "text-primary font-semibold"
+                        (row.unmarked > 0 && "font-semibold text-[#ae1800]") || "text-base-content/40"
                       ]}>
-                        {row.unmarked}
+                        {(row.unmarked == 0 && "—") || row.unmarked}
                       </td>
                       <td class="whitespace-nowrap py-2 pr-3 text-right">
                         <.link
@@ -444,7 +456,7 @@ defmodule SgAdminWeb.HomeLive do
             <%!-- ranking --%>
             <div
               :if={@panel.ranking != []}
-              class="rounded-lg border border-base-300 bg-base-100 px-4 pb-[18px] pt-3.5"
+              class="rounded-lg border border-base-300 bg-base-100 px-4 pb-4.5 pt-3.5"
             >
               <div class="mb-3.5 text-sm font-semibold">
                 Asistencia a {event_title(@panel.selected_event)} · {period_label(@panel.period)}
@@ -454,7 +466,7 @@ defmodule SgAdminWeb.HomeLive do
                   <div class="min-w-[88px] flex-[0_1_170px] truncate text-[13px] text-base-content/80">
                     {row.name}
                   </div>
-                  <div class="h-2 min-w-[150px] flex-1 overflow-hidden rounded-full bg-base-300">
+                  <div class="h-2 min-w-[150px] flex-1 overflow-hidden rounded-full bg-[#eae7e7]">
                     <div
                       class={["h-full rounded-full", bar_class(row.percent)]}
                       style={"width:#{row.percent || 0}%"}
@@ -489,7 +501,7 @@ defmodule SgAdminWeb.HomeLive do
                   <span class="min-w-0">
                     <span class="block text-[13px] font-semibold">{alert.profile.name}</span>
                     <span class="block truncate text-xs text-base-content/60">
-                      {alert_reason_line(alert)}
+                      {alert_context_line(alert)}
                     </span>
                   </span>
                   <span class={[
@@ -510,27 +522,34 @@ defmodule SgAdminWeb.HomeLive do
 
             <%!-- absence reasons --%>
             <div class="rounded-lg border border-base-300 bg-base-100 px-4 pb-4 pt-3.5">
-              <div class="mb-3 text-sm font-semibold">Razones de ausencia</div>
+              <div class="mb-3 text-sm font-semibold">
+                Razones de ausencia · {period_label(@panel.period)}
+              </div>
               <% reasons = Enum.sort_by(@panel.absence_reasons, fn {_, c} -> -c end) %>
+              <% with_reason = reasons |> Enum.map(&elem(&1, 1)) |> Enum.sum() %>
               <% max_count = reasons |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> 1 end) %>
-              <div class="flex flex-col gap-2.5">
-                <div :for={{reason, count} <- reasons} class="flex items-center gap-3 text-[13px]">
-                  <div class="w-28 flex-none text-base-content/80">{reason_label(reason)}</div>
-                  <div class="h-2 flex-1 overflow-hidden rounded-full bg-base-300">
+              <% total_absences = with_reason + @panel.absences_without_reason %>
+              <div class="flex flex-col gap-2">
+                <div :for={{reason, count} <- reasons} class="flex items-center gap-2.5 text-[13px]">
+                  <div class="w-[118px] flex-none text-base-content/80">{reason_label(reason)}</div>
+                  <div class="h-2 flex-1 overflow-hidden rounded-full bg-[#eae7e7]">
                     <div
                       class="h-full rounded-full bg-secondary"
                       style={"width:#{round(count / max_count * 100)}%"}
                     >
                     </div>
                   </div>
-                  <div class="w-6 flex-none text-right font-semibold tabular-nums">{count}</div>
+                  <div class="w-5 flex-none text-right font-semibold tabular-nums">{count}</div>
                 </div>
                 <p :if={reasons == []} class="text-xs text-base-content/50">
-                  Sin ausencias justificadas en el periodo.
+                  Ninguna ausencia con motivo registrado en el periodo.
                 </p>
               </div>
-              <div class="mt-3 border-t border-base-200 pt-2.5 text-xs text-base-content/60">
-                {@panel.absences_without_reason} ausencias sin motivo registrado
+              <div
+                :if={total_absences > 0}
+                class="mt-3 border-t border-base-200 pt-2.5 text-xs leading-normal text-base-content/60"
+              >
+                {with_reason} de {total_absences} ausencias tienen motivo. Las que no, son las que hay que llamar.
               </div>
             </div>
           </div>
@@ -542,22 +561,18 @@ defmodule SgAdminWeb.HomeLive do
 
   defp event_title(nil), do: "el evento"
   defp event_title(%{title: title}) when is_binary(title) and title != "", do: title
+  defp event_title(%{group: %{name: name}}) when is_binary(name), do: name
+  defp event_title(%{organization: %{name: name}}) when is_binary(name), do: name
   defp event_title(_), do: "el evento"
 
   defp alert_summary_line(%{alerts: [], no_data: []}),
     do: "Nadie en alerta y todos los registros al día."
 
-  defp alert_summary_line(%{alerts: alerts, no_data: no_data}) do
-    disc = Enum.count(alerts, &(&1.level == :disconnecting))
-    dropped = Enum.count(alerts, &(&1.level == :dropped_event))
+  defp alert_summary_line(%{} = data) do
+    {disc, dropped, no_data_count} = alert_breakdown(data)
 
-    [
-      disc > 0 && "#{disc} desconectándose",
-      dropped > 0 && "#{dropped} apagándose en un evento",
-      no_data != [] && "#{length(no_data)} sin datos"
-    ]
-    |> Enum.filter(& &1)
-    |> Enum.join(" · ")
+    "#{disc} se #{(disc == 1 && "está") || "están"} desconectando de todos sus eventos, " <>
+      "#{dropped} solo #{(dropped == 1 && "dejó") || "dejaron"} uno. #{no_data_count} sin datos."
   end
 
   # The capture CTA only shows when there's a concrete group+event to
