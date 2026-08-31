@@ -196,8 +196,16 @@ listadas.
 
 ## Etapa 7 · Personas, perfil y home del líder
 
-**Archivos:** `lib/sg_admin_web/live/home_live.ex`, LiveViews de personas y
-perfil
+> **Estado: implementada.** `NetworkPeople.list/3` + `PersonasLive` en
+> `/personas` (búsqueda + segmentado Todas/En riesgo/Líderes como query
+> params; "En riesgo" = conjunto de `AttendanceAlerts`, no `< 65%`). Ítem de
+> nav "Personas". `NetworkPeople.pulse/2` alimenta el perfil (% grande +
+> barras de 6 semanas + "← Todas las personas"). El punto 3 (home por rol)
+> ya lo cubre el panel de la Etapa 3: `HomeLive` se acota por `scope_groups`
+> y abre con alertas + cumplimiento.
+
+**Archivos:** `lib/sg_admin/groups/network_people.ex`,
+`lib/sg_admin_web/live/personas_live.ex`, `lib/sg_admin_web/live/profile_live.ex`
 
 1. Listado de personas con búsqueda y filtros (Todas / En riesgo / Líderes)
    como paso previo al perfil.
