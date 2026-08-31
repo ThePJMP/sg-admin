@@ -238,6 +238,57 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
     assert length(all_meetings) == 1
   end
 
+  test "setting a status stamps who marked it and when, from the actor's profile" do
+    admin = admin_actor()
+    group = create_group!(admin)
+    {supervisor, supervisor_profile} = actor_with_profile!("Supervisor")
+    assign_leader!(admin, group, supervisor_profile)
+    membership = create_membership!(admin, group)
+
+    {:ok, meeting} =
+      Meeting
+      |> Ash.ActionInput.for_action(:get_or_create_current, %{group_id: group.id}, actor: admin)
+      |> Ash.run_action()
+
+    attendance =
+      Attendance
+      |> Ash.Query.filter(meeting_id == ^meeting.id and profile_id == ^membership.profile_id)
+      |> Ash.read_one!(actor: admin)
+
+    assert is_nil(attendance.marked_by_profile_id)
+    assert is_nil(attendance.marked_at)
+
+    updated =
+      SgAdmin.Groups.set_attendance_status!(attendance, %{status: :present}, actor: supervisor)
+
+    assert updated.marked_by_profile_id == supervisor_profile.id
+    assert %DateTime{} = updated.marked_at
+  end
+
+  test "a status change with no actor (seeds, system) leaves the marker blank" do
+    admin = admin_actor()
+    group = create_group!(admin)
+    membership = create_membership!(admin, group)
+
+    {:ok, meeting} =
+      Meeting
+      |> Ash.ActionInput.for_action(:get_or_create_current, %{group_id: group.id}, actor: admin)
+      |> Ash.run_action()
+
+    attendance =
+      Attendance
+      |> Ash.Query.filter(meeting_id == ^meeting.id and profile_id == ^membership.profile_id)
+      |> Ash.read_one!(actor: admin)
+
+    updated =
+      attendance
+      |> Ash.Changeset.for_update(:set_status, %{status: :present}, authorize?: false)
+      |> Ash.update!()
+
+    assert is_nil(updated.marked_by_profile_id)
+    assert is_nil(updated.marked_at)
+  end
+
   describe "MeetingAttendanceGroup" do
     test "creating a meeting auto-attaches its own group as an attendance source" do
       actor = admin_actor()

@@ -46,6 +46,11 @@ absence_reason: :illness`; recargar conserva lo marcado.
 
 ## Etapa 2 · Atribución de quién marcó · **migración**
 
+> **Estado: implementada** (rama `etapa-1-captura-group-first`). `marked_at`
+> + `belongs_to :marked_by` (source `marked_by_profile_id`, `on_delete:
+> nilify`) en `Attendance`; `Changes.StampAttendanceMarker` los llena en
+> `set_status` y `update` desde `ActorProfile.id/1`, no-op sin perfil.
+
 **Archivos:** `lib/sg_admin/groups/attendance.ex` + migración
 
 ```elixir
