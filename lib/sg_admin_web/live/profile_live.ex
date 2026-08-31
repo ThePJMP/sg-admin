@@ -15,6 +15,8 @@ defmodule SgAdminWeb.ProfileLive do
 
   alias SgAdmin.Accounts
   alias SgAdmin.Groups
+  alias SgAdmin.Groups.NetworkPeople
+  alias SgAdminWeb.Helpers.EsDate
 
   def mount(%{"id" => id}, _session, socket) do
     actor = socket.assigns.current_user
@@ -25,7 +27,12 @@ defmodule SgAdminWeb.ProfileLive do
 
     {:ok,
      socket
-     |> assign(editing: false, profile: profile, page_title: profile.name)
+     |> assign(
+       editing: false,
+       profile: profile,
+       pulse: NetworkPeople.pulse(profile.id, actor),
+       page_title: profile.name
+     )
      |> assign_memberships()}
   end
 
@@ -78,6 +85,18 @@ defmodule SgAdminWeb.ProfileLive do
     assign(socket, memberships: memberships)
   end
 
+  # A per-week attendance bar for the profile pulse: present fills, justified
+  # is a tinted partial, absent a short accent stub, no-data a faint sliver.
+  defp pulse_bar_class(:present), do: "bg-secondary"
+  defp pulse_bar_class(:justified), do: "bg-[#ffe0d9]"
+  defp pulse_bar_class(:absent), do: "bg-primary"
+  defp pulse_bar_class(_), do: "bg-[#eae7e7]"
+
+  defp pulse_bar_height(:present), do: "100%"
+  defp pulse_bar_height(:justified), do: "60%"
+  defp pulse_bar_height(:absent), do: "22%"
+  defp pulse_bar_height(_), do: "10%"
+
   defp initials(name) do
     name
     |> String.split(~r/\s+/, trim: true)
@@ -89,8 +108,47 @@ defmodule SgAdminWeb.ProfileLive do
 
   def render(assigns) do
     ~H"""
-    <Layouts.dashboard flash={@flash} current_profile={@current_profile} person_preview={@person_preview}>
-      <div class="max-w-3xl mx-auto space-y-6">
+    <Layouts.dashboard
+      flash={@flash}
+      current_profile={@current_profile}
+      person_preview={@person_preview}
+      page_title={@profile.name}
+      crumb="Personas"
+    >
+      <div class="mx-auto max-w-3xl space-y-6">
+        <.link
+          navigate={~p"/personas"}
+          class="text-xs font-semibold text-base-content/60 hover:text-primary"
+        >
+          ← Todas las personas
+        </.link>
+
+        <div class="rounded-lg border border-base-300 bg-base-100 p-4">
+          <div class="mb-4 flex items-baseline gap-3.5">
+            <div class="text-[42px] font-bold leading-none -tracking-[0.02em]">
+              {(@pulse.percent && "#{@pulse.percent}%") || "—"}
+            </div>
+            <div class="text-[13px] leading-tight text-base-content/60">
+              asistencia<br />últimas 6 semanas
+            </div>
+          </div>
+          <div class="flex max-w-lg gap-2">
+            <div
+              :for={{status, date} <- Enum.zip(@pulse.strip, @pulse.week_dates)}
+              class="flex flex-1 flex-col gap-1.5"
+            >
+              <div class="flex h-16 items-end">
+                <div
+                  class={["w-full rounded-[3px]", pulse_bar_class(status)]}
+                  style={"height:#{pulse_bar_height(status)}"}
+                >
+                </div>
+              </div>
+              <div class="text-center text-[11px] text-base-content/60">{EsDate.short(date)}</div>
+            </div>
+          </div>
+        </div>
+
         <div class="card bg-base-100 shadow-sm">
           <div class="card-body">
             <div class="flex items-start justify-between gap-4">
@@ -188,7 +246,10 @@ defmodule SgAdminWeb.ProfileLive do
                   <div class="flex gap-1">
                     <span :if={membership.role == :leader} class="badge badge-sm">líder</span>
                     <span :if={not membership.active} class="badge badge-sm badge-ghost">inactivo</span>
-                    <span :if={membership.approval_status == :pending} class="badge badge-sm badge-warning">
+                    <span
+                      :if={membership.approval_status == :pending}
+                      class="badge badge-sm badge-warning"
+                    >
                       pendiente
                     </span>
                   </div>

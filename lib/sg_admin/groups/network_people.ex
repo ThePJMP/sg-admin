@@ -64,6 +64,43 @@ defmodule SgAdmin.Groups.NetworkPeople do
     |> Enum.sort_by(& &1.profile.name)
   end
 
+  @doc """
+  The six-week attendance pulse for a single profile, scoped to the groups
+  `actor` can see them in. `%{week_dates: [...], strip: [...], percent: n}`
+  with `strip` a status per week, oldest first.
+  """
+  def pulse(profile_id, actor) do
+    weeks = week_dates()
+
+    group_ids =
+      Groups.list_group_memberships!(
+        actor: actor,
+        query: [filter: [profile_id: profile_id, active: true]]
+      )
+      |> Enum.map(& &1.group_id)
+      |> Enum.uniq()
+
+    strip =
+      case group_ids do
+        [] ->
+          List.duplicate(:unmarked, @weeks)
+
+        _ ->
+          Map.get(
+            strips_by_profile([profile_id], group_ids, hd(weeks), actor),
+            profile_id,
+            List.duplicate(:unmarked, @weeks)
+          )
+      end
+
+    %{
+      week_dates: weeks,
+      strip: strip,
+      percent: strip_percent(strip),
+      last_seen: last_seen(strip, weeks)
+    }
+  end
+
   # --- filtering ---------------------------------------------------------
 
   defp filter(people, opts) do
