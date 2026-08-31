@@ -175,8 +175,8 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       |> Ash.Query.filter(profile_id == ^member.profile_id)
       |> Ash.read!(actor: admin)
 
-    # No reason select until the row is marked absent.
-    refute has_element?(view, "select[phx-value-id='#{attendance.id}']")
+    # No reason form until the row is marked absent.
+    refute has_element?(view, "#reason_form_#{attendance.id}")
 
     view
     |> element("button[phx-value-id='#{attendance.id}'][phx-value-status='absent']")
@@ -186,19 +186,19 @@ defmodule SgAdminWeb.AttendanceLiveTest do
              :absent
 
     view
-    |> element("select[phx-value-id='#{attendance.id}']")
-    |> render_change(%{"id" => attendance.id, "value" => "illness"})
+    |> form("#reason_form_#{attendance.id}", %{"reason" => "illness"})
+    |> render_change()
 
     updated = SgAdmin.Groups.Attendance |> Ash.get!(attendance.id, actor: admin)
     assert updated.status == :justified
     assert updated.absence_reason == :illness
 
     view
-    |> element("select[phx-value-id='#{attendance.id}']")
-    |> render_change(%{"id" => attendance.id, "value" => "other"})
+    |> form("#reason_form_#{attendance.id}", %{"reason" => "other"})
+    |> render_change()
 
     view
-    |> element("input[phx-value-id='#{attendance.id}'][name='absence_reason_note']")
+    |> element("input[phx-blur='set_absence_reason_note'][phx-value-id='#{attendance.id}']")
     |> render_blur(%{"id" => attendance.id, "value" => "Se mudó de ciudad"})
 
     updated = SgAdmin.Groups.Attendance |> Ash.get!(attendance.id, actor: admin)
@@ -207,8 +207,8 @@ defmodule SgAdminWeb.AttendanceLiveTest do
 
     # Clearing the reason drops it back to a plain absence.
     view
-    |> element("select[phx-value-id='#{attendance.id}']")
-    |> render_change(%{"id" => attendance.id, "value" => ""})
+    |> form("#reason_form_#{attendance.id}", %{"reason" => ""})
+    |> render_change()
 
     updated = SgAdmin.Groups.Attendance |> Ash.get!(attendance.id, actor: admin)
     assert updated.status == :absent

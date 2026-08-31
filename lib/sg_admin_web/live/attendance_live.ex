@@ -275,33 +275,25 @@ defmodule SgAdminWeb.AttendanceLive do
   end
 
   # Picking a reason promotes an absent row to `:justified`; clearing it
-  # (empty option) demotes it back to plain `:absent`.
-  def handle_event("set_absence_reason", %{"id" => attendance_id, "value" => ""}, socket) do
-    {:noreply,
-     update_attendance(
-       socket,
-       attendance_id,
-       %{status: :absent, absence_reason: nil, absence_reason_note: nil},
-       &Groups.set_attendance_status!/3
-     )}
+  # (empty option) demotes it back to plain `:absent`. The `<select>` lives
+  # in a tiny form alongside a hidden `attendance_id`, so `phx-change` sends
+  # `%{"attendance_id" => id, "reason" => reason}`.
+  def handle_event("set_absence_reason", %{"attendance_id" => attendance_id} = params, socket) do
+    attrs =
+      case params["reason"] do
+        blank when blank in [nil, ""] ->
+          %{status: :absent, absence_reason: nil, absence_reason_note: nil}
+
+        reason ->
+          %{status: :justified, absence_reason: reason}
+      end
+
+    {:noreply, update_attendance(socket, attendance_id, attrs, &Groups.set_attendance_status!/3)}
   end
 
-  def handle_event("set_absence_reason", %{"id" => attendance_id, "value" => reason}, socket) do
+  def handle_event("set_absence_reason_note", %{"id" => attendance_id} = params, socket) do
     {:noreply,
-     update_attendance(
-       socket,
-       attendance_id,
-       %{status: :justified, absence_reason: reason},
-       &Groups.set_attendance_status!/3
-     )}
-  end
-
-  def handle_event(
-        "set_absence_reason_note",
-        %{"id" => attendance_id, "value" => note},
-        socket
-      ) do
-    {:noreply, update_attendance(socket, attendance_id, %{absence_reason_note: note})}
+     update_attendance(socket, attendance_id, %{absence_reason_note: params["value"] || ""})}
   end
 
   def handle_event("update_visitor_count", %{"value" => value}, socket) do
@@ -1226,38 +1218,35 @@ defmodule SgAdminWeb.AttendanceLive do
                     </div>
                   </div>
 
-                  <form
+                  <div
                     :if={attendance.status in [:absent, :justified]}
-                    id={"reason_form_#{attendance.id}"}
                     class="mt-2 sm:ml-12 flex flex-wrap gap-2 items-center bg-base-200/50 rounded-box p-2"
                   >
-                    <select
-                      phx-change="set_absence_reason"
-                      phx-value-id={attendance.id}
-                      name="absence_reason"
-                      class="select select-sm w-52"
-                    >
-                      <option value="" selected={is_nil(attendance.absence_reason)}>
-                        Sin motivo — ausente
-                      </option>
-                      <option
-                        :for={{value, label} <- @absence_reasons}
-                        value={value}
-                        selected={attendance.absence_reason == value}
-                      >
-                        {label}
-                      </option>
-                    </select>
+                    <form id={"reason_form_#{attendance.id}"} phx-change="set_absence_reason">
+                      <input type="hidden" name="attendance_id" value={attendance.id} />
+                      <select name="reason" class="select select-sm w-52">
+                        <option value="" selected={is_nil(attendance.absence_reason)}>
+                          Sin motivo — ausente
+                        </option>
+                        <option
+                          :for={{value, label} <- @absence_reasons}
+                          value={value}
+                          selected={attendance.absence_reason == value}
+                        >
+                          {label}
+                        </option>
+                      </select>
+                    </form>
                     <input
                       type="text"
                       phx-blur="set_absence_reason_note"
                       phx-value-id={attendance.id}
-                      name="absence_reason_note"
+                      name="value"
                       value={attendance.absence_reason_note}
                       placeholder="Detalle del motivo"
                       class="input input-sm flex-1 min-w-40"
                     />
-                  </form>
+                  </div>
                 </li>
               </ul>
             </div>
