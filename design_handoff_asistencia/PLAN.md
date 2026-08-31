@@ -74,6 +74,10 @@ la banda "Estás marcando en nombre de X".
 
 ## Etapa 3 · Panel acotado por evento
 
+> Plan y decisión bloqueante (selector de evento sin mockup) en `ETAPA_3.md`.
+> `EventAttendanceReport` ya es event-scoped; el trabajo real está en
+> `GroupChildrenDashboardLive` y `AttendanceReport.by_group/3`.
+
 **Archivos:** `lib/sg_admin_web/live/event_dashboard_live.ex`,
 `lib/sg_admin/groups/attendance_report.ex`,
 `lib/sg_admin/groups/event_attendance_report.ex`
