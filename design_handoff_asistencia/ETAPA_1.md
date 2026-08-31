@@ -4,6 +4,11 @@ Detalle de la Etapa 1 del `PLAN.md`. Cubre la inversión de routing
 (event-first → group-first), el selector de evento en la cabecera, el roster
 de dos botones y "Todos presentes". No toca el esquema.
 
+> **Estado: implementada** en la rama `etapa-1-captura-group-first`
+> (2 commits). Falta: verificación visual en el navegador y decidir si el
+> reason `<select>` en modo `:absent` debe mostrarse siempre o solo tras el
+> primer clic (hoy: en cuanto la fila queda ausente).
+
 ---
 
 ## 1. Objetivo
