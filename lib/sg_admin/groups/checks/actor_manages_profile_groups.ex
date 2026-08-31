@@ -39,9 +39,12 @@ defmodule SgAdmin.Groups.Checks.ActorManagesProfileGroups do
     Ash.Query.get_argument(query, :id)
   end
 
+  # A resource keyed by `profile_id` (AttendanceContact) names its target
+  # there; Profile's own update changeset names it via the primary key.
   defp target_profile_id(%{subject: %Ash.Changeset{} = changeset}) do
-    Ash.Changeset.get_attribute(changeset, :id) || Ash.Changeset.get_data(changeset, :id) ||
-      Ash.Changeset.get_attribute(changeset, :profile_id)
+    Ash.Changeset.get_attribute(changeset, :profile_id) ||
+      Ash.Changeset.get_data(changeset, :profile_id) ||
+      Ash.Changeset.get_data(changeset, :id) || Ash.Changeset.get_attribute(changeset, :id)
   end
 
   defp target_profile_id(_context), do: nil

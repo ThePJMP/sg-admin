@@ -156,6 +156,7 @@ defmodule SgAdminWeb.Layouts do
 
           <nav class="flex flex-col gap-0.5 px-2.5">
             <.nav_item label="Panel" href={~p"/"} active={@active == :panel} />
+            <.nav_item label="Alertas" href={~p"/alertas"} active={@active == :alerts} />
 
             <%= if @current_profile.admin do %>
               <div class="mt-3 px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-base-content/50">

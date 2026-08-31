@@ -33,7 +33,6 @@ defmodule SgAdmin.Groups.AttendanceContact do
     create :log do
       accept [:profile_id, :note]
       change SgAdmin.Groups.Changes.StampContactAuthor
-      change set_attribute(:contacted_at, &DateTime.utc_now/0)
     end
   end
 
@@ -62,6 +61,7 @@ defmodule SgAdmin.Groups.AttendanceContact do
     attribute :contacted_at, :utc_datetime_usec do
       allow_nil? false
       public? true
+      default &DateTime.utc_now/0
     end
 
     attribute :note, :string do

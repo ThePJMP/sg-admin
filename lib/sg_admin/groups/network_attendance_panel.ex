@@ -41,11 +41,10 @@ defmodule SgAdmin.Groups.NetworkAttendancePanel do
 
   alias SgAdmin.Groups
   alias SgAdmin.Groups.{AttendanceAlerts, EventAttendanceReport}
-  alias SgAdmin.Groups.Queries.AncestorSharedEventByType
+  alias SgAdmin.Groups.Queries.{AncestorSharedEventByType, GroupSubtree}
   require Ash.Query
 
   @periods %{"6w" => 6, "3m" => 13, "12m" => 52}
-  @max_hops 10
 
   @doc "The period toggle options, `key => weeks`."
   def periods, do: @periods
@@ -230,27 +229,7 @@ defmodule SgAdmin.Groups.NetworkAttendancePanel do
     |> Enum.filter(&(&1.rows != []))
   end
 
-  # --- subtree walk ------------------------------------------------------
-
-  defp subtree_groups(scope_groups) do
-    root_ids = Enum.map(scope_groups, & &1.id)
-    collect(scope_groups, root_ids, @max_hops)
-  end
-
-  defp collect(acc, _frontier, 0), do: dedup(acc)
-  defp collect(acc, [], _hops), do: dedup(acc)
-
-  defp collect(acc, frontier, hops) do
-    children =
-      Groups.list_groups!(authorize?: false, query: [filter: [parent_id: [in: frontier]]])
-
-    case children do
-      [] -> dedup(acc)
-      _ -> collect(acc ++ children, Enum.map(children, & &1.id), hops - 1)
-    end
-  end
-
-  defp dedup(groups), do: Enum.uniq_by(groups, & &1.id)
+  defp subtree_groups(scope_groups), do: GroupSubtree.groups(scope_groups)
 
   # --- empty shapes ----------------------------------------------------
 
