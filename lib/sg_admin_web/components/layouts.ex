@@ -215,19 +215,19 @@ defmodule SgAdminWeb.Layouts do
         label="Hoy"
         href={~p"/"}
         icon="hero-home"
-        active={@active in [:panel, :attendance, :alerts]}
+        active={@active in [:panel, :metricas, :alerts]}
+      />
+      <.bottom_nav_item
+        label="Asistencia"
+        href={~p"/asistencia"}
+        icon="hero-clipboard-document-check"
+        active={@active == :attendance}
       />
       <.bottom_nav_item
         label="Gente"
         href={~p"/personas"}
         icon="hero-users"
         active={@active == :people}
-      />
-      <.bottom_nav_item
-        label="Métricas"
-        href={~p"/?view=metricas"}
-        icon="hero-chart-bar"
-        active={@active == :metricas}
       />
     </nav>
 

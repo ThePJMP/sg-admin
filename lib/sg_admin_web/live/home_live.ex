@@ -322,11 +322,13 @@ defmodule SgAdminWeb.HomeLive do
       <%!-- Mobile segment: the bottom nav lands on "Hoy"; this flips to "Métricas". --%>
       <div
         :if={@panel.selected_event}
+        id="panel-view-segment"
         class="mb-4 flex gap-0.5 rounded-[7px] border border-base-300 bg-base-200 p-0.5 lg:hidden"
       >
         <.link
           :for={{key, label} <- [{"hoy", "Hoy"}, {"metricas", "Métricas"}]}
           patch={panel_path(assigns, view: key)}
+          aria-current={(to_string(@view) == key && "page") || nil}
           class={[
             "flex-1 rounded-[5px] px-2.5 py-1.5 text-center text-[13px] transition-colors",
             (to_string(@view) == key && "bg-base-100 font-semibold shadow-sm") ||

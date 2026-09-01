@@ -205,7 +205,7 @@ defmodule SgAdminWeb.HomeLiveTest do
     )
   end
 
-  test "the mobile 'Métricas' segment marks that bottom-nav item active", %{conn: conn} do
+  test "?view=metricas selects the Métricas segment and shows only its sections", %{conn: conn} do
     admin = admin_actor()
     group = create_group!(admin, "Grupo Segmento")
     leader = leader_actor(group)
@@ -225,7 +225,15 @@ defmodule SgAdminWeb.HomeLiveTest do
       |> log_in_user(leader)
       |> live(~p"/?view=metricas")
 
-    assert has_element?(view, "a[aria-current='page']", "Métricas")
-    refute has_element?(view, "a[aria-current='page']", "Hoy")
+    assert has_element?(view, "#panel-view-segment a[aria-current='page']", "Métricas")
+    refute has_element?(view, "#panel-view-segment a[aria-current='page']", "Hoy")
+
+    # switching back to Hoy patches the param away
+    view |> element("#panel-view-segment a", "Hoy") |> render_click()
+
+    assert_patched(
+      view,
+      ~p"/?event_id=#{event.id}&rango=6w&week=#{Date.to_iso8601(Date.beginning_of_week(Date.utc_today()))}"
+    )
   end
 end
