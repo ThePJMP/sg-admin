@@ -1536,8 +1536,7 @@ defmodule SgAdminWeb.AttendanceLive do
           phx-click="close_reason_sheet"
           aria-label="Cerrar"
           class="absolute inset-0 bg-black/45"
-        >
-        </button>
+        ></button>
         <div class="absolute inset-x-0 bottom-0 border-t-2 border-base-content bg-base-100 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
           <div class="text-[19px] font-bold">
             ¿Sabes por qué faltó {@reason_sheet_attendance.profile.name |> String.split() |> hd()}?

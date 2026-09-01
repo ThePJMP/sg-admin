@@ -91,16 +91,21 @@ defmodule SgAdminWeb.GroupDashboardLive do
   end
 
   defp sparkline_points([]), do: nil
+
   defp sparkline_points(percents) do
     pairs = percents |> Enum.with_index() |> Enum.reject(fn {p, _} -> is_nil(p) end)
 
     case pairs do
-      [] -> nil
+      [] ->
+        nil
+
       [{pct, _}] ->
         y = trunc(24 - pct / 100 * 24)
         "0,#{y} 80,#{y}"
+
       _ ->
         count = length(pairs)
+
         Enum.map_join(pairs, " ", fn {pct, i} ->
           x = Float.round(i * 80 / (count - 1), 1)
           y = Float.round(24 - pct / 100 * 24, 1)
@@ -114,7 +119,9 @@ defmodule SgAdminWeb.GroupDashboardLive do
     half = div(length(marked), 2)
 
     case marked do
-      list when length(list) < 2 -> :neutral
+      list when length(list) < 2 ->
+        :neutral
+
       list ->
         avg = fn xs -> Enum.sum(xs) / length(xs) end
         {first, second} = Enum.split(list, half)
@@ -152,8 +159,14 @@ defmodule SgAdminWeb.GroupDashboardLive do
 
   def render(assigns) do
     ~H"""
-    <Layouts.dashboard flash={@flash} current_profile={@current_profile} person_preview={@person_preview} page_title={@group.name}>
-      <div class="flex items-center justify-between mb-6">
+    <Layouts.dashboard
+      flash={@flash}
+      current_profile={@current_profile}
+      person_preview={@person_preview}
+      page_title={@group.name}
+      back={~p"/"}
+    >
+      <div class="mb-6 flex flex-wrap items-center justify-between gap-2">
         <p class="text-sm opacity-70">Panel del grupo · {@group.name}</p>
         <div class="flex gap-3">
           <.link navigate={~p"/groups/#{@group.id}/members"} class="link text-sm">Miembros</.link>
@@ -205,10 +218,13 @@ defmodule SgAdminWeb.GroupDashboardLive do
 
       <%!-- Tarjetas por evento --%>
       <div :if={@event_summaries != []} class="grid gap-4 mb-6">
-        <div :for={summary <- @event_summaries} class="card bg-base-100 shadow-sm border border-base-300">
+        <div
+          :for={summary <- @event_summaries}
+          class="card bg-base-100 shadow-sm border border-base-300"
+        >
           <div class="card-body p-4">
             <div class="flex items-start justify-between gap-4">
-              <div>
+              <div class="min-w-0">
                 <h2 class="font-semibold">{summary.event.title || summary.scope_name}</h2>
                 <p :if={summary.event.title} class="text-xs opacity-60">{summary.scope_name}</p>
               </div>
@@ -225,7 +241,11 @@ defmodule SgAdminWeb.GroupDashboardLive do
                     fill="none"
                     stroke="currentColor"
                     stroke-width="2"
-                    class={if sparkline_trend(summary.weekly_percents) == :up, do: "text-success", else: "text-error"}
+                    class={
+                      if sparkline_trend(summary.weekly_percents) == :up,
+                        do: "text-success",
+                        else: "text-error"
+                    }
                   />
                 </svg>
                 <% {label, class} = health_label(summary.average_percent) %>
@@ -233,7 +253,7 @@ defmodule SgAdminWeb.GroupDashboardLive do
               </div>
             </div>
 
-            <div class="flex items-center gap-6 mt-3 text-sm">
+            <div class="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
               <div>
                 <span class="font-semibold text-success">{summary.last_present}</span>
                 <span class="opacity-60"> presentes</span>
@@ -269,7 +289,9 @@ defmodule SgAdminWeb.GroupDashboardLive do
               <span>
                 <.person_link profile={alert.membership.profile} />
                 <span class="opacity-70">
-                  — {alert.percent}% de asistencia (bajo el {trunc(AttendanceThresholds.low_attendance_threshold())}%)
+                  — {alert.percent}% de asistencia (bajo el {trunc(
+                    AttendanceThresholds.low_attendance_threshold()
+                  )}%)
                 </span>
               </span>
             </li>

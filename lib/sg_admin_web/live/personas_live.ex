@@ -92,11 +92,11 @@ defmodule SgAdminWeb.PersonasLive do
       active={:people}
     >
       <div class="rounded-lg border border-base-300 bg-base-100">
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-base-200 px-4 py-3">
+        <div class="flex flex-col gap-3 border-b border-base-200 px-4 py-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
           <div class="text-sm font-semibold">
             {length(@people)} {(length(@people) == 1 && "persona") || "personas"} en tu red
           </div>
-          <div class="flex flex-wrap items-center gap-2">
+          <div class="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center">
             <form id="personas-search" phx-change="search" phx-submit="search">
               <input
                 type="text"
@@ -105,17 +105,17 @@ defmodule SgAdminWeb.PersonasLive do
                 placeholder="Buscar por nombre"
                 autocomplete="off"
                 phx-debounce="200"
-                class="h-8 w-52 rounded-[7px] border border-[#bab6b6] bg-base-100 px-2.5 text-[13px]"
+                class="h-11 w-full rounded-[7px] border border-[#bab6b6] bg-base-100 px-2.5 text-[13px] lg:h-8 lg:w-52"
               />
             </form>
-            <div class="flex gap-0.5 rounded-[7px] border border-base-300 bg-base-200 p-0.5">
+            <div class="-mx-1 flex gap-0.5 overflow-x-auto rounded-[7px] border border-base-300 bg-base-200 p-0.5 lg:mx-0">
               <button
                 :for={{key, label} <- segments()}
                 type="button"
                 phx-click="filter"
                 phx-value-filtro={key}
                 class={[
-                  "rounded-[5px] px-2.5 py-1 text-xs transition-colors",
+                  "whitespace-nowrap rounded-[5px] px-3 py-1.5 text-xs transition-colors lg:px-2.5 lg:py-1",
                   (@filter == key && "bg-base-100 font-semibold shadow-sm") ||
                     "font-medium text-base-content/60"
                 ]}
@@ -126,7 +126,39 @@ defmodule SgAdminWeb.PersonasLive do
           </div>
         </div>
 
-        <div class="overflow-x-auto">
+        <%!-- Mobile: tappable person rows (design_handoff Fase 1 "Gente"). --%>
+        <div class="flex flex-col lg:hidden">
+          <.link
+            :for={person <- @people}
+            navigate={~p"/profiles/#{person.profile.id}"}
+            class="flex items-center gap-3 border-b border-base-200 px-4 py-3 last:border-0"
+          >
+            <div class="min-w-0 flex-1">
+              <div class="truncate text-[15px] font-semibold">{person.profile.name}</div>
+              <div class="truncate text-xs text-base-content/60">
+                {person.group_name}
+                <span :if={person.at_risk?} class="text-[#7c1405]">· en riesgo</span>
+              </div>
+            </div>
+            <div class="flex flex-none items-center gap-2">
+              <div class="flex gap-[3px]">
+                <span
+                  :for={status <- person.strip}
+                  class={["h-4 w-[9px] rounded-[2px]", cell_class(status)]}
+                />
+              </div>
+              <div class="w-10 text-right text-sm font-bold tabular-nums">
+                {format_percent(person.percent)}
+              </div>
+            </div>
+          </.link>
+          <p :if={@people == []} class="px-4 py-8 text-center text-sm text-base-content/60">
+            {(@scope_groups == [] && "No lideras ningún grupo todavía.") ||
+              "Nadie coincide con esta búsqueda."}
+          </p>
+        </div>
+
+        <div class="hidden overflow-x-auto lg:block">
           <table class="w-full min-w-[720px] text-[13px]">
             <thead>
               <tr class="text-[11px] font-semibold text-base-content/60 [&>th]:border-b [&>th]:border-base-200 [&>th]:px-2.5 [&>th]:py-2.5 [&>th:first-child]:pl-4">

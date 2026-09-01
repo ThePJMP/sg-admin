@@ -443,7 +443,9 @@ defmodule SgAdminWeb.HomeLive do
               <div class="flex flex-col lg:hidden">
                 <.link
                   :for={row <- @panel.compliance}
-                  navigate={~p"/groups/#{row.group.id}/attendance?event_id=#{@panel.selected_event.id}"}
+                  navigate={
+                    ~p"/groups/#{row.group.id}/attendance?event_id=#{@panel.selected_event.id}"
+                  }
                   class="flex items-center gap-3 border-b border-base-200 px-4 py-3 last:border-0"
                 >
                   <div class="min-w-0 flex-1">

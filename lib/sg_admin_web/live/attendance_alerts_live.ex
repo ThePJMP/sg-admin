@@ -246,6 +246,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
       page_title="Alertas"
       crumb={"umbral #{@settings.consecutive_absences_threshold} ausencias · #{people(length(@alerts))} en alerta"}
       active={:alerts}
+      back={~p"/"}
     >
       <div class="flex flex-col gap-4">
         <%!-- config bar --%>
@@ -335,13 +336,13 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
           <div
             :for={alert <- @alerts}
             class={[
-              "flex items-start gap-3 border-b border-base-200 px-4 py-3",
+              "flex flex-wrap items-start gap-x-3 gap-y-2.5 border-b border-base-200 px-4 py-3 lg:flex-nowrap",
               Map.has_key?(@contacted, alert.profile.id) && "bg-base-200"
             ]}
           >
             <span class={["mt-1.5 size-2.5 flex-none rounded-full", signal_dot(alert.level)]}></span>
 
-            <div class="min-w-0 flex-1">
+            <div class="min-w-0 flex-1 basis-[calc(100%-1.5rem)] lg:basis-auto">
               <div class="flex flex-wrap items-center gap-2">
                 <.link
                   navigate={~p"/profiles/#{alert.profile.id}"}
@@ -361,7 +362,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
               <p class="mt-0.5 text-xs text-base-content/60">{action_line(alert.level)}</p>
             </div>
 
-            <div class="flex flex-none flex-wrap gap-1.5">
+            <div class="flex w-full flex-wrap gap-1.5 pl-[1.375rem] lg:w-auto lg:flex-none lg:pl-0">
               <% contact = @contacted[alert.profile.id] %>
               <span
                 :if={contact}

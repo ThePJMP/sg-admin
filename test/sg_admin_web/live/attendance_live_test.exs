@@ -215,6 +215,43 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     assert is_nil(updated.absence_reason)
   end
 
+  test "the mobile reason sheet opens on absent and justifies via a reason button", %{conn: conn} do
+    admin = admin_actor()
+    group = create_group!(admin)
+    member = create_member!(admin, group, name: "Camila Restrepo")
+    leader = leader_actor(group)
+    event = create_tracked_event!(admin, group)
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(leader)
+      |> live(~p"/events/#{event.id}/attendance")
+
+    [attendance] =
+      SgAdmin.Groups.Attendance
+      |> Ash.Query.filter(profile_id == ^member.profile_id)
+      |> Ash.read!(actor: admin)
+
+    refute render(view) =~ "¿Sabes por qué faltó"
+
+    view
+    |> element(
+      "#roster-mobile button[phx-value-id='#{attendance.id}'][phx-value-status='absent']"
+    )
+    |> render_click()
+
+    assert render(view) =~ "¿Sabes por qué faltó Camila?"
+
+    view
+    |> element("button[phx-click='pick_reason'][phx-value-reason='illness']")
+    |> render_click()
+
+    updated = SgAdmin.Groups.Attendance |> Ash.get!(attendance.id, actor: admin)
+    assert updated.status == :justified
+    assert updated.absence_reason == :illness
+    refute render(view) =~ "¿Sabes por qué faltó"
+  end
+
   test "'todos presentes' marks only the still-unmarked rows", %{conn: conn} do
     admin = admin_actor()
     group = create_group!(admin)

@@ -204,4 +204,28 @@ defmodule SgAdminWeb.HomeLiveTest do
       ~p"/?event_id=#{event.id}&rango=3m&week=#{Date.to_iso8601(Date.beginning_of_week(Date.utc_today()))}"
     )
   end
+
+  test "the mobile 'Métricas' segment marks that bottom-nav item active", %{conn: conn} do
+    admin = admin_actor()
+    group = create_group!(admin, "Grupo Segmento")
+    leader = leader_actor(group)
+    create_member!(admin, group, "Ana")
+    event = create_tracked_event!(admin, group)
+
+    Meeting
+    |> Ash.Changeset.for_create(
+      :create,
+      %{group_id: group.id, event_id: event.id, week_date: ~D[2026-07-13]},
+      actor: admin
+    )
+    |> Ash.create!()
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(leader)
+      |> live(~p"/?view=metricas")
+
+    assert has_element?(view, "a[aria-current='page']", "Métricas")
+    refute has_element?(view, "a[aria-current='page']", "Hoy")
+  end
 end

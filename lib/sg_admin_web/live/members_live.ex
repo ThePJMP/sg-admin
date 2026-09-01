@@ -164,7 +164,13 @@ defmodule SgAdminWeb.MembersLive do
 
   def render(assigns) do
     ~H"""
-    <Layouts.dashboard flash={@flash} current_profile={@current_profile} person_preview={@person_preview} page_title={@group.name}>
+    <Layouts.dashboard
+      flash={@flash}
+      current_profile={@current_profile}
+      person_preview={@person_preview}
+      page_title={@group.name}
+      back={~p"/"}
+    >
       <div class="card bg-base-100 shadow-sm max-w-3xl mx-auto">
         <div class="card-body">
           <div class="flex items-start justify-between gap-4">
@@ -174,7 +180,11 @@ defmodule SgAdminWeb.MembersLive do
               </p>
               <h1 class="text-xl font-bold">{@group.name}</h1>
             </div>
-            <button type="button" onclick="add_member_modal.showModal()" class="btn btn-primary btn-sm">
+            <button
+              type="button"
+              onclick="add_member_modal.showModal()"
+              class="btn btn-primary btn-sm"
+            >
               Agregar miembro
             </button>
           </div>
@@ -201,22 +211,31 @@ defmodule SgAdminWeb.MembersLive do
 
           <ul :if={@memberships != []} class="divide-y mt-4">
             <li :for={membership <- @memberships} class="py-3">
-              <div class="flex items-center justify-between">
+              <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
                   <span class={not membership.active && "opacity-50 line-through"}>
                     <.person_link profile={membership.profile} />
                   </span>
                   <span :if={membership.role == :leader} class="badge badge-sm">líder</span>
-                  <span :if={membership.approval_status == :pending} class="badge badge-sm badge-warning">
+                  <span
+                    :if={membership.approval_status == :pending}
+                    class="badge badge-sm badge-warning"
+                  >
                     pendiente
                   </span>
-                  <span :if={membership.approval_status == :rejected} class="badge badge-sm badge-error">
+                  <span
+                    :if={membership.approval_status == :rejected}
+                    class="badge badge-sm badge-error"
+                  >
                     rechazado
                   </span>
                 </div>
-                <div class="flex gap-2">
+                <div class="flex flex-wrap gap-2">
                   <button
-                    :if={membership.approval_status == :pending && can_approve?(membership, @current_user)}
+                    :if={
+                      membership.approval_status == :pending &&
+                        can_approve?(membership, @current_user)
+                    }
                     phx-click="approve"
                     phx-value-id={membership.id}
                     class="btn btn-primary btn-xs"
@@ -224,7 +243,10 @@ defmodule SgAdminWeb.MembersLive do
                     Aprobar
                   </button>
                   <button
-                    :if={membership.approval_status == :pending && can_approve?(membership, @current_user)}
+                    :if={
+                      membership.approval_status == :pending &&
+                        can_approve?(membership, @current_user)
+                    }
                     phx-click="reject"
                     phx-value-id={membership.id}
                     class="btn btn-ghost btn-xs"

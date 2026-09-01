@@ -203,6 +203,7 @@ defmodule SgAdminWeb.ProfileLive do
       page_title={@profile.name}
       crumb="Personas"
       active={:people}
+      back={~p"/personas"}
     >
       <.link
         navigate={~p"/personas"}
@@ -249,9 +250,12 @@ defmodule SgAdminWeb.ProfileLive do
               <div class="mb-2 text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
                 Por evento
               </div>
-              <div class="flex flex-col gap-2.5">
-                <div :for={entry <- @attendance.events} class="flex items-center gap-3">
-                  <div class="min-w-0 flex-[0_1_180px] truncate text-[13px]">
+              <div class="flex flex-col gap-3">
+                <div
+                  :for={entry <- @attendance.events}
+                  class="flex flex-wrap items-center gap-x-3 gap-y-1.5"
+                >
+                  <div class="min-w-0 basis-full truncate text-[13px] sm:flex-[0_1_180px] sm:basis-auto">
                     {event_title(entry.event)}
                     <span
                       :if={@attendance.reference && entry.event.id == @attendance.reference.event.id}
