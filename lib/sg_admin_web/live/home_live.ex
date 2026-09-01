@@ -267,12 +267,12 @@ defmodule SgAdminWeb.HomeLive do
       active={(@view == :metricas && :metricas) || :panel}
     >
       <:controls>
-        <div :if={@panel.events != []} class="flex items-center gap-2">
+        <div :if={@panel.events != []} class="flex flex-1 items-center gap-2 lg:flex-none">
           <span class="text-[11px] font-semibold text-base-content/60">Evento</span>
-          <form id="panel-event-form" phx-change="pick-event">
+          <form id="panel-event-form" class="min-w-0 flex-1 lg:flex-none" phx-change="pick-event">
             <select
               name="event_id"
-              class="h-8 rounded-[7px] border border-[#bab6b6] bg-base-100 px-2 text-[13px] font-semibold"
+              class="h-8 w-full rounded-[7px] border border-[#bab6b6] bg-base-100 px-2 text-[13px] font-semibold lg:w-auto"
             >
               <option
                 :for={opt <- @panel.events}
@@ -285,7 +285,10 @@ defmodule SgAdminWeb.HomeLive do
           </form>
         </div>
 
-        <div :if={@panel.selected_event} class="flex items-center gap-2">
+        <div
+          :if={@panel.selected_event}
+          class={["flex items-center gap-2", @view != :metricas && "max-lg:hidden"]}
+        >
           <span class="text-[11px] font-semibold text-base-content/60">Periodo</span>
           <div class="flex gap-0.5 rounded-[7px] border border-base-300 bg-base-200 p-0.5">
             <button
@@ -304,10 +307,11 @@ defmodule SgAdminWeb.HomeLive do
           </div>
         </div>
 
+        <%!-- redundant with the "Asistencia" bottom-nav tab on mobile --%>
         <.link
           :if={@cta_path}
           navigate={@cta_path}
-          class="btn btn-sm btn-primary whitespace-nowrap rounded-[7px]"
+          class="btn btn-sm btn-primary hidden whitespace-nowrap rounded-[7px] lg:inline-flex"
         >
           Tomar asistencia
         </.link>

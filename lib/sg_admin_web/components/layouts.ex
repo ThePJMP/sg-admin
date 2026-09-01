@@ -113,34 +113,28 @@ defmodule SgAdminWeb.Layouts do
       <input id="sidebar-drawer" type="checkbox" class="drawer-toggle" />
 
       <div class="drawer-content flex min-h-screen flex-col bg-base-200">
-        <div class="flex flex-none flex-wrap items-center justify-between gap-x-5 gap-y-2.5 border-b border-base-300 px-4 py-3 lg:px-[22px]">
-          <div class="flex min-w-0 flex-1 basis-[260px] items-center gap-2">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-base-300 px-4 py-3 lg:px-[22px]">
+          <div class="flex min-w-0 flex-1 basis-40 flex-col">
             <.link
               :if={@back}
               navigate={@back}
-              class="flex items-center gap-1 pr-1 text-[13px] font-bold text-primary lg:hidden"
+              class="mb-0.5 -ml-1 flex w-fit items-center gap-0.5 text-[13px] font-bold text-primary lg:hidden"
             >
               <.icon name="hero-chevron-left" class="size-4" /> Atrás
             </.link>
-            <label
-              :if={!@back}
-              for="sidebar-drawer"
-              aria-label="Abrir menú"
-              class="btn btn-square btn-ghost btn-sm drawer-button lg:hidden"
-            >
-              <.icon name="hero-bars-3" class="size-4" />
-            </label>
-            <div class="min-w-0">
-              <div :if={@crumb} class="truncate text-xs text-base-content/60">{@crumb}</div>
-              <h1 :if={@page_title} class="mt-px truncate text-xl font-bold tracking-tight">
-                {@page_title}
-              </h1>
-            </div>
+            <div :if={@crumb} class="truncate text-xs text-base-content/60">{@crumb}</div>
+            <h1 :if={@page_title} class="truncate text-xl font-bold tracking-tight">
+              {@page_title}
+            </h1>
           </div>
 
-          <div class="flex flex-wrap items-center gap-x-2.5 gap-y-2">
+          <div class="flex flex-none items-center gap-2 lg:hidden">
+            <.mobile_menu current_profile={@current_profile} />
+          </div>
+
+          <div class="flex basis-full flex-wrap items-center gap-x-2.5 gap-y-2 lg:basis-auto">
             {render_slot(@controls)}
-            <.theme_toggle />
+            <.theme_toggle class="hidden lg:flex" />
           </div>
         </div>
 
@@ -277,6 +271,65 @@ defmodule SgAdminWeb.Layouts do
     """
   end
 
+  # The mobile identity/settings menu — replaces the slide-in drawer on
+  # phones, where the three bottom-nav tabs are the real navigation. Plain
+  # <details> so it works without a hook.
+  attr :current_profile, :map, required: true
+
+  defp mobile_menu(assigns) do
+    ~H"""
+    <details class="dropdown dropdown-end">
+      <summary
+        class="btn btn-circle btn-ghost btn-sm list-none [&::-webkit-details-marker]:hidden"
+        aria-label="Cuenta y ajustes"
+      >
+        <span class="flex size-7 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-primary-content">
+          {initials(@current_profile.name)}
+        </span>
+      </summary>
+      <ul class="menu dropdown-content z-50 mt-2 w-56 gap-0.5 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg">
+        <li class="menu-title px-2 pb-1 text-[13px] font-semibold text-base-content">
+          {@current_profile.name}
+          <span class="block text-[11px] font-normal text-base-content/60">
+            {if @current_profile.admin, do: "Administrador", else: "Líder"}
+          </span>
+        </li>
+        <li>
+          <.link navigate={~p"/profiles/#{@current_profile.id}"}>Mi perfil</.link>
+        </li>
+        <%= if @current_profile.admin do %>
+          <li><.link navigate={~p"/admin/users"}>Usuarios</.link></li>
+          <li><.link navigate={~p"/admin/catalog"}>Catálogo</.link></li>
+          <li><.link navigate={~p"/admin/person-preview-settings"}>Vista previa</.link></li>
+        <% end %>
+        <li>
+          <.link href={~p"/sign-out"} method="delete">Salir</.link>
+        </li>
+        <li class="mt-1 border-t border-base-200 pt-2">
+          <div class="flex items-center justify-between p-0 hover:bg-transparent">
+            <span class="text-[13px]">Tema</span>
+            <.theme_toggle />
+          </div>
+        </li>
+      </ul>
+    </details>
+    """
+  end
+
+  defp initials(name) when is_binary(name) do
+    name
+    |> String.split(~r/\s+/, trim: true)
+    |> Enum.take(2)
+    |> Enum.map_join(&String.slice(&1, 0, 1))
+    |> String.upcase()
+    |> case do
+      "" -> "?"
+      value -> value
+    end
+  end
+
+  defp initials(_), do: "?"
+
   @doc """
   Shows the flash group with standard titles and content.
 
@@ -331,9 +384,14 @@ defmodule SgAdminWeb.Layouts do
 
   See <head> in root.html.heex which applies the theme before page load.
   """
+  attr :class, :string, default: nil
+
   def theme_toggle(assigns) do
     ~H"""
-    <div class="card relative flex flex-row items-center border-2 border-base-300 bg-base-300 rounded-full">
+    <div class={[
+      "card relative flex flex-row items-center border-2 border-base-300 bg-base-300 rounded-full",
+      @class
+    ]}>
       <div class="absolute w-1/3 h-full rounded-full border-1 border-base-200 bg-base-100 brightness-200 left-0 [[data-theme=light]_&]:left-1/3 [[data-theme=dark]_&]:left-2/3 [[data-theme-source=system]_&]:!left-0 transition-[left]" />
 
       <button
