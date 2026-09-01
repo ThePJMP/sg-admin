@@ -149,14 +149,22 @@ defmodule SgAdmin.Groups.NetworkPeople do
 
   defp strips_by_profile(profile_ids, group_ids, cutoff, actor) do
     weeks = week_dates()
+    scope = MapSet.new(group_ids)
 
     Groups.list_meeting_attendances!(
       actor: actor,
       query: [filter: [profile_id: [in: profile_ids]]],
-      load: [:meeting]
+      load: [:meeting, source_meeting_attendance_group: []]
     )
     |> Enum.filter(fn a ->
-      a.meeting.group_id in group_ids and Date.compare(a.meeting.week_date, cutoff) != :lt
+      # `meeting.group_id` is nil for organization-scoped events (the shared
+      # fan-out meeting) — those attendances carry the convening group on
+      # the source `MeetingAttendanceGroup` instead.
+      gid =
+        a.meeting.group_id ||
+          (a.source_meeting_attendance_group && a.source_meeting_attendance_group.group_id)
+
+      MapSet.member?(scope, gid) and Date.compare(a.meeting.week_date, cutoff) != :lt
     end)
     |> Enum.group_by(& &1.profile_id)
     |> Map.new(fn {profile_id, atts} ->
