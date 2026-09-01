@@ -139,7 +139,7 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
     own =
       Groups.list_events!(
         authorize?: false,
-        query: [filter: [group_id: group.id, tracks_attendance?: true, active?: true]]
+        query: [filter: [group_id: group.id, tracks_attendance?: true]]
       )
 
     shared =

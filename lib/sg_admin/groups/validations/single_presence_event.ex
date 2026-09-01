@@ -59,7 +59,7 @@ defmodule SgAdmin.Groups.Validations.SinglePresenceEvent do
     Event
     |> Ash.Query.filter(
       reporting_group_type_id == ^group_type_id and defines_presence? == true and
-        active? == true and
+        is_nil(archived_at) and
         (organization_id == ^organization_id or group.organization_id == ^organization_id)
     )
     |> then(fn query ->

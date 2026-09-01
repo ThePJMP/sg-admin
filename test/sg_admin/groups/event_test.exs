@@ -163,7 +163,12 @@ defmodule SgAdmin.Groups.EventTest do
                Event
                |> Ash.Changeset.for_create(
                  :create,
-                 %{group_id: culto.id, is_recurring?: false, title: "Ayuno", date: ~D[2026-09-01]},
+                 %{
+                   group_id: culto.id,
+                   is_recurring?: false,
+                   title: "Ayuno",
+                   date: ~D[2026-09-01]
+                 },
                  actor: admin
                )
                |> Ash.create()
@@ -250,7 +255,12 @@ defmodule SgAdmin.Groups.EventTest do
                Event
                |> Ash.Changeset.for_create(
                  :create,
-                 %{group_id: culto.id, is_recurring?: false, title: "Ayuno", date: ~D[2026-09-01]},
+                 %{
+                   group_id: culto.id,
+                   is_recurring?: false,
+                   title: "Ayuno",
+                   date: ~D[2026-09-01]
+                 },
                  actor: leader_user
                )
                |> Ash.create()
@@ -268,7 +278,12 @@ defmodule SgAdmin.Groups.EventTest do
                Event
                |> Ash.Changeset.for_create(
                  :create,
-                 %{group_id: culto.id, is_recurring?: false, title: "Ayuno", date: ~D[2026-09-01]},
+                 %{
+                   group_id: culto.id,
+                   is_recurring?: false,
+                   title: "Ayuno",
+                   date: ~D[2026-09-01]
+                 },
                  actor: coordinator_user
                )
                |> Ash.create()
@@ -286,7 +301,12 @@ defmodule SgAdmin.Groups.EventTest do
                Event
                |> Ash.Changeset.for_create(
                  :create,
-                 %{group_id: culto.id, is_recurring?: false, title: "Ayuno", date: ~D[2026-09-01]},
+                 %{
+                   group_id: culto.id,
+                   is_recurring?: false,
+                   title: "Ayuno",
+                   date: ~D[2026-09-01]
+                 },
                  actor: coordinator_user
                )
                |> Ash.create()
@@ -387,7 +407,10 @@ defmodule SgAdmin.Groups.EventTest do
         )
 
       event =
-        create_recurring_event!(admin, group_id: culto.id, reporting_group_type_id: mentoria_type.id)
+        create_recurring_event!(admin,
+          group_id: culto.id,
+          reporting_group_type_id: mentoria_type.id
+        )
 
       generated = generate!(event, admin)
       assert generated.id == event.id
@@ -419,7 +442,10 @@ defmodule SgAdmin.Groups.EventTest do
         )
 
       event =
-        create_recurring_event!(admin, group_id: culto.id, reporting_group_type_id: mentoria_type.id)
+        create_recurring_event!(admin,
+          group_id: culto.id,
+          reporting_group_type_id: mentoria_type.id
+        )
 
       generate!(event, admin)
 
@@ -446,7 +472,10 @@ defmodule SgAdmin.Groups.EventTest do
         )
 
       event =
-        create_recurring_event!(admin, group_id: culto.id, reporting_group_type_id: mentoria_type.id)
+        create_recurring_event!(admin,
+          group_id: culto.id,
+          reporting_group_type_id: mentoria_type.id
+        )
 
       generate!(event, admin)
 
@@ -472,7 +501,10 @@ defmodule SgAdmin.Groups.EventTest do
         )
 
       event =
-        create_recurring_event!(admin, group_id: culto.id, reporting_group_type_id: mentoria_type.id)
+        create_recurring_event!(admin,
+          group_id: culto.id,
+          reporting_group_type_id: mentoria_type.id
+        )
 
       generate!(event, admin)
       generate!(event, admin)
@@ -494,7 +526,10 @@ defmodule SgAdmin.Groups.EventTest do
       culto = create_group!(admin, name: "Culto", organization_id: org.id)
 
       event =
-        create_recurring_event!(admin, group_id: culto.id, reporting_group_type_id: mentoria_type.id)
+        create_recurring_event!(admin,
+          group_id: culto.id,
+          reporting_group_type_id: mentoria_type.id
+        )
 
       generate!(event, admin)
 
@@ -533,7 +568,10 @@ defmodule SgAdmin.Groups.EventTest do
       membership = create_membership!(admin, mentoria)
 
       event =
-        create_recurring_event!(admin, group_id: culto.id, reporting_group_type_id: mentoria_type.id)
+        create_recurring_event!(admin,
+          group_id: culto.id,
+          reporting_group_type_id: mentoria_type.id
+        )
 
       generate!(event, admin)
 
@@ -626,7 +664,9 @@ defmodule SgAdmin.Groups.EventTest do
       org = create_organization!(admin)
       culto = create_group!(admin, name: "Culto", organization_id: org.id)
       red = create_group!(admin, name: "Red Norte", organization_id: org.id, parent_id: culto.id)
-      otra_red = create_group!(admin, name: "Otra Red", organization_id: org.id, parent_id: culto.id)
+
+      otra_red =
+        create_group!(admin, name: "Otra Red", organization_id: org.id, parent_id: culto.id)
 
       title = create_title!(admin, org.id, "Anciano")
 
@@ -753,6 +793,7 @@ defmodule SgAdmin.Groups.EventTest do
       meetings = Meeting |> Ash.Query.filter(group_id == ^culto.id) |> Ash.read!(actor: admin)
 
       assert length(meetings) == 2
+
       assert Enum.map(meetings, & &1.event_id) |> Enum.sort() ==
                Enum.sort([culto_event.id, oracion_event.id])
     end
@@ -1104,7 +1145,7 @@ defmodule SgAdmin.Groups.EventTest do
       assert Exception.message(error) =~ "tipo de grupo"
     end
 
-    test "an inactive presence-defining event does not block a new one" do
+    test "an archived presence-defining event does not block a new one" do
       admin = admin_actor()
       org = create_organization!(admin)
       pequeno = create_group_type!(admin, org.id, "Grupo pequeño")
@@ -1126,7 +1167,7 @@ defmodule SgAdmin.Groups.EventTest do
         )
         |> Ash.create!()
 
-      old |> Ash.Changeset.for_update(:update, %{active?: false}, actor: admin) |> Ash.update!()
+      Ash.destroy!(old, actor: admin)
 
       assert %Event{} =
                Event

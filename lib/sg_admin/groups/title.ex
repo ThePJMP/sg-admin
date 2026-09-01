@@ -11,11 +11,20 @@ defmodule SgAdmin.Groups.Title do
     otp_app: :sg_admin,
     domain: SgAdmin.Groups,
     data_layer: AshPostgres.DataLayer,
-    authorizers: [Ash.Policy.Authorizer]
+    authorizers: [Ash.Policy.Authorizer],
+    extensions: [AshArchival.Resource]
 
   postgres do
     table "titles"
     repo SgAdmin.Repo
+
+    identity_wheres_to_sql unique_name_per_organization: "archived_at IS NULL"
+  end
+
+  # Soft-archive instead of destroy (design_handoff_admin/PLAN.md Etapa 2).
+  archive do
+    exclude_read_actions [:all_including_archived, :archived]
+    exclude_destroy_actions [:delete_permanently]
   end
 
   actions do
@@ -25,6 +34,23 @@ defmodule SgAdmin.Groups.Title do
       create: [:name, :organization_id],
       update: [:name]
     ]
+
+    read :all_including_archived do
+      description "Both active and archived rows — for the admin \"Todos\" segment."
+    end
+
+    read :archived do
+      filter expr(not is_nil(archived_at))
+    end
+
+    update :unarchive do
+      change set_attribute(:archived_at, nil)
+      atomic_upgrade_with :archived
+    end
+
+    destroy :delete_permanently do
+      description "Hard delete, bypassing archival."
+    end
   end
 
   policies do
@@ -61,6 +87,7 @@ defmodule SgAdmin.Groups.Title do
   end
 
   identities do
-    identity :unique_name_per_organization, [:organization_id, :name]
+    identity :unique_name_per_organization, [:organization_id, :name],
+      where: expr(is_nil(archived_at))
   end
 end

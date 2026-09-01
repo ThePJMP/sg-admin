@@ -9,6 +9,7 @@
     :ash_json_api,
     :ash_phoenix,
     :ash_paper_trail,
+    :ash_archival,
     :ash,
     :reactor,
     :ecto,

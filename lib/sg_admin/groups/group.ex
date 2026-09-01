@@ -20,7 +20,8 @@ defmodule SgAdmin.Groups.Group do
     otp_app: :sg_admin,
     domain: SgAdmin.Groups,
     data_layer: AshPostgres.DataLayer,
-    authorizers: [Ash.Policy.Authorizer]
+    authorizers: [Ash.Policy.Authorizer],
+    extensions: [AshArchival.Resource]
 
   postgres do
     table "groups"
@@ -29,6 +30,19 @@ defmodule SgAdmin.Groups.Group do
     references do
       reference :parent, on_delete: :nilify
     end
+  end
+
+  # Soft-archive instead of destroy (design_handoff_admin/PLAN.md Etapa 2).
+  # Archiving a group archives its whole subtree — an active child under an
+  # archived parent would be orphaned in every tree view. Restoring is
+  # per-node. `:destroy` on a soft-archived resource no longer fires the
+  # `on_delete: :nilify` FK, so the cascade is what keeps the tree consistent.
+  # TODO(Etapa 2b): add `:memberships` here once `Membership` is archival.
+  archive do
+    exclude_read_actions [:all_including_archived, :archived]
+    exclude_destroy_actions [:delete_permanently]
+    archive_related [:children]
+    archive_related_authorize? false
   end
 
   actions do
@@ -40,8 +54,28 @@ defmodule SgAdmin.Groups.Group do
     end
 
     update :update do
-      accept [:name, :group_type_id]
+      accept [:name, :group_type_id, :parent_id]
       require_atomic? false
+    end
+
+    read :all_including_archived do
+      description "Both active and archived rows — for the admin \"Todos\" segment."
+    end
+
+    read :archived do
+      filter expr(not is_nil(archived_at))
+    end
+
+    update :unarchive do
+      # `GroupTypeAllowedUnderParent` below (action type `:update`) needs to
+      # read the parent's type, which isn't atomic.
+      require_atomic? false
+      change set_attribute(:archived_at, nil)
+      atomic_upgrade_with :archived
+    end
+
+    destroy :delete_permanently do
+      description "Hard delete, bypassing archival."
     end
 
     validations do

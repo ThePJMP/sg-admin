@@ -3,17 +3,31 @@ defmodule SgAdmin.Accounts.Profile do
     otp_app: :sg_admin,
     domain: SgAdmin.Accounts,
     data_layer: AshPostgres.DataLayer,
-    authorizers: [Ash.Policy.Authorizer]
+    authorizers: [Ash.Policy.Authorizer],
+    extensions: [AshArchival.Resource]
 
   postgres do
     table "profiles"
     repo SgAdmin.Repo
 
-    identity_wheres_to_sql unique_user: "user_id IS NOT NULL"
+    identity_wheres_to_sql unique_user: "user_id IS NOT NULL AND archived_at IS NULL"
+  end
+
+  # Soft-archive instead of destroy (design_handoff_admin/PLAN.md Etapa 2c).
+  # Archiving/unarchiving a profile with a linked `User` suspends/restores
+  # that user's access — see `Changes.SetLinkedUserSuspended` and §4.
+  archive do
+    exclude_read_actions [:all_including_archived, :archived]
+    exclude_destroy_actions [:delete_permanently]
   end
 
   actions do
-    defaults [:read, :destroy]
+    defaults [:read]
+
+    destroy :destroy do
+      require_atomic? false
+      change {SgAdmin.Accounts.Changes.SetLinkedUserSuspended, suspended?: true}
+    end
 
     create :create do
       accept [
@@ -63,6 +77,25 @@ defmodule SgAdmin.Accounts.Profile do
       argument :id, :uuid, allow_nil?: false
       get? true
       filter expr(id == ^arg(:id))
+    end
+
+    read :all_including_archived do
+      description "Both active and archived profiles — for the admin \"Todos\" segment."
+    end
+
+    read :archived do
+      filter expr(not is_nil(archived_at))
+    end
+
+    update :unarchive do
+      require_atomic? false
+      change set_attribute(:archived_at, nil)
+      change {SgAdmin.Accounts.Changes.SetLinkedUserSuspended, suspended?: false}
+      atomic_upgrade_with :archived
+    end
+
+    destroy :delete_permanently do
+      description "Hard delete, bypassing archival."
     end
   end
 
@@ -139,6 +172,6 @@ defmodule SgAdmin.Accounts.Profile do
   end
 
   identities do
-    identity :unique_user, [:user_id], where: expr(not is_nil(user_id))
+    identity :unique_user, [:user_id], where: expr(not is_nil(user_id) and is_nil(archived_at))
   end
 end

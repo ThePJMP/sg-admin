@@ -28,6 +28,7 @@ defmodule SgAdminWeb.Router do
     ash_authentication_live_session :authenticated_routes,
       on_mount: [
         {SgAdminWeb.LiveUserAuth, :live_user_required},
+        {SgAdminWeb.LiveUserAuth, :ensure_not_suspended},
         {SgAdminWeb.LiveUserAuth, :ensure_profile},
         SgAdminWeb.PersonPreviewHook
       ] do
@@ -47,6 +48,7 @@ defmodule SgAdminWeb.Router do
     ash_authentication_live_session :admin_routes,
       on_mount: [
         {SgAdminWeb.LiveUserAuth, :live_user_required},
+        {SgAdminWeb.LiveUserAuth, :ensure_not_suspended},
         {SgAdminWeb.LiveUserAuth, :ensure_profile},
         {SgAdminWeb.LiveUserAuth, :ensure_admin},
         SgAdminWeb.PersonPreviewHook

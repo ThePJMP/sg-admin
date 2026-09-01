@@ -11,7 +11,11 @@ defmodule SgAdmin.Accounts do
 
   resources do
     resource SgAdmin.Accounts.Token
-    resource SgAdmin.Accounts.User
+
+    resource SgAdmin.Accounts.User do
+      define :set_user_suspended, action: :set_suspended
+      define :log_out_user_everywhere, action: :log_out_everywhere, args: [:user]
+    end
 
     resource SgAdmin.Accounts.Profile do
       define :create_profile, action: :create
@@ -21,6 +25,8 @@ defmodule SgAdmin.Accounts do
       define :get_profile_detail, action: :get_for_detail, args: [:id]
       define :update_profile, action: :update
       define :set_profile_admin, action: :set_admin
+      define :unarchive_profile, action: :unarchive
+      define :delete_profile_permanently, action: :delete_permanently
     end
 
     resource SgAdmin.Accounts.PersonPreviewSettings do

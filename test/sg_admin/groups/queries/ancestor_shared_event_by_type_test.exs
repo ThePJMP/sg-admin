@@ -49,13 +49,19 @@ defmodule SgAdmin.Groups.Queries.AncestorSharedEventByTypeTest do
       is_recurring?: true,
       tracks_attendance?: true,
       reporting_group_type_id: Keyword.fetch!(opts, :reporting_group_type_id),
-      weekday: Keyword.get(opts, :weekday, 7),
-      active?: Keyword.get(opts, :active?, true)
+      weekday: Keyword.get(opts, :weekday, 7)
     }
 
-    Event
-    |> Ash.Changeset.for_create(:create, attrs, actor: actor)
-    |> Ash.create!()
+    event =
+      Event
+      |> Ash.Changeset.for_create(:create, attrs, actor: actor)
+      |> Ash.create!()
+
+    if Keyword.get(opts, :archived, false) do
+      Ash.destroy!(event, actor: actor)
+    end
+
+    event
   end
 
   describe "find/2" do
@@ -66,7 +72,10 @@ defmodule SgAdmin.Groups.Queries.AncestorSharedEventByTypeTest do
       culto = create_group!(admin, name: "Culto", organization_id: org.id)
 
       event =
-        create_recurring_event!(admin, group_id: culto.id, reporting_group_type_id: mentoria_type.id)
+        create_recurring_event!(admin,
+          group_id: culto.id,
+          reporting_group_type_id: mentoria_type.id
+        )
 
       assert [found] = AncestorSharedEventByType.find(culto.id, mentoria_type.id)
       assert found.id == event.id
@@ -79,7 +88,10 @@ defmodule SgAdmin.Groups.Queries.AncestorSharedEventByTypeTest do
       culto = create_group!(admin, name: "Culto", organization_id: org.id)
 
       event_a =
-        create_recurring_event!(admin, group_id: culto.id, reporting_group_type_id: mentoria_type.id)
+        create_recurring_event!(admin,
+          group_id: culto.id,
+          reporting_group_type_id: mentoria_type.id
+        )
 
       event_b =
         create_recurring_event!(admin,
@@ -108,7 +120,10 @@ defmodule SgAdmin.Groups.Queries.AncestorSharedEventByTypeTest do
         )
 
       event =
-        create_recurring_event!(admin, group_id: culto.id, reporting_group_type_id: mentoria_type.id)
+        create_recurring_event!(admin,
+          group_id: culto.id,
+          reporting_group_type_id: mentoria_type.id
+        )
 
       assert [found] = AncestorSharedEventByType.find(mentoria.id, mentoria_type.id)
       assert found.id == event.id
@@ -123,7 +138,7 @@ defmodule SgAdmin.Groups.Queries.AncestorSharedEventByTypeTest do
       assert AncestorSharedEventByType.find(culto.id, mentoria_type.id) == []
     end
 
-    test "returns an empty list when the ancestor's event is inactive" do
+    test "returns an empty list when the ancestor's event is archived" do
       admin = admin_actor()
       org = create_organization!(admin)
       mentoria_type = create_group_type!(admin, org.id, "Mentoria")
@@ -132,7 +147,7 @@ defmodule SgAdmin.Groups.Queries.AncestorSharedEventByTypeTest do
       create_recurring_event!(admin,
         group_id: culto.id,
         reporting_group_type_id: mentoria_type.id,
-        active?: false
+        archived: true
       )
 
       assert AncestorSharedEventByType.find(culto.id, mentoria_type.id) == []
@@ -145,7 +160,10 @@ defmodule SgAdmin.Groups.Queries.AncestorSharedEventByTypeTest do
       culto = create_group!(admin, name: "Culto", organization_id: org.id)
       otro_culto = create_group!(admin, name: "Otro Culto", organization_id: org.id)
 
-      create_recurring_event!(admin, group_id: otro_culto.id, reporting_group_type_id: mentoria_type.id)
+      create_recurring_event!(admin,
+        group_id: otro_culto.id,
+        reporting_group_type_id: mentoria_type.id
+      )
 
       assert AncestorSharedEventByType.find(culto.id, mentoria_type.id) == []
     end
@@ -176,7 +194,10 @@ defmodule SgAdmin.Groups.Queries.AncestorSharedEventByTypeTest do
       culto = create_group!(admin, name: "Culto", organization_id: org.id)
 
       group_event =
-        create_recurring_event!(admin, group_id: culto.id, reporting_group_type_id: mentoria_type.id)
+        create_recurring_event!(admin,
+          group_id: culto.id,
+          reporting_group_type_id: mentoria_type.id
+        )
 
       Event
       |> Ash.Changeset.for_create(
@@ -193,7 +214,11 @@ defmodule SgAdmin.Groups.Queries.AncestorSharedEventByTypeTest do
       |> Ash.create!()
 
       assert [found] =
-               AncestorSharedEventByType.find_with_org_fallback(culto.id, mentoria_type.id, org.id)
+               AncestorSharedEventByType.find_with_org_fallback(
+                 culto.id,
+                 mentoria_type.id,
+                 org.id
+               )
 
       assert found.id == group_event.id
     end
@@ -228,7 +253,11 @@ defmodule SgAdmin.Groups.Queries.AncestorSharedEventByTypeTest do
         |> Ash.create!()
 
       assert [found] =
-               AncestorSharedEventByType.find_with_org_fallback(mentoria.id, mentoria_type.id, org.id)
+               AncestorSharedEventByType.find_with_org_fallback(
+                 mentoria.id,
+                 mentoria_type.id,
+                 org.id
+               )
 
       assert found.id == org_event.id
     end

@@ -41,7 +41,7 @@ defmodule SgAdmin.Groups.Queries.AncestorSharedEventByType do
   defp find_organization_events(organization_id, group_type_id) do
     SgAdmin.Groups.Event
     |> Ash.Query.filter(
-      organization_id == ^organization_id and active? == true and tracks_attendance? == true and
+      organization_id == ^organization_id and tracks_attendance? == true and
         reporting_group_type_id == ^group_type_id
     )
     |> Ash.read!(authorize?: false)
@@ -52,7 +52,7 @@ defmodule SgAdmin.Groups.Queries.AncestorSharedEventByType do
   defp walk(group_id, group_type_id, hops_left) do
     SgAdmin.Groups.Event
     |> Ash.Query.filter(
-      group_id == ^group_id and active? == true and tracks_attendance? == true and
+      group_id == ^group_id and tracks_attendance? == true and
         reporting_group_type_id == ^group_type_id
     )
     |> Ash.read!(authorize?: false)

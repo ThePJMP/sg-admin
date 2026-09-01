@@ -43,7 +43,11 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
 
   defp allow_nesting!(actor, parent_type_id, child_type_id) do
     GroupTypeNesting
-    |> Ash.Changeset.for_create(:create, %{parent_type_id: parent_type_id, child_type_id: child_type_id}, actor: actor)
+    |> Ash.Changeset.for_create(
+      :create,
+      %{parent_type_id: parent_type_id, child_type_id: child_type_id},
+      actor: actor
+    )
     |> Ash.create!()
   end
 
@@ -142,7 +146,13 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
   test "an admin can edit and delete a child group from its parent's page", %{conn: conn} do
     admin = admin_actor()
     network = create_group!(admin, name: "Red Norte")
-    zone = create_group!(admin, name: "Zona 1", parent_id: network.id, organization_id: network.organization_id)
+
+    zone =
+      create_group!(admin,
+        name: "Zona 1",
+        parent_id: network.id,
+        organization_id: network.organization_id
+      )
 
     {:ok, view, _html} =
       conn
@@ -154,7 +164,11 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
     |> render_click()
 
     view
-    |> form("form[phx-submit='save_edit']", %{"scope" => "group", "record_id" => zone.id, "name" => "Zona Editada"})
+    |> form("form[phx-submit='save_edit']", %{
+      "scope" => "group",
+      "record_id" => zone.id,
+      "name" => "Zona Editada"
+    })
     |> render_submit()
 
     assert has_element?(view, "a", "Zona Editada")
@@ -191,11 +205,16 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
     assert has_element?(view, "h1", "Red Renombrada")
   end
 
-  test "deleting a group with children nilifies the children's parent_id instead of cascading",
-       %{conn: conn} do
+  test "archiving a group archives its whole subtree", %{conn: conn} do
     admin = admin_actor()
     network = create_group!(admin, name: "Red Norte")
-    zone = create_group!(admin, name: "Zona 1", parent_id: network.id, organization_id: network.organization_id)
+
+    zone =
+      create_group!(admin,
+        name: "Zona 1",
+        parent_id: network.id,
+        organization_id: network.organization_id
+      )
 
     {:ok, view, _html} =
       conn
@@ -203,19 +222,37 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
       |> live(~p"/admin/catalog/organization/#{network.organization_id}")
 
     view
-    |> element("button[phx-click='delete'][phx-value-scope='group'][phx-value-id='#{network.id}']")
+    |> element(
+      "button[phx-click='delete'][phx-value-scope='group'][phx-value-id='#{network.id}']"
+    )
     |> render_click()
 
+    # both gone from the default (active-only) read
     assert Ash.get!(Group, network.id, actor: admin, not_found_error?: false) == nil
-    reloaded_zone = Ash.get!(Group, zone.id, actor: admin)
-    assert is_nil(reloaded_zone.parent_id)
+    assert Ash.get!(Group, zone.id, actor: admin, not_found_error?: false) == nil
+
+    # both still there, archived, via the unfiltered read
+    archived =
+      Group
+      |> Ash.Query.for_read(:all_including_archived, %{}, actor: admin)
+      |> Ash.read!()
+      |> Enum.filter(&(&1.id in [network.id, zone.id]))
+
+    assert length(archived) == 2
+    assert Enum.all?(archived, &(not is_nil(&1.archived_at)))
   end
 
   test "an admin can view a leaf group page directly, and can still add children to it (any group can nest further)",
        %{conn: conn} do
     admin = admin_actor()
     network = create_group!(admin, name: "Red Norte")
-    zone = create_group!(admin, name: "Zona 1", parent_id: network.id, organization_id: network.organization_id)
+
+    zone =
+      create_group!(admin,
+        name: "Zona 1",
+        parent_id: network.id,
+        organization_id: network.organization_id
+      )
 
     small_group =
       create_group!(admin,
@@ -244,7 +281,9 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
       |> log_in_user(admin)
       |> live(~p"/admin/catalog/organization/#{org.id}")
 
-    select_html = view |> element("form#create_child_form select[name='group_type_id']") |> render()
+    select_html =
+      view |> element("form#create_child_form select[name='group_type_id']") |> render()
+
     assert select_html =~ "Red"
     refute select_html =~ "Zona"
 
@@ -300,7 +339,7 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
     refute sibling_select =~ "Red Norte"
   end
 
-  test "an admin can create, toggle, and delete a recurring tracked event from a group's catalog page",
+  test "an admin can create and archive a recurring tracked event from a group's catalog page",
        %{conn: conn} do
     admin = admin_actor()
     org = create_organization!(admin)
@@ -327,21 +366,22 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
     [event] = Ash.read!(SgAdmin.Groups.Event, actor: admin)
     assert event.group_id == culto.id
     assert event.weekday == 7
-    assert event.active?
-
-    view
-    |> element("button[phx-click='toggle_event_active'][phx-value-id='#{event.id}']")
-    |> render_click()
-
-    assert has_element?(view, "span", "(inactivo)")
-    refute Ash.get!(SgAdmin.Groups.Event, event.id, actor: admin).active?
 
     view
     |> element("button[phx-click='delete_event'][phx-value-id='#{event.id}']")
     |> render_click()
 
     refute has_element?(view, "span", "Mentoria")
+    # archived, not deleted
     assert Ash.get!(SgAdmin.Groups.Event, event.id, actor: admin, not_found_error?: false) == nil
+
+    [archived] =
+      SgAdmin.Groups.Event
+      |> Ash.Query.for_read(:all_including_archived, %{}, actor: admin)
+      |> Ash.read!()
+
+    assert archived.id == event.id
+    assert archived.archived_at
   end
 
   test "re-adding a member previously removed from the group reactivates their membership instead of crashing",
@@ -350,7 +390,9 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
     group = create_group!(admin, name: "Grupo Los Olivos")
 
     profile =
-      SgAdmin.Accounts.create_roster_member!(%{first_name: "Juan", paternal_last_name: "Pérez"}, actor: admin)
+      SgAdmin.Accounts.create_roster_member!(%{first_name: "Juan", paternal_last_name: "Pérez"},
+        actor: admin
+      )
 
     membership =
       Groups.create_membership!(
@@ -382,7 +424,11 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
        %{conn: conn} do
     admin = admin_actor()
     group = create_group!(admin, name: "Grupo Los Olivos")
-    profile = SgAdmin.Accounts.create_roster_member!(%{first_name: "Juan", paternal_last_name: "Pérez"}, actor: admin)
+
+    profile =
+      SgAdmin.Accounts.create_roster_member!(%{first_name: "Juan", paternal_last_name: "Pérez"},
+        actor: admin
+      )
 
     {:ok, view, _html} =
       conn
@@ -393,7 +439,9 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
     |> form("form[phx-submit='create_member']", %{"profile_id" => profile.id, "role" => "leader"})
     |> render_submit()
 
-    [membership] = Groups.list_group_memberships!(actor: admin, query: [filter: [group_id: group.id]])
+    [membership] =
+      Groups.list_group_memberships!(actor: admin, query: [filter: [group_id: group.id]])
+
     assert membership.role == :leader
   end
 
@@ -434,7 +482,7 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
     assert Ash.get!(SgAdmin.Groups.Event, event.id, actor: admin, not_found_error?: false) == nil
   end
 
-  test "an admin can create, toggle, and delete a recurring tracked event from an organization's catalog page",
+  test "an admin can create and archive a recurring tracked event from an organization's catalog page",
        %{conn: conn} do
     admin = admin_actor()
     org = create_organization!(admin)
@@ -463,14 +511,6 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
     assert event.organization_id == org.id
     assert is_nil(event.group_id)
     assert event.weekday == 7
-    assert event.active?
-
-    view
-    |> element("button[phx-click='toggle_event_active'][phx-value-id='#{event.id}']")
-    |> render_click()
-
-    assert has_element?(view, "span", "(inactivo)")
-    refute Ash.get!(SgAdmin.Groups.Event, event.id, actor: admin).active?
 
     view
     |> element("button[phx-click='delete_event'][phx-value-id='#{event.id}']")
@@ -484,15 +524,35 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
        %{conn: conn} do
     admin = admin_actor()
     org = create_organization!(admin)
-    red_type = create_group_type!(admin, org.id, "Red", allow_root?: true, settings: %{shows_nested_members?: true})
+
+    red_type =
+      create_group_type!(admin, org.id, "Red",
+        allow_root?: true,
+        settings: %{shows_nested_members?: true}
+      )
+
     zona_type = create_group_type!(admin, org.id, "Zona")
     allow_nesting!(admin, red_type.id, zona_type.id)
 
-    red = create_group!(admin, name: "Red Norte", organization_id: org.id, group_type_id: red_type.id)
-    zona = create_group!(admin, name: "Zona Centro", organization_id: org.id, parent_id: red.id, group_type_id: zona_type.id)
+    red =
+      create_group!(admin, name: "Red Norte", organization_id: org.id, group_type_id: red_type.id)
 
-    profile = SgAdmin.Accounts.create_roster_member!(%{first_name: "Ana", paternal_last_name: "López"}, actor: admin)
-    Groups.create_membership!(%{profile_id: profile.id, group_id: zona.id, role: :member}, actor: admin)
+    zona =
+      create_group!(admin,
+        name: "Zona Centro",
+        organization_id: org.id,
+        parent_id: red.id,
+        group_type_id: zona_type.id
+      )
+
+    profile =
+      SgAdmin.Accounts.create_roster_member!(%{first_name: "Ana", paternal_last_name: "López"},
+        actor: admin
+      )
+
+    Groups.create_membership!(%{profile_id: profile.id, group_id: zona.id, role: :member},
+      actor: admin
+    )
 
     {:ok, view, _html} =
       conn
@@ -511,14 +571,34 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
     zona_type = create_group_type!(admin, org.id, "Zona")
     allow_nesting!(admin, red_type.id, zona_type.id)
 
-    red = create_group!(admin, name: "Red Norte", organization_id: org.id, group_type_id: red_type.id)
-    zona = create_group!(admin, name: "Zona Centro", organization_id: org.id, parent_id: red.id, group_type_id: zona_type.id)
+    red =
+      create_group!(admin, name: "Red Norte", organization_id: org.id, group_type_id: red_type.id)
 
-    nested_profile = SgAdmin.Accounts.create_roster_member!(%{first_name: "Ana", paternal_last_name: "López"}, actor: admin)
-    direct_profile = SgAdmin.Accounts.create_roster_member!(%{first_name: "Pedro", paternal_last_name: "Ruiz"}, actor: admin)
+    zona =
+      create_group!(admin,
+        name: "Zona Centro",
+        organization_id: org.id,
+        parent_id: red.id,
+        group_type_id: zona_type.id
+      )
 
-    Groups.create_membership!(%{profile_id: nested_profile.id, group_id: zona.id, role: :member}, actor: admin)
-    Groups.create_membership!(%{profile_id: direct_profile.id, group_id: red.id, role: :member}, actor: admin)
+    nested_profile =
+      SgAdmin.Accounts.create_roster_member!(%{first_name: "Ana", paternal_last_name: "López"},
+        actor: admin
+      )
+
+    direct_profile =
+      SgAdmin.Accounts.create_roster_member!(%{first_name: "Pedro", paternal_last_name: "Ruiz"},
+        actor: admin
+      )
+
+    Groups.create_membership!(%{profile_id: nested_profile.id, group_id: zona.id, role: :member},
+      actor: admin
+    )
+
+    Groups.create_membership!(%{profile_id: direct_profile.id, group_id: red.id, role: :member},
+      actor: admin
+    )
 
     {:ok, view, _html} =
       conn
@@ -534,8 +614,15 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
   test "with allow_direct_members? false, the Agregar miembro button is not shown", %{conn: conn} do
     admin = admin_actor()
     org = create_organization!(admin)
-    red_type = create_group_type!(admin, org.id, "Red", allow_root?: true, settings: %{allow_direct_members?: false})
-    red = create_group!(admin, name: "Red Norte", organization_id: org.id, group_type_id: red_type.id)
+
+    red_type =
+      create_group_type!(admin, org.id, "Red",
+        allow_root?: true,
+        settings: %{allow_direct_members?: false}
+      )
+
+    red =
+      create_group!(admin, name: "Red Norte", organization_id: org.id, group_type_id: red_type.id)
 
     {:ok, view, _html} =
       conn
@@ -548,26 +635,61 @@ defmodule SgAdminWeb.AdminCatalogLiveTest do
   test "nested members show a Quitar button only for direct members", %{conn: conn} do
     admin = admin_actor()
     org = create_organization!(admin)
-    red_type = create_group_type!(admin, org.id, "Red", allow_root?: true, settings: %{shows_nested_members?: true})
+
+    red_type =
+      create_group_type!(admin, org.id, "Red",
+        allow_root?: true,
+        settings: %{shows_nested_members?: true}
+      )
+
     zona_type = create_group_type!(admin, org.id, "Zona")
     allow_nesting!(admin, red_type.id, zona_type.id)
 
-    red = create_group!(admin, name: "Red Norte", organization_id: org.id, group_type_id: red_type.id)
-    zona = create_group!(admin, name: "Zona Centro", organization_id: org.id, parent_id: red.id, group_type_id: zona_type.id)
+    red =
+      create_group!(admin, name: "Red Norte", organization_id: org.id, group_type_id: red_type.id)
 
-    direct = SgAdmin.Accounts.create_roster_member!(%{first_name: "Pedro", paternal_last_name: "Ruiz"}, actor: admin)
-    indirect = SgAdmin.Accounts.create_roster_member!(%{first_name: "Ana", paternal_last_name: "López"}, actor: admin)
+    zona =
+      create_group!(admin,
+        name: "Zona Centro",
+        organization_id: org.id,
+        parent_id: red.id,
+        group_type_id: zona_type.id
+      )
 
-    direct_membership = Groups.create_membership!(%{profile_id: direct.id, group_id: red.id, role: :member}, actor: admin)
-    indirect_membership = Groups.create_membership!(%{profile_id: indirect.id, group_id: zona.id, role: :member}, actor: admin)
+    direct =
+      SgAdmin.Accounts.create_roster_member!(%{first_name: "Pedro", paternal_last_name: "Ruiz"},
+        actor: admin
+      )
+
+    indirect =
+      SgAdmin.Accounts.create_roster_member!(%{first_name: "Ana", paternal_last_name: "López"},
+        actor: admin
+      )
+
+    direct_membership =
+      Groups.create_membership!(%{profile_id: direct.id, group_id: red.id, role: :member},
+        actor: admin
+      )
+
+    indirect_membership =
+      Groups.create_membership!(%{profile_id: indirect.id, group_id: zona.id, role: :member},
+        actor: admin
+      )
 
     {:ok, view, _html} =
       conn
       |> log_in_user(admin)
       |> live(~p"/admin/catalog/group/#{red.id}")
 
-    assert has_element?(view, "button[phx-click='remove_member'][phx-value-id='#{direct_membership.id}']")
-    refute has_element?(view, "button[phx-click='remove_member'][phx-value-id='#{indirect_membership.id}']")
+    assert has_element?(
+             view,
+             "button[phx-click='remove_member'][phx-value-id='#{direct_membership.id}']"
+           )
+
+    refute has_element?(
+             view,
+             "button[phx-click='remove_member'][phx-value-id='#{indirect_membership.id}']"
+           )
   end
 
   test "an admin can create and delete a one-off event from an organization's catalog page",

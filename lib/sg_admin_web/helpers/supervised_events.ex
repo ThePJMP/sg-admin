@@ -55,7 +55,7 @@ defmodule SgAdminWeb.Helpers.SupervisedEvents do
   defp organization_events(organization_id, type_ids) do
     SgAdmin.Groups.Event
     |> Ash.Query.filter(
-      organization_id == ^organization_id and active? == true and
+      organization_id == ^organization_id and
         tracks_attendance? == true and reporting_group_type_id in ^type_ids
     )
     |> Ash.read!(authorize?: false)

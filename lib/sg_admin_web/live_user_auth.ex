@@ -37,6 +37,28 @@ defmodule SgAdminWeb.LiveUserAuth do
     end
   end
 
+  # Requires `:live_user_required` to have already run. Archiving a `Profile`
+  # with a linked `User` sets `suspended?` and revokes their tokens
+  # (`SgAdmin.Accounts.Changes.SetLinkedUserSuspended`, PLAN.md Etapa 2c) — the
+  # token revocation already kills a *new* page load, but an already-connected
+  # LiveView socket keeps its assigns until it navigates again, so this catches
+  # that case on the next `live_navigate`. Sent to the sign-out confirmation
+  # page rather than force-signed-out, since sign-out is a `DELETE` a redirect
+  # can't perform.
+  def on_mount(:ensure_not_suspended, _params, _session, socket) do
+    if socket.assigns.current_user.suspended? do
+      {:halt,
+       socket
+       |> Phoenix.LiveView.put_flash(
+         :error,
+         "Tu acceso fue suspendido. Contacta a un administrador."
+       )
+       |> Phoenix.LiveView.redirect(to: ~p"/sign-out")}
+    else
+      {:cont, socket}
+    end
+  end
+
   # Requires `:live_user_required` to have already run, so `current_user` is
   # assigned. Redirects to onboarding until the user has a `Profile` (name),
   # skipping the check on the onboarding page itself to avoid a loop.

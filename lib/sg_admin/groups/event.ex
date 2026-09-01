@@ -35,7 +35,7 @@ defmodule SgAdmin.Groups.Event do
     domain: SgAdmin.Groups,
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer],
-    extensions: [AshOban]
+    extensions: [AshOban, AshArchival.Resource]
 
   postgres do
     table "events"
@@ -47,7 +47,7 @@ defmodule SgAdmin.Groups.Event do
       reference :reporting_title_scope_group, on_delete: :delete
     end
 
-    identity_wheres_to_sql unique_group_weekday: "group_id IS NOT NULL",
+    identity_wheres_to_sql unique_group_weekday: "group_id IS NOT NULL AND archived_at IS NULL",
                            unique_organization_weekday: "organization_id IS NOT NULL"
   end
 
@@ -59,7 +59,7 @@ defmodule SgAdmin.Groups.Event do
         action :generate_meeting
 
         where expr(
-                is_recurring? == true and active? == true and tracks_attendance? == true and
+                is_recurring? == true and is_nil(archived_at) and tracks_attendance? == true and
                   weekday == ^(Date.utc_today() |> Date.day_of_week())
               )
 
@@ -70,6 +70,14 @@ defmodule SgAdmin.Groups.Event do
         scheduler_module_name SgAdmin.Groups.Event.AshOban.Scheduler.GenerateMeeting
       end
     end
+  end
+
+  # Soft-archive instead of destroy (design_handoff_admin/PLAN.md Etapa 2).
+  # Replaces the old `active?` flag — the design has only Activo / Archivado,
+  # no separate "paused" state.
+  archive do
+    exclude_read_actions [:all_including_archived, :archived]
+    exclude_destroy_actions [:delete_permanently]
   end
 
   actions do
@@ -85,7 +93,6 @@ defmodule SgAdmin.Groups.Event do
         :date,
         :time,
         :weekday,
-        :active?,
         :tracks_attendance?,
         :allow_visitors?,
         :defines_presence?,
@@ -109,7 +116,6 @@ defmodule SgAdmin.Groups.Event do
         :date,
         :time,
         :weekday,
-        :active?,
         :tracks_attendance?,
         :allow_visitors?,
         :defines_presence?,
@@ -127,6 +133,25 @@ defmodule SgAdmin.Groups.Event do
       require_atomic? false
       argument :week_date, :date, allow_nil?: true
       change SgAdmin.Groups.Changes.GenerateMeetingForEvent
+    end
+
+    read :all_including_archived do
+      description "Both active and archived events — for the admin \"Todos\" segment."
+    end
+
+    read :archived do
+      filter expr(not is_nil(archived_at))
+    end
+
+    update :unarchive do
+      require_atomic? false
+      change set_attribute(:archived_at, nil)
+      atomic_upgrade_with :archived
+      validate SgAdmin.Groups.Validations.SinglePresenceEvent
+    end
+
+    destroy :delete_permanently do
+      description "Hard delete, bypassing archival."
     end
   end
 
@@ -182,12 +207,6 @@ defmodule SgAdmin.Groups.Event do
       constraints min: 1, max: 7
     end
 
-    attribute :active?, :boolean do
-      allow_nil? false
-      default true
-      public? true
-    end
-
     attribute :tracks_attendance?, :boolean do
       allow_nil? false
       default false
@@ -236,6 +255,7 @@ defmodule SgAdmin.Groups.Event do
   end
 
   identities do
-    identity :unique_group_weekday, [:group_id, :weekday], where: expr(not is_nil(group_id))
+    identity :unique_group_weekday, [:group_id, :weekday],
+      where: expr(not is_nil(group_id) and is_nil(archived_at))
   end
 end

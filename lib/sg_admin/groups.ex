@@ -39,6 +39,8 @@ defmodule SgAdmin.Groups do
       define :create_group, action: :create
       define :update_group, action: :update
       define :destroy_group, action: :destroy
+      define :unarchive_group, action: :unarchive
+      define :delete_group_permanently, action: :delete_permanently
     end
 
     resource SgAdmin.Groups.GroupType do
@@ -47,6 +49,8 @@ defmodule SgAdmin.Groups do
       define :create_group_type, action: :create
       define :update_group_type, action: :update
       define :destroy_group_type, action: :destroy
+      define :unarchive_group_type, action: :unarchive
+      define :delete_group_type_permanently, action: :delete_permanently
     end
 
     resource SgAdmin.Groups.GroupTypeNesting do
@@ -95,6 +99,8 @@ defmodule SgAdmin.Groups do
       define :create_event, action: :create
       define :update_event, action: :update
       define :destroy_event, action: :destroy
+      define :unarchive_event, action: :unarchive
+      define :delete_event_permanently, action: :delete_permanently
       define :generate_event_meeting, action: :generate_meeting, args: []
     end
 
@@ -104,6 +110,8 @@ defmodule SgAdmin.Groups do
       define :create_title, action: :create
       define :update_title, action: :update
       define :destroy_title, action: :destroy
+      define :unarchive_title, action: :unarchive
+      define :delete_title_permanently, action: :delete_permanently
     end
 
     resource SgAdmin.Groups.ProfileTitle do

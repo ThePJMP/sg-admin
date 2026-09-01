@@ -42,6 +42,11 @@ defmodule SgAdmin.Accounts.User do
   actions do
     defaults [:read]
 
+    update :set_suspended do
+      description "Suspends or restores access, driven by the linked Profile's archive state."
+      accept [:suspended?]
+    end
+
     read :get_by_subject do
       description "Get a user by the subject claim in a JWT"
       argument :subject, :string, allow_nil?: false
@@ -106,6 +111,17 @@ defmodule SgAdmin.Accounts.User do
 
     attribute :email, :ci_string do
       allow_nil? false
+      public? true
+    end
+
+    # Set when the linked `Profile` is archived with a user attached
+    # (`SgAdmin.Accounts.Changes.SetLinkedUserSuspended`, PLAN.md Etapa 2c).
+    # Existing sessions die immediately (`log_out_everywhere` revokes their
+    # tokens); `SgAdminWeb.LiveUserAuth` blocks any further navigation.
+    # Cleared when the profile is unarchived.
+    attribute :suspended?, :boolean do
+      allow_nil? false
+      default false
       public? true
     end
   end

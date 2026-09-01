@@ -66,7 +66,7 @@ defmodule SgAdmin.Groups.PersonAttendance do
       own =
         Groups.list_events!(
           actor: actor,
-          query: [filter: [group_id: group.id, tracks_attendance?: true, active?: true]]
+          query: [filter: [group_id: group.id, tracks_attendance?: true]]
         )
 
       shared =

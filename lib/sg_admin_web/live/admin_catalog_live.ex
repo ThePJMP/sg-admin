@@ -29,7 +29,13 @@ defmodule SgAdminWeb.AdminCatalogLive do
   @role_priority %{member: 0, sub_leader: 1, leader: 2, coordinator: 3}
 
   def mount(_params, _session, socket) do
-    {:ok, assign(socket, editing: nil, expanded_ids: MapSet.new(), group_tree_cache: %{}, members_query: nil)}
+    {:ok,
+     assign(socket,
+       editing: nil,
+       expanded_ids: MapSet.new(),
+       group_tree_cache: %{},
+       members_query: nil
+     )}
   end
 
   def handle_params(params, _uri, socket) do
@@ -207,10 +213,14 @@ defmodule SgAdminWeb.AdminCatalogLive do
     |> Enum.sort_by(&{!&1.is_recurring?, &1.weekday || 0, &1.date || ~D[0001-01-01]}, :asc)
   end
 
-  defp reporting_source_label(%{reporting_group_type: %{name: name}, reporting_title: nil}), do: name
+  defp reporting_source_label(%{reporting_group_type: %{name: name}, reporting_title: nil}),
+    do: name
 
-  defp reporting_source_label(%{reporting_title: %{name: name}, reporting_title_scope_group: nil}),
-    do: "Cargo: #{name}"
+  defp reporting_source_label(%{
+         reporting_title: %{name: name},
+         reporting_title_scope_group: nil
+       }),
+       do: "Cargo: #{name}"
 
   defp reporting_source_label(%{
          reporting_title: %{name: name},
@@ -413,15 +423,6 @@ defmodule SgAdminWeb.AdminCatalogLive do
     {:noreply, assign(socket, events: list_events(socket.assigns.node, actor))}
   end
 
-  def handle_event("toggle_event_active", %{"id" => id}, socket) do
-    actor = socket.assigns.current_user
-    event = SgAdmin.Groups.get_event!(id, actor: actor)
-
-    SgAdmin.Groups.update_event!(event, %{active?: !event.active?}, actor: actor)
-
-    {:noreply, assign(socket, events: list_events(socket.assigns.node, actor))}
-  end
-
   def handle_event("toggle_new_person", _params, socket) do
     {:noreply, assign(socket, new_person?: !socket.assigns.new_person?)}
   end
@@ -432,7 +433,10 @@ defmodule SgAdminWeb.AdminCatalogLive do
     role = member_role_param(params)
 
     profile = SgAdmin.Accounts.create_roster_member!(%{name: name}, actor: actor)
-    Groups.create_membership!(%{profile_id: profile.id, group_id: group.id, role: role}, actor: actor)
+
+    Groups.create_membership!(%{profile_id: profile.id, group_id: group.id, role: role},
+      actor: actor
+    )
 
     {:noreply,
      socket
@@ -442,7 +446,8 @@ defmodule SgAdminWeb.AdminCatalogLive do
      |> push_event("close_modal", %{id: "add_member_modal"})}
   end
 
-  def handle_event("create_member", %{"profile_id" => profile_id} = params, socket) when profile_id != "" do
+  def handle_event("create_member", %{"profile_id" => profile_id} = params, socket)
+      when profile_id != "" do
     actor = socket.assigns.current_user
     group = socket.assigns.node
     role = member_role_param(params)
@@ -526,7 +531,9 @@ defmodule SgAdminWeb.AdminCatalogLive do
 
   defp update!("organization", id, name, actor),
     do:
-      Groups.update_organization!(Groups.get_organization!(id, actor: actor), %{name: name}, actor: actor)
+      Groups.update_organization!(Groups.get_organization!(id, actor: actor), %{name: name},
+        actor: actor
+      )
 
   defp update!("group", id, name, actor),
     do: Groups.update_group!(Groups.get_group!(id, actor: actor), %{name: name}, actor: actor)
@@ -534,7 +541,13 @@ defmodule SgAdminWeb.AdminCatalogLive do
   defp create_child!("organization", nil, name, _group_type_id, actor),
     do: Groups.create_organization!(%{name: name}, actor: actor)
 
-  defp create_child!("group", %SgAdmin.Groups.Organization{id: org_id}, name, group_type_id, actor) do
+  defp create_child!(
+         "group",
+         %SgAdmin.Groups.Organization{id: org_id},
+         name,
+         group_type_id,
+         actor
+       ) do
     Groups.create_group!(
       %{name: name, group_type_id: group_type_id, organization_id: org_id, parent_id: nil},
       actor: actor
@@ -617,7 +630,8 @@ defmodule SgAdminWeb.AdminCatalogLive do
       leaders: leaders,
       memberships: active_memberships,
       member_count: approved_member_count,
-      subgroup_count: Groups.list_groups!(actor: actor) |> Enum.count(&(&1.parent_id == group_id)),
+      subgroup_count:
+        Groups.list_groups!(actor: actor) |> Enum.count(&(&1.parent_id == group_id)),
       group: group,
       all_group_ids: all_group_ids
     }
@@ -648,7 +662,9 @@ defmodule SgAdminWeb.AdminCatalogLive do
 
     case existing do
       nil ->
-        Groups.create_membership!(%{profile_id: profile_id, group_id: group_id, role: role}, actor: actor)
+        Groups.create_membership!(%{profile_id: profile_id, group_id: group_id, role: role},
+          actor: actor
+        )
 
       membership ->
         Groups.update_membership!(membership, %{active: true, role: role}, actor: actor)
@@ -703,7 +719,9 @@ defmodule SgAdminWeb.AdminCatalogLive do
   defp group_type_label(%{group_type: %SgAdmin.Groups.GroupType{name: name}}), do: name
   defp group_type_label(_group), do: nil
 
-  defp allows_direct_members?(%{group_type: %{settings: %{allow_direct_members?: false}}}), do: false
+  defp allows_direct_members?(%{group_type: %{settings: %{allow_direct_members?: false}}}),
+    do: false
+
   defp allows_direct_members?(_group), do: true
 
   defp list_siblings(nil, _breadcrumbs, _actor), do: []
@@ -758,7 +776,11 @@ defmodule SgAdminWeb.AdminCatalogLive do
     ~H"""
     <tr>
       <td>
-        <div :if={!editing?(@editing, "group", @node.id)} class="flex items-center gap-1" style={"padding-left: #{@depth * 1.5}rem"}>
+        <div
+          :if={!editing?(@editing, "group", @node.id)}
+          class="flex items-center gap-1"
+          style={"padding-left: #{@depth * 1.5}rem"}
+        >
           <button
             type="button"
             phx-click="toggle_group_node"
@@ -834,7 +856,10 @@ defmodule SgAdminWeb.AdminCatalogLive do
         <nav class="breadcrumbs text-sm px-0">
           <ul>
             <li>
-              <.link navigate={~p"/admin/catalog"} class="link link-hover opacity-70 hover:opacity-100">
+              <.link
+                navigate={~p"/admin/catalog"}
+                class="link link-hover opacity-70 hover:opacity-100"
+              >
                 Catálogo
               </.link>
             </li>
@@ -858,14 +883,21 @@ defmodule SgAdminWeb.AdminCatalogLive do
             <h1 class="text-2xl font-bold">
               {@node.name}
               <span class="opacity-60 text-base font-normal">
-                ({label(@type)}<%= if @type == "group" && group_type_label(@node) do %> · {group_type_label(@node)}<% end %>)
+                ({label(@type)}
+                <%= if @type == "group" && group_type_label(@node) do %>
+                  · {group_type_label(@node)}
+                <% end %>)
               </span>
             </h1>
             <div class="flex gap-2 items-center">
               <form :if={length(@siblings) > 1} phx-change="switch_sibling">
                 <input type="hidden" name="type" value={@type} />
                 <select id={"sibling-select-#{@node.id}"} name="id" class="select select-sm">
-                  <option :for={sibling <- @siblings} value={sibling.id} selected={sibling.id == @node.id}>
+                  <option
+                    :for={sibling <- @siblings}
+                    value={sibling.id}
+                    selected={sibling.id == @node.id}
+                  >
                     {sibling.name}
                   </option>
                 </select>
@@ -876,11 +908,15 @@ defmodule SgAdminWeb.AdminCatalogLive do
                 phx-value-id={@node.id}
                 class="btn btn-soft btn-sm gap-1"
               >
-                <.icon name="hero-pencil-square" class="size-4" />
-                Editar
+                <.icon name="hero-pencil-square" class="size-4" /> Editar
               </button>
               <div class="dropdown dropdown-end">
-                <div tabindex="0" role="button" class="btn btn-ghost btn-sm btn-square" title="Más acciones">
+                <div
+                  tabindex="0"
+                  role="button"
+                  class="btn btn-ghost btn-sm btn-square"
+                  title="Más acciones"
+                >
                   <.icon name="hero-ellipsis-vertical" class="size-5" />
                 </div>
                 <ul
@@ -958,7 +994,11 @@ defmodule SgAdminWeb.AdminCatalogLive do
               </button>
             </div>
 
-            <div :if={length(child_type_tabs(@children)) > 1} role="tablist" class="tabs tabs-boxed tabs-sm mb-3 w-fit">
+            <div
+              :if={length(child_type_tabs(@children)) > 1}
+              role="tablist"
+              class="tabs tabs-boxed tabs-sm mb-3 w-fit"
+            >
               <a
                 role="tab"
                 class={"tab #{if is_nil(@type_filter), do: "tab-active"}"}
@@ -978,7 +1018,10 @@ defmodule SgAdminWeb.AdminCatalogLive do
               </a>
             </div>
 
-            <p :if={filtered_children(@children, @type_filter) == []} class="text-center opacity-60 py-6">
+            <p
+              :if={filtered_children(@children, @type_filter) == []}
+              class="text-center opacity-60 py-6"
+            >
               Sin {plural_label(@child_type) |> String.downcase()} todavía
             </p>
 
@@ -991,7 +1034,10 @@ defmodule SgAdminWeb.AdminCatalogLive do
                 class="group card bg-base-100 shadow-sm border border-base-300 hover:border-primary/50 hover:shadow-md transition-all"
               >
                 <div class="card-body p-4 gap-3">
-                  <div :if={!editing?(@editing, @child_type, child.id)} class="flex items-start justify-between gap-2">
+                  <div
+                    :if={!editing?(@editing, @child_type, child.id)}
+                    class="flex items-start justify-between gap-2"
+                  >
                     <.link
                       navigate={catalog_path(@child_type, child.id)}
                       class="flex items-center gap-2.5 min-w-0"
@@ -1082,7 +1128,10 @@ defmodule SgAdminWeb.AdminCatalogLive do
                       {Map.get(@root_group_counts || %{}, child.id)} miembros
                     </td>
                     <td class="text-right">
-                      <div :if={!editing?(@editing, @child_type, child.id)} class="flex gap-2 justify-end">
+                      <div
+                        :if={!editing?(@editing, @child_type, child.id)}
+                        class="flex gap-2 justify-end"
+                      >
                         <button
                           phx-click="edit"
                           phx-value-scope={@child_type}
@@ -1108,7 +1157,9 @@ defmodule SgAdminWeb.AdminCatalogLive do
             </div>
 
             <div
-              :if={filtered_children(@children, @type_filter) != [] && @node && @type == "organization"}
+              :if={
+                filtered_children(@children, @type_filter) != [] && @node && @type == "organization"
+              }
               class="overflow-x-auto"
             >
               <table class="table">
@@ -1135,7 +1186,10 @@ defmodule SgAdminWeb.AdminCatalogLive do
           </div>
         </div>
 
-        <div :if={@type in ["group", "organization"]} class="card bg-base-100 shadow-sm border border-base-300">
+        <div
+          :if={@type in ["group", "organization"]}
+          class="card bg-base-100 shadow-sm border border-base-300"
+        >
           <div class="card-body">
             <div class="flex items-center justify-between mb-2">
               <h2 class="card-title text-lg">Eventos</h2>
@@ -1145,8 +1199,7 @@ defmodule SgAdminWeb.AdminCatalogLive do
                 onclick="add_event_modal.showModal()"
                 disabled={@reporting_group_type_options == [] && @reporting_title_options == []}
               >
-                <.icon name="hero-plus" class="size-4" />
-                Agregar evento
+                <.icon name="hero-plus" class="size-4" /> Agregar evento
               </button>
             </div>
 
@@ -1159,10 +1212,10 @@ defmodule SgAdminWeb.AdminCatalogLive do
                 <span>
                   <span :if={event.is_recurring?}>
                     {weekday_name(event.weekday)} · {event.title || reporting_source_label(event)}
-                    <span :if={!event.active?} class="opacity-60 text-xs">(inactivo)</span>
                   </span>
                   <span :if={!event.is_recurring?}>
-                    {format_date(event.date)}{if event.time, do: " · #{Calendar.strftime(event.time, "%H:%M")}"} · {event.title}
+                    {format_date(event.date)}{if event.time,
+                      do: " · #{Calendar.strftime(event.time, "%H:%M")}"} · {event.title}
                   </span>
                   <span :if={event.tracks_attendance?} class="badge badge-sm ml-1">asistencia</span>
                   <span :if={event.defines_presence?} class="badge badge-sm badge-primary ml-1">
@@ -1185,40 +1238,43 @@ defmodule SgAdminWeb.AdminCatalogLive do
                     Panel
                   </.link>
                   <button
-                    :if={event.is_recurring?}
-                    type="button"
-                    phx-click="toggle_event_active"
-                    phx-value-id={event.id}
-                    class="btn btn-ghost btn-xs"
-                  >
-                    {if event.active?, do: "Desactivar", else: "Activar"}
-                  </button>
-                  <button
                     type="button"
                     phx-click="delete_event"
                     phx-value-id={event.id}
-                    data-confirm="¿Eliminar este evento?"
+                    data-confirm="¿Archivar este evento? Sale de las listas activas; el historial permanece."
                     class="btn btn-ghost btn-xs text-error"
                   >
-                    Eliminar
+                    Archivar
                   </button>
                 </div>
               </li>
             </ul>
 
-            <p :if={@reporting_group_type_options == [] && @reporting_title_options == []} class="text-sm opacity-60">
+            <p
+              :if={@reporting_group_type_options == [] && @reporting_title_options == []}
+              class="text-sm opacity-60"
+            >
               Esta organización no tiene tipos de grupo ni cargos todavía. Configúralo en "Tipos de grupo" o "Cargos".
             </p>
           </div>
         </div>
 
-        <dialog :if={@type in ["group", "organization"]} id="add_event_modal" class="modal" phx-update="ignore">
+        <dialog
+          :if={@type in ["group", "organization"]}
+          id="add_event_modal"
+          class="modal"
+          phx-update="ignore"
+        >
           <div class="modal-box">
             <h3 class="font-bold text-lg mb-4">Agregar evento</h3>
 
             <form id="add_event_form" phx-submit="create_event" class="flex flex-col gap-3">
               <input type="text" name="title" placeholder="Título del evento" class="input w-full" />
-              <textarea name="description" placeholder="Descripción (opcional)" class="textarea w-full" />
+              <textarea
+                name="description"
+                placeholder="Descripción (opcional)"
+                class="textarea w-full"
+              />
 
               <label class="label cursor-pointer justify-start gap-2">
                 <input
@@ -1258,12 +1314,23 @@ defmodule SgAdminWeb.AdminCatalogLive do
 
               <div id="add_event_tracking_fields" class="hidden flex-col gap-3">
                 <label class="label cursor-pointer justify-start gap-2">
-                  <input type="checkbox" name="allow_visitors?" value="true" class="toggle toggle-sm" checked />
+                  <input
+                    type="checkbox"
+                    name="allow_visitors?"
+                    value="true"
+                    class="toggle toggle-sm"
+                    checked
+                  />
                   <span class="label-text">Permitir conteo de visitantes</span>
                 </label>
 
                 <label class="label cursor-pointer justify-start gap-2">
-                  <input type="checkbox" name="defines_presence?" value="true" class="toggle toggle-sm" />
+                  <input
+                    type="checkbox"
+                    name="defines_presence?"
+                    value="true"
+                    class="toggle toggle-sm"
+                  />
                   <span class="label-text">
                     Define la presencia del tipo de grupo
                     <span class="opacity-60">(su promedio es la cifra principal)</span>
@@ -1279,7 +1346,9 @@ defmodule SgAdminWeb.AdminCatalogLive do
 
                 <select name="reporting_group_type_id" class="select w-full">
                   <option value="">— No reportar por tipo de grupo —</option>
-                  <option :for={{id, name} <- @reporting_group_type_options} value={id}>{name}</option>
+                  <option :for={{id, name} <- @reporting_group_type_options} value={id}>
+                    {name}
+                  </option>
                 </select>
 
                 <select
@@ -1295,7 +1364,9 @@ defmodule SgAdminWeb.AdminCatalogLive do
                   <label class="label-text text-xs opacity-60">Ámbito del cargo (en qué grupo se busca a los titulares)</label>
                   <select name="reporting_title_scope_group_id" class="select w-full">
                     <option value="">Cargo a nivel organización</option>
-                    <option :for={{id, name} <- @reporting_title_scope_group_options} value={id}>{name}</option>
+                    <option :for={{id, name} <- @reporting_title_scope_group_options} value={id}>
+                      {name}
+                    </option>
                   </select>
                 </div>
               </div>
@@ -1318,8 +1389,7 @@ defmodule SgAdminWeb.AdminCatalogLive do
                 class="btn btn-primary btn-sm gap-1"
                 onclick="add_member_modal.showModal()"
               >
-                <.icon name="hero-plus" class="size-4" />
-                Agregar miembro
+                <.icon name="hero-plus" class="size-4" /> Agregar miembro
               </button>
             </div>
 
@@ -1384,14 +1454,21 @@ defmodule SgAdminWeb.AdminCatalogLive do
           </div>
         </div>
 
-        <dialog :if={@type == "group" && allows_direct_members?(@group_summary.group)} id="add_member_modal" class="modal" phx-update="ignore">
+        <dialog
+          :if={@type == "group" && allows_direct_members?(@group_summary.group)}
+          id="add_member_modal"
+          class="modal"
+          phx-update="ignore"
+        >
           <div class="modal-box">
             <h3 class="font-bold text-lg mb-4">Agregar miembro</h3>
 
             <form phx-submit="create_member" class="flex flex-col gap-3">
               <select :if={!@new_person?} name="profile_id" class="select w-full">
                 <option value="">Selecciona una persona</option>
-                <option :for={profile <- @available_profiles} value={profile.id}>{profile.name}</option>
+                <option :for={profile <- @available_profiles} value={profile.id}>
+                  {profile.name}
+                </option>
               </select>
               <input
                 :if={@new_person?}
@@ -1402,10 +1479,17 @@ defmodule SgAdminWeb.AdminCatalogLive do
               />
               <select name="role" class="select w-full">
                 <option :for={role <- [:member, :sub_leader, :leader, :coordinator]} value={role}>
-                  {role_label(@group_summary.group.group_type && @group_summary.group.group_type.settings, role)}
+                  {role_label(
+                    @group_summary.group.group_type && @group_summary.group.group_type.settings,
+                    role
+                  )}
                 </option>
               </select>
-              <button type="button" phx-click="toggle_new_person" class="link link-hover text-sm self-start">
+              <button
+                type="button"
+                phx-click="toggle_new_person"
+                class="link link-hover text-sm self-start"
+              >
                 {if @new_person?, do: "Elegir de la lista", else: "Nueva persona"}
               </button>
               <button type="submit" class="btn btn-primary self-end">Agregar</button>
@@ -1438,7 +1522,10 @@ defmodule SgAdminWeb.AdminCatalogLive do
                 Agregar
               </button>
             </form>
-            <p :if={@child_type == "group" && @group_type_options == []} class="text-sm opacity-60 mt-2">
+            <p
+              :if={@child_type == "group" && @group_type_options == []}
+              class="text-sm opacity-60 mt-2"
+            >
               <%= if @node do %>
                 Este grupo no tiene tipos de hijo permitidos todavía. Configúralo en "Tipos de grupo".
               <% else %>
