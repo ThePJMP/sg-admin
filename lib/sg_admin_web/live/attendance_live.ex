@@ -71,6 +71,31 @@ defmodule SgAdminWeb.AttendanceLive do
     {event, socket.assigns.group}
   end
 
+  # The events offered in the header `<select>`. Group-first already resolved
+  # the group's tracked events at mount; event-first only knows the one event
+  # from the route, so resolve the viewing group's other tracked events too
+  # (§4 shows the selector regardless of how you got here).
+  defp events_for(:group, _group, _event, socket, _actor), do: socket.assigns.events
+
+  defp events_for(:event, nil, event, _socket, _actor), do: [event]
+
+  defp events_for(:event, group, event, _socket, actor) do
+    own =
+      Groups.list_events!(
+        actor: actor,
+        query: [filter: [group_id: group.id, tracks_attendance?: true, active?: true]]
+      )
+
+    shared =
+      SgAdmin.Groups.Queries.AncestorSharedEventByType.find_with_org_fallback(
+        group.parent_id,
+        group.group_type_id,
+        group.organization_id
+      )
+
+    Enum.uniq_by([event | shared ++ own], & &1.id)
+  end
+
   defp handle_params_with_group(nil, event, _event_id, _params, _actor, socket) do
     {:noreply,
      socket
@@ -105,6 +130,7 @@ defmodule SgAdminWeb.AttendanceLive do
       assign(socket,
         group: group,
         event: event,
+        events: events_for(socket.assigns.entry, group, event, socket, actor),
         organizer?: event.group_id == group.id,
         leads_directly?: leads_directly?(group, actor),
         group_leader_name: group_leader_name(group, actor),
@@ -201,7 +227,20 @@ defmodule SgAdminWeb.AttendanceLive do
   end
 
   def handle_event("pick_event", %{"event_id" => event_id}, socket) do
-    {:noreply, push_patch(socket, to: attendance_path(socket.assigns, event_id: event_id))}
+    cond do
+      event_id == socket.assigns.event.id ->
+        {:noreply, socket}
+
+      socket.assigns.entry == :group ->
+        {:noreply, push_patch(socket, to: attendance_path(socket.assigns, event_id: event_id))}
+
+      # event-first: switching events drops into the canonical group-first URL
+      :else ->
+        {:noreply,
+         push_navigate(socket,
+           to: ~p"/groups/#{socket.assigns.group.id}/attendance?event_id=#{event_id}"
+         )}
+    end
   end
 
   # Marks only the still-unmarked rows, so a "Todos presentes" tap never
@@ -559,15 +598,18 @@ defmodule SgAdminWeb.AttendanceLive do
       attendances: attendances,
       organizer?: organizer?,
       current_mag: current_mag,
-      member_history: member_history(group, actor)
+      member_history: member_history(socket.assigns.event, actor)
     )
   end
 
-  # Per-member recent history (last-6 strip + %) shown alongside each roster
-  # row. Reuses `MemberAttendanceReport` — for now it aggregates across the
-  # group's meetings regardless of event; Etapa 3 scopes reports by event.
-  defp member_history(group, actor) do
-    SgAdmin.Groups.MemberAttendanceReport.by_member(group, actor)
+  # Per-member six-week strip + % shown in the roster's "Últimas 6" column.
+  # Scoped to the meeting's **event** and covering every contributing group's
+  # roster (`EventAttendanceReport`), so a supervisor marking a multi-group
+  # meeting sees each person's history, not just their own group's members.
+  defp member_history(nil, _actor), do: %{}
+
+  defp member_history(event, actor) do
+    SgAdmin.Groups.EventAttendanceReport.by_member(event, actor, weeks: 6)
     |> Map.fetch!(:rows)
     |> Map.new(&{&1.membership.profile_id, &1})
   end
@@ -802,12 +844,19 @@ defmodule SgAdminWeb.AttendanceLive do
   defp group_type_name(%{group_type: %{name: name}}), do: name
   defp group_type_name(_group), do: nil
 
-  defp history_strip(%{statuses: statuses}), do: Enum.take(statuses, -6)
+  # Always six cells, oldest → newest, padded with "no data" at the front so
+  # the strip reads consistently even for a member with < 6 weeks of history.
+  defp history_strip(%{statuses: statuses}) do
+    last6 = Enum.take(statuses, -6)
+    List.duplicate(:unmarked, max(0, 6 - length(last6))) ++ last6
+  end
 
-  defp history_dot_class(:present), do: "bg-neutral"
-  defp history_dot_class(:justified), do: "bg-warning"
-  defp history_dot_class(:absent), do: "bg-error"
-  defp history_dot_class(_unmarked), do: "bg-base-300"
+  defp history_strip(_), do: List.duplicate(:unmarked, 6)
+
+  defp history_dot_class(:present), do: "bg-secondary"
+  defp history_dot_class(:justified), do: "bg-[#ffe0d9]"
+  defp history_dot_class(:absent), do: "bg-primary"
+  defp history_dot_class(_unmarked), do: "bg-[#eae7e7]"
 
   defp history_percent(%{percent: nil}), do: "—"
   defp history_percent(%{percent: percent}), do: "#{round(percent)}%"
@@ -1128,18 +1177,12 @@ defmodule SgAdminWeb.AttendanceLive do
                       </div>
                     </td>
                     <td>
-                      <div :if={@member_history[attendance.profile.id]} class="flex gap-[3px]">
+                      <div class="flex gap-[3px]">
                         <span
                           :for={status <- history_strip(@member_history[attendance.profile.id])}
                           class={["h-4 w-[9px] rounded-[2px]", history_dot_class(status)]}
                         />
                       </div>
-                      <span
-                        :if={!@member_history[attendance.profile.id]}
-                        class="text-xs text-base-content/40"
-                      >
-                        —
-                      </span>
                     </td>
                     <td class="text-right font-semibold tabular-nums">
                       {history_percent_or_dash(@member_history[attendance.profile.id])}
