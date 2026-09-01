@@ -589,7 +589,7 @@ defmodule SgAdminWeb.AttendanceLive do
       Groups.list_meeting_attendance_groups!(
         actor: actor,
         query: [filter: [meeting_id: socket.assigns.meeting.id]],
-        load: [:group]
+        load: [group: [:leaders]]
       )
       |> Enum.sort_by(& &1.group.name)
 
@@ -784,15 +784,6 @@ defmodule SgAdminWeb.AttendanceLive do
 
   defp source_label(_attendance), do: ""
 
-  defp initials(name) do
-    name
-    |> String.split(~r/\s+/, trim: true)
-    |> Enum.take(2)
-    |> Enum.map(&String.first/1)
-    |> Enum.join()
-    |> String.upcase()
-  end
-
   defp count_by_status(attendances, status), do: Enum.count(attendances, &(&1.status == status))
 
   defp marked_pct([]), do: 0
@@ -801,14 +792,6 @@ defmodule SgAdminWeb.AttendanceLive do
     marked = Enum.count(attendances, &(&1.status != :unmarked))
     round(marked / length(attendances) * 100)
   end
-
-  defp group_report_status(%{total: 0}), do: :empty
-
-  defp group_report_status(%{unmarked: unmarked, total: total}) when unmarked == total,
-    do: :not_started
-
-  defp group_report_status(%{unmarked: 0}), do: :complete
-  defp group_report_status(_progress), do: :in_progress
 
   defp event_date(week_date, %{weekday: weekday}) when is_integer(weekday) do
     Date.add(week_date, weekday - 1)
@@ -839,16 +822,6 @@ defmodule SgAdminWeb.AttendanceLive do
   defp history_percent(%{percent: nil}), do: "—"
   defp history_percent(%{percent: percent}), do: "#{round(percent)}%"
 
-  defp group_status_badge_class(:complete), do: "badge-success"
-  defp group_status_badge_class(:in_progress), do: "badge-warning"
-  defp group_status_badge_class(:not_started), do: "badge-ghost"
-  defp group_status_badge_class(:empty), do: "badge-ghost"
-
-  defp group_status_label(:complete), do: "Completo"
-  defp group_status_label(:in_progress), do: "En progreso"
-  defp group_status_label(:not_started), do: "Sin reportar"
-  defp group_status_label(:empty), do: "Sin miembros"
-
   defp grouped_attendances(attendances) do
     Enum.chunk_by(attendances, &source_label/1)
   end
@@ -857,25 +830,85 @@ defmodule SgAdminWeb.AttendanceLive do
     if group.parent, do: "#{group.name} · #{group.parent.name}", else: group.name
   end
 
-  # When the event has its own title, the group name is a secondary line
-  # (small, muted) under it; otherwise the group name carries the page's
-  # main heading weight.
-  defp group_label_class(%{title: title}) when not is_nil(title), do: "text-sm opacity-60"
-  defp group_label_class(_event), do: "text-xl font-bold"
+  # --- §4 roster table -------------------------------------------------
 
-  defp status_pill_class(current, target, color) do
-    if current == target do
-      "btn btn-sm rounded-full #{color}"
-    else
-      "btn btn-sm btn-outline rounded-full"
+  @roster_btn "min-h-8 rounded-[7px] px-2.5 py-1 text-xs font-semibold whitespace-nowrap"
+
+  defp roster_btn_class(:present, :present),
+    do: @roster_btn <> " border border-[#444141] bg-[#444141] text-[#f8f4f4]"
+
+  defp roster_btn_class(_status, :present),
+    do: @roster_btn <> " border border-base-300 bg-base-100 text-base-content/60"
+
+  defp roster_btn_class(:absent, :absent),
+    do: @roster_btn <> " border border-primary bg-primary text-primary-content"
+
+  defp roster_btn_class(:justified, :absent),
+    do: @roster_btn <> " border border-[#ffc4b8] bg-[#fff2ef] text-[#7c1405]"
+
+  defp roster_btn_class(_status, :absent),
+    do: @roster_btn <> " border border-base-300 bg-base-100 text-base-content/60"
+
+  defp count_marked(attendances),
+    do: Enum.count(attendances, &(&1.status in [:present, :absent, :justified]))
+
+  defp history_percent_or_dash(nil), do: "—"
+  defp history_percent_or_dash(history), do: history_percent(history)
+
+  defp member_meta(attendance, member_history) do
+    case member_history[attendance.profile.id] do
+      %{membership: %{role: role}} when role in [:leader, :sub_leader, :coordinator] ->
+        "Líder del grupo"
+
+      %{membership: %{inserted_at: %{} = at}} ->
+        "Miembro desde #{at.year}"
+
+      _ ->
+        nil
     end
   end
 
-  # The Ausente button reads as "on" for both a plain absence and a justified
-  # one (justified is reached through it), tinted differently for each.
-  defp absent_pill_class(:absent), do: "btn btn-sm rounded-full btn-error"
-  defp absent_pill_class(:justified), do: "btn btn-sm rounded-full btn-warning"
-  defp absent_pill_class(_status), do: "btn btn-sm btn-outline rounded-full"
+  defp save_hint(attendances) do
+    if count_by_status(attendances, :unmarked) == 0 do
+      "Editable hasta la semana siguiente. Queda registrado quién marcó y cuándo."
+    else
+      "Se guarda al instante; los que faltan quedan sin marcar y siguen apareciendo como pendientes."
+    end
+  end
+
+  # The network groups list of §4: each switchable group with a
+  # Listo / Incompleto / Sin marcar tag derived from the loaded attendances.
+  defp sidebar_groups(switchable, attendances) do
+    counts =
+      attendances
+      |> Enum.group_by(&source_group_id/1)
+      |> Map.new(fn {gid, atts} ->
+        {gid, {length(atts), Enum.count(atts, &(&1.status == :unmarked))}}
+      end)
+
+    Enum.map(switchable, fn ag ->
+      leader = ag.group |> Map.get(:leaders, []) |> List.wrap() |> List.first()
+
+      %{
+        group_id: ag.group_id,
+        name: ag.group.name,
+        leader_name: leader && leader.name,
+        status: sidebar_status(Map.get(counts, ag.group_id, {0, 0}))
+      }
+    end)
+  end
+
+  defp sidebar_status({total, unmarked}) when total == 0 or total == unmarked, do: :untouched
+  defp sidebar_status({_total, 0}), do: :done
+  defp sidebar_status(_), do: :partial
+
+  defp sidebar_tag_label(:done), do: "Listo"
+  defp sidebar_tag_label(:partial), do: "Incompleto"
+  defp sidebar_tag_label(:untouched), do: "Sin marcar"
+
+  defp sidebar_tag_class(:done), do: "bg-base-300 text-base-content/70"
+  defp sidebar_tag_class(:partial), do: "bg-[#fff2ef] text-[#7c1405]"
+  defp sidebar_tag_class(:untouched), do: "bg-primary text-primary-content"
 
   # Group-first entry, group contributes to no tracked event yet.
   def render(%{entry: :group, event: nil} = assigns) do
@@ -902,150 +935,154 @@ defmodule SgAdminWeb.AttendanceLive do
   end
 
   def render(assigns) do
-    assigns = assign(assigns, :absence_reasons, @absence_reasons)
+    assigns =
+      assigns
+      |> assign(:absence_reasons, @absence_reasons)
+      |> assign(
+        :sidebar_groups,
+        sidebar_groups(assigns.switchable_attendance_groups, assigns.attendances)
+      )
 
     ~H"""
     <Layouts.dashboard
       flash={@flash}
       current_profile={@current_profile}
       person_preview={@person_preview}
-      page_title={@group.name}
+      page_title={@event.title || @group.name}
+      crumb={group_label(@group)}
+      active={:attendance}
     >
-      <div
-        :if={not @leads_directly? && @group_leader_name}
-        class="max-w-3xl mx-auto mb-3 rounded-box border border-warning/40 bg-warning/10 px-4 py-2 text-sm"
-      >
-        Estás marcando en nombre de <strong>{@group_leader_name}</strong>.
-        El registro queda con tu nombre.
-      </div>
-      <div class="card bg-base-100 shadow-sm max-w-3xl mx-auto">
-        <div class="card-body gap-5">
-          <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-            <div>
-              <p class="text-xs font-semibold tracking-wide text-primary uppercase">
-                Toma de asistencia
-              </p>
+      <div class="-m-4 flex min-h-[calc(100vh-3.5rem)] lg:-m-[22px]">
+        <aside
+          :if={length(@sidebar_groups) > 1}
+          id="group-switcher"
+          class="hidden w-[284px] flex-none flex-col border-r border-base-300 bg-base-200 md:flex"
+        >
+          <div class="px-4 py-3 text-[11px] font-semibold text-base-content/60">Grupos de la red</div>
+          <div class="flex flex-col gap-0.5 px-2 pb-2">
+            <.link
+              :for={sg <- @sidebar_groups}
+              patch={attendance_path(assigns, group_id: sg.group_id)}
+              class={[
+                "flex items-center gap-2.5 rounded-[7px] px-2.5 py-2",
+                (sg.group_id == @group.id &&
+                   "bg-base-100 shadow-[0_1px_2px_rgba(32,30,29,.10)] ring-1 ring-inset ring-base-300") ||
+                  "hover:bg-base-100/60"
+              ]}
+            >
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-[13px] font-semibold">{sg.name}</span>
+                <span :if={sg.leader_name} class="block truncate text-xs text-base-content/60">
+                  {sg.leader_name}
+                </span>
+              </span>
+              <span class={[
+                "flex-none rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                sidebar_tag_class(sg.status)
+              ]}>
+                {sidebar_tag_label(sg.status)}
+              </span>
+            </.link>
+          </div>
+        </aside>
 
-              <form
-                :if={@entry == :group && length(@events) > 1}
-                id="pick_event_form"
-                phx-change="pick_event"
-                class="mb-1"
+        <div class="flex min-w-0 flex-1 flex-col">
+          <div
+            :if={not @leads_directly? && @group_leader_name}
+            class="border-b border-[#ffe0d9] bg-[#fff2ef] px-4 py-2.5 text-[13px] text-[#7c1405] lg:px-[22px]"
+          >
+            Estás marcando en nombre de <strong>{@group_leader_name}</strong>. El registro queda con tu nombre.
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5 border-b border-base-200 bg-base-200 px-4 py-2.5 lg:px-[22px]">
+            <span class="text-[11px] font-semibold text-base-content/60">Evento</span>
+            <form
+              :if={@entry == :group && length(@events) > 1}
+              id="pick_event_form"
+              phx-change="pick_event"
+            >
+              <select
+                name="event_id"
+                class="h-8 rounded-[7px] border border-[#bab6b6] bg-base-100 px-2 text-[13px] font-semibold"
               >
-                <select name="event_id" class="select select-sm font-bold text-base">
-                  <option :for={e <- @events} value={e.id} selected={e.id == @event.id}>
-                    {e.title || @group.name}
-                  </option>
-                </select>
+                <option :for={e <- @events} value={e.id} selected={e.id == @event.id}>
+                  {e.title || @group.name}
+                </option>
+              </select>
+            </form>
+            <span :if={@entry != :group || length(@events) <= 1} class="text-[13px] font-semibold">
+              {@event.title || @group.name}
+            </span>
+            <span class="text-xs text-base-content/60">{event_when(@week_date, @event)}</span>
+            <span
+              :if={group_type_name(@group)}
+              class="rounded-full bg-base-300 px-2 py-0.5 text-[10px] font-semibold text-base-content/70"
+            >
+              {group_type_name(@group)}
+            </span>
+            <span
+              :if={@event.defines_presence?}
+              class="rounded-full bg-[#fff2ef] px-2 py-0.5 text-[10px] font-semibold text-[#7c1405]"
+            >
+              define presencia
+            </span>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-x-5 gap-y-2.5 border-b border-base-300 px-4 py-3 lg:px-[22px]">
+            <div class="min-w-0 flex-1 basis-56">
+              <p class="text-[17px] font-bold">{group_label(@group)}</p>
+              <p class="mt-px text-xs text-base-content/60">
+                <span :if={@meeting}>{count_marked(@attendances)} de {length(@attendances)} marcados · </span>
+                {event_when(@week_date, @event)}
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <.link
+                patch={attendance_path(assigns, week: Date.add(@week_date, -7))}
+                class="btn btn-ghost btn-xs"
+              >
+                ‹
+              </.link>
+              <span class="text-xs font-semibold tabular-nums">
+                {Calendar.strftime(event_date(@week_date, @event), "%d %b %Y")}
+              </span>
+              <.link
+                patch={attendance_path(assigns, week: Date.add(@week_date, 7))}
+                class="btn btn-ghost btn-xs"
+              >
+                ›
+              </.link>
+              <form phx-change="jump_to_week" id="jump_to_week_form">
+                <input type="date" name="week" value={@week_date} class="input input-xs" />
               </form>
-
-              <h1
-                :if={@event.title && (@entry != :group || length(@events) <= 1)}
-                class="text-xl font-bold"
+              <button
+                :if={@meeting && count_by_status(@attendances, :unmarked) > 0}
+                type="button"
+                phx-click="mark_all_present"
+                class="btn btn-sm rounded-[7px]"
               >
-                {@event.title}
-              </h1>
-
-              <p class="text-xs opacity-60 mt-0.5 flex flex-wrap items-center gap-2">
-                <span>{event_when(@week_date, @event)}</span>
-                <span :if={group_type_name(@group)} class="badge badge-ghost badge-sm">
-                  {group_type_name(@group)}
-                </span>
-                <span :if={@event.defines_presence?} class="badge badge-primary badge-sm">
-                  define presencia
-                </span>
-              </p>
-
-              <div :if={length(@switchable_attendance_groups) > 1} class="dropdown">
-                <div
-                  tabindex="0"
-                  role="button"
-                  class={["btn btn-ghost btn-sm px-2 -ml-2 normal-case", group_label_class(@event)]}
-                >
-                  {group_label(@group)}
-                  <span class="opacity-60">▾</span>
-                </div>
-                <ul
-                  tabindex="0"
-                  class="dropdown-content menu bg-base-100 rounded-box z-10 w-52 p-2 shadow-sm"
-                >
-                  <li :for={attendance_group <- @switchable_attendance_groups}>
-                    <.link patch={attendance_path(assigns, group_id: attendance_group.group_id)}>
-                      <span :if={attendance_group.group_id == @group.id}>✓</span>
-                      {attendance_group.group.name}
-                    </.link>
-                  </li>
-                </ul>
-              </div>
-
-              <p :if={length(@switchable_attendance_groups) <= 1} class={group_label_class(@event)}>
-                {group_label(@group)}
-              </p>
+                Todos presentes
+              </button>
               <button
                 :if={@meeting && @organizer?}
                 type="button"
                 onclick="attached_groups_modal.showModal()"
-                class="link link-hover text-xs opacity-60 mt-1"
+                class="btn btn-ghost btn-sm"
               >
                 Grupos adjuntos
               </button>
             </div>
-            <div class="text-left sm:text-right text-sm shrink-0">
-              <p class="opacity-60">Semana de la reunión</p>
-              <div class="flex items-center gap-2 sm:justify-end mt-1">
-                <.link
-                  patch={attendance_path(assigns, week: Date.add(@week_date, -7))}
-                  class="btn btn-ghost btn-xs"
-                >
-                  ‹
-                </.link>
-                <span class="font-semibold">
-                  {Calendar.strftime(event_date(@week_date, @event), "%d %b %Y")}
-                </span>
-                <.link
-                  patch={attendance_path(assigns, week: Date.add(@week_date, 7))}
-                  class="btn btn-ghost btn-xs"
-                >
-                  ›
-                </.link>
-              </div>
-              <form phx-change="jump_to_week" id="jump_to_week_form" class="mt-1">
-                <input
-                  type="date"
-                  name="week"
-                  value={@week_date}
-                  class="input input-xs w-full sm:w-auto"
-                />
-              </form>
+          </div>
+
+          <div :if={@meeting} class="h-[3px] w-full bg-base-200">
+            <div class="h-full bg-primary transition-all" style={"width:#{marked_pct(@attendances)}%"}>
             </div>
           </div>
 
-          <div :if={@meeting} class="flex flex-col gap-2">
-            <div class="flex items-center justify-between gap-3 text-sm">
-              <span class="opacity-60">
-                {count_by_status(@attendances, :present) + count_by_status(@attendances, :absent) +
-                  count_by_status(@attendances, :justified)} de {length(@attendances)} marcados
-              </span>
-              <button
-                :if={count_by_status(@attendances, :unmarked) > 0}
-                type="button"
-                phx-click="mark_all_present"
-                class="btn btn-sm btn-outline"
-              >
-                Todos presentes
-              </button>
-            </div>
-            <div class="h-0.75 w-full rounded-full bg-base-200 overflow-hidden">
-              <div
-                class="h-full bg-primary transition-all"
-                style={"width: #{marked_pct(@attendances)}%"}
-              >
-              </div>
-            </div>
-          </div>
-
-          <div :if={is_nil(@meeting) && @event.group_id} class="text-center py-10">
-            <p class="opacity-60 mb-4">No hay una reunión para esta semana todavía.</p>
+          <div :if={is_nil(@meeting) && @event.group_id} class="p-10 text-center">
+            <p class="mb-4 text-sm text-base-content/60">
+              No hay una reunión para esta semana todavía.
+            </p>
             <button type="button" phx-click="create_meeting_for_week" class="btn btn-primary btn-sm">
               Crear reunión para esta fecha
             </button>
@@ -1053,228 +1090,173 @@ defmodule SgAdminWeb.AttendanceLive do
 
           <div
             :if={is_nil(@meeting) && is_nil(@event.group_id) && !@current_profile.admin}
-            class="text-center py-10"
+            class="p-10 text-center text-sm text-base-content/60"
           >
-            <p class="opacity-60">
-              Esta reunión combina varios grupos de la organización y se genera automáticamente
-              cada semana. Si falta la de esta fecha, contacta a un administrador.
-            </p>
+            Esta reunión combina varios grupos de la organización y se genera automáticamente cada
+            semana. Si falta la de esta fecha, contacta a un administrador.
           </div>
 
           <div
             :if={is_nil(@meeting) && is_nil(@event.group_id) && @current_profile.admin}
-            class="text-center py-10"
+            class="p-10 text-center"
           >
-            <p class="opacity-60 mb-4">
-              Esta reunión combina varios grupos de la organización y no se generó para esta
-              fecha (por ejemplo, si el servidor no estaba activo esa semana).
+            <p class="mb-4 text-sm text-base-content/60">
+              Esta reunión combina varios grupos y no se generó para esta fecha (por ejemplo, si el
+              servidor no estaba activo esa semana).
             </p>
             <button type="button" phx-click="create_meeting_for_week" class="btn btn-primary btn-sm">
               Generar reunión para esta fecha
             </button>
           </div>
 
-          <div
-            :if={@meeting}
-            class={[
-              "grid grid-cols-2 sm:grid-cols-4 gap-3",
-              if(@organizer? && @group_progress != [] && @event.allow_visitors?,
-                do: "sm:grid-cols-5",
-                else: ""
-              )
-            ]}
-          >
-            <div class="rounded-box bg-base-200 p-3">
-              <p class="text-xs opacity-60">Presentes</p>
-              <p class="text-lg font-bold text-success">
-                {count_by_status(@attendances, :present)}
-              </p>
-            </div>
-            <div class="rounded-box bg-base-200 p-3">
-              <p class="text-xs opacity-60">Ausentes</p>
-              <p class="text-lg font-bold text-error">
-                {count_by_status(@attendances, :absent)}
-              </p>
-            </div>
-            <div class="rounded-box bg-base-200 p-3">
-              <p class="text-xs opacity-60">Justificados</p>
-              <p class="text-lg font-bold text-warning">
-                {count_by_status(@attendances, :justified)}
-              </p>
-            </div>
-            <div class="rounded-box bg-base-200 p-3">
-              <p class="text-xs opacity-60">Sin marcar</p>
-              <p class="text-lg font-bold">{count_by_status(@attendances, :unmarked)}</p>
-            </div>
-            <div
-              :if={@organizer? && @group_progress != [] && @event.allow_visitors?}
-              class="rounded-box bg-base-200 p-3"
-            >
-              <p class="text-xs opacity-60">Visitas</p>
-              <p class="text-lg font-bold">{@total_visitor_count}</p>
-            </div>
-          </div>
-
-          <div
-            :if={@meeting && @organizer? && @group_progress != []}
-            class="flex items-center justify-between text-sm"
-          >
-            <p class="opacity-60">
-              {Enum.count(@group_progress, &(group_report_status(&1) == :complete))} de {length(
-                @group_progress
-              )} grupos completos
+          <div :if={@meeting} class="overflow-x-auto">
+            <table class="w-full min-w-[680px] text-[13px]">
+              <thead>
+                <tr class="text-[11px] font-semibold text-base-content/60 [&>th]:border-b [&>th]:border-base-200 [&>th]:px-2.5 [&>th]:py-2.5 [&>th:first-child]:pl-4 lg:[&>th:first-child]:pl-[22px]">
+                  <th class="text-left">Miembro</th>
+                  <th class="text-left">Últimas 6</th>
+                  <th class="text-right">%</th>
+                  <th class="text-left">Asistencia</th>
+                  <th class="text-left">Motivo</th>
+                </tr>
+              </thead>
+              <tbody>
+                <%= for group_attendances <- grouped_attendances(@attendances) do %>
+                  <tr :if={length(grouped_attendances(@attendances)) > 1}>
+                    <td
+                      colspan="5"
+                      class="border-b border-base-200 bg-base-200/60 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-base-content/60 lg:px-[22px]"
+                    >
+                      {source_label(hd(group_attendances))}
+                    </td>
+                  </tr>
+                  <tr
+                    :for={attendance <- group_attendances}
+                    class="[&>td]:border-b [&>td]:border-base-200 [&>td]:px-2.5 [&>td]:py-2.5 [&>td:first-child]:pl-4 lg:[&>td:first-child]:pl-[22px]"
+                  >
+                    <td>
+                      <.person_link profile={attendance.profile} class="font-semibold" />
+                      <div
+                        :if={member_meta(attendance, @member_history)}
+                        class="text-xs text-base-content/60"
+                      >
+                        {member_meta(attendance, @member_history)}
+                      </div>
+                    </td>
+                    <td>
+                      <div :if={@member_history[attendance.profile.id]} class="flex gap-[3px]">
+                        <span
+                          :for={status <- history_strip(@member_history[attendance.profile.id])}
+                          class={["h-4 w-[9px] rounded-[2px]", history_dot_class(status)]}
+                        />
+                      </div>
+                      <span
+                        :if={!@member_history[attendance.profile.id]}
+                        class="text-xs text-base-content/40"
+                      >
+                        —
+                      </span>
+                    </td>
+                    <td class="text-right font-semibold tabular-nums">
+                      {history_percent_or_dash(@member_history[attendance.profile.id])}
+                    </td>
+                    <td>
+                      <div class="flex gap-1.5">
+                        <button
+                          type="button"
+                          phx-click="set_status"
+                          phx-value-id={attendance.id}
+                          phx-value-status="present"
+                          class={roster_btn_class(attendance.status, :present)}
+                        >
+                          Presente
+                        </button>
+                        <button
+                          type="button"
+                          phx-click="set_status"
+                          phx-value-id={attendance.id}
+                          phx-value-status="absent"
+                          class={roster_btn_class(attendance.status, :absent)}
+                        >
+                          Ausente
+                        </button>
+                      </div>
+                    </td>
+                    <td>
+                      <form
+                        :if={attendance.status in [:absent, :justified]}
+                        id={"reason_form_#{attendance.id}"}
+                        phx-change="set_absence_reason"
+                        class="flex flex-col gap-1"
+                      >
+                        <input type="hidden" name="attendance_id" value={attendance.id} />
+                        <select
+                          name="reason"
+                          class="h-8 max-w-[186px] rounded-[7px] border border-[#bab6b6] bg-base-100 px-2 text-[13px]"
+                        >
+                          <option value="" selected={is_nil(attendance.absence_reason)}>
+                            Sin motivo — ausente
+                          </option>
+                          <option
+                            :for={{value, label} <- @absence_reasons}
+                            value={value}
+                            selected={attendance.absence_reason == value}
+                          >
+                            {label}
+                          </option>
+                        </select>
+                        <input
+                          type="text"
+                          phx-blur="set_absence_reason_note"
+                          phx-value-id={attendance.id}
+                          name="value"
+                          value={attendance.absence_reason_note}
+                          placeholder="Detalle (opcional)"
+                          class="h-8 max-w-[186px] rounded-[7px] border border-base-300 bg-base-100 px-2 text-[13px]"
+                        />
+                      </form>
+                      <span
+                        :if={attendance.status not in [:absent, :justified]}
+                        class="text-xs text-base-content/40"
+                      >
+                        —
+                      </span>
+                    </td>
+                  </tr>
+                <% end %>
+              </tbody>
+            </table>
+            <p :if={@attendances == []} class="p-8 text-center text-sm text-base-content/60">
+              Esta reunión todavía no tiene miembros en la lista.
             </p>
           </div>
 
-          <ul
-            :if={@meeting && @organizer? && @group_progress != []}
-            class="rounded-box border border-base-200 divide-y divide-base-200"
-          >
-            <li :for={progress <- @group_progress} class="p-2">
-              <.link
-                patch={attendance_path(assigns, group_id: progress.id)}
-                class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 px-2 py-2 rounded-box hover:bg-base-200"
-              >
-                <div>
-                  <p class="font-medium">{progress.name}</p>
-                  <p :if={progress.leader_name} class="text-xs opacity-60">
-                    Líder: {progress.leader_name}
-                  </p>
-                </div>
-
-                <div class="flex items-center gap-3">
-                  <div :if={progress.total > 0} class="text-xs opacity-60 text-right">
-                    <span class="text-success font-semibold">{progress.present}</span>
-                    P · <span class="text-error font-semibold">{progress.absent}</span>
-                    A · <span class="text-warning font-semibold">{progress.justified}</span>
-                    J
-                  </div>
-                  <span class={["badge", group_status_badge_class(group_report_status(progress))]}>
-                    <span :if={progress.total > 0}>{progress.total - progress.unmarked}/{progress.total}</span>
-                    {group_status_label(group_report_status(progress))}
-                  </span>
-                </div>
-              </.link>
-            </li>
-          </ul>
-
           <div
-            :if={@meeting && (!@organizer? || @group_progress == [])}
-            class="rounded-box border border-base-200 divide-y divide-base-200"
+            :if={@meeting}
+            class="mt-auto flex flex-wrap items-center justify-between gap-x-5 gap-y-3 border-t border-base-300 bg-base-200 px-4 py-3.5 lg:px-[22px]"
           >
-            <div :for={group_attendances <- grouped_attendances(@attendances)}>
-              <h3
-                :if={length(grouped_attendances(@attendances)) > 1}
-                class="text-xs font-semibold uppercase opacity-60 px-4 pt-3"
-              >
-                {source_label(hd(group_attendances))}
-              </h3>
-
-              <ul class="divide-y divide-base-200">
-                <li :for={attendance <- group_attendances} class="px-4 py-3">
-                  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div class="flex items-center gap-3">
-                      <div class="avatar avatar-placeholder">
-                        <div class="bg-neutral text-neutral-content rounded-full w-9">
-                          <span class="text-xs">{initials(attendance.profile.name)}</span>
-                        </div>
-                      </div>
-                      <div>
-                        <.person_link profile={attendance.profile} />
-                        <div
-                          :if={@member_history[attendance.profile.id]}
-                          class="flex items-center gap-1.5 mt-0.5"
-                        >
-                          <span
-                            :for={status <- history_strip(@member_history[attendance.profile.id])}
-                            class={["inline-block size-2 rounded-xs", history_dot_class(status)]}
-                          />
-                          <span class="text-xs opacity-60 tabular-nums ml-1">
-                            {history_percent(@member_history[attendance.profile.id])}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div class="grid grid-cols-2 sm:flex gap-2">
-                      <button
-                        type="button"
-                        phx-click="set_status"
-                        phx-value-id={attendance.id}
-                        phx-value-status="present"
-                        class={status_pill_class(attendance.status, :present, "btn-success")}
-                      >
-                        Presente
-                      </button>
-                      <button
-                        type="button"
-                        phx-click="set_status"
-                        phx-value-id={attendance.id}
-                        phx-value-status="absent"
-                        class={absent_pill_class(attendance.status)}
-                      >
-                        Ausente
-                      </button>
-                    </div>
-                  </div>
-
-                  <div
-                    :if={attendance.status in [:absent, :justified]}
-                    class="mt-2 sm:ml-12 flex flex-wrap gap-2 items-center bg-base-200/50 rounded-box p-2"
-                  >
-                    <form id={"reason_form_#{attendance.id}"} phx-change="set_absence_reason">
-                      <input type="hidden" name="attendance_id" value={attendance.id} />
-                      <select name="reason" class="select select-sm w-52">
-                        <option value="" selected={is_nil(attendance.absence_reason)}>
-                          Sin motivo — ausente
-                        </option>
-                        <option
-                          :for={{value, label} <- @absence_reasons}
-                          value={value}
-                          selected={attendance.absence_reason == value}
-                        >
-                          {label}
-                        </option>
-                      </select>
-                    </form>
-                    <input
-                      type="text"
-                      phx-blur="set_absence_reason_note"
-                      phx-value-id={attendance.id}
-                      name="value"
-                      value={attendance.absence_reason_note}
-                      placeholder="Detalle del motivo"
-                      class="input input-sm flex-1 min-w-40"
-                    />
-                  </div>
-                </li>
-              </ul>
-            </div>
-          </div>
-
-          <div
-            :if={@meeting && (!@organizer? || @group_progress == [])}
-            class="grid grid-cols-1 sm:grid-cols-2 gap-6"
-          >
-            <div :if={@current_mag && @event.allow_visitors?}>
-              <label class="label" for="visitor_count">Visitas / invitados</label>
-              <div class="join">
+            <div :if={@current_mag && @event.allow_visitors?} class="flex items-center gap-3.5">
+              <div>
+                <div class="text-[13px] font-semibold">Visitas</div>
+                <div class="text-xs text-base-content/60">No están en la lista</div>
+              </div>
+              <div class="flex items-center overflow-hidden rounded-[7px] border border-[#bab6b6] bg-base-100">
                 <button
                   type="button"
                   phx-click="adjust_visitor_count"
                   phx-value-delta="-1"
-                  class="btn btn-sm join-item"
+                  class="h-8 w-8 border-r border-base-300 text-base"
                 >
                   −
                 </button>
-                <span class="btn btn-sm join-item pointer-events-none">
+                <span class="w-10 text-center text-[15px] font-semibold tabular-nums">
                   {@current_mag.visitor_count}
                 </span>
                 <button
                   type="button"
                   phx-click="adjust_visitor_count"
                   phx-value-delta="1"
-                  class="btn btn-sm join-item"
+                  class="h-8 w-8 border-l border-base-300 text-base"
                 >
                   +
                 </button>
@@ -1290,31 +1272,19 @@ defmodule SgAdminWeb.AttendanceLive do
               />
             </div>
 
-            <div>
-              <label class="label" for="notes">Notas de la reunión (opcional)</label>
-              <textarea
-                id="notes"
-                name="value"
-                phx-blur="update_notes"
-                placeholder="Ej: se compartió testimonio, próxima semana en otra casa…"
-                class="textarea textarea-sm w-full"
-              >{@meeting.notes}</textarea>
-            </div>
-          </div>
+            <input
+              type="text"
+              id="notes"
+              name="value"
+              value={@meeting.notes}
+              phx-blur="update_notes"
+              placeholder="Notas de la reunión (opcional)"
+              class="h-8 min-w-0 flex-1 basis-64 rounded-[7px] border border-base-300 bg-base-100 px-2 text-[13px]"
+            />
 
-          <div
-            :if={@meeting && (!@organizer? || @group_progress == [])}
-            class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm"
-          >
-            <p :if={count_by_status(@attendances, :unmarked) > 0} class="opacity-60">
-              Faltan {count_by_status(@attendances, :unmarked)} miembro(s) por marcar
+            <p class="basis-full text-xs leading-normal text-base-content/60 md:max-w-md md:basis-auto md:text-right">
+              {save_hint(@attendances)}
             </p>
-            <p :if={count_by_status(@attendances, :unmarked) == 0} class="opacity-60">
-              Todos los miembros han sido marcados
-            </p>
-            <.link navigate={~p"/groups/#{@group.id}/members"} class="link text-sm">
-              Miembros del grupo
-            </.link>
           </div>
         </div>
       </div>

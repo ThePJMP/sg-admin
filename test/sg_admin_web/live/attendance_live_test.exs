@@ -500,19 +500,19 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     # ancestor chain, but not Mentoria or Jovenes (unrelated peer groups) —
     # so the switcher should only ever offer Grupo A itself, i.e. not render
     # (there is nothing else the actor could switch to).
-    refute has_element?(culto_view, ".dropdown-content a", jovenes.name)
+    refute has_element?(culto_view, "#group-switcher a", jovenes.name)
 
     to = ~p"/events/#{culto_event.id}/attendance?viewing_group_id=#{mentoria.id}"
     {:ok, mentor_view, _html} = conn |> log_in_user(mentor) |> live(to)
 
-    refute has_element?(mentor_view, ".dropdown-content a", jovenes.name)
+    refute has_element?(mentor_view, "#group-switcher a", jovenes.name)
 
     admin_to = ~p"/events/#{culto_event.id}/attendance?viewing_group_id=#{mentoria.id}"
     {:ok, admin_view, _html} = conn |> log_in_user(admin) |> live(admin_to)
 
-    assert has_element?(admin_view, ".dropdown-content a", culto.name)
-    assert has_element?(admin_view, ".dropdown-content a", mentoria.name)
-    assert has_element?(admin_view, ".dropdown-content a", jovenes.name)
+    assert has_element?(admin_view, "#group-switcher a", culto.name)
+    assert has_element?(admin_view, "#group-switcher a", mentoria.name)
+    assert has_element?(admin_view, "#group-switcher a", jovenes.name)
   end
 
   test "visiting a past week with no meeting shows an empty state instead of auto-creating one",
