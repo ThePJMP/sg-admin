@@ -692,7 +692,8 @@ defmodule SgAdminWeb.AttendanceLiveTest do
 
     assert has_element?(view, "h1", event.title)
     assert has_element?(view, "span", member.profile.name)
-    refute has_element?(view, "#pick_event_form")
+    # one event: the selector shows it but is disabled (nothing to switch to)
+    assert has_element?(view, "#pick_event_form select[disabled]")
   end
 
   test "a group with two tracked events shows an event select in the header", %{conn: conn} do

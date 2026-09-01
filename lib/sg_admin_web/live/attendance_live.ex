@@ -220,16 +220,6 @@ defmodule SgAdminWeb.AttendanceLive do
      |> put_flash(:info, "Marcados los pendientes como presentes. Cambia los que falten.")}
   end
 
-  def handle_event("jump_to_week", %{"week" => date_string}, socket) do
-    case Date.from_iso8601(date_string) do
-      {:ok, date} ->
-        {:noreply, push_patch(socket, to: attendance_path(socket.assigns, week: date))}
-
-      {:error, _} ->
-        {:noreply, socket}
-    end
-  end
-
   # For a group-scoped event, offered to any leader viewing the "no meeting
   # yet" empty state below. For an organization-scoped event, only offered
   # to admins there (see `@current_profile.admin` in the template) — a
@@ -996,21 +986,18 @@ defmodule SgAdminWeb.AttendanceLive do
 
           <div class="flex flex-wrap items-center gap-2.5 border-b border-base-200 bg-base-200 px-4 py-2.5 lg:px-[22px]">
             <span class="text-[11px] font-semibold text-base-content/60">Evento</span>
-            <form
-              :if={@entry == :group && length(@events) > 1}
-              id="pick_event_form"
-              phx-change="pick_event"
-            >
+            <form :if={@entry == :group && @events != []} id="pick_event_form" phx-change="pick_event">
               <select
                 name="event_id"
-                class="h-8 rounded-[7px] border border-[#bab6b6] bg-base-100 px-2 text-[13px] font-semibold"
+                class="h-8 rounded-[7px] border border-[#bab6b6] bg-base-100 px-2 text-[13px] font-semibold disabled:opacity-100"
+                disabled={length(@events) <= 1}
               >
                 <option :for={e <- @events} value={e.id} selected={e.id == @event.id}>
                   {e.title || @group.name}
                 </option>
               </select>
             </form>
-            <span :if={@entry != :group || length(@events) <= 1} class="text-[13px] font-semibold">
+            <span :if={@entry != :group} class="text-[13px] font-semibold">
               {@event.title || @group.name}
             </span>
             <span class="text-xs text-base-content/60">{event_when(@week_date, @event)}</span>
@@ -1052,9 +1039,6 @@ defmodule SgAdminWeb.AttendanceLive do
               >
                 ›
               </.link>
-              <form phx-change="jump_to_week" id="jump_to_week_form">
-                <input type="date" name="week" value={@week_date} class="input input-xs" />
-              </form>
               <button
                 :if={@meeting && count_by_status(@attendances, :unmarked) > 0}
                 type="button"
