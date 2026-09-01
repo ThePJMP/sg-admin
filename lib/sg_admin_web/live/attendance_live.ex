@@ -20,7 +20,14 @@ defmodule SgAdminWeb.AttendanceLive do
     actor = socket.assigns.current_user
     event = Groups.get_event!(event_id, actor: actor, load: [group: [:parent], organization: []])
 
-    {:ok, assign(socket, entry: :event, event: event, events: [event], attachable_group_id: nil)}
+    {:ok,
+     assign(socket,
+       entry: :event,
+       event: event,
+       events: [event],
+       attachable_group_id: nil,
+       reason_sheet_for: nil
+     )}
   end
 
   # Group-first entry (`/groups/:id/attendance`): the group is fixed by the
@@ -38,7 +45,8 @@ defmodule SgAdminWeb.AttendanceLive do
        group: group,
        events: events,
        shared_event_ids: shared_event_ids,
-       attachable_group_id: nil
+       attachable_group_id: nil,
+       reason_sheet_for: nil
      )}
   end
 
@@ -116,6 +124,7 @@ defmodule SgAdminWeb.AttendanceLive do
        attendance_groups: [],
        attachable_groups: [],
        switchable_attendance_groups: [],
+       sidebar_group_counts: %{},
        group_progress: [],
        total_visitor_count: 0,
        current_mag: nil,
@@ -174,6 +183,7 @@ defmodule SgAdminWeb.AttendanceLive do
             attendance_groups: [],
             attachable_groups: [],
             switchable_attendance_groups: [],
+            sidebar_group_counts: %{},
             group_progress: [],
             total_visitor_count: 0,
             current_mag: nil,
@@ -294,13 +304,42 @@ defmodule SgAdminWeb.AttendanceLive do
   # `set_absence_reason` below). `status` arrives as a string from
   # phx-value-*; `Ash.Type.Atom` casts it on update.
   def handle_event("set_status", %{"id" => attendance_id, "status" => status}, socket) do
+    # On mobile, marking someone absent opens the reason bottom sheet (§4);
+    # it's `lg:hidden`, so this assign is inert on desktop.
+    sheet = if status == "absent", do: attendance_id, else: nil
+
     {:noreply,
-     update_attendance(
-       socket,
+     socket
+     |> assign(reason_sheet_for: sheet)
+     |> update_attendance(
        attendance_id,
        %{status: status, absence_reason: nil, absence_reason_note: nil},
        &Groups.set_attendance_status!/3
      )}
+  end
+
+  def handle_event("open_reason_sheet", %{"id" => attendance_id}, socket) do
+    {:noreply, assign(socket, reason_sheet_for: attendance_id)}
+  end
+
+  def handle_event("close_reason_sheet", _params, socket) do
+    {:noreply, assign(socket, reason_sheet_for: nil)}
+  end
+
+  def handle_event("pick_reason", %{"id" => attendance_id} = params, socket) do
+    attrs =
+      case params["reason"] do
+        blank when blank in [nil, ""] ->
+          %{status: :absent, absence_reason: nil, absence_reason_note: nil}
+
+        reason ->
+          %{status: :justified, absence_reason: reason}
+      end
+
+    {:noreply,
+     socket
+     |> assign(reason_sheet_for: nil)
+     |> update_attendance(attendance_id, attrs, &Groups.set_attendance_status!/3)}
   end
 
   # Picking a reason promotes an absent row to `:justified`; clearing it
@@ -641,8 +680,31 @@ defmodule SgAdminWeb.AttendanceLive do
     assign(socket,
       attendance_groups: attendance_groups,
       attachable_groups: attachable_groups,
-      switchable_attendance_groups: switchable_attendance_groups
+      switchable_attendance_groups: switchable_attendance_groups,
+      sidebar_group_counts:
+        sidebar_group_counts(socket.assigns.event, socket.assigns.week_date, actor)
     )
+  end
+
+  # Per-group `{total, unmarked}` counts for every group contributing to this
+  # event this week, taken straight from the stored `Meeting`s rather than
+  # from `@attendances` (which `assign_attendances/1` deliberately narrows to
+  # the group currently being viewed). Without this, a sibling group's
+  # sidebar tag would only ever reflect whatever slice of its roster happened
+  # to ride along in the current group's meeting.
+  defp sidebar_group_counts(nil, _week_date, _actor), do: %{}
+
+  defp sidebar_group_counts(event, week_date, actor) do
+    Groups.list_group_meetings!(
+      actor: actor,
+      query: [filter: [event_id: event.id, week_date: week_date]],
+      load: [attendances: [:source_meeting_attendance_group]]
+    )
+    |> Enum.flat_map(& &1.attendances)
+    |> Enum.group_by(&source_group_id/1)
+    |> Map.new(fn {gid, atts} ->
+      {gid, {length(atts), Enum.count(atts, &(&1.status == :unmarked))}}
+    end)
   end
 
   # An organization-scoped event can have every one of its ~200+ small
@@ -891,6 +953,9 @@ defmodule SgAdminWeb.AttendanceLive do
   defp count_marked(attendances),
     do: Enum.count(attendances, &(&1.status in [:present, :absent, :justified]))
 
+  defp reason_label(reason),
+    do: Enum.find_value(@absence_reasons, "Otro", fn {k, label} -> k == reason && label end)
+
   defp history_percent_or_dash(nil), do: "—"
   defp history_percent_or_dash(history), do: history_percent(history)
 
@@ -916,9 +981,12 @@ defmodule SgAdminWeb.AttendanceLive do
   end
 
   # The network groups list of §4: each switchable group with a
-  # Listo / Incompleto / Sin marcar tag derived from the loaded attendances.
-  defp sidebar_groups(switchable, attendances) do
-    counts =
+  # Listo / Incompleto / Sin marcar tag. Sibling groups use `base_counts` —
+  # the per-group snapshot from `sidebar_group_counts/3`, correct regardless
+  # of which group is selected — while the currently-viewed group uses its
+  # live `@attendances` so its own tag reflects unsaved marks immediately.
+  defp sidebar_groups(switchable, attendances, current_group_id, base_counts) do
+    live_counts =
       attendances
       |> Enum.group_by(&source_group_id/1)
       |> Map.new(fn {gid, atts} ->
@@ -928,11 +996,16 @@ defmodule SgAdminWeb.AttendanceLive do
     Enum.map(switchable, fn ag ->
       leader = ag.group |> Map.get(:leaders, []) |> List.wrap() |> List.first()
 
+      counts =
+        if ag.group_id == current_group_id,
+          do: Map.get(live_counts, ag.group_id, {0, 0}),
+          else: Map.get(base_counts, ag.group_id, {0, 0})
+
       %{
         group_id: ag.group_id,
         name: ag.group.name,
         leader_name: leader && leader.name,
-        status: sidebar_status(Map.get(counts, ag.group_id, {0, 0}))
+        status: sidebar_status(counts)
       }
     end)
   end
@@ -957,6 +1030,7 @@ defmodule SgAdminWeb.AttendanceLive do
       current_profile={@current_profile}
       person_preview={@person_preview}
       page_title={@group.name}
+      back={~p"/"}
     >
       <div class="card bg-base-100 shadow-sm max-w-lg mx-auto">
         <div class="card-body gap-4">
@@ -979,7 +1053,17 @@ defmodule SgAdminWeb.AttendanceLive do
       |> assign(:absence_reasons, @absence_reasons)
       |> assign(
         :sidebar_groups,
-        sidebar_groups(assigns.switchable_attendance_groups, assigns.attendances)
+        sidebar_groups(
+          assigns.switchable_attendance_groups,
+          assigns.attendances,
+          assigns.group.id,
+          assigns.sidebar_group_counts
+        )
+      )
+      |> assign(
+        :reason_sheet_attendance,
+        assigns.reason_sheet_for &&
+          Enum.find(assigns.attendances, &(&1.id == assigns.reason_sheet_for))
       )
 
     ~H"""
@@ -990,15 +1074,21 @@ defmodule SgAdminWeb.AttendanceLive do
       page_title={@event.title || @group.name}
       crumb={group_label(@group)}
       active={:attendance}
+      back={~p"/"}
     >
       <div class="-m-4 flex min-h-[calc(100vh-3.5rem)] lg:-m-[22px]">
         <aside
-          :if={length(@sidebar_groups) > 1}
           id="group-switcher"
           class="hidden w-[284px] flex-none flex-col border-r border-base-300 bg-base-200 md:flex"
         >
           <div class="px-4 py-3 text-[11px] font-semibold text-base-content/60">Grupos de la red</div>
-          <div class="flex flex-col gap-0.5 px-2 pb-2">
+          <p
+            :if={@sidebar_groups == []}
+            class="px-4 pb-3 text-xs leading-normal text-base-content/50"
+          >
+            Solo estás marcando este grupo. Los demás grupos de la red aparecen aquí cuando puedes capturarlos.
+          </p>
+          <div :if={@sidebar_groups != []} class="flex flex-col gap-0.5 px-2 pb-2">
             <.link
               :for={sg <- @sidebar_groups}
               patch={attendance_path(assigns, group_id: sg.group_id)}
@@ -1035,7 +1125,7 @@ defmodule SgAdminWeb.AttendanceLive do
 
           <div class="flex flex-wrap items-center gap-2.5 border-b border-base-200 bg-base-200 px-4 py-2.5 lg:px-[22px]">
             <span class="text-[11px] font-semibold text-base-content/60">Evento</span>
-            <form :if={@entry == :group && @events != []} id="pick_event_form" phx-change="pick_event">
+            <form :if={@events != []} id="pick_event_form" phx-change="pick_event">
               <select
                 name="event_id"
                 class="h-8 rounded-[7px] border border-[#bab6b6] bg-base-100 px-2 text-[13px] font-semibold disabled:opacity-100"
@@ -1046,7 +1136,7 @@ defmodule SgAdminWeb.AttendanceLive do
                 </option>
               </select>
             </form>
-            <span :if={@entry != :group} class="text-[13px] font-semibold">
+            <span :if={@events == []} class="text-[13px] font-semibold">
               {@event.title || @group.name}
             </span>
             <span class="text-xs text-base-content/60">{event_when(@week_date, @event)}</span>
@@ -1065,14 +1155,24 @@ defmodule SgAdminWeb.AttendanceLive do
           </div>
 
           <div class="flex flex-wrap items-center justify-between gap-x-5 gap-y-2.5 border-b border-base-300 px-4 py-3 lg:px-[22px]">
-            <div class="min-w-0 flex-1 basis-56">
-              <p class="text-[17px] font-bold">{group_label(@group)}</p>
-              <p class="mt-px text-xs text-base-content/60">
-                <span :if={@meeting}>{count_marked(@attendances)} de {length(@attendances)} marcados · </span>
-                {event_when(@week_date, @event)}
-              </p>
+            <div class="flex min-w-0 flex-1 basis-56 flex-col gap-2">
+              <div class="min-w-0">
+                <p class="text-[17px] font-bold">{group_label(@group)}</p>
+                <p class="mt-px text-xs text-base-content/60">
+                  <span :if={@meeting}>{count_marked(@attendances)} de {length(@attendances)} marcados · </span>
+                  {event_when(@week_date, @event)}
+                </p>
+              </div>
+              <button
+                :if={@meeting && count_by_status(@attendances, :unmarked) > 0}
+                type="button"
+                phx-click="mark_all_present"
+                class="btn btn-sm self-start rounded-[7px]"
+              >
+                Todos presentes
+              </button>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="flex flex-none flex-wrap items-center gap-2">
               <.link
                 patch={attendance_path(assigns, week: Date.add(@week_date, -7))}
                 class="btn btn-ghost btn-xs"
@@ -1088,14 +1188,6 @@ defmodule SgAdminWeb.AttendanceLive do
               >
                 ›
               </.link>
-              <button
-                :if={@meeting && count_by_status(@attendances, :unmarked) > 0}
-                type="button"
-                phx-click="mark_all_present"
-                class="btn btn-sm rounded-[7px]"
-              >
-                Todos presentes
-              </button>
               <button
                 :if={@meeting && @organizer?}
                 type="button"
@@ -1142,7 +1234,81 @@ defmodule SgAdminWeb.AttendanceLive do
             </button>
           </div>
 
-          <div :if={@meeting} class="overflow-x-auto">
+          <%!-- Mobile roster: one card per member, two taps max (§4). Marks
+               persist on tap; "Ausente" opens the reason bottom sheet. --%>
+          <div :if={@meeting} id="roster-mobile" class="flex flex-col lg:hidden">
+            <%= for group_attendances <- grouped_attendances(@attendances) do %>
+              <div
+                :if={length(grouped_attendances(@attendances)) > 1}
+                class="border-b border-base-200 bg-base-200/60 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-base-content/60"
+              >
+                {source_label(hd(group_attendances))}
+              </div>
+              <div
+                :for={attendance <- group_attendances}
+                class="flex flex-col gap-2.5 border-b border-base-200 px-4 py-3"
+              >
+                <div class="flex items-start gap-3">
+                  <div class="min-w-0 flex-1">
+                    <.person_link profile={attendance.profile} class="text-[15px] font-semibold" />
+                    <div
+                      :if={member_meta(attendance, @member_history)}
+                      class="text-xs text-base-content/60"
+                    >
+                      {member_meta(attendance, @member_history)}
+                    </div>
+                    <div class="mt-1.5 flex gap-[3px]">
+                      <span
+                        :for={status <- history_strip(@member_history[attendance.profile.id])}
+                        class={["h-4 w-[9px] rounded-[2px]", history_dot_class(status)]}
+                      />
+                    </div>
+                  </div>
+                  <div class="flex-none text-right text-[13px] font-semibold tabular-nums">
+                    {history_percent_or_dash(@member_history[attendance.profile.id])}
+                  </div>
+                </div>
+                <div class="flex gap-1.5">
+                  <button
+                    type="button"
+                    phx-click="set_status"
+                    phx-value-id={attendance.id}
+                    phx-value-status="present"
+                    class={[roster_btn_class(attendance.status, :present), "grow basis-0 min-h-11"]}
+                  >
+                    Presente
+                  </button>
+                  <button
+                    type="button"
+                    phx-click="set_status"
+                    phx-value-id={attendance.id}
+                    phx-value-status="absent"
+                    class={[roster_btn_class(attendance.status, :absent), "grow basis-0 min-h-11"]}
+                  >
+                    Ausente
+                  </button>
+                </div>
+                <button
+                  :if={attendance.status in [:absent, :justified]}
+                  type="button"
+                  phx-click="open_reason_sheet"
+                  phx-value-id={attendance.id}
+                  class="flex items-center gap-2 self-start text-xs text-[#7c1405]"
+                >
+                  <span :if={attendance.status == :justified} class="font-bold">
+                    Justificada · {reason_label(attendance.absence_reason)}
+                  </span>
+                  <span :if={attendance.status == :absent} class="font-bold">Sin motivo — ausente</span>
+                  <span class="text-primary underline underline-offset-2">cambiar</span>
+                </button>
+              </div>
+            <% end %>
+            <p :if={@attendances == []} class="p-8 text-center text-sm text-base-content/60">
+              Esta reunión todavía no tiene miembros en la lista.
+            </p>
+          </div>
+
+          <div :if={@meeting} id="roster" class="hidden overflow-x-auto lg:block">
             <table class="w-full min-w-[680px] text-[13px]">
               <thead>
                 <tr class="text-[11px] font-semibold text-base-content/60 [&>th]:border-b [&>th]:border-base-200 [&>th]:px-2.5 [&>th]:py-2.5 [&>th:first-child]:pl-4 lg:[&>th:first-child]:pl-[22px]">
@@ -1361,6 +1527,55 @@ defmodule SgAdminWeb.AttendanceLive do
           </button>
         </form>
       </.modal>
+
+      <%!-- Reason bottom sheet (§4, mobile). Picking a reason justifies the
+           absence; "No sé por qué" keeps it as a plain absence. --%>
+      <div :if={@reason_sheet_attendance} class="fixed inset-0 z-50 lg:hidden">
+        <button
+          type="button"
+          phx-click="close_reason_sheet"
+          aria-label="Cerrar"
+          class="absolute inset-0 bg-black/45"
+        >
+        </button>
+        <div class="absolute inset-x-0 bottom-0 border-t-2 border-base-content bg-base-100 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+          <div class="text-[19px] font-bold">
+            ¿Sabes por qué faltó {@reason_sheet_attendance.profile.name |> String.split() |> hd()}?
+          </div>
+          <p class="mb-3.5 mt-1 text-[13px] leading-snug text-base-content/70">
+            Con un motivo la falta queda como justificada. Sin motivo, cuenta como ausencia.
+          </p>
+          <div class="flex flex-wrap gap-2">
+            <button
+              :for={{value, label} <- @absence_reasons}
+              type="button"
+              phx-click="pick_reason"
+              phx-value-id={@reason_sheet_attendance.id}
+              phx-value-reason={value}
+              class={[
+                "min-h-11 rounded-[7px] border px-3.5 text-[13px] font-bold",
+                (@reason_sheet_attendance.absence_reason == value &&
+                   "border-[#ffc4b8] bg-[#fff2ef] text-[#7c1405]") ||
+                  "border-base-300 bg-base-100"
+              ]}
+            >
+              {label}
+            </button>
+          </div>
+          <div class="mt-3.5 flex items-center justify-between gap-3 border-t border-base-200 pt-3.5">
+            <button
+              type="button"
+              phx-click="pick_reason"
+              phx-value-id={@reason_sheet_attendance.id}
+              phx-value-reason=""
+              class="text-sm font-bold text-primary"
+            >
+              No sé por qué
+            </button>
+            <span class="text-xs text-base-content/60">Se guarda como ausente</span>
+          </div>
+        </div>
+      </div>
     </Layouts.dashboard>
     """
   end

@@ -119,7 +119,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     assert attendance.status == :unmarked
 
     view
-    |> element("button[phx-value-id='#{attendance.id}'][phx-value-status='present']")
+    |> element("#roster button[phx-value-id='#{attendance.id}'][phx-value-status='present']")
     |> render_click()
 
     updated =
@@ -179,7 +179,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     refute has_element?(view, "#reason_form_#{attendance.id}")
 
     view
-    |> element("button[phx-value-id='#{attendance.id}'][phx-value-status='absent']")
+    |> element("#roster button[phx-value-id='#{attendance.id}'][phx-value-status='absent']")
     |> render_click()
 
     assert SgAdmin.Groups.Attendance |> Ash.get!(attendance.id, actor: admin) |> Map.get(:status) ==
@@ -239,7 +239,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     a_absent = by_profile.(absent_member.profile.id)
 
     view
-    |> element("button[phx-value-id='#{a_absent.id}'][phx-value-status='absent']")
+    |> element("#roster button[phx-value-id='#{a_absent.id}'][phx-value-status='absent']")
     |> render_click()
 
     view |> element("button", "Todos presentes") |> render_click()
@@ -445,7 +445,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     assert attendance.status == :unmarked
 
     mentor_view
-    |> element("button[phx-value-id='#{attendance.id}'][phx-value-status='present']")
+    |> element("#roster button[phx-value-id='#{attendance.id}'][phx-value-status='present']")
     |> render_click()
 
     updated =
@@ -978,6 +978,85 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     assert SgAdmin.Groups.Meeting
            |> Ash.Query.filter(organization_id == ^org.id)
            |> Ash.read!(actor: admin) == []
+  end
+
+  test "each sidebar group's Listo/Sin marcar tag reflects its own roster, not the selected group's",
+       %{conn: conn} do
+    admin = admin_actor()
+
+    org =
+      Organization
+      |> Ash.Changeset.for_create(:create, %{name: "Iglesia"}, actor: admin)
+      |> Ash.create!()
+
+    mentoria_type =
+      GroupType
+      |> Ash.Changeset.for_create(:create, %{name: "Mentoria", organization_id: org.id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    network =
+      Group
+      |> Ash.Changeset.for_create(:create, %{name: "Red Norte", organization_id: org.id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    make_mentoria = fn name ->
+      Group
+      |> Ash.Changeset.for_create(
+        :create,
+        %{
+          name: name,
+          organization_id: org.id,
+          parent_id: network.id,
+          group_type_id: mentoria_type.id
+        },
+        actor: admin
+      )
+      |> Ash.create!()
+    end
+
+    mentoria_a = make_mentoria.("Mentoria A")
+    mentoria_b = make_mentoria.("Mentoria B")
+    member_a = create_member!(admin, mentoria_a, name: "Miembro A")
+    create_member!(admin, mentoria_b, name: "Miembro B")
+
+    event =
+      SgAdmin.Groups.Event
+      |> Ash.Changeset.for_create(
+        :create,
+        %{
+          organization_id: org.id,
+          is_recurring?: true,
+          tracks_attendance?: true,
+          reporting_group_type_id: mentoria_type.id,
+          weekday: Date.utc_today() |> Date.day_of_week()
+        },
+        actor: admin
+      )
+      |> Ash.create!()
+
+    # Mark Mentoria A fully, from A's own view.
+    a_to = ~p"/events/#{event.id}/attendance?viewing_group_id=#{mentoria_a.id}"
+    {:ok, view_a, _html} = conn |> log_in_user(admin) |> live(a_to)
+
+    [attendance_a] =
+      SgAdmin.Groups.Attendance
+      |> Ash.Query.filter(profile_id == ^member_a.profile_id)
+      |> Ash.read!(actor: admin)
+
+    view_a
+    |> element("#roster button[phx-value-id='#{attendance_a.id}'][phx-value-status='present']")
+    |> render_click()
+
+    # From Mentoria B's view, A's tag must still read "Listo" and B's "Sin marcar".
+    b_to = ~p"/events/#{event.id}/attendance?viewing_group_id=#{mentoria_b.id}"
+    {:ok, view_b, _html} = conn |> log_in_user(admin) |> live(b_to)
+
+    assert view_b |> element("#group-switcher a", "Mentoria A") |> render() =~ "Listo"
+    assert view_b |> element("#group-switcher a", "Mentoria B") |> render() =~ "Sin marcar"
   end
 
   test "a leader with no groups sees an empty state on the home page", %{conn: conn} do
