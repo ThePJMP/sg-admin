@@ -140,11 +140,7 @@ defmodule SgAdminWeb.AdminEventsLive do
 
   defp cadencia(_), do: "Sin cadencia fija"
 
-  defp open_href(%{group_id: group_id}) when not is_nil(group_id),
-    do: ~p"/admin/catalog/group/#{group_id}"
-
-  defp open_href(%{organization_id: organization_id}),
-    do: ~p"/admin/catalog/organization/#{organization_id}"
+  defp open_href(event), do: ~p"/admin/eventos/#{event.id}"
 
   @impl true
   def render(assigns) do
