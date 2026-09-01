@@ -199,7 +199,7 @@ defmodule SgAdminWeb.AdminGroupsLive do
               <td>
                 <.admin_row_actions
                   id={group.id}
-                  open_href={~p"/admin/catalog/group/#{group.id}"}
+                  open_href={~p"/admin/grupos/#{group.id}"}
                   archived?={!!group.archived_at}
                   on_toggle_archive="toggle_archive"
                   confirm={
