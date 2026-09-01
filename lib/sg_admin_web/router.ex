@@ -56,6 +56,10 @@ defmodule SgAdminWeb.Router do
       ] do
       live "/admin", AdminLive, :index
 
+      live "/admin/eventos", AdminEventsLive, :index
+      live "/admin/tipos", AdminGroupTypesTableLive, :index
+      live "/admin/grupos", AdminGroupsLive, :index
+
       # Placeholder sections until their etapa lands (design_handoff_admin/PLAN.md).
       live "/admin/personas", AdminSoonLive, :people
       live "/admin/alertas", AdminSoonLive, :alerts_config

@@ -1,0 +1,136 @@
+defmodule SgAdminWeb.AdminGroupsLiveTest do
+  @moduledoc """
+  `/admin/grupos` (`design_handoff_admin` §3, PLAN.md Etapa 4): flags a
+  group with no leader, resolves "Red" to the topmost ancestor, and
+  archiving a network archives its whole subtree (Etapa 2a).
+  """
+  use SgAdminWeb.ConnCase, async: true
+
+  import Phoenix.LiveViewTest
+
+  alias SgAdmin.Accounts.{Profile, User}
+  alias SgAdmin.Groups
+  alias SgAdmin.Groups.{Group, GroupType, Membership, Organization}
+
+  defp admin_actor do
+    user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
+    Ash.Seed.seed!(Profile, %{name: "Admin", admin: true, user_id: user.id})
+    user
+  end
+
+  defp org!(actor) do
+    Organization
+    |> Ash.Changeset.for_create(:create, %{name: "Iglesia"}, actor: actor)
+    |> Ash.create!()
+  end
+
+  defp type!(actor, org, name) do
+    GroupType
+    |> Ash.Changeset.for_create(
+      :create,
+      %{name: name, organization_id: org.id, allow_root?: true},
+      actor: actor
+    )
+    |> Ash.create!()
+  end
+
+  defp group!(actor, org, name, opts \\ []) do
+    Group
+    |> Ash.Changeset.for_create(
+      :create,
+      %{
+        name: name,
+        organization_id: org.id,
+        group_type_id: Keyword.get(opts, :group_type_id),
+        parent_id: Keyword.get(opts, :parent_id)
+      },
+      actor: actor
+    )
+    |> Ash.create!()
+  end
+
+  defp leader!(actor, group) do
+    profile =
+      Profile
+      |> Ash.Changeset.for_create(
+        :create_roster_member,
+        %{first_name: "Líder", paternal_last_name: group.name},
+        actor: actor
+      )
+      |> Ash.create!()
+
+    Membership
+    |> Ash.Changeset.for_create(
+      :create,
+      %{profile_id: profile.id, group_id: group.id, role: :leader},
+      actor: actor
+    )
+    |> Ash.create!()
+
+    profile
+  end
+
+  test "flags a group with no leader and shows one that has it", %{conn: conn} do
+    admin = admin_actor()
+    org = org!(admin)
+    type = type!(admin, org, "Célula")
+    with_leader = group!(admin, org, "Célula Con Líder", group_type_id: type.id)
+    _without_leader = group!(admin, org, "Célula Sin Líder", group_type_id: type.id)
+
+    leader = leader!(admin, with_leader)
+
+    {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos")
+
+    assert html =~ leader.name
+    assert html =~ "Sin líder"
+  end
+
+  test "Red resolves to the topmost ancestor", %{conn: conn} do
+    admin = admin_actor()
+    org = org!(admin)
+    network = group!(admin, org, "Red Norte")
+    zone = group!(admin, org, "Zona 1", parent_id: network.id)
+    cell = group!(admin, org, "Célula A", parent_id: zone.id)
+
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos")
+
+    row = element(view, "tr", cell.name) |> render()
+    assert row =~ "Red Norte"
+  end
+
+  test "archiving a network archives its whole subtree", %{conn: conn} do
+    admin = admin_actor()
+    org = org!(admin)
+    network = group!(admin, org, "Red Norte")
+    _zone = group!(admin, org, "Zona 1", parent_id: network.id)
+
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos")
+
+    view
+    |> element("button[phx-click='toggle_archive'][phx-value-id='#{network.id}']")
+    |> render_click()
+
+    refute has_element?(view, "td", "Red Norte")
+
+    {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos?filtro=todos")
+    assert html =~ "Red Norte"
+    assert html =~ "Zona 1"
+    assert html =~ "Archivado"
+  end
+
+  test "unarchiving restores a group via the row action", %{conn: conn} do
+    admin = admin_actor()
+    org = org!(admin)
+    group = group!(admin, org, "Célula A")
+    Groups.destroy_group!(group, actor: admin)
+
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos?filtro=todos")
+
+    view
+    |> element("button[phx-click='toggle_archive'][phx-value-id='#{group.id}']")
+    |> render_click()
+
+    {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos")
+    assert html =~ "Célula A"
+  end
+end

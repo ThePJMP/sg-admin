@@ -372,7 +372,9 @@ defmodule SgAdminWeb.Layouts do
     [
       {"Estructura",
        [
-         {:structure, "Eventos, tipos y grupos", ~p"/admin/catalog"}
+         {:events, "Eventos", ~p"/admin/eventos"},
+         {:group_types, "Tipos de grupo", ~p"/admin/tipos"},
+         {:groups, "Grupos y líderes", ~p"/admin/grupos"}
        ]},
       {"Personas",
        [
