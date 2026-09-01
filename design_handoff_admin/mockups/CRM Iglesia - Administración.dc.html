@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="_ds/modernist-14f23433-0723-45a1-b76e-9dbb56dc0011/styles.css">
+<script src="_ds/modernist-14f23433-0723-45a1-b76e-9dbb56dc0011/_ds_bundle.js"></script>
+<style>
+  body { margin: 0; background: #f3f2f2; }
+  a { color: #ae1800; }
+  a:hover { color: #ec3013; }
+  *:focus-visible { outline: 2px solid #ec3013; outline-offset: 2px; }
+</style>
+</helmet>
+
+<div style="display:flex;min-height:100vh;font-family:Archivo, system-ui, sans-serif;color:#201e1d;background:#f3f2f2">
+
+  <nav style="width:248px;flex:none;background:#eae9e9;border-right:2px solid #201e1d;display:flex;flex-direction:column">
+    <div style="padding:24px 20px 20px;border-bottom:2px solid #201e1d">
+      <div style="font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#7d7979">Iglesia Central</div>
+      <div style="font-size:20px;font-weight:800;letter-spacing:-.02em;margin-top:4px">Administración</div>
+    </div>
+    <div style="flex:1;overflow-y:auto;padding:8px 0 24px">
+      <sc-for list="{{ navGroups }}" as="group" hint-placeholder-count="4">
+        <div style="padding:16px 20px 6px">
+          <div style="font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#9b9797">{{ group.label }}</div>
+        </div>
+        <sc-for list="{{ group.items }}" as="item" hint-placeholder-count="3">
+          <button type="button" onClick="{{ item.go }}" style="width:100%;display:flex;align-items:stretch;gap:10px;background:none;border:0;padding:0;cursor:pointer;text-align:left;font-family:inherit" style-hover="background:#e0dede">
+            <sc-if value="{{ item.active }}" hint-placeholder-val="{{ true }}">
+              <span style="width:3px;background:#ec3013;flex:none"></span>
+            </sc-if>
+            <sc-if value="{{ item.inactive }}">
+              <span style="width:3px;flex:none"></span>
+            </sc-if>
+            <span style="flex:1;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 20px 9px 8px">
+              <sc-if value="{{ item.active }}" hint-placeholder-val="{{ true }}">
+                <span style="font-size:14px;font-weight:700;color:#201e1d">{{ item.label }}</span>
+              </sc-if>
+              <sc-if value="{{ item.inactive }}">
+                <span style="font-size:14px;font-weight:500;color:#444141">{{ item.label }}</span>
+              </sc-if>
+              <sc-if value="{{ item.badge }}">
+                <span style="font-size:11px;font-weight:700;color:#ffffff;background:#ec3013;padding:1px 6px">{{ item.badge }}</span>
+              </sc-if>
+            </span>
+          </button>
+        </sc-for>
+      </sc-for>
+    </div>
+    <div style="border-top:2px solid #201e1d;padding:14px 20px;display:flex;flex-direction:column;gap:2px">
+      <div style="font-size:13px;font-weight:600">Daniel Ochoa</div>
+      <div style="font-size:11px;color:#7d7979">Administrador del sistema</div>
+    </div>
+  </nav>
+
+  <main style="flex:1;min-width:0;display:flex;flex-direction:column">
+
+    <header style="border-bottom:2px solid #201e1d;padding:28px 40px 22px;display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap">
+      <div style="min-width:0">
+        <sc-if value="{{ backLabel }}">
+          <button type="button" onClick="{{ goBack }}" style="background:none;border:0;padding:0;margin:0 0 8px;cursor:pointer;font-family:inherit;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#7d7979" style-hover="color:#ec3013">← {{ backLabel }}</button>
+        </sc-if>
+        <h1 style="margin:0;font-size:32px;font-weight:800;letter-spacing:-.03em;line-height:1.05">{{ title }}</h1>
+        <p style="margin:8px 0 0;font-size:14px;color:#605d5d;max-width:62ch;text-wrap:pretty">{{ subtitle }}</p>
+      </div>
+      <sc-if value="{{ primaryLabel }}">
+        <button type="button" onClick="{{ onPrimary }}" style="flex:none;background:#ec3013;color:#ffffff;border:0;padding:11px 18px;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;text-align:left" style-hover="background:#dd2b0f" style-active="background:#ae1800">{{ primaryLabel }}</button>
+      </sc-if>
+    </header>
+
+    <div style="flex:1;padding:32px 40px 56px">
+
+      <sc-if value="{{ isSalud }}" hint-placeholder-val="{{ true }}">
+        <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:#d7d3d3;border:2px solid #201e1d;margin-bottom:32px">
+          <sc-for list="{{ stats }}" as="s" hint-placeholder-count="4">
+            <div style="padding:18px 16px;background:#f3f2f2;min-width:0">
+              <div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#7d7979;text-wrap:balance">{{ s.label }}</div>
+              <div style="font-size:34px;font-weight:800;letter-spacing:-.03em;line-height:1.1;margin-top:6px">{{ s.value }}</div>
+              <div style="font-size:12px;color:#7d7979;margin-top:2px">{{ s.note }}</div>
+            </div>
+          </sc-for>
+        </div>
+
+        <h2 style="margin:0 0 2px;font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#7d7979">Cosas que arreglar</h2>
+        <div style="border-top:2px solid #201e1d">
+          <sc-for list="{{ issues }}" as="i" hint-placeholder-count="5">
+            <div style="display:flex;align-items:center;gap:20px;padding:16px 0;border-bottom:1px solid #d7d3d3">
+              <sc-if value="{{ i.critical }}">
+                <span style="flex:none;width:8px;height:8px;background:#ec3013"></span>
+              </sc-if>
+              <sc-if value="{{ i.minor }}">
+                <span style="flex:none;width:8px;height:8px;background:#bab6b6"></span>
+              </sc-if>
+              <div style="flex:1;min-width:0">
+                <div style="font-size:15px;font-weight:600">{{ i.title }}</div>
+                <div style="font-size:13px;color:#605d5d;margin-top:2px">{{ i.detail }}</div>
+              </div>
+              <button type="button" onClick="{{ i.go }}" style="flex:none;background:none;border:2px solid #201e1d;padding:7px 14px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;color:#201e1d" style-hover="background:#ffe0d9;border-color:#ec3013;color:#ae1800">{{ i.action }}</button>
+            </div>
+          </sc-for>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ isTable }}">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap">
+          <input type="search" value="{{ query }}" onChange="{{ onQuery }}" placeholder="{{ searchPlaceholder }}" style="flex:1;min-width:220px;max-width:340px;border:2px solid #201e1d;background:#f3f2f2;padding:9px 12px;font-family:inherit;font-size:14px;color:#201e1d;border-radius:0">
+          <div style="display:flex;border:2px solid #201e1d">
+            <sc-for list="{{ filters }}" as="f" hint-placeholder-count="2">
+              <button type="button" onClick="{{ f.go }}" style="background:none;border:0;border-left:1px solid #d7d3d3;padding:9px 14px;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;color:#605d5d" style-hover="background:#eae9e9">
+                <sc-if value="{{ f.active }}">
+                  <span style="font-weight:700;color:#201e1d;border-bottom:2px solid #ec3013;padding-bottom:2px">{{ f.label }}</span>
+                </sc-if>
+                <sc-if value="{{ f.inactive }}">
+                  <span>{{ f.label }}</span>
+                </sc-if>
+              </button>
+            </sc-for>
+          </div>
+          <div style="flex:1"></div>
+          <div style="font-size:13px;color:#7d7979">{{ countLabel }}</div>
+        </div>
+
+        <div style="border:2px solid #201e1d;overflow-x:auto">
+          <table style="width:100%;border-collapse:collapse;font-size:14px">
+            <thead>
+              <tr style="background:#eae9e9;border-bottom:2px solid #201e1d">
+                <sc-for list="{{ cols }}" as="c" hint-placeholder-count="5">
+                  <th style="text-align:left;padding:11px 16px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#605d5d;white-space:nowrap">{{ c }}</th>
+                </sc-for>
+                <th style="width:1%"></th>
+              </tr>
+            </thead>
+            <tbody>
+              <sc-for list="{{ rows }}" as="row" hint-placeholder-count="6">
+                <tr style="border-bottom:1px solid #d7d3d3" style-hover="background:#f8f4f4">
+                  <sc-for list="{{ row.cells }}" as="c" hint-placeholder-count="5">
+                    <td style="padding:13px 16px;vertical-align:middle">
+                      <sc-if value="{{ c.tag }}">
+                        <span style="display:inline-block;border:1px solid #bab6b6;padding:2px 8px;font-size:12px;font-weight:600;color:#444141;white-space:nowrap">{{ c.text }}</span>
+                      </sc-if>
+                      <sc-if value="{{ c.alert }}">
+                        <span style="display:inline-block;background:#ffe0d9;border:1px solid #ec3013;padding:2px 8px;font-size:12px;font-weight:700;color:#ae1800;white-space:nowrap">{{ c.text }}</span>
+                      </sc-if>
+                      <sc-if value="{{ c.strong }}">
+                        <span style="font-weight:600">{{ c.text }}</span>
+                      </sc-if>
+                      <sc-if value="{{ c.plain }}">
+                        <span style="color:#605d5d">{{ c.text }}</span>
+                      </sc-if>
+                      <sc-if value="{{ c.sub }}">
+                        <div style="font-size:12px;color:#9b9797;margin-top:1px">{{ c.subText }}</div>
+                      </sc-if>
+                    </td>
+                  </sc-for>
+                  <td style="padding:13px 16px;white-space:nowrap;text-align:right">
+                    <button type="button" onClick="{{ row.onEdit }}" style="background:none;border:0;padding:4px 8px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;color:#201e1d;text-decoration:underline;text-underline-offset:3px" style-hover="color:#ec3013">Abrir</button>
+                    <button type="button" onClick="{{ row.onArchive }}" style="background:none;border:0;padding:4px 8px;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;color:#7d7979;text-decoration:underline;text-underline-offset:3px" style-hover="color:#ae1800">Archivar</button>
+                  </td>
+                </tr>
+              </sc-for>
+            </tbody>
+          </table>
+        </div>
+        <sc-if value="{{ tableNote }}">
+          <p style="margin:14px 0 0;font-size:13px;color:#7d7979;max-width:70ch;text-wrap:pretty">{{ tableNote }}</p>
+        </sc-if>
+      </sc-if>
+
+      <sc-if value="{{ isEvento }}">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:40px;align-items:start">
+          <div>
+            <div style="border-top:2px solid #201e1d;padding-top:20px">
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px">
+                <label style="display:flex;flex-direction:column;gap:6px">
+                  <span style="font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#605d5d">Nombre del evento</span>
+                  <input value="{{ ev.nombre }}" onChange="{{ onEvNombre }}" style="border:2px solid #201e1d;background:#f3f2f2;padding:10px 12px;font-family:inherit;font-size:15px;font-weight:600;color:#201e1d;border-radius:0">
+                </label>
+                <label style="display:flex;flex-direction:column;gap:6px">
+                  <span style="font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#605d5d">Cadencia</span>
+                  <select value="{{ ev.cadencia }}" onChange="{{ onEvCadencia }}" style="border:2px solid #201e1d;background:#f3f2f2;padding:10px 12px;font-family:inherit;font-size:15px;font-weight:600;color:#201e1d;border-radius:0">
+                    <option>Semanal · domingos</option>
+                    <option>Semanal · entre semana</option>
+                    <option>Quincenal</option>
+                    <option>Mensual</option>
+                    <option>Sin cadencia fija</option>
+                  </select>
+                </label>
+              </div>
+
+              <div style="margin-top:26px;border:2px solid #201e1d;padding:18px 20px;display:flex;gap:18px;align-items:flex-start">
+                <button type="button" onClick="{{ toggleDefine }}" style="flex:none;width:22px;height:22px;margin-top:2px;border:2px solid #201e1d;background:#f3f2f2;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center">
+                  <sc-if value="{{ ev.define }}">
+                    <span style="width:12px;height:12px;background:#ec3013"></span>
+                  </sc-if>
+                </button>
+                <div>
+                  <div style="font-size:15px;font-weight:700">Este evento define presencia</div>
+                  <p style="margin:6px 0 0;font-size:13px;color:#605d5d;max-width:56ch;text-wrap:pretty">La asistencia a este evento cuenta para los porcentajes del Panel de red y para las rachas de ausencia que disparan alertas. Desactívalo para eventos que se registran pero no miden compromiso, como un retiro anual.</p>
+                </div>
+              </div>
+
+              <h3 style="margin:32px 0 0;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#605d5d">Tipos de grupo que lo reportan</h3>
+              <p style="margin:6px 0 14px;font-size:13px;color:#7d7979;max-width:60ch;text-wrap:pretty">Solo los grupos de estos tipos aparecen en el Panel de red cuando el evento está seleccionado.</p>
+              <div style="border-top:1px solid #d7d3d3">
+                <sc-for list="{{ ev.tipos }}" as="t" hint-placeholder-count="4">
+                  <label style="display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid #d7d3d3;cursor:pointer">
+                    <button type="button" onClick="{{ t.toggle }}" style="flex:none;width:20px;height:20px;border:2px solid #201e1d;background:#f3f2f2;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center">
+                      <sc-if value="{{ t.on }}">
+                        <span style="width:10px;height:10px;background:#ec3013"></span>
+                      </sc-if>
+                    </button>
+                    <span style="flex:1;font-size:14px;font-weight:600">{{ t.label }}</span>
+                    <span style="font-size:13px;color:#7d7979">{{ t.count }}</span>
+                  </label>
+                </sc-for>
+              </div>
+            </div>
+          </div>
+
+          <aside style="border:2px solid #201e1d;padding:20px">
+            <div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#605d5d">Alcance resultante</div>
+            <div style="font-size:44px;font-weight:800;letter-spacing:-.04em;line-height:1;margin-top:10px">{{ ev.alcanceGrupos }}</div>
+            <div style="font-size:13px;color:#605d5d;margin-top:2px">grupos reportarán este evento</div>
+            <div style="height:1px;background:#d7d3d3;margin:18px 0"></div>
+            <div style="font-size:13px;color:#605d5d;line-height:1.6">{{ ev.alcanceNota }}</div>
+            <div style="height:1px;background:#d7d3d3;margin:18px 0"></div>
+            <div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#605d5d;margin-bottom:8px">Zona destructiva</div>
+            <button type="button" onClick="{{ askArchive }}" style="width:100%;background:none;border:2px solid #201e1d;padding:9px 14px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;color:#201e1d;text-align:left;margin-bottom:8px" style-hover="background:#eae9e9">Archivar evento</button>
+            <sc-if value="{{ allowDelete }}" hint-placeholder-val="{{ true }}">
+              <button type="button" onClick="{{ askDelete }}" style="width:100%;background:none;border:2px solid #ec3013;padding:9px 14px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;color:#ae1800;text-align:left" style-hover="background:#ffe0d9">Borrar definitivamente</button>
+            </sc-if>
+          </aside>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ isFusion }}">
+        <div style="border:2px solid #201e1d;padding:18px 20px;margin-bottom:28px;display:flex;gap:16px;align-items:flex-start">
+          <span style="flex:none;width:8px;height:8px;background:#ec3013;margin-top:7px"></span>
+          <p style="margin:0;font-size:14px;color:#444141;max-width:70ch;text-wrap:pretty">Al fusionar, el historial de asistencia de ambos registros se une bajo la persona que elijas conservar. La otra ficha queda archivada y su rastro permanece en el registro de auditoría.</p>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:2px;background:#201e1d;border:2px solid #201e1d">
+          <sc-for list="{{ candidatos }}" as="p" hint-placeholder-count="2">
+            <div style="background:#f3f2f2;padding:22px">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+                <div style="font-size:19px;font-weight:800;letter-spacing:-.02em">{{ p.nombre }}</div>
+                <sc-if value="{{ p.keep }}">
+                  <span style="background:#ec3013;color:#ffffff;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:3px 8px">Conservar</span>
+                </sc-if>
+              </div>
+              <dl style="margin:18px 0 0;display:grid;grid-template-columns:auto 1fr;gap:9px 18px;font-size:13px">
+                <dt style="color:#7d7979">Grupo</dt><dd style="margin:0;font-weight:600">{{ p.grupo }}</dd>
+                <dt style="color:#7d7979">Teléfono</dt><dd style="margin:0;font-weight:600">{{ p.tel }}</dd>
+                <dt style="color:#7d7979">Alta</dt><dd style="margin:0;font-weight:600">{{ p.alta }}</dd>
+                <dt style="color:#7d7979">Registros</dt><dd style="margin:0;font-weight:600">{{ p.registros }}</dd>
+                <dt style="color:#7d7979">Última asistencia</dt><dd style="margin:0;font-weight:600">{{ p.ultima }}</dd>
+                <dt style="color:#7d7979">Acceso</dt><dd style="margin:0;font-weight:600">{{ p.acceso }}</dd>
+              </dl>
+              <button type="button" onClick="{{ p.choose }}" style="width:100%;margin-top:22px;background:none;border:2px solid #201e1d;padding:10px 14px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;color:#201e1d;text-align:left" style-hover="background:#eae9e9">Conservar esta ficha</button>
+            </div>
+          </sc-for>
+        </div>
+        <div style="margin-top:26px;display:flex;gap:12px;flex-wrap:wrap">
+          <button type="button" onClick="{{ askMerge }}" style="background:#ec3013;color:#ffffff;border:0;padding:11px 18px;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;text-align:left" style-hover="background:#dd2b0f">Fusionar en {{ keepName }}</button>
+          <button type="button" onClick="{{ goBack }}" style="background:none;border:2px solid #201e1d;padding:9px 16px;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;color:#201e1d" style-hover="background:#eae9e9">No son la misma persona</button>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ isAlertas }}">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:40px;align-items:start">
+          <div style="border-top:2px solid #201e1d">
+            <div style="padding:22px 0;border-bottom:1px solid #d7d3d3">
+              <div style="font-size:15px;font-weight:700">Ausencias seguidas para marcar riesgo</div>
+              <p style="margin:6px 0 14px;font-size:13px;color:#605d5d;max-width:58ch;text-wrap:pretty">Cuántas veces seguidas puede faltar alguien a un evento antes de aparecer en rojo. Cada líder de red puede endurecer este número, nunca aflojarlo.</p>
+              <div style="display:flex;flex-wrap:wrap;border:2px solid #201e1d;width:fit-content;max-width:100%">
+                <sc-for list="{{ umbrales }}" as="u" hint-placeholder-count="3">
+                  <button type="button" onClick="{{ u.go }}" style="background:none;border:0;border-left:1px solid #d7d3d3;padding:10px 22px;font-family:inherit;font-size:14px;cursor:pointer" style-hover="background:#eae9e9">
+                    <sc-if value="{{ u.active }}">
+                      <span style="font-weight:700;color:#201e1d;border-bottom:2px solid #ec3013;padding-bottom:2px">{{ u.label }}</span>
+                    </sc-if>
+                    <sc-if value="{{ u.inactive }}">
+                      <span style="font-weight:600;color:#7d7979">{{ u.label }}</span>
+                    </sc-if>
+                  </button>
+                </sc-for>
+              </div>
+            </div>
+            <sc-for list="{{ switches }}" as="s" hint-placeholder-count="3">
+              <div style="display:flex;gap:18px;align-items:flex-start;padding:20px 0;border-bottom:1px solid #d7d3d3">
+                <button type="button" onClick="{{ s.toggle }}" style="flex:none;width:22px;height:22px;margin-top:2px;border:2px solid #201e1d;background:#f3f2f2;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center">
+                  <sc-if value="{{ s.on }}">
+                    <span style="width:12px;height:12px;background:#ec3013"></span>
+                  </sc-if>
+                </button>
+                <div>
+                  <div style="font-size:15px;font-weight:700">{{ s.title }}</div>
+                  <p style="margin:6px 0 0;font-size:13px;color:#605d5d;max-width:58ch;text-wrap:pretty">{{ s.detail }}</p>
+                </div>
+              </div>
+            </sc-for>
+          </div>
+          <aside style="border:2px solid #201e1d;padding:20px">
+            <div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#605d5d">Efecto sobre los datos de hoy</div>
+            <div style="font-size:44px;font-weight:800;letter-spacing:-.04em;line-height:1;margin-top:10px">{{ alertCount }}</div>
+            <div style="font-size:13px;color:#605d5d;margin-top:2px">personas en riesgo con esta regla</div>
+            <div style="height:1px;background:#d7d3d3;margin:18px 0"></div>
+            <div style="font-size:13px;color:#605d5d;line-height:1.6">{{ alertNota }}</div>
+          </aside>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ isAuditoria }}">
+        <div style="border:2px solid #201e1d">
+          <sc-for list="{{ auditoria }}" as="a" hint-placeholder-count="8">
+            <div style="display:grid;grid-template-columns:150px 170px minmax(0,1fr);gap:20px;padding:15px 20px;border-bottom:1px solid #d7d3d3;align-items:baseline">
+              <div style="font-size:13px;color:#7d7979;font-variant-numeric:tabular-nums">{{ a.cuando }}</div>
+              <div style="font-size:13px;font-weight:600">{{ a.quien }}</div>
+              <div style="min-width:0">
+                <div style="font-size:14px">
+                  <span style="font-weight:700">{{ a.accion }}</span>
+                  <span style="color:#605d5d"> {{ a.objeto }}</span>
+                </div>
+                <sc-if value="{{ a.cambio }}">
+                  <div style="font-size:12px;color:#7d7979;margin-top:3px;font-family:ui-monospace, SFMono-Regular, Menlo, monospace">{{ a.cambio }}</div>
+                </sc-if>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+        <p style="margin:14px 0 0;font-size:13px;color:#7d7979;max-width:70ch;text-wrap:pretty">Lectura directa del paper trail de Ash. No se edita ni se purga desde aquí: cada versión queda ligada al actor que la produjo.</p>
+      </sc-if>
+
+    </div>
+  </main>
+
+  <sc-if value="{{ dialog }}">
+    <div style="position:fixed;inset:0;background:rgba(32,30,29,.55);display:flex;align-items:center;justify-content:center;padding:24px;z-index:50">
+      <div style="background:#f3f2f2;border:2px solid #201e1d;box-shadow:0 12px 32px rgba(45,43,43,.22);width:min(520px,100%);padding:28px">
+        <h2 style="margin:0;font-size:24px;font-weight:800;letter-spacing:-.02em">{{ dialogTitle }}</h2>
+        <p style="margin:12px 0 0;font-size:14px;color:#444141;line-height:1.6;text-wrap:pretty">{{ dialogBody }}</p>
+        <sc-if value="{{ dialogNeedsType }}">
+          <label style="display:flex;flex-direction:column;gap:7px;margin-top:22px">
+            <span style="font-size:12px;color:#605d5d">Escribe <strong style="font-weight:700;color:#201e1d">{{ dialogConfirmWord }}</strong> para confirmar</span>
+            <input value="{{ dialogInput }}" onChange="{{ onDialogInput }}" style="border:2px solid #201e1d;background:#f3f2f2;padding:10px 12px;font-family:inherit;font-size:15px;color:#201e1d;border-radius:0">
+          </label>
+        </sc-if>
+        <div style="display:flex;gap:10px;margin-top:26px">
+          <sc-if value="{{ dialogReady }}">
+            <button type="button" onClick="{{ confirmDialog }}" style="background:#ec3013;color:#ffffff;border:0;padding:11px 18px;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;text-align:left" style-hover="background:#dd2b0f">{{ dialogCta }}</button>
+          </sc-if>
+          <sc-if value="{{ dialogBlocked }}">
+            <span style="background:#d7d3d3;color:#9b9797;padding:11px 18px;font-size:14px;font-weight:700">{{ dialogCta }}</span>
+          </sc-if>
+          <button type="button" onClick="{{ closeDialog }}" style="background:none;border:2px solid #201e1d;padding:9px 16px;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;color:#201e1d" style-hover="background:#eae9e9">Cancelar</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ toast }}">
+    <div style="position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#201e1d;color:#f3f2f2;padding:12px 20px;font-size:14px;font-weight:600;box-shadow:0 12px 32px rgba(45,43,43,.22);z-index:60">{{ toast }}</div>
+  </sc-if>
+
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;umbralDefault&quot;:{&quot;editor&quot;:&quot;int&quot;,&quot;default&quot;:3,&quot;min&quot;:2,&quot;max&quot;:4,&quot;tsType&quot;:&quot;number&quot;,&quot;section&quot;:&quot;Reglas&quot;},&quot;permitirBorrado&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Reglas&quot;},&quot;mostrarAuditoria&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Secciones&quot;}}">
+const NAV = [
+  { label: "Estructura", items: [
+    { id: "eventos", label: "Eventos" },
+    { id: "tipos", label: "Tipos de grupo" },
+    { id: "grupos", label: "Grupos y líderes" },
+  ]},
+  { label: "Personas", items: [
+    { id: "personas", label: "Personas", badge: "2" },
+    { id: "usuarios", label: "Usuarios y roles" },
+  ]},
+  { label: "Reglas", items: [
+    { id: "alertas", label: "Configuración de alertas" },
+    { id: "motivos", label: "Motivos de ausencia" },
+  ]},
+  { label: "Sistema", items: [
+    { id: "salud", label: "Salud del sistema", badge: "6" },
+    { id: "auditoria", label: "Registro de auditoría" },
+  ]},
+];
+
+const EVENTOS = [
+  ["Culto dominical", "Semanal · domingos", true, "Célula, Discipulado, Juventud", 6, "Activo"],
+  ["Reunión de grupo", "Semanal · entre semana", true, "Célula, Discipulado", 5, "Activo"],
+  ["Servicio de oración", "Semanal · entre semana", true, "Intercesión", 2, "Activo"],
+  ["Encuentro de jóvenes", "Quincenal", true, "Juventud", 3, "Activo"],
+  ["Retiro anual", "Sin cadencia fija", false, "Todos", 11, "Activo"],
+  ["Escuela de líderes", "Semanal · entre semana", true, "Liderazgo", 2, "Archivado"],
+];
+
+const TIPOS = [
+  ["Célula", "Culto dominical, Reunión de grupo", 6, "Activo"],
+  ["Discipulado", "Culto dominical, Reunión de grupo", 4, "Activo"],
+  ["Juventud", "Culto dominical, Encuentro de jóvenes", 3, "Activo"],
+  ["Intercesión", "Servicio de oración", 2, "Activo"],
+  ["Liderazgo", "Sin eventos asignados", 1, "Activo"],
+];
+
+const GRUPOS = [
+  ["Célula Centro", "Marcela Ruiz", "Célula", "Red Norte", 12, "Activo"],
+  ["Célula Bosques", "Jorge Peña", "Célula", "Red Norte", 9, "Activo"],
+  ["Discipulado Martes", "Ana Villalobos", "Discipulado", "Red Norte", 14, "Activo"],
+  ["Jóvenes Norte", "Sin líder", "Juventud", "Red Norte", 21, "Activo"],
+  ["Intercesión Amanecer", "Rosa Delgado", "Intercesión", "Red Sur", 8, "Activo"],
+  ["Célula Poniente", "Luis Márquez", "Célula", "Red Sur", 11, "Activo"],
+  ["Discipulado Sábado", "Elena Ortiz", "Discipulado", "Red Sur", 7, "Archivado"],
+];
+
+const PERSONAS = [
+  ["Sofía Martínez", "Célula Centro", "Red Norte", "31 ago 2026", "Activa", true, "Sin acceso"],
+  ["Sofia Martinez R.", "Discipulado Martes", "Red Norte", "17 ago 2026", "Duplicado", true, "Sin acceso"],
+  ["Andrés Guzmán", "Célula Bosques", "Red Norte", "24 ago 2026", "Activa", false, "Sin acceso"],
+  ["Paola Enríquez", "Jóvenes Norte", "Red Norte", "31 ago 2026", "Activa", false, "Sin acceso"],
+  ["Ricardo Tello", "Sin grupo", "—", "6 jul 2026", "Sin grupo", false, "Sin acceso"],
+  ["Miriam Castañeda", "Intercesión Amanecer", "Red Sur", "29 ago 2026", "Activa", false, "Sin acceso"],
+  ["Marcela Ruiz", "Célula Centro", "Red Norte", "31 ago 2026", "Activa", false, "Líder de grupo"],
+  ["Ana Villalobos", "Discipulado Martes", "Red Norte", "31 ago 2026", "Activa", false, "Líder de red"],
+  ["Julio Bermúdez", "Célula Poniente", "Red Sur", "10 may 2026", "Archivada", false, "Sin acceso"],
+];
+
+const USUARIOS = [
+  ["Daniel Ochoa", "daniel@iglesiacentral.mx", "Administrador", "Toda la iglesia", "hoy, 09:14", "Sin ficha de persona"],
+  ["Marcela Ruiz", "marcela@iglesiacentral.mx", "Líder de grupo", "Célula Centro", "hoy, 08:02", "Marcela Ruiz · Célula Centro"],
+  ["Ana Villalobos", "ana@iglesiacentral.mx", "Líder de red", "Red Norte", "ayer, 21:40", "Ana Villalobos · Discipulado Martes"],
+  ["Rosa Delgado", "rosa@iglesiacentral.mx", "Líder de grupo", "Intercesión Amanecer", "29 ago", "Rosa Delgado · Intercesión Amanecer"],
+  ["Jorge Peña", "jorge@iglesiacentral.mx", "Líder de grupo", "Célula Bosques", "Nunca", "Sin ficha de persona"],
+];
+
+const MOTIVOS = [
+  ["Enfermedad", "Corta la racha", 34, "Activo"],
+  ["Viaje", "Corta la racha", 18, "Activo"],
+  ["Trabajo", "No corta la racha", 27, "Activo"],
+  ["Servicio en otro ministerio", "Corta la racha", 12, "Activo"],
+  ["Otro", "No corta la racha", 9, "Activo"],
+];
+
+const AUDITORIA = [
+  ["hoy, 09:14", "Daniel Ochoa", "Actualizó", "Evento · Culto dominical", "define_presence: false → true"],
+  ["hoy, 08:57", "Ana Villalobos", "Registró asistencia", "Célula Centro · 31 ago", "12 registros · 2 justificadas"],
+  ["hoy, 08:02", "Marcela Ruiz", "Registró contacto", "Persona · Andrés Guzmán", ""],
+  ["ayer, 21:40", "Daniel Ochoa", "Creó", "Tipo de grupo · Liderazgo", ""],
+  ["ayer, 19:03", "Ana Villalobos", "Archivó", "Grupo · Discipulado Sábado", "estado: activo → archivado"],
+  ["ayer, 18:11", "Daniel Ochoa", "Invitó", "Usuario · jorge@iglesiacentral.mx", "rol: líder de grupo"],
+  ["30 ago, 11:22", "Daniel Ochoa", "Actualizó", "Alertas · umbral", "2 → 3 ausencias seguidas"],
+  ["30 ago, 10:05", "Rosa Delgado", "Corrigió asistencia", "Intercesión Amanecer · 24 ago", "Miriam Castañeda: ausente → justificada"],
+];
+
+const cell = (text, kind, subText) => {
+  const c = { text: String(text), tag: false, alert: false, strong: false, plain: false, sub: !!subText, subText: subText || "" };
+  c[kind || "plain"] = true;
+  return c;
+};
+
+class Component extends DCLogic {
+  state = {
+    section: "salud",
+    query: "",
+    filter: "Activos",
+    umbral: null,
+    justificadaCorta: true,
+    avisarSinRegistro: true,
+    avisarNuevos: false,
+    evDefine: true,
+    evNombre: "Culto dominical",
+    evCadencia: "Semanal · domingos",
+    evTipos: { "Célula": true, "Discipulado": true, "Juventud": true, "Intercesión": false, "Liderazgo": false },
+    keep: 0,
+    dialog: null,
+    dialogInput: "",
+    toast: "",
+  };
+
+  go = (section) => () => this.setState({ section, query: "", filter: "Activos" });
+
+  flash(msg) {
+    this.setState({ toast: msg, dialog: null, dialogInput: "" });
+    clearTimeout(this._t);
+    this._t = setTimeout(() => this.setState({ toast: "" }), 2600);
+  }
+
+  componentWillUnmount() { clearTimeout(this._t); }
+
+  ask = (d) => () => this.setState({ dialog: d, dialogInput: "" });
+
+  tableFor(section) {
+    const q = this.state.query.trim().toLowerCase();
+    const onlyActive = this.state.filter === "Activos";
+    const match = (arr) => !q || arr.some((v) => String(v).toLowerCase().includes(q));
+    const alive = (estado) => !onlyActive || !/archivad/i.test(estado);
+
+    if (section === "eventos") return {
+      title: "Eventos",
+      subtitle: "Cada porcentaje del sistema está acotado a un evento. Lo que se define aquí determina qué puede medirse después.",
+      primary: "Nuevo evento",
+      onPrimary: () => this.setState({ section: "evento" }),
+      search: "Buscar evento",
+      cols: ["Evento", "Cadencia", "Define presencia", "Tipos que lo reportan", "Grupos", "Estado"],
+      note: "Un evento que no define presencia se registra igual, pero no entra en promedios ni dispara alertas.",
+      rows: EVENTOS.filter((r) => alive(r[5]) && match(r)).map((r) => ({
+        cells: [cell(r[0], "strong"), cell(r[1]), cell(r[2] ? "Sí" : "No", r[2] ? "tag" : "plain"), cell(r[3]), cell(r[4] + " grupos"), cell(r[5], r[5] === "Activo" ? "plain" : "tag")],
+        open: () => this.setState({ section: "evento", evNombre: r[0], evCadencia: r[1], evDefine: r[2] }),
+        archiveWord: r[0],
+      })),
+    };
+
+    if (section === "tipos") return {
+      title: "Tipos de grupo",
+      subtitle: "El tipo decide a qué eventos responde un grupo. Un tipo sin eventos deja a sus grupos fuera de todo panel.",
+      primary: "Nuevo tipo",
+      search: "Buscar tipo",
+      cols: ["Tipo", "Eventos que reporta", "Grupos", "Estado"],
+      rows: TIPOS.filter((r) => match(r)).map((r) => ({
+        cells: [cell(r[0], "strong"), cell(r[1], /Sin eventos/.test(r[1]) ? "alert" : "plain"), cell(r[2]), cell(r[3])],
+        archiveWord: r[0],
+      })),
+    };
+
+    if (section === "grupos") return {
+      title: "Grupos y líderes",
+      subtitle: "Un grupo sin líder no puede registrar asistencia: aparece en el panel como sin datos, no como ausente.",
+      primary: "Nuevo grupo",
+      search: "Buscar grupo o líder",
+      cols: ["Grupo", "Líder", "Tipo", "Red", "Personas", "Estado"],
+      rows: GRUPOS.filter((r) => alive(r[5]) && match(r)).map((r) => ({
+        cells: [cell(r[0], "strong"), cell(r[1], r[1] === "Sin líder" ? "alert" : "plain"), cell(r[2]), cell(r[3]), cell(r[4]), cell(r[5])],
+        archiveWord: r[0],
+      })),
+    };
+
+    if (section === "personas") return {
+      title: "Personas",
+      subtitle: "Altas, cambios de grupo y fusión de duplicados. Archivar conserva el historial de asistencia; borrar lo elimina.",
+      primary: "Nueva persona",
+      search: "Buscar por nombre o teléfono",
+      cols: ["Nombre", "Grupo", "Red", "Última asistencia", "Acceso", "Estado"],
+      note: "Toda persona es primero una ficha. El acceso al sistema se concede sobre esa ficha, y no todas lo necesitan: dos fichas marcadas como duplicado esperan revisión antes de fusionar.",
+      rows: PERSONAS.filter((r) => alive(r[4]) && match(r)).map((r) => ({
+        cells: [cell(r[0], "strong"), cell(r[1], r[1] === "Sin grupo" ? "alert" : "plain"), cell(r[2]), cell(r[3]), cell(r[6], r[6] === "Sin acceso" ? "plain" : "tag"), cell(r[4], r[4] === "Duplicado" ? "alert" : "plain")],
+        open: r[5] ? () => this.setState({ section: "fusion" }) : null,
+        archiveWord: r[0],
+      })),
+    };
+
+    if (section === "usuarios") return {
+      title: "Usuarios y roles",
+      subtitle: "Quién entra al sistema y hasta dónde ve. Un usuario se cuelga de una ficha de persona: el líder que registra asistencia también es alguien a quien se le registra.",
+      primary: "Invitar usuario",
+      search: "Buscar usuario o correo",
+      cols: ["Usuario", "Correo", "Rol", "Alcance", "Persona vinculada", "Último acceso"],
+      note: "Un usuario sin ficha vinculada puede administrar, pero no aparece en ninguna lista de asistencia ni recibe alertas sobre sí mismo.",
+      rows: USUARIOS.filter((r) => match(r)).map((r) => ({
+        cells: [cell(r[0], "strong"), cell(r[1]), cell(r[2], "tag"), cell(r[3]), cell(r[5], /Sin ficha/.test(r[5]) ? "alert" : "plain"), cell(r[4], r[4] === "Nunca" ? "alert" : "plain")],
+        archiveWord: r[0],
+      })),
+    };
+
+    return {
+      title: "Motivos de ausencia",
+      subtitle: "El motivo que elige el líder al marcar una falta. Solo los marcados aquí interrumpen una racha de ausencias.",
+      primary: "Nuevo motivo",
+      search: "Buscar motivo",
+      cols: ["Motivo", "Efecto sobre la racha", "Usos este mes", "Estado"],
+      rows: MOTIVOS.filter((r) => match(r)).map((r) => ({
+        cells: [cell(r[0], "strong"), cell(r[1], /No corta/.test(r[1]) ? "plain" : "tag"), cell(r[2]), cell(r[3])],
+        archiveWord: r[0],
+      })),
+    };
+  }
+
+  renderVals() {
+    const s = this.state;
+    const sec = s.section;
+    const allowDelete = this.props.permitirBorrado ?? true;
+    const showAudit = this.props.mostrarAuditoria ?? true;
+    const umbral = s.umbral ?? this.props.umbralDefault ?? 3;
+
+    const navGroups = NAV.map((g) => ({
+      label: g.label,
+      items: g.items.filter((i) => showAudit || i.id !== "auditoria").map((i) => {
+        const active = i.id === sec || (i.id === "eventos" && sec === "evento") || (i.id === "personas" && sec === "fusion");
+        return { label: i.label, badge: i.badge, active, inactive: !active, go: this.go(i.id) };
+      }),
+    }));
+
+    const isTable = ["eventos", "tipos", "grupos", "personas", "usuarios", "motivos"].includes(sec);
+    const t = isTable ? this.tableFor(sec) : null;
+
+    let title = "", subtitle = "", primaryLabel = "", onPrimary = null, backLabel = "";
+    if (sec === "salud") {
+      title = "Salud del sistema";
+      subtitle = "Lo que impide que los números del Panel de red signifiquen algo. Ordenado por lo que rompe una medición, no por antigüedad.";
+    } else if (sec === "evento") {
+      title = s.evNombre || "Nuevo evento";
+      subtitle = "Un evento agrupa registros comparables entre sí. Cambiar quién lo reporta cambia el denominador de todos sus porcentajes.";
+      primaryLabel = "Guardar evento";
+      onPrimary = () => this.flash("Evento guardado");
+      backLabel = "Eventos";
+    } else if (sec === "fusion") {
+      title = "Fusionar personas";
+      subtitle = "Dos fichas con el mismo nombre y el mismo teléfono en redes distintas.";
+      backLabel = "Personas";
+    } else if (sec === "alertas") {
+      title = "Configuración de alertas";
+      subtitle = "La regla base de toda la iglesia. Una alerta nace de una racha de ausencias, no de un promedio bajo.";
+      primaryLabel = "Guardar reglas";
+      onPrimary = () => this.flash("Reglas de alerta guardadas");
+    } else if (sec === "auditoria") {
+      title = "Registro de auditoría";
+      subtitle = "Cada cambio, quién lo hizo y qué valor tenía antes.";
+    } else if (t) {
+      title = t.title; subtitle = t.subtitle; primaryLabel = t.primary;
+      onPrimary = t.onPrimary || (() => this.flash("Formulario de alta pendiente de diseño"));
+    }
+
+    const rows = t ? t.rows.map((r) => ({
+      cells: r.cells,
+      onEdit: r.open || (() => this.flash("Ficha de " + r.cells[0].text)),
+      onArchive: this.ask({
+        title: "Archivar " + r.cells[0].text,
+        body: "Sale de las listas activas y deja de contar en promedios. El historial y su rastro en el registro de auditoría permanecen intactos, y puedes restaurarlo cuando quieras.",
+        cta: "Archivar",
+        word: null,
+        done: "Archivado: " + r.cells[0].text,
+      }),
+    })) : [];
+
+    const alertCount = { 2: 31, 3: 18, 4: 9 }[umbral] + (s.justificadaCorta ? 0 : 6);
+
+    const tiposLabels = Object.keys(s.evTipos);
+    const tiposCount = { "Célula": 3, "Discipulado": 2, "Juventud": 1, "Intercesión": 1, "Liderazgo": 1 };
+    const alcance = tiposLabels.reduce((n, k) => n + (s.evTipos[k] ? tiposCount[k] : 0), 0);
+
+    const dlg = s.dialog;
+    const typedOk = !dlg || !dlg.word || s.dialogInput.trim().toLowerCase() === dlg.word.toLowerCase();
+
+    return {
+      navGroups, title, subtitle, primaryLabel, onPrimary, backLabel,
+      goBack: () => this.setState({ section: sec === "fusion" ? "personas" : "eventos" }),
+
+      isSalud: sec === "salud",
+      isTable, isEvento: sec === "evento", isFusion: sec === "fusion",
+      isAlertas: sec === "alertas", isAuditoria: sec === "auditoria" && showAudit,
+
+      stats: [
+        { label: "Personas", value: "412", note: "en 11 grupos activos" },
+        { label: "Grupos", value: "11", note: "1 sin líder asignado" },
+        { label: "Eventos", value: "5", note: "4 definen presencia" },
+        { label: "Registro esta semana", value: "8/11", note: "3 grupos sin marcar" },
+      ],
+      issues: [
+        { critical: true, minor: false, title: "Jóvenes Norte no tiene líder", detail: "21 personas sin nadie que pueda registrar su asistencia desde el 12 de agosto.", action: "Asignar líder", go: this.go("grupos") },
+        { critical: true, minor: false, title: "El tipo Liderazgo no reporta ningún evento", detail: "Su único grupo no aparece en el Panel de red bajo ningún evento.", action: "Editar tipo", go: this.go("tipos") },
+        { critical: true, minor: false, title: "Dos fichas parecen la misma persona", detail: "Sofía Martínez aparece en Célula Centro y en Discipulado Martes con el mismo teléfono.", action: "Comparar", go: () => this.setState({ section: "fusion" }) },
+        { critical: true, minor: false, title: "Jorge Peña nunca ha entrado", detail: "Invitado hace 19 días. Su grupo lleva 3 semanas sin registro.", action: "Reenviar invitación", go: this.go("usuarios") },
+        { critical: false, minor: true, title: "Dos usuarios no tienen ficha de persona", detail: "Daniel Ochoa y Jorge Peña administran, pero no existen en ninguna lista de asistencia.", action: "Vincular fichas", go: this.go("usuarios") },
+        { critical: false, minor: true, title: "Ricardo Tello no pertenece a ningún grupo", detail: "Alta el 6 de julio. No entra en ningún promedio.", action: "Asignar grupo", go: this.go("personas") },
+      ],
+
+      query: s.query,
+      onQuery: (e) => this.setState({ query: e.target.value }),
+      searchPlaceholder: t ? t.search : "",
+      filters: ["Activos", "Todos"].map((f) => ({ label: f, active: s.filter === f, inactive: s.filter !== f, go: () => this.setState({ filter: f }) })),
+      countLabel: t ? rows.length + " de " + t.rows.length + " registros" : "",
+      cols: t ? t.cols : [],
+      rows,
+      tableNote: t ? t.note : "",
+
+      ev: {
+        nombre: s.evNombre,
+        cadencia: s.evCadencia,
+        define: s.evDefine,
+        tipos: tiposLabels.map((k) => ({ label: k, count: tiposCount[k] + " grupos", on: s.evTipos[k], toggle: () => this.setState({ evTipos: { ...s.evTipos, [k]: !s.evTipos[k] } }) })),
+        alcanceGrupos: alcance,
+        alcanceNota: s.evDefine
+          ? "Sus registros entran en los promedios del Panel de red y alimentan las rachas de ausencia."
+          : "No entra en promedios ni dispara alertas: se registra, pero no mide compromiso.",
+      },
+      onEvNombre: (e) => this.setState({ evNombre: e.target.value }),
+      onEvCadencia: (e) => this.setState({ evCadencia: e.target.value }),
+      toggleDefine: () => this.setState({ evDefine: !s.evDefine }),
+      allowDelete,
+      askArchive: this.ask({ title: "Archivar " + s.evNombre, body: "El evento deja de ofrecerse al tomar asistencia y sale del selector del Panel de red. Los registros históricos siguen consultables.", cta: "Archivar", word: null, done: "Evento archivado" }),
+      askDelete: this.ask({ title: "Borrar " + s.evNombre, body: "Se eliminan el evento y sus 1.284 registros de asistencia. Los porcentajes históricos que lo incluían dejarán de cuadrar. Esto no se puede deshacer.", cta: "Borrar definitivamente", word: s.evNombre, done: "Evento borrado" }),
+
+      candidatos: [
+        { nombre: "Sofía Martínez", grupo: "Célula Centro", tel: "55 1842 7730", alta: "14 feb 2026", registros: "38 asistencias", ultima: "31 ago 2026", acceso: "Sin acceso", keep: s.keep === 0, choose: () => this.setState({ keep: 0 }) },
+        { nombre: "Sofia Martinez R.", grupo: "Discipulado Martes", tel: "55 1842 7730", alta: "3 jun 2026", registros: "11 asistencias", ultima: "17 ago 2026", acceso: "Sin acceso", keep: s.keep === 1, choose: () => this.setState({ keep: 1 }) },
+      ],
+      keepName: s.keep === 0 ? "Sofía Martínez" : "Sofia Martinez R.",
+      askMerge: this.ask({ title: "Fusionar fichas", body: "Las 49 asistencias de ambas fichas quedan bajo una sola persona y la otra se archiva. La operación queda registrada en el paper trail, pero no se deshace sola.", cta: "Fusionar", word: "FUSIONAR", done: "Fichas fusionadas" }),
+
+      umbrales: [2, 3, 4].map((n) => ({ label: n + " ausencias", active: umbral === n, inactive: umbral !== n, go: () => this.setState({ umbral: n }) })),
+      switches: [
+        { title: "Una ausencia justificada corta la racha", detail: "Con esto activo, alguien que avisa que estará de viaje no aparece como riesgo al volver.", on: s.justificadaCorta, toggle: () => this.setState({ justificadaCorta: !s.justificadaCorta }) },
+        { title: "Avisar al líder de red cuando un grupo no registra", detail: "Después de dos semanas sin ningún registro del grupo, sin importar la asistencia.", on: s.avisarSinRegistro, toggle: () => this.setState({ avisarSinRegistro: !s.avisarSinRegistro }) },
+        { title: "Vigilar a los recién llegados aparte", detail: "Marca a quien falta dos veces en sus primeros dos meses, aunque no alcance el umbral general.", on: s.avisarNuevos, toggle: () => this.setState({ avisarNuevos: !s.avisarNuevos }) },
+      ],
+      alertCount,
+      alertNota: "Con " + umbral + " ausencias seguidas y las reglas actuales, así queda la bandeja de Alertas al abrirla hoy.",
+
+      auditoria: AUDITORIA.map((a) => ({ cuando: a[0], quien: a[1], accion: a[2], objeto: a[3], cambio: a[4] })),
+
+      dialog: !!dlg,
+      dialogTitle: dlg ? dlg.title : "",
+      dialogBody: dlg ? dlg.body : "",
+      dialogCta: dlg ? dlg.cta : "",
+      dialogNeedsType: !!(dlg && dlg.word),
+      dialogConfirmWord: dlg && dlg.word ? dlg.word : "",
+      dialogInput: s.dialogInput,
+      onDialogInput: (e) => this.setState({ dialogInput: e.target.value }),
+      dialogReady: !!dlg && typedOk,
+      dialogBlocked: !!dlg && !typedOk,
+      confirmDialog: () => this.flash(dlg ? dlg.done : ""),
+      closeDialog: () => this.setState({ dialog: null, dialogInput: "" }),
+      toast: s.toast,
+    };
+  }
+}
+
+</script>
+</body>
+</html>
