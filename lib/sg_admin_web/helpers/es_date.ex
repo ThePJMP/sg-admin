@@ -33,4 +33,27 @@ defmodule SgAdminWeb.Helpers.EsDate do
       "semana del #{short(date)}"
     end
   end
+
+  @full {
+    "enero",
+    "febrero",
+    "marzo",
+    "abril",
+    "mayo",
+    "junio",
+    "julio",
+    "agosto",
+    "septiembre",
+    "octubre",
+    "noviembre",
+    "diciembre"
+  }
+
+  @doc ~s|Day + full month, e.g. `~D[2026-03-14]` -> "14 de marzo".|
+  def day_month(%Date{day: day, month: month}), do: "#{day} de #{elem(@full, month - 1)}"
+
+  @doc ~s|Full month + year, capitalized, e.g. "Febrero 2025".|
+  def month_year(%{month: month, year: year}) do
+    String.capitalize(elem(@full, month - 1)) <> " #{year}"
+  end
 end

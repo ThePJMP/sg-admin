@@ -10,6 +10,7 @@ defmodule SgAdminWeb.ProfileLiveTest do
   use SgAdminWeb.ConnCase, async: true
 
   import Phoenix.LiveViewTest
+  require Ash.Query
 
   alias SgAdmin.Accounts.{Profile, User}
   alias SgAdmin.Groups.{Group, Membership, Organization}
@@ -71,7 +72,7 @@ defmodule SgAdminWeb.ProfileLiveTest do
       |> live(~p"/profiles/#{profile.id}")
 
     assert has_element?(view, "h1", "Ana Pérez")
-    assert has_element?(view, "li", "Grupo A")
+    assert has_element?(view, "a", "Grupo A")
 
     view |> element("button", "Editar") |> render_click()
 
@@ -85,7 +86,7 @@ defmodule SgAdminWeb.ProfileLiveTest do
     |> render_submit()
 
     assert has_element?(view, "h1", "Ana Pérez López")
-    assert has_element?(view, "span", "Doctora")
+    assert has_element?(view, "*", "Doctora")
   end
 
   test "a leader can view a profile of someone in a group they lead", %{conn: conn} do
@@ -117,7 +118,7 @@ defmodule SgAdminWeb.ProfileLiveTest do
       |> live(~p"/profiles/#{profile.id}")
 
     assert has_element?(view, "h1", "Ana Pérez")
-    assert has_element?(view, "li", "Célula")
+    assert has_element?(view, "a", "Célula")
   end
 
   test "a leader cannot view a profile of someone outside their managed subtree", %{conn: conn} do
@@ -152,6 +153,59 @@ defmodule SgAdminWeb.ProfileLiveTest do
     |> render_submit()
 
     assert has_element?(view, "h1", "Ana Renombrada")
+  end
+
+  test "a leader can add a note and it shows in the timeline", %{conn: conn} do
+    admin = admin_actor()
+    group = create_group!(admin, "Grupo A")
+    leader = leader_actor(admin, group)
+    {_user, profile} = create_person!("Ana Pérez")
+    add_member!(admin, group, profile)
+
+    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/profiles/#{profile.id}")
+
+    view |> element("button", "Agregar una nota") |> render_click()
+
+    view
+    |> form("form[phx-submit='add_note']", %{body: "Cambió de turno en el trabajo."})
+    |> render_submit()
+
+    assert has_element?(view, "*", "Cambió de turno en el trabajo.")
+
+    notes =
+      SgAdmin.Accounts.ProfileNote
+      |> Ash.read!(authorize?: false)
+
+    assert [%{body: "Cambió de turno en el trabajo."}] = notes
+  end
+
+  test "an absence-reason note from capture appears in the notes timeline", %{conn: conn} do
+    admin = admin_actor()
+    group = create_group!(admin, "Grupo A")
+    {_user, profile} = create_person!("Ana Pérez")
+    add_member!(admin, group, profile)
+
+    meeting =
+      SgAdmin.Groups.Meeting
+      |> Ash.Changeset.for_create(:create, %{group_id: group.id, week_date: ~D[2026-08-24]},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    SgAdmin.Groups.Attendance
+    |> Ash.Query.filter(meeting_id == ^meeting.id and profile_id == ^profile.id)
+    |> Ash.read_one!(actor: admin)
+    |> Ash.Changeset.for_update(
+      :set_status,
+      %{status: :absent, absence_reason: :work_or_study, absence_reason_note: "Cambió de turno"},
+      actor: admin
+    )
+    |> Ash.update!()
+
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/profiles/#{profile.id}")
+
+    assert has_element?(view, "*", "Cambió de turno")
+    assert has_element?(view, "*", "Ausencia ·")
   end
 
   test "an unrelated logged-in user cannot view someone else's profile", %{conn: conn} do

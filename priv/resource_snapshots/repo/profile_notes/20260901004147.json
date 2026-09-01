@@ -14,18 +14,6 @@
     },
     {
       "allow_nil?": false,
-      "default": "fragment(\"(now() AT TIME ZONE 'utc')\")",
-      "generated?": false,
-      "precision": null,
-      "primary_key?": false,
-      "references": null,
-      "scale": null,
-      "size": null,
-      "source": "contacted_at",
-      "type": "utc_datetime_usec"
-    },
-    {
-      "allow_nil?": true,
       "default": "nil",
       "generated?": false,
       "precision": null,
@@ -33,7 +21,7 @@
       "references": null,
       "scale": null,
       "size": null,
-      "source": "note",
+      "source": "body",
       "type": "text"
     },
     {
@@ -80,7 +68,7 @@
           "global": null,
           "strategy": null
         },
-        "name": "attendance_contacts_profile_id_fkey",
+        "name": "profile_notes_profile_id_fkey",
         "on_delete": "delete",
         "on_update": null,
         "primary_key?": true,
@@ -112,7 +100,7 @@
           "global": null,
           "strategy": null
         },
-        "name": "attendance_contacts_by_profile_id_fkey",
+        "name": "profile_notes_author_profile_id_fkey",
         "on_delete": "nilify",
         "on_update": null,
         "primary_key?": true,
@@ -121,7 +109,7 @@
       },
       "scale": null,
       "size": null,
-      "source": "by_profile_id",
+      "source": "author_profile_id",
       "type": "uuid"
     }
   ],
@@ -131,7 +119,7 @@
   "custom_indexes": [],
   "custom_statements": [],
   "has_create_action": true,
-  "hash": "9FFFBAE5A43A33C224ACADEB0942E3F307A0391E9457223466527AC1A4A36D42",
+  "hash": "410D8A8C9202FCD337F36A922F03B503379D5DBA0049223EAA216F8CE43EE820",
   "identities": [],
   "multitenancy": {
     "attribute": null,
@@ -140,5 +128,5 @@
   },
   "repo": "Elixir.SgAdmin.Repo",
   "schema": null,
-  "table": "attendance_contacts"
+  "table": "profile_notes"
 }

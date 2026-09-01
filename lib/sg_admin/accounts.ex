@@ -3,6 +3,12 @@ defmodule SgAdmin.Accounts do
     otp_app: :sg_admin,
     extensions: [AshPhoenix]
 
+  forms do
+    form :create_profile, args: [:user_id]
+    form :update_profile
+    form :update_person_preview_settings
+  end
+
   resources do
     resource SgAdmin.Accounts.Token
     resource SgAdmin.Accounts.User
@@ -22,12 +28,11 @@ defmodule SgAdmin.Accounts do
       define :create_person_preview_settings, action: :create
       define :update_person_preview_settings, action: :update
     end
-  end
 
-  forms do
-    form :create_profile, args: [:user_id]
-    form :update_profile
-    form :update_person_preview_settings
+    resource SgAdmin.Accounts.ProfileNote do
+      define :list_profile_notes, action: :read
+      define :add_profile_note, action: :add, args: [:profile_id]
+    end
   end
 
   @doc """
