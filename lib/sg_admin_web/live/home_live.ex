@@ -41,8 +41,8 @@ defmodule SgAdminWeb.HomeLive do
      )}
   end
 
-  def handle_params(_params, _uri, %{assigns: %{scope_groups: []}} = socket),
-    do: {:noreply, socket}
+  def handle_params(params, _uri, %{assigns: %{scope_groups: []}} = socket),
+    do: {:noreply, assign(socket, view: parse_view(params["view"]))}
 
   def handle_params(params, _uri, socket) do
     panel =
@@ -52,8 +52,14 @@ defmodule SgAdminWeb.HomeLive do
         compliance_week: parse_date(params["week"])
       )
 
-    {:noreply, assign(socket, panel: panel)}
+    {:noreply, assign(socket, panel: panel, view: parse_view(params["view"]))}
   end
+
+  # The mobile bottom nav splits the panel into two tabs ("Hoy" / "Métricas");
+  # `?view=metricas` selects the analytics half. Desktop ignores it and shows
+  # the whole panel. See `design_handoff_asistencia` Fase 1.
+  defp parse_view("metricas"), do: :metricas
+  defp parse_view(_), do: :hoy
 
   defp parse_date(nil), do: nil
 
@@ -85,17 +91,18 @@ defmodule SgAdminWeb.HomeLive do
     end
   end
 
-  defp panel_path(socket, overrides) do
-    panel = socket.assigns.panel
+  defp panel_path(%{assigns: assigns}, overrides), do: panel_path(assigns, overrides)
 
+  defp panel_path(%{panel: panel} = assigns, overrides) do
     params =
       %{
         "event_id" => panel.selected_event && panel.selected_event.id,
         "rango" => panel.period,
-        "week" => Date.to_iso8601(panel.compliance_week)
+        "week" => Date.to_iso8601(panel.compliance_week),
+        "view" => (assigns[:view] == :metricas && "metricas") || nil
       }
       |> Map.merge(Map.new(overrides, fn {k, v} -> {to_string(k), v} end))
-      |> Enum.reject(fn {_, v} -> is_nil(v) end)
+      |> Enum.reject(fn {_, v} -> v in [nil, "hoy"] end)
 
     ~p"/?#{params}"
   end
@@ -257,7 +264,7 @@ defmodule SgAdminWeb.HomeLive do
       person_preview={@person_preview}
       page_title="Panel"
       crumb={@panel.selected_event && week_label(@panel.compliance_week)}
-      active={:panel}
+      active={(@view == :metricas && :metricas) || :panel}
     >
       <:controls>
         <div :if={@panel.events != []} class="flex items-center gap-2">
@@ -312,11 +319,35 @@ defmodule SgAdminWeb.HomeLive do
         </p>
       </div>
 
+      <%!-- Mobile segment: the bottom nav lands on "Hoy"; this flips to "Métricas". --%>
+      <div
+        :if={@panel.selected_event}
+        class="mb-4 flex gap-0.5 rounded-[7px] border border-base-300 bg-base-200 p-0.5 lg:hidden"
+      >
+        <.link
+          :for={{key, label} <- [{"hoy", "Hoy"}, {"metricas", "Métricas"}]}
+          patch={panel_path(assigns, view: key)}
+          class={[
+            "flex-1 rounded-[5px] px-2.5 py-1.5 text-center text-[13px] transition-colors",
+            (to_string(@view) == key && "bg-base-100 font-semibold shadow-sm") ||
+              "font-medium text-base-content/60"
+          ]}
+        >
+          {label}
+        </.link>
+      </div>
+
       <div :if={@panel.selected_event} class="flex flex-col gap-4.5">
         <%!-- KPIs --%>
         <% {disc, dropped, _no_data} = alert_breakdown(@panel.alerts) %>
         <% {reported, total_groups} = @panel.kpis.groups_reported %>
-        <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
+        <div
+          class={[
+            "grid gap-3",
+            @view != :metricas && "max-lg:hidden"
+          ]}
+          style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"
+        >
           <div class="rounded-lg border border-base-300 bg-base-100 px-3.5 pb-3.5 pt-3.5">
             <div class="min-h-[26px] text-[11px] leading-tight text-base-content/60">
               Asistencia a {event_title(@panel.selected_event)} · {period_label(@panel.period)}
@@ -360,7 +391,10 @@ defmodule SgAdminWeb.HomeLive do
           <%!-- left column --%>
           <div class="flex min-w-0 flex-1 basis-[600px] flex-col gap-4">
             <%!-- compliance --%>
-            <div class="rounded-lg border border-base-300 bg-base-100">
+            <div class={[
+              "rounded-lg border border-base-300 bg-base-100",
+              @view != :hoy && "max-lg:hidden"
+            ]}>
               <div class="flex flex-wrap items-center justify-between gap-3 border-b border-base-200 px-4 py-3">
                 <div>
                   <div class="text-sm font-semibold">
@@ -405,7 +439,43 @@ defmodule SgAdminWeb.HomeLive do
                 {stale}
               </div>
 
-              <div class="overflow-x-auto">
+              <%!-- Mobile: tappable group rows (design_handoff Fase 1 "Hoy" for a network leader). --%>
+              <div class="flex flex-col lg:hidden">
+                <.link
+                  :for={row <- @panel.compliance}
+                  navigate={~p"/groups/#{row.group.id}/attendance?event_id=#{@panel.selected_event.id}"}
+                  class="flex items-center gap-3 border-b border-base-200 px-4 py-3 last:border-0"
+                >
+                  <div class="min-w-0 flex-1">
+                    <div class="truncate text-[15px] font-semibold">{row.group.name}</div>
+                    <div class="truncate text-xs text-base-content/60">
+                      {row.leader_name || "—"}{row.type_name && " · #{row.type_name}"}
+                    </div>
+                  </div>
+                  <div class="flex-none text-right">
+                    <span class={[
+                      "rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                      (row.reported? && "bg-[#eae7e7] text-base-content/70") ||
+                        (row.unmarked > 0 && row.present + row.absent + row.justified > 0 &&
+                           "bg-[#fff2ef] text-[#7c1405]") || "bg-primary text-primary-content"
+                    ]}>
+                      {(row.reported? && "#{row.present + row.absent + row.justified} marcados") ||
+                        (row.present + row.absent + row.justified > 0 && "Incompleto") || "Sin marcar"}
+                    </span>
+                    <div class="mt-0.5 text-xs tabular-nums text-base-content/60">
+                      {format_percent(row.average_percent)} promedio
+                    </div>
+                  </div>
+                </.link>
+                <p
+                  :if={@panel.compliance == []}
+                  class="px-4 py-6 text-center text-sm text-base-content/60"
+                >
+                  Ningún grupo reporta este evento.
+                </p>
+              </div>
+
+              <div class="hidden overflow-x-auto lg:block">
                 <table class="w-full min-w-[600px] text-[13px]">
                   <thead>
                     <tr class="text-[11px] font-semibold text-base-content/60 [&>th]:border-b [&>th]:border-base-200 [&>th]:px-2.5 [&>th]:py-2.5 [&>th:first-child]:pl-4">
@@ -471,7 +541,10 @@ defmodule SgAdminWeb.HomeLive do
             <%!-- ranking --%>
             <div
               :if={@panel.ranking != []}
-              class="rounded-lg border border-base-300 bg-base-100 px-4 pb-4.5 pt-3.5"
+              class={[
+                "rounded-lg border border-base-300 bg-base-100 px-4 pb-4.5 pt-3.5",
+                @view != :metricas && "max-lg:hidden"
+              ]}
             >
               <div class="mb-3.5 text-sm font-semibold">
                 Asistencia a {event_title(@panel.selected_event)} · {period_label(@panel.period)}
@@ -536,7 +609,10 @@ defmodule SgAdminWeb.HomeLive do
             </div>
 
             <%!-- absence reasons --%>
-            <div class="rounded-lg border border-base-300 bg-base-100 px-4 pb-4 pt-3.5">
+            <div class={[
+              "rounded-lg border border-base-300 bg-base-100 px-4 pb-4 pt-3.5",
+              @view != :metricas && "max-lg:hidden"
+            ]}>
               <div class="mb-3 text-sm font-semibold">
                 Razones de ausencia · {period_label(@panel.period)}
               </div>

@@ -90,10 +90,15 @@ defmodule SgAdminWeb.Layouts do
     default: nil,
     doc: "small context line above the screen title (§1 breadcrumb bar)"
 
+  attr :back, :string,
+    default: nil,
+    doc:
+      "path for the mobile contextual back link. Set on pushed screens (capture, profile, group detail); leave nil on the three tab roots."
+
   attr :active, :atom,
     default: nil,
     doc:
-      "which sidebar nav item to mark active (:panel, :attendance, :people, :users, :catalog, :preview)"
+      "which nav item to mark active (:panel, :metricas, :attendance, :people, :alerts, :users, :catalog, :preview)"
 
   attr :person_preview, :map, default: %{status: :closed, profile: nil}
 
@@ -110,7 +115,15 @@ defmodule SgAdminWeb.Layouts do
       <div class="drawer-content flex min-h-screen flex-col bg-base-200">
         <div class="flex flex-none flex-wrap items-center justify-between gap-x-5 gap-y-2.5 border-b border-base-300 px-4 py-3 lg:px-[22px]">
           <div class="flex min-w-0 flex-1 basis-[260px] items-center gap-2">
+            <.link
+              :if={@back}
+              navigate={@back}
+              class="flex items-center gap-1 pr-1 text-[13px] font-bold text-primary lg:hidden"
+            >
+              <.icon name="hero-chevron-left" class="size-4" /> Atrás
+            </.link>
             <label
+              :if={!@back}
               for="sidebar-drawer"
               aria-label="Abrir menú"
               class="btn btn-square btn-ghost btn-sm drawer-button lg:hidden"
@@ -131,14 +144,14 @@ defmodule SgAdminWeb.Layouts do
           </div>
         </div>
 
-        <main class="flex-1 overflow-y-auto bg-base-200 px-4 py-[18px] lg:px-[22px]">
+        <main class="flex-1 overflow-y-auto bg-base-200 px-4 py-[18px] pb-[76px] lg:px-[22px] lg:pb-[18px]">
           {render_slot(@inner_block)}
         </main>
 
         <.flash_group flash={@flash} />
       </div>
 
-      <div class="drawer-side">
+      <div class="drawer-side z-50">
         <label for="sidebar-drawer" aria-label="Cerrar menú" class="drawer-overlay"></label>
 
         <div class="flex min-h-full w-[228px] flex-col border-r border-base-300 bg-base-200">
@@ -155,7 +168,7 @@ defmodule SgAdminWeb.Layouts do
           </div>
 
           <nav class="flex flex-col gap-0.5 px-2.5">
-            <.nav_item label="Panel" href={~p"/"} active={@active == :panel} />
+            <.nav_item label="Panel" href={~p"/"} active={@active in [:panel, :metricas]} />
             <.nav_item label="Alertas" href={~p"/alertas"} active={@active == :alerts} />
             <.nav_item label="Tomar asistencia" href={~p"/asistencia"} active={@active == :attendance} />
             <.nav_item label="Personas" href={~p"/personas"} active={@active == :people} />
@@ -190,6 +203,25 @@ defmodule SgAdminWeb.Layouts do
       </div>
     </div>
 
+    <nav
+      aria-label="Navegación principal"
+      class="fixed inset-x-0 bottom-0 z-40 flex border-t border-base-300 bg-base-100 pb-[env(safe-area-inset-bottom)] lg:hidden"
+    >
+      <.bottom_nav_item
+        label="Hoy"
+        href={~p"/"}
+        icon="hero-home"
+        active={@active in [:panel, :attendance, :alerts]}
+      />
+      <.bottom_nav_item label="Gente" href={~p"/personas"} icon="hero-users" active={@active == :people} />
+      <.bottom_nav_item
+        label="Métricas"
+        href={~p"/?view=metricas"}
+        icon="hero-chart-bar"
+        active={@active == :metricas}
+      />
+    </nav>
+
     <.person_preview_panel person_preview={@person_preview} />
     """
   end
@@ -210,6 +242,27 @@ defmodule SgAdminWeb.Layouts do
         !@active && "font-medium text-base-content/70 hover:bg-base-100/60"
       ]}
     >
+      {@label}
+    </.link>
+    """
+  end
+
+  attr :label, :string, required: true
+  attr :href, :string, required: true
+  attr :icon, :string, required: true
+  attr :active, :boolean, default: false
+
+  defp bottom_nav_item(assigns) do
+    ~H"""
+    <.link
+      navigate={@href}
+      aria-current={@active && "page"}
+      class={[
+        "flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-semibold",
+        (@active && "text-primary") || "text-base-content/60"
+      ]}
+    >
+      <.icon name={@icon} class="size-5" />
       {@label}
     </.link>
     """
