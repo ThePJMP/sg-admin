@@ -1,9 +1,10 @@
 defmodule SgAdminWeb.ProfileLive do
   @moduledoc """
-  Person profile (`design_handoff_asistencia` §7): a six-week attendance
-  pulse, the leader-notes timeline (pastoral notes plus absence-reason notes
-  from capture, interleaved), and a facts column. Reachable by the profile's
-  own linked `User`, by leaders managing a group the profile belongs to
+  Person profile (`design_handoff_asistencia` §7): six-week attendance broken
+  out per event (never blended — see `SgAdmin.Groups.PersonAttendance`), the
+  leader-notes timeline (pastoral notes plus absence-reason notes from
+  capture, interleaved), and a facts column. Reachable by the profile's own
+  linked `User`, by leaders managing a group the profile belongs to
   (recursively), and by admins — see `Accounts.get_profile_detail` /
   `SgAdmin.Groups.Checks.ActorManagesProfileGroups`.
   """
@@ -12,7 +13,7 @@ defmodule SgAdminWeb.ProfileLive do
 
   alias SgAdmin.Accounts
   alias SgAdmin.Groups
-  alias SgAdmin.Groups.NetworkPeople
+  alias SgAdmin.Groups.PersonAttendance
   alias SgAdminWeb.Helpers.EsDate
 
   def mount(%{"id" => id}, _session, socket) do
@@ -28,7 +29,7 @@ defmodule SgAdminWeb.ProfileLive do
        editing: false,
        adding_note?: false,
        profile: profile,
-       pulse: NetworkPeople.pulse(profile.id, actor),
+       attendance: PersonAttendance.by_event(profile.id, actor),
        page_title: profile.name
      )
      |> assign_memberships()
@@ -161,15 +162,37 @@ defmodule SgAdminWeb.ProfileLive do
     "#{membership.group.name} (#{role})"
   end
 
-  defp pulse_bar_class(:present), do: "bg-secondary"
-  defp pulse_bar_class(:justified), do: "bg-[#ffe0d9]"
-  defp pulse_bar_class(:absent), do: "bg-primary"
-  defp pulse_bar_class(_), do: "bg-[#eae7e7]"
+  # Attendance status over time is categorical, not a magnitude — one equal
+  # cell per week coloured by status (a heatmap row), the same visual used in
+  # the roster, the people index and the alerts screen. No fake bar heights.
+  defp cell_class(:present), do: "bg-secondary"
+  defp cell_class(:justified), do: "bg-[#ffe0d9]"
+  defp cell_class(:absent), do: "bg-primary"
+  defp cell_class(_), do: "bg-[#eae7e7]"
 
-  defp pulse_bar_height(:present), do: "100%"
-  defp pulse_bar_height(:justified), do: "60%"
-  defp pulse_bar_height(:absent), do: "22%"
-  defp pulse_bar_height(_), do: "10%"
+  # Pads the strip to at least `n` cells, "no data" at the front.
+  defp padded(statuses, n) do
+    List.duplicate(:unmarked, max(0, n - length(statuses))) ++ statuses
+  end
+
+  defp ref_percent_label(nil), do: {"—", "sin eventos con seguimiento"}
+
+  defp ref_percent_label(entry) do
+    pct = if entry.percent, do: "#{entry.percent}%", else: "—"
+
+    detail =
+      if entry.meeting_count > 0 do
+        "#{entry.present_count} de #{entry.meeting_count} · #{event_title(entry.event)}"
+      else
+        "sin datos · #{event_title(entry.event)}"
+      end
+
+    {pct, detail}
+  end
+
+  defp streak_chip(0), do: nil
+  defp streak_chip(1), do: "↓ 1 semana"
+  defp streak_chip(n), do: "↓ #{n} semanas"
 
   def render(assigns) do
     ~H"""
@@ -190,29 +213,66 @@ defmodule SgAdminWeb.ProfileLive do
 
       <div class="mt-3 flex flex-wrap items-start gap-4">
         <div class="flex min-w-0 flex-1 basis-[540px] flex-col gap-4">
-          <%!-- attendance pulse --%>
+          <%!-- attendance: headline event + per-event breakdown --%>
           <div class="rounded-lg border border-base-300 bg-base-100 p-4">
-            <div class="mb-4 flex items-baseline gap-3.5">
-              <div class="text-[42px] font-bold leading-none -tracking-[0.02em]">
-                {(@pulse.percent && "#{@pulse.percent}%") || "—"}
-              </div>
+            <% {ref_pct, ref_detail} = ref_percent_label(@attendance.reference) %>
+            <div class="flex items-baseline gap-3.5">
+              <div class="text-[42px] font-bold leading-none -tracking-[0.02em]">{ref_pct}</div>
               <div class="text-[13px] leading-tight text-base-content/60">
-                asistencia<br />últimas 6 semanas
+                asistencia · últimas 6 semanas<br />
+                <span class="text-[12px]">{ref_detail}</span>
               </div>
             </div>
-            <div class="flex max-w-lg gap-2">
+
+            <div :if={@attendance.reference} class="mt-3.5 flex max-w-md gap-1.5">
               <div
-                :for={{status, date} <- Enum.zip(@pulse.strip, @pulse.week_dates)}
-                class="flex flex-1 flex-col gap-1.5"
+                :for={{status, i} <- Enum.with_index(padded(@attendance.reference.statuses, 6))}
+                class="flex flex-1 flex-col gap-1"
               >
-                <div class="flex h-16 items-end">
-                  <div
-                    class={["w-full rounded-[3px]", pulse_bar_class(status)]}
-                    style={"height:#{pulse_bar_height(status)}"}
-                  >
+                <div class={["h-9 rounded-[3px]", cell_class(status)]}></div>
+                <div class="text-center text-[10px] text-base-content/50">{i + 1}</div>
+              </div>
+            </div>
+
+            <div
+              :if={@attendance.divergence}
+              class="mt-4 rounded-[7px] bg-[#fff2ef] px-3 py-2 text-[13px] leading-snug text-[#7c1405]"
+            >
+              Sigue viniendo a {@attendance.divergence.kept
+              |> Enum.map(&event_title(&1.event))
+              |> Enum.join(" y ")}, pero dejó {@attendance.divergence.dropped
+              |> Enum.map(&event_title(&1.event))
+              |> Enum.join(" y ")} — puede ser horario o algo con la iglesia.
+            </div>
+
+            <div :if={length(@attendance.events) > 1} class="mt-4 border-t border-base-200 pt-3">
+              <div class="mb-2 text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+                Por evento
+              </div>
+              <div class="flex flex-col gap-2.5">
+                <div :for={entry <- @attendance.events} class="flex items-center gap-3">
+                  <div class="min-w-0 flex-[0_1_180px] truncate text-[13px]">
+                    {event_title(entry.event)}
+                    <span
+                      :if={@attendance.reference && entry.event.id == @attendance.reference.event.id}
+                      class="ml-1 rounded-full bg-base-300 px-1.5 py-0.5 text-[10px] font-semibold text-base-content/60"
+                    >
+                      referencia
+                    </span>
+                  </div>
+                  <div class="flex flex-1 gap-[3px]">
+                    <span
+                      :for={status <- padded(entry.statuses, 6)}
+                      class={["h-4 w-[9px] rounded-[2px]", cell_class(status)]}
+                    />
+                  </div>
+                  <div class="w-9 flex-none text-right text-[13px] font-semibold tabular-nums">
+                    {(entry.percent && "#{entry.percent}%") || "—"}
+                  </div>
+                  <div class="w-20 flex-none text-right text-[11px] font-semibold text-[#7c1405]">
+                    {streak_chip(entry.streak)}
                   </div>
                 </div>
-                <div class="text-center text-[11px] text-base-content/60">{EsDate.short(date)}</div>
               </div>
             </div>
           </div>
