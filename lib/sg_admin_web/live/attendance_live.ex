@@ -1246,47 +1246,47 @@ defmodule SgAdminWeb.AttendanceLive do
               </div>
               <div
                 :for={attendance <- group_attendances}
-                class="flex flex-col gap-2.5 border-b border-base-200 px-4 py-3"
+                class="flex flex-col gap-2 border-b border-base-200 px-4 py-3"
               >
-                <div class="flex items-start gap-3">
-                  <div class="min-w-0 flex-1">
-                    <.person_link profile={attendance.profile} class="text-[15px] font-semibold" />
+                <div class="flex items-start justify-between gap-2.5">
+                  <div class="min-w-0 flex-1 pt-0.5">
+                    <.person_link
+                      profile={attendance.profile}
+                      class="block text-[15px] font-semibold leading-tight"
+                    />
                     <div
                       :if={member_meta(attendance, @member_history)}
-                      class="text-xs text-base-content/60"
+                      class="mt-0.5 text-xs leading-snug text-base-content/60"
                     >
                       {member_meta(attendance, @member_history)}
                     </div>
-                    <div class="mt-1.5 flex gap-[3px]">
-                      <span
-                        :for={status <- history_strip(@member_history[attendance.profile.id])}
-                        class={["h-4 w-[9px] rounded-[2px]", history_dot_class(status)]}
-                      />
-                    </div>
                   </div>
-                  <div class="flex-none text-right text-[13px] font-semibold tabular-nums">
-                    {history_percent_or_dash(@member_history[attendance.profile.id])}
+                  <div class="flex flex-none gap-1">
+                    <button
+                      type="button"
+                      phx-click="set_status"
+                      phx-value-id={attendance.id}
+                      phx-value-status="present"
+                      class={[
+                        roster_btn_class(attendance.status, :present),
+                        "min-h-11 min-w-[80px] text-center"
+                      ]}
+                    >
+                      Presente
+                    </button>
+                    <button
+                      type="button"
+                      phx-click="set_status"
+                      phx-value-id={attendance.id}
+                      phx-value-status="absent"
+                      class={[
+                        roster_btn_class(attendance.status, :absent),
+                        "min-h-11 min-w-[80px] text-center"
+                      ]}
+                    >
+                      Ausente
+                    </button>
                   </div>
-                </div>
-                <div class="flex gap-1.5">
-                  <button
-                    type="button"
-                    phx-click="set_status"
-                    phx-value-id={attendance.id}
-                    phx-value-status="present"
-                    class={[roster_btn_class(attendance.status, :present), "grow basis-0 min-h-11"]}
-                  >
-                    Presente
-                  </button>
-                  <button
-                    type="button"
-                    phx-click="set_status"
-                    phx-value-id={attendance.id}
-                    phx-value-status="absent"
-                    class={[roster_btn_class(attendance.status, :absent), "grow basis-0 min-h-11"]}
-                  >
-                    Ausente
-                  </button>
                 </div>
                 <button
                   :if={attendance.status in [:absent, :justified]}
