@@ -98,6 +98,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
       settings: %AttendanceAlertSettings{},
       alerts: [],
       no_data: [],
+      followups: [],
       contacted: %{},
       counts: %{disconnecting: 0, dropped_event: 0, no_data: 0}
     )
@@ -106,7 +107,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
   defp load_alerts(socket) do
     group_ids = GroupSubtree.ids(socket.assigns.scope_groups)
 
-    %{alerts: alerts, no_data: no_data, settings: settings} =
+    %{alerts: alerts, no_data: no_data, followups: followups, settings: settings} =
       AttendanceAlerts.for_groups(group_ids)
 
     profile_ids = Enum.map(alerts, & &1.profile.id)
@@ -116,6 +117,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
       settings: settings,
       alerts: alerts,
       no_data: no_data,
+      followups: followups,
       contacted: contacted,
       counts: %{
         disconnecting: Enum.count(alerts, &(&1.level == :disconnecting)),
@@ -219,6 +221,35 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
 
     "#{people(n)} #{verb} sin evaluar porque su líder no marcó la última semana. No aparecen como ausentes."
   end
+
+  defp followup_reason(%{events: events}) do
+    Enum.map_join(events, ", ", fn e ->
+      weeks = if e.weeks == 1, do: "1 semana", else: "#{e.weeks} semanas"
+      phrase = "#{weeks} sin #{event_title(e.event)}"
+
+      case e.reason && reason_label(e.reason) do
+        nil -> phrase
+        label -> "#{phrase} · #{label}"
+      end
+    end)
+  end
+
+  defp followup_action(%{events: events}) do
+    who =
+      case Enum.find_value(events, & &1.marked_by) do
+        nil -> "El líder registra el motivo cada semana"
+        name -> "#{name} registra el motivo cada semana"
+      end
+
+    "#{who}. ¿Necesita apoyo con este caso?"
+  end
+
+  defp reason_label(:illness), do: "enfermedad"
+  defp reason_label(:travel), do: "viaje"
+  defp reason_label(:work_or_study), do: "trabajo o estudio"
+  defp reason_label(:family), do: "familia"
+  defp reason_label(:other), do: "otro motivo"
+  defp reason_label(_), do: nil
 
   # --- render -------------------------------------------------------
 
@@ -403,6 +434,44 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
               class="whitespace-nowrap rounded-[7px] border border-[#bab6b6] bg-base-100 px-2.5 py-1.5 text-xs font-semibold hover:bg-base-200"
             >
               Completar registros
+            </.link>
+          </div>
+        </div>
+
+        <%!-- followups: away a while, but the leader is already on it --%>
+        <div :if={@followups != []} class="rounded-lg border border-base-300 bg-base-100">
+          <div class="flex flex-wrap items-baseline justify-between gap-2.5 border-b border-base-200 px-4 py-3">
+            <div class="text-sm font-semibold">En seguimiento · {people(length(@followups))}</div>
+            <div class="text-xs text-base-content/60">
+              Ausencias largas que el líder ya está registrando
+            </div>
+          </div>
+
+          <div
+            :for={f <- @followups}
+            class="flex flex-wrap items-start gap-x-3 gap-y-2.5 border-b border-base-200 px-4 py-3 last:border-b-0 lg:flex-nowrap"
+          >
+            <span class="mt-1.5 size-2.5 flex-none rounded-full bg-[#bab6b6]"></span>
+
+            <div class="min-w-0 flex-1 basis-[calc(100%-1.5rem)] lg:basis-auto">
+              <div class="flex flex-wrap items-center gap-2">
+                <.link
+                  navigate={~p"/profiles/#{f.profile.id}"}
+                  class="text-[13px] font-semibold hover:text-primary"
+                >
+                  {f.profile.name}
+                </.link>
+                <span class="text-xs text-base-content/60">{f.membership.group.name}</span>
+              </div>
+              <p class="mt-0.5 text-[13px] leading-normal">{followup_reason(f)}</p>
+              <p class="mt-0.5 text-xs text-base-content/60">{followup_action(f)}</p>
+            </div>
+
+            <.link
+              navigate={~p"/profiles/#{f.profile.id}"}
+              class="whitespace-nowrap rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-1.5 text-xs font-semibold text-base-content/70 hover:bg-base-200 lg:flex-none"
+            >
+              Ver perfil
             </.link>
           </div>
         </div>

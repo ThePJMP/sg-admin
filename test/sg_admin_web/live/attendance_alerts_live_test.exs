@@ -28,7 +28,9 @@ defmodule SgAdminWeb.AttendanceAlertsLiveTest do
     GroupType
     |> Ash.Changeset.for_create(
       :create,
-      %{name: name, organization_id: org.id, allow_root?: true}, actor: actor)
+      %{name: name, organization_id: org.id, allow_root?: true},
+      actor: actor
+    )
     |> Ash.create!()
   end
 
@@ -106,11 +108,18 @@ defmodule SgAdminWeb.AttendanceAlertsLiveTest do
         )
         |> Ash.create!()
 
-      if status do
+      attrs =
+        case status do
+          nil -> nil
+          {s, reason} -> %{status: s, absence_reason: reason}
+          s -> %{status: s}
+        end
+
+      if attrs do
         SgAdmin.Groups.Attendance
         |> Ash.Query.filter(meeting_id == ^m.id and profile_id == ^membership.profile_id)
         |> Ash.read_one!(actor: actor)
-        |> Ash.Changeset.for_update(:set_status, %{status: status}, actor: actor)
+        |> Ash.Changeset.for_update(:set_status, attrs, actor: actor)
         |> Ash.update!()
       end
     end)
@@ -150,6 +159,30 @@ defmodule SgAdminWeb.AttendanceAlertsLiveTest do
       |> Ash.read!(authorize?: false)
 
     assert length(contacts) == 1
+  end
+
+  test "a leader sees the followup block for someone away a while with a reason", %{conn: conn} do
+    admin = admin_actor()
+    org = org!(admin)
+    type = type!(admin, org, "Grupo")
+    group = group!(admin, org, "Los Olivos", type)
+    leader = leader_of(group)
+    beto = member!(admin, group, "Beto")
+    culto = event!(admin, group, type, "Culto", 7)
+
+    history!(admin, group, culto, beto, [
+      :present,
+      :present,
+      {:justified, :illness},
+      {:justified, :illness}
+    ])
+
+    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/alertas")
+
+    assert has_element?(view, "*", "En seguimiento")
+    assert has_element?(view, "*", "Beto")
+    assert has_element?(view, "*", "2 semanas sin Culto · enfermedad")
+    refute has_element?(view, "button", "Registrar contacto")
   end
 
   test "the threshold control is disabled for a non-admin leader", %{conn: conn} do

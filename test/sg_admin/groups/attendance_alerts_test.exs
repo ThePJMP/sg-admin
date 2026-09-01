@@ -2,8 +2,9 @@ defmodule SgAdmin.Groups.AttendanceAlertsTest do
   @moduledoc """
   Covers the person-attendance alert engine (PLAN.md Etapa 5): per-event
   streaks against a base line, the `:disconnecting` / `:dropped_event`
-  classification, the `justified_breaks_streak?` toggle, and the `:no_data`
-  list for rows the leader never marked.
+  classification, the `justified_breaks_streak?` toggle, the `:no_data`
+  list for rows the leader never marked, and the `:followups` list for
+  people away a while with a reason already on record.
   """
   use SgAdmin.DataCase, async: true
   require Ash.Query
@@ -82,11 +83,13 @@ defmodule SgAdmin.Groups.AttendanceAlertsTest do
     |> Ash.create!()
   end
 
-  defp mark!(actor, meeting, membership, status) do
+  defp mark!(actor, meeting, membership, status, reason \\ nil) do
+    attrs = if reason, do: %{status: status, absence_reason: reason}, else: %{status: status}
+
     SgAdmin.Groups.Attendance
     |> Ash.Query.filter(meeting_id == ^meeting.id and profile_id == ^membership.profile_id)
     |> Ash.read_one!(actor: actor)
-    |> Ash.Changeset.for_update(:set_status, %{status: status}, actor: actor)
+    |> Ash.Changeset.for_update(:set_status, attrs, actor: actor)
     |> Ash.update!()
   end
 
@@ -103,7 +106,12 @@ defmodule SgAdmin.Groups.AttendanceAlertsTest do
     |> Enum.zip(statuses)
     |> Enum.each(fn {week, status} ->
       m = meeting!(actor, group, event, week)
-      if status, do: mark!(actor, m, membership, status)
+
+      case status do
+        nil -> :ok
+        {s, reason} -> mark!(actor, m, membership, s, reason)
+        s -> mark!(actor, m, membership, s)
+      end
     end)
   end
 
@@ -199,6 +207,66 @@ defmodule SgAdmin.Groups.AttendanceAlertsTest do
 
     assert alert.level == :disconnecting
     assert [%{event: %{title: "Reunión de casa"}}] = alert.events
+  end
+
+  test "a long run of justified absences with a recorded reason lands in :followups, not :alerts" do
+    actor = admin_actor()
+    org = org!(actor)
+    type = type!(actor, org, "Grupo pequeño")
+    group = group!(actor, org, "Los Olivos", type)
+    culto = event!(actor, group, type, "Culto")
+    ana = member!(actor, group, "Ana")
+
+    history!(actor, group, culto, ana, [
+      :present,
+      :present,
+      {:justified, :illness},
+      {:justified, :illness}
+    ])
+
+    %{alerts: alerts, followups: followups} = run(group)
+
+    assert alerts == []
+
+    assert [
+             %{
+               profile: %{name: "Ana"},
+               events: [%{event: %{title: "Culto"}, weeks: 2, reason: :illness}]
+             }
+           ] =
+             followups
+  end
+
+  test "a run of absences with no recorded reason is not a followup" do
+    actor = admin_actor()
+    org = org!(actor)
+    type = type!(actor, org, "Grupo pequeño")
+    group = group!(actor, org, "Los Olivos", type)
+    culto = event!(actor, group, type, "Culto")
+    ana = member!(actor, group, "Ana")
+
+    history!(actor, group, culto, ana, [:present, :present, :justified, :justified])
+
+    assert %{alerts: [], followups: []} = run(group)
+  end
+
+  test "a profile with an alert level is never also listed as a followup" do
+    actor = admin_actor()
+    org = org!(actor)
+    type = type!(actor, org, "Grupo pequeño")
+    group = group!(actor, org, "Los Olivos", type)
+    culto = event!(actor, group, type, "Culto")
+    ana = member!(actor, group, "Ana")
+
+    history!(actor, group, culto, ana, [
+      :present,
+      {:absent, :illness},
+      {:absent, :illness},
+      {:absent, :illness}
+    ])
+
+    %{alerts: [%{level: :disconnecting}], followups: followups} = run(group)
+    assert followups == []
   end
 
   test "settings come from the organization when not passed explicitly" do

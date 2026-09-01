@@ -27,6 +27,15 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
   `:no_data` is reported separately, never as an absence: profiles whose
   most recent status in some applicable event is `:unmarked`.
 
+  `:followups` is a quieter, separate list — people who *don't* hit an
+  alert level but have been away from an event for `@followup_weeks`+
+  weeks running **with a reason on record** (`:justified` or `:absent`
+  with an `absence_reason`). The leader is already marking every week and
+  knows why; the point of surfacing it is that their own leader up the
+  chain may not, and a long absence — even one the person keeps sending
+  word about — is worth a check. Never overlaps `alerts`: a profile with
+  any alert level is left off this list.
+
   This is *not* the low-attendance-percentage indicator — that stays in
   `EventAttendanceReport.alerts/1` for the group detail view. Someone at
   60% who came last week doesn't need a call; someone at 80% who's been
@@ -43,6 +52,9 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
     dropped_event: "Preguntar qué cambió; puede ser horario."
   }
 
+  # Consecutive missed weeks on one event before it shows up as a followup.
+  @followup_weeks 2
+
   @doc """
   Builds the alert set for `group_ids` — the subtree a leader manages
   (network leader → the whole network; group leader → their group). The
@@ -57,7 +69,8 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
   """
   def for_groups(group_ids, opts \\ [])
 
-  def for_groups([], _opts), do: %{alerts: [], no_data: [], settings: %AttendanceAlertSettings{}}
+  def for_groups([], _opts),
+    do: %{alerts: [], no_data: [], followups: [], settings: %AttendanceAlertSettings{}}
 
   def for_groups(group_ids, opts) do
     anchor = Keyword.get(opts, :anchor, Date.utc_today())
@@ -81,6 +94,11 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
     %{
       alerts: evaluations |> Enum.filter(& &1.level) |> sort_alerts(),
       no_data: evaluations |> Enum.filter(&(&1.no_data_events != [])) |> Enum.map(&no_data_row/1),
+      followups:
+        evaluations
+        |> Enum.filter(&(&1.followup_events != []))
+        |> Enum.map(&followup_row/1)
+        |> sort_followups(),
       settings: settings
     }
   end
@@ -149,7 +167,7 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
           week_date: [greater_than_or_equal: cutoff, less_than_or_equal: anchor]
         ],
         sort: [week_date: :asc],
-        load: [:attendances]
+        load: [attendances: [:marked_by]]
       ]
     )
     |> Enum.group_by(& &1.event_id)
@@ -167,13 +185,15 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
 
     per_event =
       Enum.map(events, fn event ->
-        statuses = profile_statuses(profile.id, Map.get(meetings_by_event, event.id, []))
+        entries = profile_entries(profile.id, Map.get(meetings_by_event, event.id, []))
+        statuses = Enum.map(entries, & &1.status)
 
         %{
           event: event,
           base?: :present in statuses,
           streak: trailing_absence_streak(statuses, settings.justified_breaks_streak?),
-          latest_unmarked?: List.last(statuses) == :unmarked
+          latest_unmarked?: List.last(statuses) == :unmarked,
+          away_run: trailing_away_run(entries)
         }
       end)
 
@@ -195,18 +215,46 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
       events: Enum.map(fallen, &%{event: &1.event, weeks: &1.streak}),
       active_events: Enum.map(still_active, & &1.event),
       action: level && @actions[level],
-      no_data_events: per_event |> Enum.filter(& &1.latest_unmarked?) |> Enum.map(& &1.event)
+      no_data_events: per_event |> Enum.filter(& &1.latest_unmarked?) |> Enum.map(& &1.event),
+      followup_events: followup_events(per_event, level)
     }
   end
 
-  defp profile_statuses(profile_id, meetings) do
+  # People with an alert level already get a "call this week" — the reason
+  # nuance can wait. Followups are for the ones who slip between the alert
+  # levels: away long enough to notice, but the leader is on it (a reason
+  # is on record).
+  defp followup_events(_per_event, level) when not is_nil(level), do: []
+
+  defp followup_events(per_event, _level) do
+    per_event
+    |> Enum.filter(fn e ->
+      e.base? and length(e.away_run) >= @followup_weeks and Enum.any?(e.away_run, & &1.reason)
+    end)
+    |> Enum.map(fn e ->
+      %{
+        event: e.event,
+        weeks: length(e.away_run),
+        reason: dominant_reason(e.away_run),
+        marked_by: latest_marker(e.away_run)
+      }
+    end)
+  end
+
+  defp profile_entries(profile_id, meetings) do
     Enum.map(meetings, fn meeting ->
       case Enum.find(meeting.attendances, &(&1.profile_id == profile_id)) do
-        %{status: status} -> status
-        nil -> :unmarked
+        %{status: status} = attendance ->
+          %{status: status, reason: attendance.absence_reason, marked_by: marker_name(attendance)}
+
+        nil ->
+          %{status: :unmarked, reason: nil, marked_by: nil}
       end
     end)
   end
+
+  defp marker_name(%{marked_by: %{name: name}}), do: name
+  defp marker_name(_), do: nil
 
   # `:unmarked` is skipped (neither counts nor breaks). `:justified` breaks
   # or counts per config. `:present` breaks. `:absent` counts.
@@ -220,6 +268,39 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
       :present, acc -> {:halt, acc}
       _other, acc -> {:halt, acc}
     end)
+  end
+
+  # Trailing run of consecutive missed weeks (`:absent` or `:justified`),
+  # most recent first, `:unmarked` skipped, `:present` stops it. Unlike
+  # `trailing_absence_streak` this ignores `justified_breaks_streak?` — a
+  # long absence is worth a look whether or not the person keeps sending
+  # word. Returns the run's entries, oldest first.
+  defp trailing_away_run(entries) do
+    entries
+    |> Enum.reverse()
+    |> Enum.reduce_while([], fn
+      %{status: :unmarked}, acc ->
+        {:cont, acc}
+
+      %{status: status} = entry, acc when status in [:absent, :justified] ->
+        {:cont, [entry | acc]}
+
+      _present_or_other, acc ->
+        {:halt, acc}
+    end)
+  end
+
+  defp dominant_reason(run) do
+    run
+    |> Enum.map(& &1.reason)
+    |> Enum.reject(&is_nil/1)
+    |> Enum.frequencies()
+    |> Enum.max_by(fn {_reason, count} -> count end, fn -> {nil, 0} end)
+    |> elem(0)
+  end
+
+  defp latest_marker(run) do
+    run |> Enum.reverse() |> Enum.find_value(& &1.marked_by)
   end
 
   # The membership shown next to the alert — prefer a group that holds
@@ -238,6 +319,21 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
       membership: evaluation.membership,
       events: evaluation.no_data_events
     }
+  end
+
+  defp followup_row(evaluation) do
+    %{
+      profile: evaluation.profile,
+      membership: evaluation.membership,
+      events: Enum.sort_by(evaluation.followup_events, &(-&1.weeks))
+    }
+  end
+
+  defp sort_followups(rows) do
+    Enum.sort_by(rows, fn row ->
+      max_weeks = row.events |> Enum.map(& &1.weeks) |> Enum.max(fn -> 0 end)
+      {-max_weeks, row.profile.name}
+    end)
   end
 
   defp sort_alerts(alerts) do
