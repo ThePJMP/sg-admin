@@ -219,6 +219,27 @@ explícitamente en lugar de mostrar tarjetas vacías.
 
 ---
 
+## Etapa 8 · Actividades (CRM ligero) · **migración** · *posterior al handoff*
+
+> **Estado: en diseño.** Detalle en `ETAPA_8.md`. No sale del paquete de
+> diseño — decisión de producto tras la revisión de Etapas 6/7.
+
+Consolida `AttendanceContact` (Etapa 6) y `ProfileNote` (Etapa 7) en un
+recurso `Activity` con tipo (nota/llamada/visita/mensaje/tarea), objetivo
+opcional (persona **o** grupo **o** evento, tres FKs nullables), autor y
+asignado, vencimiento y estado. Base para tareas asignables tipo CRM.
+
+Antes ("En seguimiento", commit `f2575de`): `AttendanceAlerts.for_groups/2`
+devuelve también `:followups` — ausencias largas con motivo registrado que
+no llegan a nivel de alerta; el líder ya marca, pero su líder hacia arriba
+puede no saberlo.
+
+Reparto: **8a** núcleo + migración de datos + timeline del perfil +
+alta/deshacer de contacto en Alertas. **8b** tareas asignables,
+"Pendientes" en Hoy, recurrencia, actividades de grupo/evento.
+
+---
+
 ## Fuera de alcance de este handoff
 
 Interfaz de administración (crear tipos de grupo, eventos, reglas de reporte).
