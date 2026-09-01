@@ -189,7 +189,14 @@ defmodule SgAdminWeb.AdminGroupTypesLive do
 
   def render(assigns) do
     ~H"""
-    <Layouts.dashboard flash={@flash} current_profile={@current_profile} person_preview={@person_preview} page_title={@page_title}>
+    <Layouts.admin
+      flash={@flash}
+      current_profile={@current_profile}
+      person_preview={@person_preview}
+      page_title={@page_title}
+      active={:group_types}
+      badges={@admin_health.badges}
+    >
       <div class="space-y-6">
         <.link
           navigate={~p"/admin/catalog/organization/#{@organization.id}"}
@@ -218,102 +225,127 @@ defmodule SgAdminWeb.AdminGroupTypesLive do
             <ul :if={@group_types != []} class="divide-y divide-base-200">
               <li :for={group_type <- @group_types} class="py-3">
                 <div class="flex items-center justify-between gap-4">
-                <span class="font-medium">{group_type.name}</span>
-                <div class="flex items-center gap-4">
-                  <label class="label cursor-pointer gap-2" title="Puede crearse directamente bajo la organización">
-                    <span class="label-text text-sm">Raíz</span>
-                    <input
-                      type="checkbox"
-                      checked={group_type.allow_root?}
-                      phx-click="toggle_allow_root"
-                      phx-value-id={group_type.id}
-                      class="checkbox checkbox-sm"
-                    />
-                  </label>
-                  <label class="label cursor-pointer gap-2" title="Muestra miembros de todos los subgrupos de forma recursiva">
-                    <span class="label-text text-sm">Ver anidados</span>
-                    <input
-                      type="checkbox"
-                      checked={group_type.settings && group_type.settings.shows_nested_members?}
-                      phx-click="toggle_setting"
-                      phx-value-id={group_type.id}
-                      phx-value-setting="shows_nested_members?"
-                      class="checkbox checkbox-sm"
-                    />
-                  </label>
-                  <label class="label cursor-pointer gap-2" title="Permite agregar miembros directamente al grupo">
-                    <span class="label-text text-sm">Miembros directos</span>
-                    <input
-                      type="checkbox"
-                      checked={is_nil(group_type.settings) || group_type.settings.allow_direct_members?}
-                      phx-click="toggle_setting"
-                      phx-value-id={group_type.id}
-                      phx-value-setting="allow_direct_members?"
-                      class="checkbox checkbox-sm"
-                    />
-                  </label>
-                  <label class="label cursor-pointer gap-2" title="Permite que el líder de este grupo cree subgrupos directamente, sin pasar por un admin">
-                    <span class="label-text text-sm">Subgrupos por líder</span>
-                    <input
-                      type="checkbox"
-                      checked={group_type.settings && group_type.settings.allow_leader_subgroups?}
-                      phx-click="toggle_setting"
-                      phx-value-id={group_type.id}
-                      phx-value-setting="allow_leader_subgroups?"
-                      class="checkbox checkbox-sm"
-                    />
-                  </label>
-                  <label class="label cursor-pointer gap-2" title="Muestra la membresía en este tipo de grupo en la vista previa rápida de la persona">
-                    <span class="label-text text-sm">Vista previa</span>
-                    <input
-                      type="checkbox"
-                      checked={group_type.settings && group_type.settings.show_in_person_preview?}
-                      phx-click="toggle_setting"
-                      phx-value-id={group_type.id}
-                      phx-value-setting="show_in_person_preview?"
-                      class="checkbox checkbox-sm"
-                    />
-                  </label>
-                  <form
-                    id={"member-creation-mode-#{group_type.id}"}
-                    phx-change="set_member_creation_mode"
-                    phx-value-id={group_type.id}
-                    class="label cursor-pointer gap-2"
-                  >
-                    <span
-                      class="label-text text-sm"
-                      title="Controla si el líder del propio grupo puede agregar miembros nuevos, y si quedan pendientes de aprobación"
+                  <span class="font-medium">{group_type.name}</span>
+                  <div class="flex items-center gap-4">
+                    <label
+                      class="label cursor-pointer gap-2"
+                      title="Puede crearse directamente bajo la organización"
                     >
-                      Alta de miembros
-                    </span>
-                    <select name="member_creation_mode" class="select select-sm">
-                      <option value="direct" selected={member_creation_mode(group_type.settings) == :direct}>
-                        Directa
-                      </option>
-                      <option
-                        value="requires_approval"
-                        selected={member_creation_mode(group_type.settings) == :requires_approval}
+                      <span class="label-text text-sm">Raíz</span>
+                      <input
+                        type="checkbox"
+                        checked={group_type.allow_root?}
+                        phx-click="toggle_allow_root"
+                        phx-value-id={group_type.id}
+                        class="checkbox checkbox-sm"
+                      />
+                    </label>
+                    <label
+                      class="label cursor-pointer gap-2"
+                      title="Muestra miembros de todos los subgrupos de forma recursiva"
+                    >
+                      <span class="label-text text-sm">Ver anidados</span>
+                      <input
+                        type="checkbox"
+                        checked={group_type.settings && group_type.settings.shows_nested_members?}
+                        phx-click="toggle_setting"
+                        phx-value-id={group_type.id}
+                        phx-value-setting="shows_nested_members?"
+                        class="checkbox checkbox-sm"
+                      />
+                    </label>
+                    <label
+                      class="label cursor-pointer gap-2"
+                      title="Permite agregar miembros directamente al grupo"
+                    >
+                      <span class="label-text text-sm">Miembros directos</span>
+                      <input
+                        type="checkbox"
+                        checked={
+                          is_nil(group_type.settings) || group_type.settings.allow_direct_members?
+                        }
+                        phx-click="toggle_setting"
+                        phx-value-id={group_type.id}
+                        phx-value-setting="allow_direct_members?"
+                        class="checkbox checkbox-sm"
+                      />
+                    </label>
+                    <label
+                      class="label cursor-pointer gap-2"
+                      title="Permite que el líder de este grupo cree subgrupos directamente, sin pasar por un admin"
+                    >
+                      <span class="label-text text-sm">Subgrupos por líder</span>
+                      <input
+                        type="checkbox"
+                        checked={group_type.settings && group_type.settings.allow_leader_subgroups?}
+                        phx-click="toggle_setting"
+                        phx-value-id={group_type.id}
+                        phx-value-setting="allow_leader_subgroups?"
+                        class="checkbox checkbox-sm"
+                      />
+                    </label>
+                    <label
+                      class="label cursor-pointer gap-2"
+                      title="Muestra la membresía en este tipo de grupo en la vista previa rápida de la persona"
+                    >
+                      <span class="label-text text-sm">Vista previa</span>
+                      <input
+                        type="checkbox"
+                        checked={group_type.settings && group_type.settings.show_in_person_preview?}
+                        phx-click="toggle_setting"
+                        phx-value-id={group_type.id}
+                        phx-value-setting="show_in_person_preview?"
+                        class="checkbox checkbox-sm"
+                      />
+                    </label>
+                    <form
+                      id={"member-creation-mode-#{group_type.id}"}
+                      phx-change="set_member_creation_mode"
+                      phx-value-id={group_type.id}
+                      class="label cursor-pointer gap-2"
+                    >
+                      <span
+                        class="label-text text-sm"
+                        title="Controla si el líder del propio grupo puede agregar miembros nuevos, y si quedan pendientes de aprobación"
                       >
-                        Requiere aprobación
-                      </option>
-                      <option value="disabled" selected={member_creation_mode(group_type.settings) == :disabled}>
-                        Deshabilitada
-                      </option>
-                    </select>
-                  </form>
-                  <button
-                    phx-click="destroy_group_type"
-                    phx-value-id={group_type.id}
-                    data-confirm={"¿Eliminar el tipo \"#{group_type.name}\"?"}
-                    class="btn btn-ghost btn-xs text-error"
-                  >
-                    Eliminar
-                  </button>
-                </div>
+                        Alta de miembros
+                      </span>
+                      <select name="member_creation_mode" class="select select-sm">
+                        <option
+                          value="direct"
+                          selected={member_creation_mode(group_type.settings) == :direct}
+                        >
+                          Directa
+                        </option>
+                        <option
+                          value="requires_approval"
+                          selected={member_creation_mode(group_type.settings) == :requires_approval}
+                        >
+                          Requiere aprobación
+                        </option>
+                        <option
+                          value="disabled"
+                          selected={member_creation_mode(group_type.settings) == :disabled}
+                        >
+                          Deshabilitada
+                        </option>
+                      </select>
+                    </form>
+                    <button
+                      phx-click="destroy_group_type"
+                      phx-value-id={group_type.id}
+                      data-confirm={"¿Eliminar el tipo \"#{group_type.name}\"?"}
+                      class="btn btn-ghost btn-xs text-error"
+                    >
+                      Eliminar
+                    </button>
+                  </div>
                 </div>
 
                 <details class="mt-2">
-                  <summary class="text-sm link link-hover w-fit">Etiquetas de rol personalizadas</summary>
+                  <summary class="text-sm link link-hover w-fit">
+                    Etiquetas de rol personalizadas
+                  </summary>
                   <form
                     phx-submit="save_role_labels"
                     phx-value-id={group_type.id}
@@ -392,7 +424,7 @@ defmodule SgAdminWeb.AdminGroupTypesLive do
           </div>
         </div>
       </div>
-    </Layouts.dashboard>
+    </Layouts.admin>
     """
   end
 end

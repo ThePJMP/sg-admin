@@ -851,7 +851,14 @@ defmodule SgAdminWeb.AdminCatalogLive do
 
   def render(assigns) do
     ~H"""
-    <Layouts.dashboard flash={@flash} current_profile={@current_profile} person_preview={@person_preview} active={:catalog}>
+    <Layouts.admin
+      flash={@flash}
+      current_profile={@current_profile}
+      person_preview={@person_preview}
+      page_title="Eventos, tipos y grupos"
+      active={:groups}
+      badges={@admin_health.badges}
+    >
       <div class="space-y-6">
         <nav class="breadcrumbs text-sm px-0">
           <ul>
@@ -1538,7 +1545,7 @@ defmodule SgAdminWeb.AdminCatalogLive do
           </form>
         </dialog>
       </div>
-    </Layouts.dashboard>
+    </Layouts.admin>
     """
   end
 end

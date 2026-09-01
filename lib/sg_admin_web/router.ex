@@ -51,8 +51,17 @@ defmodule SgAdminWeb.Router do
         {SgAdminWeb.LiveUserAuth, :ensure_not_suspended},
         {SgAdminWeb.LiveUserAuth, :ensure_profile},
         {SgAdminWeb.LiveUserAuth, :ensure_admin},
-        SgAdminWeb.PersonPreviewHook
+        SgAdminWeb.PersonPreviewHook,
+        SgAdminWeb.AdminBadgesHook
       ] do
+      live "/admin", AdminLive, :index
+
+      # Placeholder sections until their etapa lands (design_handoff_admin/PLAN.md).
+      live "/admin/personas", AdminSoonLive, :people
+      live "/admin/alertas", AdminSoonLive, :alerts_config
+      live "/admin/motivos", AdminSoonLive, :absence_reasons
+      live "/admin/auditoria", AdminSoonLive, :audit
+
       live "/admin/users", AdminUsersLive, :index
       live "/admin/users/:id", AdminUserLive, :show
       live "/admin/person-preview-settings", AdminPersonPreviewSettingsLive, :show

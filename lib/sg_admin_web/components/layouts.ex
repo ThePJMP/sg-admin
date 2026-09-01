@@ -98,7 +98,7 @@ defmodule SgAdminWeb.Layouts do
   attr :active, :atom,
     default: nil,
     doc:
-      "which nav item to mark active (:panel, :metricas, :attendance, :people, :alerts, :users, :catalog, :preview)"
+      "which nav item to mark active (:panel, :metricas, :attendance, :people, :alerts, :admin)"
 
   attr :person_preview, :map, default: %{status: :closed, profile: nil}
 
@@ -175,12 +175,10 @@ defmodule SgAdminWeb.Layouts do
               <div class="mt-3 px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-base-content/50">
                 Administración
               </div>
-              <.nav_item label="Usuarios" href={~p"/admin/users"} active={@active == :users} />
-              <.nav_item label="Catálogo" href={~p"/admin/catalog"} active={@active == :catalog} />
               <.nav_item
-                label="Vista previa"
-                href={~p"/admin/person-preview-settings"}
-                active={@active == :preview}
+                label="Panel de administración"
+                href={~p"/admin"}
+                active={@active == :admin}
               />
             <% end %>
           </nav>
@@ -229,9 +227,197 @@ defmodule SgAdminWeb.Layouts do
     """
   end
 
+  @doc """
+  Renders the system-administration shell (`design_handoff_admin/README.md` §1,
+  PLAN.md Etapa 1): the same chrome as `dashboard/1` — drawer sidebar,
+  breadcrumb header, person preview — but with the four admin navigation
+  groups and a header that also carries a subtitle and a primary action.
+
+  ## Example
+
+      <Layouts.admin flash={@flash} current_profile={@current_profile}
+                     active={:health} page_title="Salud del sistema"
+                     subtitle="Lo que impide que los números signifiquen algo.">
+        <:primary_action><button class="btn btn-primary btn-sm">Nuevo evento</button></:primary_action>
+        ...
+      </Layouts.admin>
+  """
+  attr :flash, :map, required: true
+  attr :current_profile, :map, required: true
+  attr :page_title, :string, default: nil
+  attr :subtitle, :string, default: nil
+  attr :org_name, :string, default: nil
+
+  attr :active, :atom,
+    default: nil,
+    doc:
+      "nav item to mark active: :health :structure :people :users :alerts_config :absence_reasons :audit"
+
+  attr :back, :string, default: nil, doc: "path for the return link shown above the title"
+
+  attr :back_label, :string,
+    default: nil,
+    doc: "label for the return link (defaults to \"Volver\")"
+
+  attr :badges, :map,
+    default: %{},
+    doc: "nav-item pending counts, e.g. %{health: 5, people: 1} — renders a red pill"
+
+  attr :person_preview, :map, default: %{status: :closed, profile: nil}
+
+  slot :inner_block, required: true
+  slot :primary_action, doc: "right-aligned primary action in the content header"
+
+  def admin(assigns) do
+    ~H"""
+    <div class="drawer lg:drawer-open">
+      <input id="sidebar-drawer" type="checkbox" class="drawer-toggle" />
+
+      <div class="drawer-content flex min-h-screen flex-col bg-base-200">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-base-300 px-4 py-3 lg:px-[22px]">
+          <label
+            for="sidebar-drawer"
+            aria-label="Abrir menú"
+            class="btn btn-square btn-ghost btn-sm lg:hidden"
+          >
+            <.icon name="hero-bars-3" class="size-5" />
+          </label>
+
+          <div class="flex min-w-0 flex-1 basis-40 flex-col">
+            <.link
+              :if={@back}
+              navigate={@back}
+              class="mb-0.5 -ml-1 flex w-fit items-center gap-0.5 text-[13px] font-semibold text-primary"
+            >
+              <.icon name="hero-chevron-left" class="size-4" /> {@back_label || "Volver"}
+            </.link>
+            <h1 :if={@page_title} class="truncate text-xl font-bold tracking-tight">
+              {@page_title}
+            </h1>
+            <p :if={@subtitle} class="mt-0.5 max-w-[68ch] text-[13px] text-base-content/60">
+              {@subtitle}
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-x-2.5 gap-y-2">
+            {render_slot(@primary_action)}
+            <.theme_toggle class="hidden lg:flex" />
+          </div>
+        </div>
+
+        <main class="flex-1 overflow-y-auto bg-base-200 px-4 py-[18px] pb-[76px] lg:px-[22px] lg:pb-[18px]">
+          {render_slot(@inner_block)}
+        </main>
+
+        <.flash_group flash={@flash} />
+      </div>
+
+      <div class="drawer-side z-50">
+        <label for="sidebar-drawer" aria-label="Cerrar menú" class="drawer-overlay"></label>
+
+        <div class="flex min-h-full w-[228px] flex-col border-r border-base-300 bg-base-200">
+          <div class="px-[18px] pb-4 pt-[18px]">
+            <div class="flex items-center gap-2.5">
+              <div class="flex size-[26px] items-center justify-center rounded-md bg-primary text-[12px] font-bold text-primary-content">
+                SG
+              </div>
+              <div class="leading-tight">
+                <div class="text-sm font-bold">Administración</div>
+                <div class="text-[11px] text-base-content/60">
+                  {@org_name || "Sistema"}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <nav class="flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pb-2">
+            <.admin_nav_group
+              :for={{group, items} <- admin_nav()}
+              group={group}
+              items={items}
+              active={@active}
+              badges={@badges}
+            />
+            <.link
+              navigate={~p"/"}
+              class="mt-3 rounded-[7px] px-3 py-2 text-[13px] font-medium text-base-content/70 hover:bg-base-100/60"
+            >
+              ← Volver al panel
+            </.link>
+          </nav>
+
+          <div class="border-t border-base-300 px-3.5 py-3">
+            <div class="text-[13px] font-semibold">{@current_profile.name}</div>
+            <div class="mb-2 text-[11px] leading-snug text-base-content/60">
+              {if @current_profile.admin, do: "Administrador del sistema", else: "Líder"}
+            </div>
+            <div class="flex gap-3 text-xs">
+              <.link navigate={~p"/profiles/#{@current_profile.id}"} class="link link-hover">
+                Mi perfil
+              </.link>
+              <.link href={~p"/sign-out"} method="delete" class="link link-hover">Salir</.link>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <.person_preview_panel person_preview={@person_preview} />
+    """
+  end
+
+  # Etapa 1 wires the sections that have a destination; the rest render
+  # `AdminSoonLive` until their etapa lands.
+  defp admin_nav do
+    [
+      {"Estructura",
+       [
+         {:structure, "Eventos, tipos y grupos", ~p"/admin/catalog"}
+       ]},
+      {"Personas",
+       [
+         {:people, "Personas", ~p"/admin/personas"},
+         {:users, "Usuarios y roles", ~p"/admin/users"}
+       ]},
+      {"Reglas",
+       [
+         {:alerts_config, "Configuración de alertas", ~p"/admin/alertas"},
+         {:absence_reasons, "Motivos de ausencia", ~p"/admin/motivos"}
+       ]},
+      {"Sistema",
+       [
+         {:health, "Salud del sistema", ~p"/admin"},
+         {:audit, "Registro de auditoría", ~p"/admin/auditoria"}
+       ]}
+    ]
+  end
+
+  attr :group, :string, required: true
+  attr :items, :list, required: true
+  attr :active, :atom, default: nil
+  attr :badges, :map, default: %{}
+
+  defp admin_nav_group(assigns) do
+    ~H"""
+    <div class="mt-4 flex flex-col gap-0.5 first:mt-1">
+      <div class="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-base-content/50">
+        {@group}
+      </div>
+      <.nav_item
+        :for={{key, label, href} <- @items}
+        label={label}
+        href={href}
+        active={@active == key}
+        badge={Map.get(@badges, key)}
+      />
+    </div>
+    """
+  end
+
   attr :label, :string, required: true
   attr :href, :string, required: true
   attr :active, :boolean, default: false
+  attr :badge, :any, default: nil, doc: "count shown as a red pill on the right"
 
   defp nav_item(assigns) do
     ~H"""
@@ -239,13 +425,19 @@ defmodule SgAdminWeb.Layouts do
       navigate={@href}
       aria-current={@active && "page"}
       class={[
-        "rounded-[7px] px-3 py-2 text-[13px] transition-colors",
+        "flex items-center justify-between gap-2 rounded-[7px] px-3 py-2 text-[13px] transition-colors",
         @active &&
           "bg-base-100 font-semibold text-base-content shadow-[0_1px_2px_rgba(32,30,29,.10)] ring-1 ring-inset ring-base-300",
         !@active && "font-medium text-base-content/70 hover:bg-base-100/60"
       ]}
     >
-      {@label}
+      <span class="truncate">{@label}</span>
+      <span
+        :if={@badge}
+        class="flex-none rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-bold leading-none text-primary-content"
+      >
+        {@badge}
+      </span>
     </.link>
     """
   end
@@ -298,9 +490,7 @@ defmodule SgAdminWeb.Layouts do
           <.link navigate={~p"/profiles/#{@current_profile.id}"}>Mi perfil</.link>
         </li>
         <%= if @current_profile.admin do %>
-          <li><.link navigate={~p"/admin/users"}>Usuarios</.link></li>
-          <li><.link navigate={~p"/admin/catalog"}>Catálogo</.link></li>
-          <li><.link navigate={~p"/admin/person-preview-settings"}>Vista previa</.link></li>
+          <li><.link navigate={~p"/admin"}>Panel de administración</.link></li>
         <% end %>
         <li>
           <.link href={~p"/sign-out"} method="delete">Salir</.link>

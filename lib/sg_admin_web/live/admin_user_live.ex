@@ -96,7 +96,10 @@ defmodule SgAdminWeb.AdminUserLive do
 
     leader_group_ids =
       leader_ids(
-        Groups.list_group_memberships!(actor: actor, query: [filter: [profile_id: id, role: :leader]]),
+        Groups.list_group_memberships!(
+          actor: actor,
+          query: [filter: [profile_id: id, role: :leader]]
+        ),
         :group_id
       )
 
@@ -130,12 +133,17 @@ defmodule SgAdminWeb.AdminUserLive do
 
   def render(assigns) do
     ~H"""
-    <Layouts.dashboard flash={@flash} current_profile={@current_profile} person_preview={@person_preview} page_title={@profile.name}>
-      <.link navigate={~p"/admin/users"} class="link text-sm">
-        &larr; Volver a usuarios
-      </.link>
-
-      <div class="mt-4 max-w-md">
+    <Layouts.admin
+      flash={@flash}
+      current_profile={@current_profile}
+      person_preview={@person_preview}
+      page_title={@profile.name}
+      active={:users}
+      badges={@admin_health.badges}
+      back={~p"/admin/users"}
+      back_label="Usuarios y roles"
+    >
+      <div class="max-w-md">
         <div :if={!@editing} class="flex items-center justify-between">
           <div>
             <span :if={@profile.user} class="text-sm opacity-70">{@profile.user.email}</span>
@@ -145,7 +153,9 @@ defmodule SgAdminWeb.AdminUserLive do
             <p :if={@profile.date_of_birth} class="text-sm opacity-70">
               Fecha de nacimiento: {Calendar.strftime(@profile.date_of_birth, "%d/%m/%Y")}
             </p>
-            <p :if={@profile.occupation} class="text-sm opacity-70">Ocupación: {@profile.occupation}</p>
+            <p :if={@profile.occupation} class="text-sm opacity-70">
+              Ocupación: {@profile.occupation}
+            </p>
             <p :if={@profile.address} class="text-sm opacity-70">Domicilio: {@profile.address}</p>
           </div>
           <button phx-click="edit" class="link text-sm">Editar</button>
@@ -181,7 +191,13 @@ defmodule SgAdminWeb.AdminUserLive do
             class="input w-full"
             placeholder="Ocupación"
           />
-          <input type="text" name="phone" value={@profile.phone} class="input w-full" placeholder="Teléfono" />
+          <input
+            type="text"
+            name="phone"
+            value={@profile.phone}
+            class="input w-full"
+            placeholder="Teléfono"
+          />
           <textarea name="address" class="textarea w-full" placeholder="Domicilio">{@profile.address}</textarea>
           <label class="flex items-center gap-2 text-sm">
             <input type="checkbox" name="admin" checked={@profile.admin} class="checkbox" />
@@ -221,7 +237,7 @@ defmodule SgAdminWeb.AdminUserLive do
           </label>
         </div>
       </div>
-    </Layouts.dashboard>
+    </Layouts.admin>
     """
   end
 end

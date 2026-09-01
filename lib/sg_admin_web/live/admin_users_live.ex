@@ -19,7 +19,14 @@ defmodule SgAdminWeb.AdminUsersLive do
 
   def render(assigns) do
     ~H"""
-    <Layouts.dashboard flash={@flash} current_profile={@current_profile} person_preview={@person_preview} page_title="Usuarios" active={:users}>
+    <Layouts.admin
+      flash={@flash}
+      current_profile={@current_profile}
+      person_preview={@person_preview}
+      page_title="Usuarios y roles"
+      active={:users}
+      badges={@admin_health.badges}
+    >
       <Cinder.collection
         query={Profile |> Ash.Query.filter(not is_nil(user_id))}
         actor={@current_user}
@@ -35,7 +42,7 @@ defmodule SgAdminWeb.AdminUsersLive do
           <span :if={profile.admin} class="badge badge-sm">admin</span>
         </:col>
       </Cinder.collection>
-    </Layouts.dashboard>
+    </Layouts.admin>
     """
   end
 end

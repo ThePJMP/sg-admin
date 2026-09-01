@@ -21,7 +21,9 @@ defmodule SgAdminWeb.AdminPersonPreviewSettingsLive do
     settings = socket.assigns.settings
     key = String.to_existing_atom(setting)
 
-    Accounts.update_person_preview_settings!(settings, %{key => !Map.get(settings, key)}, actor: actor)
+    Accounts.update_person_preview_settings!(settings, %{key => !Map.get(settings, key)},
+      actor: actor
+    )
 
     {:noreply, assign_settings(socket)}
   end
@@ -37,7 +39,15 @@ defmodule SgAdminWeb.AdminPersonPreviewSettingsLive do
 
   def render(assigns) do
     ~H"""
-    <Layouts.dashboard flash={@flash} current_profile={@current_profile} person_preview={@person_preview} page_title={@page_title} active={:preview}>
+    <Layouts.admin
+      flash={@flash}
+      current_profile={@current_profile}
+      person_preview={@person_preview}
+      page_title={@page_title}
+      badges={@admin_health.badges}
+      back={~p"/admin"}
+      back_label="Salud del sistema"
+    >
       <div class="card bg-base-100 shadow-sm border border-base-300">
         <div class="card-body">
           <h2 class="card-title text-lg mb-2">Campos visibles en la vista previa</h2>
@@ -89,12 +99,14 @@ defmodule SgAdminWeb.AdminPersonPreviewSettingsLive do
           </ul>
 
           <p class="text-sm opacity-70 mt-4">
-            Los grupos que aparecen en la vista previa se controlan por tipo de grupo, en
-            <.link navigate={~p"/admin/catalog"} class="link link-hover">Catálogo → Tipos de grupo</.link>.
+            Los grupos que aparecen en la vista previa se controlan por tipo de grupo, en <.link
+              navigate={~p"/admin/catalog"}
+              class="link link-hover"
+            >Catálogo → Tipos de grupo</.link>.
           </p>
         </div>
       </div>
-    </Layouts.dashboard>
+    </Layouts.admin>
     """
   end
 end
