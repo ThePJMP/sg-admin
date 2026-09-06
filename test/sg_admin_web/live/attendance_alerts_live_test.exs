@@ -44,6 +44,16 @@ defmodule SgAdminWeb.AttendanceAlertsLiveTest do
     |> Ash.create!()
   end
 
+  @reason_names %{illness: "Enfermedad", travel: "Viaje", work_or_study: "Trabajo o estudio"}
+
+  defp reason_id!(group, atom) do
+    name = Map.fetch!(@reason_names, atom)
+
+    SgAdmin.Groups.list_absence_reasons!(authorize?: false)
+    |> Enum.find(&(&1.organization_id == group.organization_id and &1.name == name))
+    |> Map.fetch!(:id)
+  end
+
   defp leader_of(group) do
     admin = admin_actor()
     user = Ash.Seed.seed!(User, %{email: "leader-#{System.unique_integer()}@example.com"})
@@ -111,7 +121,7 @@ defmodule SgAdminWeb.AttendanceAlertsLiveTest do
       attrs =
         case status do
           nil -> nil
-          {s, reason} -> %{status: s, absence_reason: reason}
+          {s, reason} -> %{status: s, absence_reason_id: reason_id!(group, reason)}
           s -> %{status: s}
         end
 

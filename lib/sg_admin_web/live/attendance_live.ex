@@ -5,14 +5,6 @@ defmodule SgAdminWeb.AttendanceLive do
   alias SgAdmin.Groups
   alias SgAdminWeb.Helpers.{EventScope, GroupTrackedEvents}
 
-  @absence_reasons [
-    {:illness, "Enfermedad"},
-    {:travel, "Viaje"},
-    {:work_or_study, "Trabajo/Estudio"},
-    {:family, "Familiar"},
-    {:other, "Otro"}
-  ]
-
   # Event-first entry (`/events/:event_id/attendance`): the event is fixed by
   # the route, the group comes from `?viewing_group_id`. Reached from an
   # event's dashboard.
@@ -129,6 +121,7 @@ defmodule SgAdminWeb.AttendanceLive do
        total_visitor_count: 0,
        current_mag: nil,
        member_history: %{},
+       absence_reasons: [],
        leads_directly?: true,
        group_leader_name: nil
      )}
@@ -143,6 +136,7 @@ defmodule SgAdminWeb.AttendanceLive do
         organizer?: event.group_id == group.id,
         leads_directly?: leads_directly?(group, actor),
         group_leader_name: group_leader_name(group, actor),
+        absence_reasons: absence_reasons_for(group),
         page_title: "Asistencia — #{group.name}"
       )
 
@@ -313,7 +307,7 @@ defmodule SgAdminWeb.AttendanceLive do
      |> assign(reason_sheet_for: sheet)
      |> update_attendance(
        attendance_id,
-       %{status: status, absence_reason: nil, absence_reason_note: nil},
+       %{status: status, absence_reason_id: nil, absence_reason_note: nil},
        &Groups.set_attendance_status!/3
      )}
   end
@@ -330,10 +324,10 @@ defmodule SgAdminWeb.AttendanceLive do
     attrs =
       case params["reason"] do
         blank when blank in [nil, ""] ->
-          %{status: :absent, absence_reason: nil, absence_reason_note: nil}
+          %{status: :absent, absence_reason_id: nil, absence_reason_note: nil}
 
         reason ->
-          %{status: :justified, absence_reason: reason}
+          %{status: :justified, absence_reason_id: reason}
       end
 
     {:noreply,
@@ -350,10 +344,10 @@ defmodule SgAdminWeb.AttendanceLive do
     attrs =
       case params["reason"] do
         blank when blank in [nil, ""] ->
-          %{status: :absent, absence_reason: nil, absence_reason_note: nil}
+          %{status: :absent, absence_reason_id: nil, absence_reason_note: nil}
 
         reason ->
-          %{status: :justified, absence_reason: reason}
+          %{status: :justified, absence_reason_id: reason}
       end
 
     {:noreply, update_attendance(socket, attendance_id, attrs, &Groups.set_attendance_status!/3)}
@@ -594,6 +588,16 @@ defmodule SgAdminWeb.AttendanceLive do
     end
   end
 
+  # Active reasons for the group's organization, as `{id, name}` for the
+  # roster `<select>` and the mobile bottom sheet (PLAN.md Etapa 8).
+  defp absence_reasons_for(group) do
+    Groups.list_absence_reasons!(
+      authorize?: false,
+      query: [filter: [organization_id: group.organization_id], sort: [name: :asc]]
+    )
+    |> Enum.map(&{&1.id, &1.name})
+  end
+
   defp assign_attendances(socket) do
     actor = socket.assigns.current_user
     group = socket.assigns.group
@@ -606,6 +610,7 @@ defmodule SgAdminWeb.AttendanceLive do
         query: [filter: [meeting_id: socket.assigns.meeting.id]],
         load: [
           :profile,
+          :reason,
           source_meeting_attendance_group: [:group],
           source_meeting_attendance_title: [:title]
         ]
@@ -953,8 +958,8 @@ defmodule SgAdminWeb.AttendanceLive do
   defp count_marked(attendances),
     do: Enum.count(attendances, &(&1.status in [:present, :absent, :justified]))
 
-  defp reason_label(reason),
-    do: Enum.find_value(@absence_reasons, "Otro", fn {k, label} -> k == reason && label end)
+  defp reason_name(%{reason: %{name: name}}), do: name
+  defp reason_name(_), do: "Otro"
 
   defp history_percent_or_dash(nil), do: "—"
   defp history_percent_or_dash(history), do: history_percent(history)
@@ -1050,7 +1055,6 @@ defmodule SgAdminWeb.AttendanceLive do
   def render(assigns) do
     assigns =
       assigns
-      |> assign(:absence_reasons, @absence_reasons)
       |> assign(
         :sidebar_groups,
         sidebar_groups(
@@ -1296,7 +1300,7 @@ defmodule SgAdminWeb.AttendanceLive do
                   class="flex items-center gap-2 self-start text-xs text-[#7c1405]"
                 >
                   <span :if={attendance.status == :justified} class="font-bold">
-                    Justificada · {reason_label(attendance.absence_reason)}
+                    Justificada · {reason_name(attendance)}
                   </span>
                   <span :if={attendance.status == :absent} class="font-bold">Sin motivo — ausente</span>
                   <span class="text-primary underline underline-offset-2">cambiar</span>
@@ -1387,13 +1391,13 @@ defmodule SgAdminWeb.AttendanceLive do
                           name="reason"
                           class="h-8 max-w-[186px] rounded-[7px] border border-[#bab6b6] bg-base-100 px-2 text-[13px]"
                         >
-                          <option value="" selected={is_nil(attendance.absence_reason)}>
+                          <option value="" selected={is_nil(attendance.absence_reason_id)}>
                             Sin motivo — ausente
                           </option>
                           <option
                             :for={{value, label} <- @absence_reasons}
                             value={value}
-                            selected={attendance.absence_reason == value}
+                            selected={attendance.absence_reason_id == value}
                           >
                             {label}
                           </option>
@@ -1553,7 +1557,7 @@ defmodule SgAdminWeb.AttendanceLive do
               phx-value-reason={value}
               class={[
                 "min-h-11 rounded-[7px] border px-3.5 text-[13px] font-bold",
-                (@reason_sheet_attendance.absence_reason == value &&
+                (@reason_sheet_attendance.absence_reason_id == value &&
                    "border-[#ffc4b8] bg-[#fff2ef] text-[#7c1405]") ||
                   "border-base-300 bg-base-100"
               ]}

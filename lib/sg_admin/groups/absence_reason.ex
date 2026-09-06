@@ -52,6 +52,7 @@ defmodule SgAdmin.Groups.AbsenceReason do
 
     read :all_including_archived do
       description "Both active and archived rows — for the admin \"Todos\" segment."
+      pagination keyset?: true, offset?: true, countable: true, required?: false
     end
 
     read :archived do
@@ -106,6 +107,17 @@ defmodule SgAdmin.Groups.AbsenceReason do
 
     has_many :attendances, SgAdmin.Groups.Attendance do
       destination_attribute :absence_reason_id
+    end
+  end
+
+  aggregates do
+    # "Usos este mes" en la tabla /admin/motivos (design_handoff_admin §3):
+    # asistencias marcadas con este motivo dentro del mes en curso.
+    count :uses_this_month, :attendances do
+      filter expr(
+               fragment("date_trunc('month', ?)", marked_at) ==
+                 fragment("date_trunc('month', now())")
+             )
     end
   end
 

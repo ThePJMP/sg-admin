@@ -83,14 +83,35 @@ defmodule SgAdmin.Groups.AttendanceAlertsTest do
     |> Ash.create!()
   end
 
+  @reason_names %{
+    illness: "Enfermedad",
+    travel: "Viaje",
+    work_or_study: "Trabajo o estudio",
+    family: "Familia",
+    other: "Otro"
+  }
+
   defp mark!(actor, meeting, membership, status, reason \\ nil) do
-    attrs = if reason, do: %{status: status, absence_reason: reason}, else: %{status: status}
+    attrs =
+      if reason,
+        do: %{status: status, absence_reason_id: reason_id!(meeting, reason)},
+        else: %{status: status}
 
     SgAdmin.Groups.Attendance
     |> Ash.Query.filter(meeting_id == ^meeting.id and profile_id == ^membership.profile_id)
     |> Ash.read_one!(actor: actor)
     |> Ash.Changeset.for_update(:set_status, attrs, actor: actor)
     |> Ash.update!()
+  end
+
+  defp reason_id!(meeting, atom) do
+    meeting = Ash.load!(meeting, [group: [:organization]], authorize?: false)
+    org_id = meeting.organization_id || meeting.group.organization_id
+    name = Map.fetch!(@reason_names, atom)
+
+    SgAdmin.Groups.list_absence_reasons!(authorize?: false)
+    |> Enum.find(&(&1.organization_id == org_id and &1.name == name))
+    |> Map.fetch!(:id)
   end
 
   # Four consecutive Sundays ending last week.

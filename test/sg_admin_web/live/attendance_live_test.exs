@@ -33,6 +33,17 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     |> Ash.create!()
   end
 
+  defp reason_id!(group, name) do
+    SgAdmin.Groups.list_absence_reasons!(authorize?: false)
+    |> Enum.find(&(&1.organization_id == group.organization_id and &1.name == name))
+    |> Map.fetch!(:id)
+  end
+
+  defp reload_reason(attendance, actor) do
+    SgAdmin.Groups.Attendance
+    |> Ash.get!(attendance.id, actor: actor, load: [:reason])
+  end
+
   defp create_member!(actor, group, opts \\ []) do
     {name, opts} = Keyword.pop(opts, :name, "Miembro")
     user = Ash.Seed.seed!(User, %{email: "member-#{System.unique_integer()}@example.com"})
@@ -186,23 +197,23 @@ defmodule SgAdminWeb.AttendanceLiveTest do
              :absent
 
     view
-    |> form("#reason_form_#{attendance.id}", %{"reason" => "illness"})
+    |> form("#reason_form_#{attendance.id}", %{"reason" => reason_id!(group, "Enfermedad")})
     |> render_change()
 
-    updated = SgAdmin.Groups.Attendance |> Ash.get!(attendance.id, actor: admin)
+    updated = reload_reason(attendance, admin)
     assert updated.status == :justified
-    assert updated.absence_reason == :illness
+    assert updated.reason.name == "Enfermedad"
 
     view
-    |> form("#reason_form_#{attendance.id}", %{"reason" => "other"})
+    |> form("#reason_form_#{attendance.id}", %{"reason" => reason_id!(group, "Otro")})
     |> render_change()
 
     view
     |> element("input[phx-blur='set_absence_reason_note'][phx-value-id='#{attendance.id}']")
     |> render_blur(%{"id" => attendance.id, "value" => "Se mudó de ciudad"})
 
-    updated = SgAdmin.Groups.Attendance |> Ash.get!(attendance.id, actor: admin)
-    assert updated.absence_reason == :other
+    updated = reload_reason(attendance, admin)
+    assert updated.reason.name == "Otro"
     assert updated.absence_reason_note == "Se mudó de ciudad"
 
     # Clearing the reason drops it back to a plain absence.
@@ -212,7 +223,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
 
     updated = SgAdmin.Groups.Attendance |> Ash.get!(attendance.id, actor: admin)
     assert updated.status == :absent
-    assert is_nil(updated.absence_reason)
+    assert is_nil(updated.absence_reason_id)
   end
 
   test "the mobile reason sheet opens on absent and justifies via a reason button", %{conn: conn} do
@@ -243,12 +254,14 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     assert render(view) =~ "¿Sabes por qué faltó Camila?"
 
     view
-    |> element("button[phx-click='pick_reason'][phx-value-reason='illness']")
+    |> element(
+      "button[phx-click='pick_reason'][phx-value-reason='#{reason_id!(group, "Enfermedad")}']"
+    )
     |> render_click()
 
-    updated = SgAdmin.Groups.Attendance |> Ash.get!(attendance.id, actor: admin)
+    updated = reload_reason(attendance, admin)
     assert updated.status == :justified
-    assert updated.absence_reason == :illness
+    assert updated.reason.name == "Enfermedad"
     refute render(view) =~ "¿Sabes por qué faltó"
   end
 

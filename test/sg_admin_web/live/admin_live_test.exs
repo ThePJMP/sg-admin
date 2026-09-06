@@ -91,10 +91,6 @@ defmodule SgAdminWeb.AdminLiveTest do
   test "placeholder sections render inside the shell and mark their etapa", %{conn: conn} do
     conn = log_in_user(conn, admin_actor())
 
-    {:ok, _view, html} = live(conn, ~p"/admin/motivos")
-    assert html =~ "Motivos de ausencia"
-    assert html =~ "Etapa 8"
-
     {:ok, _view, html} = live(conn, ~p"/admin/alertas")
     assert html =~ "Configuración de alertas"
     assert html =~ "Etapa 7"

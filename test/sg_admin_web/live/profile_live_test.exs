@@ -197,7 +197,7 @@ defmodule SgAdminWeb.ProfileLiveTest do
     |> Ash.read_one!(actor: admin)
     |> Ash.Changeset.for_update(
       :set_status,
-      %{status: :absent, absence_reason: :work_or_study, absence_reason_note: "Cambió de turno"},
+      %{status: :absent, absence_reason_note: "Cambió de turno"},
       actor: admin
     )
     |> Ash.update!()
