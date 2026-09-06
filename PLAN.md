@@ -1,258 +1,293 @@
-# PLAN.md — Gestión de Grupos Pequeños (Prototipo → CMS de iglesia)
+# PLAN.md — Gestión de Grupos Pequeños
 
-## Objetivo
+Herramienta para que una iglesia gestione su jerarquía de grupos, **tome
+asistencia semanal**, y sus líderes vean quién se está desconectando. Una
+sola iglesia por despliegue (multitenancy real pospuesto). Interfaz Phoenix
+LiveView; la API JSON:API queda disponible pero fuera de alcance.
 
-Primer prototipo funcional para gestionar la jerarquía de grupos de una iglesia con foco en
-**tomar asistencia semanal** y que encargados puedan ver un dashboard comparativo.
-
-Interfaz: Phoenix LiveView. La API JSON:API (`ash_json_api_router.ex`) queda disponible pero
-fuera de alcance de este entregable.
+Este documento describe el **estado actual**. El handoff de diseño del panel
+de administración vive en `design_handoff_admin/` (README + mockups).
 
 ---
 
-## Modelo de dominio (estado actual)
+## Modelo de dominio
 
-### Dominio `SgAdmin.Accounts`
+### `SgAdmin.Accounts`
 
-**`User`** — autenticación via magic link (`AshAuthentication`). Solo tiene `:email`.
+**`User`** — credencial de acceso (magic link, `AshAuthentication`).
+- `email` (ci_string, único)
+- `admin` (boolean) — **autoridad de administración del sistema**. Vive en la
+  credencial, no en la persona: un administrador técnico puede operar sin
+  `Profile`. La comprueba `Checks.ActorIsAdmin` (bypass en cada recurso).
+- `suspended?` (boolean) — se activa al archivar el `Profile` vinculado
+  (`Changes.SetLinkedUserSuspended`); revoca todos los tokens.
+- `last_signed_in_at` — sellado por el sign-in; alimenta "Último acceso".
+- `has_one :profile`
+- Paper trail: `invite`, `set_suspended`, `set_admin` (el sign-in se ignora).
 
-**`Profile`** (1:1 con `User`)
-- `name` (string, requerido)
-- `phone` (string, opcional)
-- `admin?` (boolean) — acceso total sin tabla de asignación
-- `belongs_to :user`
+**`Profile`** — la ficha de una persona, sujeto de la asistencia. `1:1`
+nullable con `User` en ambos sentidos.
+- `first_name` / `paternal_last_name` / `maternal_last_name` → `name`
+  compuesto (`Changes.ComposeFullName`)
+- `phone`, `date_of_birth`, `occupation`, `address`
+- `admin` — **calculación de solo lectura** que refleja `user.admin`
+- `belongs_to :user` (nullable)
+- `AshArchival` + paper trail. Archivar suspende al usuario vinculado.
+- Acciones destacadas: `create`, `create_roster_member` (sin `User`),
+  `link_user` (admin), `merge_into` (fusión de duplicados, admin, §6).
 
-### Dominio `SgAdmin.Groups`
+**`ProfileNote`** — nota pastoral libre sobre un `Profile`, con `author_profile`.
 
-**`Organization`**
-- `name` (string, requerido)
-- Raíz de toda la jerarquía. Hoy existe una sola fila.
-- No usa multitenancy de Ash todavía (postergar hasta conocer el caso real).
+**`PersonPreviewSettings`** — fila única; qué campos muestra el panel de
+vista rápida de persona (`PersonPreviewComponents`).
 
-**`GroupType`** (por `Organization`, admin-defined)
-- `name` (string, requerido) — p.ej. "Red", "Zona", "Grupo Pequeño", "Ministerio"
-- `allow_root?` (boolean) — si puede ser hijo directo de `Organization` sin padre
-- `settings` (embedded `GroupTypeSettings`):
-  - `shows_nested_members?` — el roster incluye miembros de subgrupos recursivamente
-  - `allow_direct_members?` — si se puede agregar miembros directos (oculta el botón si false)
-- Nesting permitido entre tipos vía `GroupTypeNesting` (`parent_type_id`, `child_type_id`)
-- Identidad única `[:organization_id, :name]`
+### `SgAdmin.Groups`
 
-**`Group`** (auto-referencial, reemplaza `Network`/`Zone`/`Activity`)
-- `name` (string, requerido)
-- `belongs_to :group_type` (requerido)
-- `belongs_to :organization` (requerido)
-- `belongs_to :parent, Group` (nullable — raíz si nil)
-- `has_many :memberships`
-- `has_many :meetings` (via `group_id`)
-- `has_many :events` (via `group_id`)
-- Nesting arbitrario: la profundidad la dicta el dato, no código fijo
-- Validación `GroupTypeAllowedUnderParent` en create/update
+**`Organization`** — raíz de la jerarquía; hoy una sola fila.
+- `name`
+- `attendance_alert_settings` (embebido `AttendanceAlertSettings`, JSONB):
+  `consecutive_absences_threshold` (2–4), `window_weeks` (3–26),
+  `notify_network_leader_on_silence?`, `watch_newcomers?`
+- `:create` siembra los cinco `AbsenceReason` estándar
+  (`Changes.SeedAbsenceReasons`)
+- Paper trail (chiefly `update_attendance_alert_settings`).
 
-**`Membership`** (reemplaza `Member`, `GroupLeader`, `NetworkLeader`, `ZoneLeader`)
-- `role` (atom: `:member | :sub_leader | :leader | :coordinator`)
-- `active` (boolean, default true)
-- `belongs_to :profile`
-- `belongs_to :group`
-- Identidad única `[:profile_id, :group_id]` — rol único por persona/grupo, se cambia con `:update`
-- Roles `:leader`, `:sub_leader` y `:coordinator` dan autorización de gestión sobre el grupo y sus ancestros
+**`GroupType`** — plantilla de comportamiento por `Organization`, admin-defined.
+- `name`, `allow_root?`
+- `settings` (embebido `GroupTypeSettings`, JSONB): `shows_nested_members?`,
+  `allow_direct_members?`, `member_creation_mode`
+  (`:direct` / `:requires_approval` / `:disabled`), `allow_leader_subgroups?`,
+  `show_in_person_preview?`, `exclusive_membership?`, y etiquetas de rol
+  (`member_label`, …)
+- `GroupTypeNesting` (`parent_type_id`, `child_type_id`) expresa qué tipos se
+  anidan bajo cuáles.
+- `AshArchival` + paper trail. Identidad `[:organization_id, :name]`.
 
-**`Event`** (reemplaza `EventSchedule`)
-- Scoped a `Group` XOR `Organization` (validación `ExactlyOneScope`)
-- `title` (string)
-- `is_recurring?` (boolean) — si recurrente: `weekday`; si puntual: `date`/`time`
-- `active?` (boolean)
-- `tracks_attendance?` (boolean) — si genera `Meeting`s automáticamente
-- `allow_visitors?` (boolean) — si los líderes ven/editan `visitor_count` por grupo
-- Cuando `tracks_attendance?: true`, al menos uno de:
-  - `reporting_group_type_id` — todos los grupos descendientes de ese tipo contribuyen su roster
-  - `reporting_title_id` + `reporting_title_scope_group_id` — todos los perfiles con ese `Title` en ese scope
-- Trigger diario (`AshOban`) para eventos recurrentes activos: get-or-creates la `Meeting` de la semana
-- Scoped a `Organization`: agrega asistencia de todos los grupos descendientes (ej. 20 redes reportando a "Culto")
-- Restricción create/update/destroy a coordinadores (`:coordinator` role via `ActorManagesGroupRecursively`)
+**`Group`** — nodo auto-referencial de la jerarquía (reemplaza
+`Network`/`Zone`/`Activity`).
+- `name`, `belongs_to :parent, Group` (nullable = raíz)
+- `belongs_to :group_type` (nullable), `belongs_to :organization`
+- Anidamiento de profundidad arbitraria; `Validations.GroupTypeAllowedUnderParent`
+- Archivar archiva todo el subárbol (`archive_related [:children]`).
+- Agregados: `active_members_count`, `leaders_count`.
+- `AshArchival` + paper trail.
 
-**`Meeting`** (reunión semanal)
-- Scoped a `Group` XOR `Organization` (validación `ExactlyOneScope`)
-- `week_date` (date, requerido) — lunes ISO de la semana
-- `event_id` (nullable FK a `Event`) — nil para reuniones ad-hoc de un grupo
-- `notes` (string, opcional)
-- Identidad única: `[:group_id, :week_date, :event_id]` (con `nils_distinct?: false`) o
-  `[:organization_id, :week_date, :event_id]`
-- Al crear una `Meeting` con `group_id`, se auto-adjunta su propio grupo como `MeetingAttendanceGroup`
-- Org-scoped meetings: sin grupo propio, la asistencia viene 100% de grupos adjuntados externamente
+**`Membership`** — relación `Profile` ↔ `Group` con `role`
+(`:member | :sub_leader | :leader | :coordinator`) y `active`.
+- `approval_status` (`:pending | :approved | :rejected`) — según
+  `GroupTypeSettings.member_creation_mode`
+- Identidad `[:profile_id, :group_id]`; el rol se cambia con `:update`
+- Los roles de liderazgo autorizan gestión sobre el grupo **y sus ancestros**
+- Paper trail. `reassign_to` (usada por `Profile.merge_into`).
 
-**`MeetingAttendanceGroup`** (join: `Meeting` ↔ `Group` como fuente de asistencia)
-- `visitor_count` (integer, default 0) — conteo de visitas por grupo
-- Al crear uno, genera `Attendance` para cada `Membership` activo del grupo
-- Autorización: gestiona el grupo organizador de la `Meeting` (no el grupo adjuntado)
-- Update de `visitor_count`: autoriza basándose en el `group_id` del propio MAG
+**`Event`** — declara un evento para un `Group` XOR una `Organization`.
+- Recurrente (`is_recurring?`, `weekday`) o puntual (`date`/`time`)
+- `tracks_attendance?`, `allow_visitors?`, `defines_presence?` (el evento
+  cuyo promedio es la cifra de compromiso de su tipo, `SinglePresenceEvent`)
+- Fuente(s) de asistencia: `reporting_group_type_id` y/o
+  `reporting_title_id` + `reporting_title_scope_group_id`
+  (`Validations.HasReportingSource`)
+- Trigger diario `AshOban` para recurrentes activos: get-or-create la
+  `Meeting` de la semana
+- Org-scoped: agrega asistencia de todos los grupos descendientes
+- `AshArchival` + paper trail. Restringido a `:coordinator`.
 
-**`MeetingAttendanceTitle`** (join: `Meeting` ↔ `Title` @ scope)
-- `title_id` + `scope_group_id` — todos los `ProfileTitle` que hacen match generan `Attendance`
-- Permite incluir un cargo transversal ("Anciano") en una reunión sin crear un grupo para ello
-- Misma autorización que `MeetingAttendanceGroup` (vía grupo organizador)
+**`Meeting`** — reunión semanal. `week_date` (lunes ISO), `event_id`
+(nullable), `notes`. Identidad `[:group_id, :week_date, :event_id]`
+(`nils_distinct?: false`) o la variante org-scoped.
 
-**`Attendance`** (presencia de un `Profile` en una `Meeting`)
-- `profile_id` (directo — no `membership_id`, para que funcione con `MeetingAttendanceTitle` también)
-- `status` (atom: `:unmarked | :present | :absent | :justified`, default `:unmarked`)
-- `absence_reason` (atom, nullable)
-- `absence_reason_note` (string, nullable)
-- `source_meeting_attendance_group_id` XOR `source_meeting_attendance_title_id` — de cuál roster vino
-- Identidad única `[:meeting_id, :profile_id]`
-- Rows creadas automáticamente al adjuntar un grupo o título; la pantalla solo las actualiza
+**`MeetingAttendanceGroup`** — join `Meeting` ↔ `Group` como fuente de
+asistencia. `visitor_count` por grupo. Al crearse genera una `Attendance`
+por membresía activa aprobada.
 
-**`Title`** (cargo eclesiástico transversal, por `Organization`)
-- `name` (string) — p.ej. "Anciano", "Diácono"
-- Independiente de `Membership.role`; una persona puede tener ambos en ámbitos distintos
-- Identidad única `[:organization_id, :name]`
+**`MeetingAttendanceTitle`** — join `Meeting` ↔ `Title` @ scope; incluye un
+cargo transversal sin crear un grupo para ello.
 
-**`ProfileTitle`** (grant de `Title` a `Profile`)
-- `scope_group_id` (nullable) — nil = cargo a nivel org; con valor = cargo en ese `Group`
-- El mismo `Profile` puede tener el mismo `Title` en múltiples scopes (ver `unique_profile_title_scope`)
+**`Attendance`** — presencia de un `Profile` en una `Meeting`.
+- `status` (`:unmarked | :present | :absent | :justified`)
+- `belongs_to :reason, AbsenceReason` (columna `absence_reason_id`),
+  `absence_reason_note`
+- `marked_by` / `marked_at` (sellado por `Changes.StampAttendanceMarker`)
+- `source_meeting_attendance_group_id` XOR `source_meeting_attendance_title_id`
+- Identidad `[:meeting_id, :profile_id]`. Las filas se crean solas al
+  adjuntar un roster; la pantalla solo las actualiza.
+
+**`AbsenceReason`** — el motivo que elige el líder al marcar una falta
+(reemplaza el enum). Por `Organization`.
+- `name`, `breaks_streak?` (default true)
+- **`breaks_streak?` lo lee `AttendanceAlerts` por fila, no por `status`**:
+  una falta `:justified` con motivo `breaks_streak?: false` sigue sumando a
+  la racha.
+- Agregado `uses_this_month`. `AshArchival` + paper trail.
+
+**`AttendanceContact`** — registro de que un líder contactó a alguien tras
+una alerta. Una vez registrado, la fila de alerta cuenta como atendida
+dentro de la ventana.
+
+**`Title`** / **`ProfileTitle`** — cargos eclesiásticos transversales
+("Anciano"), independientes de `Membership.role`. `ProfileTitle.scope_group_id`
+nullable (nil = nivel org). `AshArchival` + paper trail.
+
+### Agregación (módulos planos, no recursos)
+
+- **`SystemHealth`** — portada de `/admin`: cuatro conteos base y "Cosas que
+  arreglar" (grupo sin líder, tipo sin evento, duplicados, usuario sin
+  ficha, persona sin grupo), ordenado por lo que invalida una medición.
+- **`AttendanceAlerts`** — el motor de la pantalla Alertas. Por persona y
+  por evento aplicable: `base?`, `streak` (según `reason.breaks_streak?`),
+  `fallen?`. Clasifica en `:disconnecting` / `:dropped_event`; listas
+  aparte `:no_data`, `:followups`, `:newcomers`, `:silent_groups`.
+- **`EventAttendanceReport`** / **`NetworkAttendancePanel`** — los % por
+  evento / red. `AttendanceThresholds` es la fuente única de los umbrales
+  de color (80 / 65).
+- **`AuditLog`** — lectura combinada de las tablas `*_versions` para
+  `/admin/auditoria`.
+- **`NetworkPeople`** — el directorio de la pantalla Personas del líder.
 
 ---
 
 ## Autorización
 
-`SgAdmin.Groups.Checks.ActorManagesGroupRecursively` (reemplaza `ActorManagesVia`):
-- Recorre la cadena `parent_id` del `Group` recursivamente (máx. 10 saltos)
-- Verdadero si el actor tiene `Membership` con role en `[:leader, :sub_leader, :coordinator]`
-  en ese grupo o en algún ancestro
-- Opción `:roles` para restringir (ej. `roles: [:coordinator]` para crear/editar `Event`)
-- Para `MeetingAttendanceGroup`/`MeetingAttendanceTitle`: resuelve el grupo via `meeting.group_id`
-  (autoriza al organizador, no a quien se adjunta)
-- Para `Attendance`: también autoriza al líder del grupo fuente de la fila, y al líder de cualquier
-  otro grupo adjuntado a la misma meeting que comparta al profile (para evitar el caso del mentor
-  en dos grupos adjuntados cuya fila fue creada por el otro grupo)
-- Para `Event`/`Meeting` org-scoped (`group_id: nil`): resuelve a nil → cae en bypass `ActorIsAdmin`
-- `ActorIsAdmin` (bypass): `Profile.admin? == true` → acceso total
+- **`Checks.ActorIsAdmin`** (bypass en cada recurso): `user.admin == true` →
+  acceso total.
+- **`Checks.ActorManagesGroupRecursively`**: recorre `parent_id` (máx. 10
+  saltos); verdadero si el actor tiene `Membership` de liderazgo en el grupo
+  o un ancestro. Opción `:roles` (p. ej. `[:coordinator]` para `Event`).
+  Para joins de asistencia resuelve el grupo organizador de la `Meeting`.
+- **`LiveUserAuth`**: `:live_user_required` → `:ensure_not_suspended` →
+  `:ensure_profile` (redirige a `/onboarding`) → `:ensure_admin`
+  (`user.admin`, solo rutas `/admin`).
 
 ---
 
-## Flujos LiveView (estado actual)
+## Rutas LiveView
 
-| Ruta | LiveView | Quién accede |
-|------|----------|--------------|
-| `/` | `HomeLive` | Cualquier auth — selector de grupos del actor |
-| `/onboarding` | `OnboardingLive` | Actor sin Profile — forzado antes de continuar |
-| `/events/:event_id/attendance` | `AttendanceLive` | Líder del grupo organizador |
-| `/groups/:id/attendance` | `GroupAttendanceLive` | Líder del grupo (reunión ad-hoc) |
-| `/groups/:id/members` | `MembersLive` | Líder del grupo — CRUD de membresías |
-| `/groups/:id/children` | `GroupChildrenDashboardLive` | Cualquier auth — dashboard de subgrupos |
-| `/events/:id/dashboard` | `EventDashboardLive` | Cualquier auth — dashboard por evento |
-| `/admin/users` | `AdminUsersLive` | Solo admin |
-| `/admin/users/:id` | `AdminUserLive` | Solo admin — editar Profile, Memberships, Titles |
-| `/admin/catalog` | `AdminCatalogLive` | Solo admin — CRUD de Groups/Organization |
-| `/admin/catalog/:type/:id` | `AdminCatalogLive` (show) | Solo admin |
-| `/admin/group-types/:organization_id` | `AdminGroupTypesLive` | Solo admin — CRUD de GroupType + nesting |
-| `/admin/titles/organization/:organization_id` | `AdminTitlesLive` | Solo admin — CRUD de Title |
-| `/admin/titles/:id` | `AdminTitleLive` | Solo admin — asignación de ProfileTitle |
+### Líder / miembro
+
+| Ruta | LiveView |
+|---|---|
+| `/` | `HomeLive` — panel de red / selector |
+| `/asistencia` | `AsistenciaLive` |
+| `/alertas` | `AttendanceAlertsLive` (regla en solo-lectura; carriles de silencio y recién llegados) |
+| `/personas` | `PersonasLive` — directorio con pulso de 6 semanas |
+| `/profiles/:id` | `ProfileLive` |
+| `/events/:id/attendance` · `/groups/:id/attendance` | `AttendanceLive` |
+| `/groups/:id/members` | `MembersLive` |
+| `/events/:id/dashboard` · `/groups/:id/dashboard` | dashboards |
+| `/onboarding` | `OnboardingLive` |
+
+### Panel de administración (`design_handoff_admin/`)
+
+| Ruta | LiveView |
+|---|---|
+| `/admin` | `AdminLive` — Salud del sistema |
+| `/admin/eventos` · `/admin/eventos/:id` | tabla + detalle de evento |
+| `/admin/tipos` · `/admin/tipos/nueva` · `/admin/tipos/:id` | tabla + alta + detalle de tipo |
+| `/admin/grupos` · `/admin/grupos/:id` | tabla + detalle de grupo (con "Personas del grupo") |
+| `/admin/personas` | `AdminPeopleLive` — tabla de fichas |
+| `/admin/personas/fusionar/:a/:b` | `AdminMergeLive` — fusión de duplicados |
+| `/admin/users` | `AdminUsersLive` — tabla de credenciales, invitar usuario |
+| `/admin/alertas` | `AdminAlertsConfigLive` — la regla base |
+| `/admin/motivos` | `AdminAbsenceReasonsLive` |
+| `/admin/auditoria` | `AdminAuditLive` |
+| `/admin/catalog` · `/admin/titles/*` · `/admin/person-preview-settings` | catálogo y cargos |
+
+Las cinco tablas de `/admin` usan `Cinder.collection` (paginación, orden,
+búsqueda y filtros sincronizados en la URL); el eje Activos/Todos lo lleva
+un segmento propio (`admin_segment/1`) y el param `?filtro=`.
+
+---
+
+## Estado del panel de administración
+
+Plan de 12 etapas (`design_handoff_admin/README.md` §§). Estado:
+
+| Etapa | Estado |
+|---|---|
+| 1 · Shell (`Layouts.admin`, 4 grupos de nav) | ✅ |
+| 2 · Archivado transversal (`AshArchival`) + suspensión de acceso | ✅ |
+| 3 · Salud del sistema (`SystemHealth`) | ✅ |
+| 4 · Armazón de tablas (Eventos / Tipos / Grupos) + detalles | ✅ |
+| 5 · Detalle de evento (aside "Alcance resultante") | ✅ |
+| 6 · Personas · Usuarios · el vínculo (columna Acceso, "Sin ficha", invitar) | ✅ |
+| 7 · Configuración de alertas (umbral + 2 conmutadores, aside en vivo) | ✅ |
+| 8 · Motivos de ausencia como recurso (+ migración de datos + captura) | ✅ |
+| 9 · Registro de auditoría (`AshPaperTrail` en 8 recursos) | ✅ |
+| 10 · Diálogos destructivos (`admin_dialog`, teclear el nombre / `FUSIONAR`) | ✅ |
+| 11 · Fusión de duplicados (`Profile.merge_into`) | ✅ |
+| 12 · Formularios de alta (Tipos/Grupos/Personas/Usuarios/Motivos) | ⬜ **falta mockup** |
+
+Fuera del plan de etapas, esta tanda de trabajo también:
+
+- Movió `admin` de `Profile` a `User` (autoridad en la credencial, §4).
+- Retiró `AttendanceAlertSettings.justified_breaks_streak?` (redundante con
+  `AbsenceReason.breaks_streak?`).
+- Migró las cinco tablas de `/admin` a `Cinder.collection`.
+
+### Límites conocidos
+
+- **Etapa 12** bloqueada: hoy los botones "Nuevo tipo/grupo/persona/motivo"
+  o abren un alta inline mínima (motivos) o muestran un flash "pendiente de
+  diseño". Falta decidir si van a página propia o a panel lateral.
+- Un administrador sin `Profile` puede operar el dominio pero no el shell de
+  `/admin` (necesita nombre para la barra lateral). `:ensure_profile` lo
+  manda a onboarding.
+- `AttendanceAlerts.silent_groups` solo considera meetings scoped a grupo;
+  el silencio de un evento org-scoped no se atribuye a un grupo.
+- El "toast oscuro" de la Etapa 10 usa el sistema de flash existente; las
+  filas de tabla siguen usando `data-confirm` nativo para archivar (solo las
+  zonas destructivas de las páginas de detalle tienen el diálogo con estilo).
+- `list_organizations!() |> hd` en varias pantallas asume una sola
+  organización.
+
+---
+
+## Flags de configuración
+
+| `config :sg_admin, ...` | Efecto |
+|---|---|
+| `admin_audit_log: false` | Retira `/admin/auditoria` de la nav y la ruta (`mostrarAuditoria`) |
+| `admin_permanent_delete: false` | Oculta "Borrar definitivamente" en las páginas de detalle (`permitirBorrado`) |
 
 ---
 
 ## Estrategia de testing
 
-- **Characterization tests** sobre `User`/`Accounts` antes de extenderlo (fijan comportamiento previo).
-- **Policies de jerarquía**: tests por rol confirmando acceso y ausencia de fugas entre ramas hermanas.
-- **Reglas de negocio**: `get_or_create_current`, generación automática de `Attendance`, identidades únicas.
-- **LiveView**: test automatizado para el flujo crítico (tomar asistencia); resto, prueba manual.
-- Disciplina: tests en verde antes de avanzar al siguiente paso; revertir si quedan en rojo.
-
----
-
-## Plan de implementación
-
-### Prototipo inicial (completado)
-
-1. ✅ `Profile` + extensión de `Accounts`.
-2. ✅ Dominio `SgAdmin.Groups`: `Network`, `Zone`, `Group`, `Member` (CRUD básico).
-3. ✅ Tablas join de liderazgo: `NetworkLeader`, `ZoneLeader`, `GroupLeader`.
-4. ✅ Políticas Ash de jerarquía: `ActorManagesVia` parametrizado (cascada red → zona → grupo).
-5. ✅ `Meeting` + `Attendance`: identidades únicas, generación automática de asistencias,
-   `get_or_create_current`.
-6. ✅ LiveView: tomar asistencia (`/groups/:id/attendance`), `HomeLive`, `OnboardingLive`,
-   `on_mount :ensure_profile`. Fix policy para acción genérica `get_or_create_current` vía
-   `ActorManagesGroupArgument`.
-7. ✅ LiveView: CRUD de miembros (`/groups/:id/members`). Code interfaces con `group_id` fijo;
-   `as:` en `for_create`/`for_update` (no en `to_form`). Test LiveView para políticas de escritura.
-8. ✅ LiveView: administración de usuarios y liderazgo (`/admin/users`). Fix policy `Profile`:
-   `bypass ActorIsAdmin` para edición de perfil ajeno. `User.read` requiere `authorize?: false`
-   para cargar email.
-9. ✅ LiveView: dashboard de % asistencia por zona/red (`/zones/:id`, `/networks/:id`).
-   `AttendanceReport` como módulo plano. `Enum.sort_by(&.week_date, Date)` para ordenar `Date`.
-10. ✅ LiveView: administración de catálogo (`/admin/catalog`). `<form>` HTML plano + Ash directo
-    (sin `AshPhoenix.Form`). `create_zone`/`create_group` con `args:` de padre fijo.
-
-### Migración a CMS de iglesia (completado)
-
-11. ✅ `Organization` como raíz. `Network belongs_to :organization`. `Member` + `GroupLeader`
-    (y análogos) unificados en `Membership` (`profile_id`, `group_id`, `role` enum, `active`).
-    `Group → Activity` rename intermedio. `Member.email` eliminado sin reemplazo (sin datos
-    reales). Líderes ahora también generan fila de `Attendance` al crear `Meeting`
-    (antes solo los `Member` planos). UX: agregar miembro a una actividad requiere `Profile`
-    existente (trade-off conocido).
-
-12. ✅ `Attendance` redesignado: `present? boolean` → `status atom`
-    (`:unmarked | :present | :absent | :justified`) + `absence_reason` + `absence_reason_note`.
-    `profile_id` directo (ya no `membership_id`).
-
-13. ✅ `Title` + `ProfileTitle`: cargos eclesiásticos transversales independientes de
-    `Membership.role`. Un `Profile` puede tener el mismo `Title` a múltiples scopes. Admin-only
-    para create/update/destroy.
-
-14. ✅ `MeetingAttendanceTitle`: adjunta todos los `ProfileTitle` que hacen match a una `Meeting`
-    como fuente de asistencia, equivalente a `MeetingAttendanceGroup` para cargos sin roster
-    de membresías. Política: autoriza vía grupo organizador de la meeting, no el scope del título.
-
-15. ✅ `EventSchedule` → `Event` (unificado): recurrente o puntual, `tracks_attendance?`,
-    `reporting_group_type_id` y/o `reporting_title_id + scope`. Validaciones `ExactlyOneScope`,
-    `ValidateEventMode`, `HasReportingSource`. Trigger `AshOban` diario para recurring activos.
-    create/update/destroy restringidos a `:coordinator` role.
-
-16. ✅ Dashboard de asistencia movido de per-group a per-event (`EventDashboardLive`,
-    `/events/:id/dashboard`). `AttendanceReport` → `EventAttendanceReport`.
-
-17. ✅ Jerarquía rígida `Network > Zone > Activity` reemplazada por `Group` auto-referencial
-    con `GroupType` admin-defined, `GroupTypeNesting` (qué tipos se anidan bajo cuáles) y
-    `GroupTypeSettings` (embedded JSONB: `shows_nested_members?`, `allow_direct_members?`).
-    `ActorManagesVia` reemplazado por `ActorManagesGroupRecursively` (recorre `parent_id`
-    imperativo hasta 10 saltos). LiveViews y tests migrados de Activity a Group.
-    `AdminGroupTypesLive` nuevo (`/admin/group-types/:organization_id`).
-
-18. ✅ Identidad de `Meeting` extendida a `[:group_id, :week_date, :event_id]` para soportar
-    un grupo con dos eventos tracked en la misma semana sin colisión. Characterization test
-    confirmado primero.
-
-19. ✅ `Event`/`Meeting` puede scoparse directamente a `Organization` (además de a `Group`).
-    Validación `ExactlyOneScope` en ambos. `Meeting` org-scoped sin grupo propio — asistencia
-    100% desde grupos adjuntados via `AttachDescendantGroupsByType`. Seeds actualizados con
-    eventos org-scoped y asignaciones de `Title`.
-
-20. ✅ `visitor_count` movido de `Meeting` a `MeetingAttendanceGroup` (un contador por grupo
-    por reunión, en vez de uno global). `AttendanceLive` carga el MAG del grupo actual y suma
-    todos los MAGs para la vista de organizador. `GroupTypeSettings` añadido con
-    `shows_nested_members?` y `allow_direct_members?`.
-
----
-
-## Fuera de alcance (pospuesto)
-
-- Notas de reunión narrativas (ya existe campo `notes` básico).
-- Registro nominal de visitas (solo `visitor_count` numérico).
-- Multitenancy real de Ash (postergar hasta definir el modelo SaaS).
-- Exposición vía JSON:API del dominio de grupos.
-- Historial de cambios de grupo de un miembro, notas pastorales, reportes avanzados/gráficas.
-- Alta rápida de `Profile` inline al agregar miembro (UX trade-off conocido desde paso 11).
+- Characterization tests sobre `User`/`Accounts` antes de extenderlos.
+- Policies de jerarquía: tests por rol confirmando acceso y ausencia de
+  fugas entre ramas hermanas.
+- Reglas de negocio: identidades únicas, generación automática de
+  `Attendance`, migraciones de datos.
+- LiveView: tests para los flujos críticos (tomar asistencia, invitar,
+  fusionar, config de alertas, diálogos destructivos).
+- Disciplina: `mix test` + `mix compile --warnings-as-errors` en verde antes
+  de avanzar; formatear solo los archivos tocados.
 
 ---
 
 ## Decisiones cerradas
 
-- "Semana calendario" = ISO 8601 (lunes a domingo). `week_date` guarda el lunes.
-- `Group` auto-referencial con `GroupType` admin-defined en vez de tipos fijos en código.
-  Permite que cada iglesia nombre su propia jerarquía sin cambios de código.
-- Una sola tabla `Membership` (no `GroupLeader`/`ZoneLeader`/`NetworkLeader` separadas).
-- `Attendance.profile_id` directo (no `membership_id`) para unificar la fuente desde grupos y títulos.
-- `visitor_count` en `MeetingAttendanceGroup` (no en `Meeting`) para tracking por grupo.
-- Events/Meetings org-scoped: la autorización cae al bypass `ActorIsAdmin` (no existe concepto
-  de "líder de Organization" en `Membership`).
+- "Semana calendario" = ISO 8601 (lunes a domingo); `week_date` guarda el lunes.
+- `Group` auto-referencial con `GroupType` admin-defined, no tipos fijos en
+  código. Cada iglesia nombra su jerarquía sin cambios de código.
+- Una sola tabla `Membership` (no `GroupLeader`/`ZoneLeader`/`NetworkLeader`).
+- `Attendance.profile_id` directo (no `membership_id`) para unificar la
+  fuente desde grupos y títulos.
+- `visitor_count` en `MeetingAttendanceGroup` (por grupo, no global).
+- Autoridad de administración en `User.admin`, no en `Profile`.
+- La racha de ausencias la corta (o no) `AbsenceReason.breaks_streak?` por
+  fila, no `Attendance.status`.
+- El panel usa el lenguaje visual de `Layouts.dashboard` (DaisyUI), no el
+  Modernist estricto de 2px del mockup; se conserva estructura e IA.
+- Archivar por defecto; borrar definitivamente solo desde la zona
+  destructiva de una página de detalle y tecleando el nombre exacto.
+
+---
+
+## Fuera de alcance
+
+- Multitenancy real de Ash (pospuesto hasta definir el modelo SaaS).
+- Exposición del dominio de grupos vía JSON:API.
+- Notificaciones reales (email/push) — hoy los avisos son listas en pantalla.
+- Importación masiva, branding, facturación, cursos, finanzas.
+- CRM de personas / embudo de consolidación: `design_handoff_asistencia/ETAPA_9.md`.
