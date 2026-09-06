@@ -4,7 +4,7 @@ defmodule SgAdmin.Accounts.User do
     domain: SgAdmin.Accounts,
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer],
-    extensions: [AshAuthentication]
+    extensions: [AshAuthentication, AshPaperTrail.Resource]
 
   authentication do
     add_ons do
@@ -39,12 +39,29 @@ defmodule SgAdmin.Accounts.User do
     repo SgAdmin.Repo
   end
 
+  # Registro de auditoría (design_handoff_admin §8, PLAN.md Etapa 9): quién
+  # invitó, suspendió o cambió los permisos de una cuenta. El sign-in por
+  # enlace mágico se ignora — es ruido, no una acción administrativa.
+  paper_trail do
+    change_tracking_mode :changes_only
+    store_action_name? true
+    ignore_attributes [:inserted_at, :updated_at, :last_signed_in_at]
+    ignore_actions [:sign_in_with_magic_link]
+    reference_source? false
+    belongs_to_actor :user, SgAdmin.Accounts.User, domain: SgAdmin.Accounts
+  end
+
   actions do
     defaults [:read]
 
     update :set_suspended do
       description "Suspends or restores access, driven by the linked Profile's archive state."
       accept [:suspended?]
+    end
+
+    update :set_admin do
+      description "Grants or revokes system-administration authority. Admin only — see policies."
+      accept [:admin]
     end
 
     create :invite do
@@ -122,6 +139,12 @@ defmodule SgAdmin.Accounts.User do
     bypass SgAdmin.Groups.Checks.ActorIsAdmin do
       authorize_if always()
     end
+
+    # Explicit, so neither privileged mutation ever falls through to a broad
+    # `action_type(:update)` policy added later — they are admin-only, period.
+    policy action([:set_admin, :set_suspended]) do
+      authorize_if SgAdmin.Groups.Checks.ActorIsAdmin
+    end
   end
 
   attributes do
@@ -138,6 +161,16 @@ defmodule SgAdmin.Accounts.User do
     # tokens); `SgAdminWeb.LiveUserAuth` blocks any further navigation.
     # Cleared when the profile is unarchived.
     attribute :suspended?, :boolean do
+      allow_nil? false
+      default false
+      public? true
+    end
+
+    # System-administration authority lives on the credential, not the person
+    # (`design_handoff_admin` §4). Checked by
+    # `SgAdmin.Groups.Checks.ActorIsAdmin`; `Profile.admin` is a read-only
+    # calculation that mirrors it for the layout and reports.
+    attribute :admin, :boolean do
       allow_nil? false
       default false
       public? true

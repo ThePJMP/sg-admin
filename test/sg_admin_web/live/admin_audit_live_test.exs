@@ -12,9 +12,12 @@ defmodule SgAdminWeb.AdminAuditLiveTest do
 
   defp admin_actor do
     user =
-      Ash.Seed.seed!(Accounts.User, %{email: "admin-#{System.unique_integer([:positive])}@x.mx"})
+      Ash.Seed.seed!(Accounts.User, %{
+        email: "admin-#{System.unique_integer([:positive])}@x.mx",
+        admin: true
+      })
 
-    Ash.Seed.seed!(Accounts.Profile, %{name: "Admin", admin: true, user_id: user.id})
+    Ash.Seed.seed!(Accounts.Profile, %{name: "Admin", user_id: user.id})
     user
   end
 

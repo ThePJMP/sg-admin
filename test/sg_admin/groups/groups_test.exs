@@ -10,8 +10,10 @@ defmodule SgAdmin.Groups.GroupsTest do
   alias SgAdmin.Groups.{Group, Membership, Organization}
 
   defp admin_actor do
-    user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
-    Ash.Seed.seed!(Profile, %{name: "Admin", admin: true, user_id: user.id})
+    user =
+      Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com", admin: true})
+
+    Ash.Seed.seed!(Profile, %{name: "Admin", user_id: user.id})
     user
   end
 
@@ -27,7 +29,9 @@ defmodule SgAdmin.Groups.GroupsTest do
 
   defp create_group!(actor, name, parent_id: parent_id, organization_id: org_id) do
     Group
-    |> Ash.Changeset.for_create(:create, %{name: name, parent_id: parent_id, organization_id: org_id}, actor: actor)
+    |> Ash.Changeset.for_create(
+      :create,
+      %{name: name, parent_id: parent_id, organization_id: org_id}, actor: actor)
     |> Ash.create!()
   end
 
@@ -75,7 +79,9 @@ defmodule SgAdmin.Groups.GroupsTest do
 
     assert {:error, %Ash.Error.Forbidden{}} =
              Group
-             |> Ash.Changeset.for_create(:create, %{name: "Red no autorizada", organization_id: org.id}, actor: actor)
+             |> Ash.Changeset.for_create(
+               :create,
+               %{name: "Red no autorizada", organization_id: org.id}, actor: actor)
              |> Ash.create()
   end
 
@@ -95,7 +101,9 @@ defmodule SgAdmin.Groups.GroupsTest do
 
     assert {:error, %Ash.Error.Forbidden{}} =
              Group
-             |> Ash.Changeset.for_create(:create, %{name: "Sin actor", organization_id: org.id}, actor: nil)
+             |> Ash.Changeset.for_create(:create, %{name: "Sin actor", organization_id: org.id},
+               actor: nil
+             )
              |> Ash.create()
   end
 end

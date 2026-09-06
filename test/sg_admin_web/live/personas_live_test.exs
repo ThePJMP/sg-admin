@@ -13,8 +13,10 @@ defmodule SgAdminWeb.PersonasLiveTest do
   alias SgAdmin.Groups.{Event, Group, GroupType, Meeting, Membership, Organization}
 
   defp admin_actor do
-    user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
-    Ash.Seed.seed!(Profile, %{name: "Admin", admin: true, user_id: user.id})
+    user =
+      Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com", admin: true})
+
+    Ash.Seed.seed!(Profile, %{name: "Admin", user_id: user.id})
     user
   end
 
@@ -28,7 +30,9 @@ defmodule SgAdminWeb.PersonasLiveTest do
     GroupType
     |> Ash.Changeset.for_create(
       :create,
-      %{name: "Grupo", organization_id: org.id, allow_root?: true}, actor: actor)
+      %{name: "Grupo", organization_id: org.id, allow_root?: true},
+      actor: actor
+    )
     |> Ash.create!()
   end
 

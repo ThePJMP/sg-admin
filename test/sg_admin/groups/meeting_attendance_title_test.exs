@@ -23,8 +23,10 @@ defmodule SgAdmin.Groups.MeetingAttendanceTitleTest do
   }
 
   defp admin_actor do
-    user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
-    Ash.Seed.seed!(Profile, %{name: "Admin", admin: true, user_id: user.id})
+    user =
+      Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com", admin: true})
+
+    Ash.Seed.seed!(Profile, %{name: "Admin", user_id: user.id})
     user
   end
 
@@ -65,7 +67,9 @@ defmodule SgAdmin.Groups.MeetingAttendanceTitleTest do
 
   defp create_meeting!(actor, group, week_date \\ ~D[2026-07-20]) do
     Meeting
-    |> Ash.Changeset.for_create(:create, %{group_id: group.id, week_date: week_date}, actor: actor)
+    |> Ash.Changeset.for_create(:create, %{group_id: group.id, week_date: week_date},
+      actor: actor
+    )
     |> Ash.create!()
   end
 

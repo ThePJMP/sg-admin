@@ -218,7 +218,7 @@ defmodule SgAdminWeb.AdminPeopleLive do
           {attendance_label(profile.last_attendance_week)}
         </:col>
         <:col :let={profile} label="Acceso">
-          <% {kind, text} = access_pill(H.access(profile, memberships(profile))) %>
+          <% {kind, text} = access_pill(H.access(profile.user, memberships(profile))) %>
           <.admin_pill kind={kind}>{text}</.admin_pill>
         </:col>
         <:col :let={profile} label="Estado">

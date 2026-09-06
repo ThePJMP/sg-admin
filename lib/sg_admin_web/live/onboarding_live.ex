@@ -33,9 +33,15 @@ defmodule SgAdminWeb.OnboardingLive do
 
   def render(assigns) do
     ~H"""
-    <div class="max-w-md mx-auto mt-16">
+    <div class="max-w-md mx-auto mt-16 px-4">
       <h1 class="text-xl font-semibold mb-4">Completa tu perfil</h1>
-      <.form for={@form} id="onboarding-form" phx-change="validate" phx-submit="submit" class="space-y-4">
+      <.form
+        for={@form}
+        id="onboarding-form"
+        phx-change="validate"
+        phx-submit="submit"
+        class="space-y-4"
+      >
         <.input field={@form[:first_name]} label="Nombre(s)" required />
         <.input field={@form[:paternal_last_name]} label="Apellido paterno" required />
         <.input field={@form[:maternal_last_name]} label="Apellido materno (opcional)" />
@@ -45,6 +51,11 @@ defmodule SgAdminWeb.OnboardingLive do
         <.input field={@form[:address]} type="textarea" label="Domicilio (opcional)" />
         <.button variant="primary">Continuar</.button>
       </.form>
+
+      <p class="text-sm text-center mt-6 text-base-content/60">
+        ¿No eres tú?
+        <.link href={~p"/sign-out"} method="delete" class="link link-hover">Cerrar sesión</.link>
+      </p>
     </div>
     """
   end

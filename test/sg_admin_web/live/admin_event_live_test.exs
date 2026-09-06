@@ -12,8 +12,10 @@ defmodule SgAdminWeb.AdminEventLiveTest do
   alias SgAdmin.Groups.{Event, Group, GroupType, Organization}
 
   defp admin_actor do
-    user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
-    Ash.Seed.seed!(Profile, %{name: "Admin", admin: true, user_id: user.id})
+    user =
+      Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com", admin: true})
+
+    Ash.Seed.seed!(Profile, %{name: "Admin", user_id: user.id})
     user
   end
 

@@ -9,16 +9,16 @@ defmodule SgAdminWeb.LiveUserAuthTest do
 
   import Phoenix.LiveViewTest
 
-  alias SgAdmin.Accounts
   alias SgAdmin.Accounts.{Profile, User}
 
   defp suspended_user!(opts \\ []) do
-    user = Ash.Seed.seed!(User, %{email: "suspended-#{System.unique_integer()}@example.com"})
-    profile = Ash.Seed.seed!(Profile, %{name: "Suspendido", user_id: user.id})
+    user =
+      Ash.Seed.seed!(User, %{
+        email: "suspended-#{System.unique_integer()}@example.com",
+        admin: opts[:admin] == true
+      })
 
-    if opts[:admin] do
-      Accounts.set_profile_admin!(profile, %{admin: true}, authorize?: false)
-    end
+    Ash.Seed.seed!(Profile, %{name: "Suspendido", user_id: user.id})
 
     user
     |> Ash.Changeset.for_update(:set_suspended, %{suspended?: true}, authorize?: false)

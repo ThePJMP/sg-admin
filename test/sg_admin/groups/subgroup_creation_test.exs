@@ -14,8 +14,10 @@ defmodule SgAdmin.Groups.SubgroupCreationTest do
   alias SgAdmin.Groups.{Group, GroupType, Membership, Organization}
 
   defp admin_actor do
-    user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
-    Ash.Seed.seed!(Profile, %{name: "Admin", admin: true, user_id: user.id})
+    user =
+      Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com", admin: true})
+
+    Ash.Seed.seed!(Profile, %{name: "Admin", user_id: user.id})
     user
   end
 
@@ -84,7 +86,12 @@ defmodule SgAdmin.Groups.SubgroupCreationTest do
     {parent_leader, parent_leader_profile} = actor_with_profile!("Lider Red")
     assign_leader!(admin, parent, parent_leader_profile)
 
-    %{organization: org, parent: parent, ancestor_leader: ancestor_leader, parent_leader: parent_leader}
+    %{
+      organization: org,
+      parent: parent,
+      ancestor_leader: ancestor_leader,
+      parent_leader: parent_leader
+    }
   end
 
   defp create_subgroup(actor, org, parent) do
@@ -134,7 +141,9 @@ defmodule SgAdmin.Groups.SubgroupCreationTest do
 
     assert {:error, %Ash.Error.Forbidden{}} =
              Group
-             |> Ash.Changeset.for_create(:create, %{name: "Red Raíz", organization_id: org.id}, actor: leader_actor)
+             |> Ash.Changeset.for_create(:create, %{name: "Red Raíz", organization_id: org.id},
+               actor: leader_actor
+             )
              |> Ash.create()
   end
 end

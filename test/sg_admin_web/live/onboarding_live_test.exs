@@ -42,6 +42,18 @@ defmodule SgAdminWeb.OnboardingLiveTest do
     assert profile.user_id == user.id
   end
 
+  test "offers a sign-out link so a user is not trapped on onboarding", %{conn: conn} do
+    user = Ash.Seed.seed!(User, %{email: "trapped-#{System.unique_integer()}@example.com"})
+
+    {:ok, _view, html} =
+      conn
+      |> log_in_user(user)
+      |> live(~p"/onboarding")
+
+    assert html =~ ~p"/sign-out"
+    assert html =~ "Cerrar sesión"
+  end
+
   test "a user who already has a profile is redirected away from onboarding", %{conn: conn} do
     user = Ash.Seed.seed!(User, %{email: "hasprofile-#{System.unique_integer()}@example.com"})
     Ash.Seed.seed!(SgAdmin.Accounts.Profile, %{name: "Ya Tengo Perfil", user_id: user.id})

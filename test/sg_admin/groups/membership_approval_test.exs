@@ -14,8 +14,10 @@ defmodule SgAdmin.Groups.MembershipApprovalTest do
   alias SgAdmin.Groups.{Group, GroupType, Membership, Organization}
 
   defp admin_actor do
-    user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
-    Ash.Seed.seed!(Profile, %{name: "Admin", admin: true, user_id: user.id})
+    user =
+      Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com", admin: true})
+
+    Ash.Seed.seed!(Profile, %{name: "Admin", user_id: user.id})
     user
   end
 
@@ -91,7 +93,9 @@ defmodule SgAdmin.Groups.MembershipApprovalTest do
     {_user, profile} = actor_with_profile!("Nuevo Miembro")
 
     Membership
-    |> Ash.Changeset.for_create(:create, %{group_id: group.id, profile_id: profile.id}, actor: actor)
+    |> Ash.Changeset.for_create(:create, %{group_id: group.id, profile_id: profile.id},
+      actor: actor
+    )
     |> Ash.create()
   end
 

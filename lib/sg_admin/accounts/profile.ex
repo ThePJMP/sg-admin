@@ -51,7 +51,8 @@ defmodule SgAdmin.Accounts.Profile do
         :user_id
       ]
 
-      validate present([:first_name, :paternal_last_name])
+      validate present(:first_name), message: "es obligatorio"
+      validate present(:paternal_last_name), message: "es obligatorio"
       change SgAdmin.Accounts.Changes.ComposeFullName
     end
 
@@ -67,12 +68,9 @@ defmodule SgAdmin.Accounts.Profile do
       ]
 
       require_atomic? false
-      validate present([:first_name, :paternal_last_name])
+      validate present(:first_name), message: "es obligatorio"
+      validate present(:paternal_last_name), message: "es obligatorio"
       change SgAdmin.Accounts.Changes.ComposeFullName
-    end
-
-    update :set_admin do
-      accept [:admin]
     end
 
     update :link_user do
@@ -205,12 +203,6 @@ defmodule SgAdmin.Accounts.Profile do
       public? true
     end
 
-    attribute :admin, :boolean do
-      allow_nil? false
-      default false
-      public? true
-    end
-
     timestamps()
   end
 
@@ -224,6 +216,12 @@ defmodule SgAdmin.Accounts.Profile do
     has_many :attendances, SgAdmin.Groups.Attendance do
       destination_attribute :profile_id
     end
+  end
+
+  calculations do
+    # Read-only mirror of `User.admin` — system-administration authority lives
+    # on the credential, not the person. `false` when there is no linked user.
+    calculate :admin, :boolean, expr(if(is_nil(user_id), false, user.admin))
   end
 
   aggregates do

@@ -20,6 +20,7 @@ defmodule SgAdmin.Accounts do
 
     resource SgAdmin.Accounts.User do
       define :set_user_suspended, action: :set_suspended
+      define :set_user_admin, action: :set_admin
       define :log_out_user_everywhere, action: :log_out_everywhere, args: [:user]
       define :list_users, action: :read
       define :invite_user_credential, action: :invite
@@ -35,7 +36,6 @@ defmodule SgAdmin.Accounts do
       define :update_profile, action: :update
       define :link_profile_user, action: :link_user
       define :merge_profile_into, action: :merge_into, args: [:target_id]
-      define :set_profile_admin, action: :set_admin
       define :archive_profile, action: :destroy
       define :unarchive_profile, action: :unarchive
       define :delete_profile_permanently, action: :delete_permanently

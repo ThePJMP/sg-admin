@@ -62,13 +62,15 @@ defmodule SgAdminWeb.AdminPeopleHelpers do
   end
 
   @doc """
-  Access pill for the Personas table. `:none` (plain "Sin acceso") when the
-  ficha has no `User`; otherwise `{:role, label}`.
+  Access pill for the Personas table, from the ficha's linked `User` (may be
+  `nil`). `:none` (plain "Sin acceso") when there is no user; otherwise
+  `{:role, label}`. Admin authority lives on the `User` (`design_handoff_admin`
+  §4).
   """
-  def access(%{user: nil}, _memberships), do: :none
+  def access(nil, _memberships), do: :none
   def access(%{admin: true}, _memberships), do: {:role, "Administrador"}
 
-  def access(_profile, memberships) do
+  def access(_user, memberships) do
     case led_groups(memberships) do
       [] -> {:role, "Con acceso"}
       led -> {:role, (Enum.any?(led, &container_group?/1) && "Líder de red") || "Líder de grupo"}
@@ -76,12 +78,11 @@ defmodule SgAdminWeb.AdminPeopleHelpers do
   end
 
   @doc """
-  Role + scope for the Usuarios table. `{role_label, scope_label}`.
+  Role + scope for the Usuarios table, from the `User`. `{role_label, scope_label}`.
   """
-  def role_and_scope(nil, _memberships), do: {"Sin rol", "—"}
   def role_and_scope(%{admin: true}, _memberships), do: {"Administrador", "Toda la iglesia"}
 
-  def role_and_scope(_profile, memberships) do
+  def role_and_scope(_user, memberships) do
     case led_groups(memberships) do
       [] ->
         {"Sin rol", "—"}

@@ -67,7 +67,8 @@ defmodule SgAdminWeb.LiveUserAuth do
   end
 
   def on_mount(:ensure_profile, _params, _session, socket) do
-    profile = Ash.load!(socket.assigns.current_user, :profile, authorize?: false).profile
+    profile =
+      Ash.load!(socket.assigns.current_user, [profile: [:admin]], authorize?: false).profile
 
     if profile do
       {:cont, assign(socket, :current_profile, profile)}
@@ -76,9 +77,12 @@ defmodule SgAdminWeb.LiveUserAuth do
     end
   end
 
-  # Requires `:ensure_profile` to have already run, so `current_profile` is assigned.
+  # Administration authority is on the `User` (`design_handoff_admin` §4), not
+  # the person. `:ensure_profile` still runs first so the admin shell has a
+  # name to show — a technical admin without a ficha can drive the domain but
+  # not this UI.
   def on_mount(:ensure_admin, _params, _session, socket) do
-    if socket.assigns.current_profile.admin do
+    if socket.assigns.current_user.admin do
       {:cont, socket}
     else
       {:halt, Phoenix.LiveView.redirect(socket, to: ~p"/")}

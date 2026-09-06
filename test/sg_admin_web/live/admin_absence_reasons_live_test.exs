@@ -16,8 +16,13 @@ defmodule SgAdminWeb.AdminAbsenceReasonsLiveTest do
   alias SgAdmin.Groups.{AbsenceReason, Organization}
 
   defp admin_actor do
-    user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer([:positive])}@x.mx"})
-    Ash.Seed.seed!(Profile, %{name: "Admin", admin: true, user_id: user.id})
+    user =
+      Ash.Seed.seed!(User, %{
+        email: "admin-#{System.unique_integer([:positive])}@x.mx",
+        admin: true
+      })
+
+    Ash.Seed.seed!(Profile, %{name: "Admin", user_id: user.id})
     user
   end
 

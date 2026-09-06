@@ -62,7 +62,7 @@ defmodule SgAdminWeb.PersonPreviewHook do
           %{
             status: :loaded,
             name: socket.assigns.person_preview.name,
-            profile: Ash.load!(profile, :user, authorize?: false),
+            profile: Ash.load!(profile, [:user, :admin], authorize?: false),
             memberships: visible_memberships(id, actor),
             preview_settings: preview_settings
           }

@@ -14,8 +14,10 @@ defmodule SgAdminWeb.MembersLiveTest do
   alias SgAdmin.Groups.{Group, GroupType, Membership, Organization}
 
   defp admin_actor do
-    user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
-    Ash.Seed.seed!(Profile, %{name: "Admin", admin: true, user_id: user.id})
+    user =
+      Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com", admin: true})
+
+    Ash.Seed.seed!(Profile, %{name: "Admin", user_id: user.id})
     user
   end
 
@@ -26,7 +28,9 @@ defmodule SgAdminWeb.MembersLiveTest do
       |> Ash.create!()
 
     Group
-    |> Ash.Changeset.for_create(:create, %{name: name, organization_id: org.id, parent_id: nil}, actor: actor)
+    |> Ash.Changeset.for_create(:create, %{name: name, organization_id: org.id, parent_id: nil},
+      actor: actor
+    )
     |> Ash.create!()
   end
 
@@ -58,7 +62,8 @@ defmodule SgAdminWeb.MembersLiveTest do
     profile = Ash.Seed.seed!(Profile, %{name: "Lider", user_id: user.id})
 
     Membership
-    |> Ash.Changeset.for_create(:create,
+    |> Ash.Changeset.for_create(
+      :create,
       %{group_id: group.id, profile_id: profile.id, role: :leader},
       actor: admin
     )
@@ -162,7 +167,8 @@ defmodule SgAdminWeb.MembersLiveTest do
     refute has_element?(view, "span", member_b.profile.name)
 
     # Writes are also forbidden by ActorManagesGroupRecursively.
-    assert {:error, _} = SgAdmin.Groups.update_membership(member_b, %{active: false}, actor: leader_a)
+    assert {:error, _} =
+             SgAdmin.Groups.update_membership(member_b, %{active: false}, actor: leader_a)
   end
 
   # Builds a two-level hierarchy (`ancestor` > `group`) where `group`'s type
@@ -199,7 +205,12 @@ defmodule SgAdminWeb.MembersLiveTest do
       Group
       |> Ash.Changeset.for_create(
         :create,
-        %{name: "Celula", organization_id: org.id, parent_id: ancestor.id, group_type_id: group_type.id},
+        %{
+          name: "Celula",
+          organization_id: org.id,
+          parent_id: ancestor.id,
+          group_type_id: group_type.id
+        },
         actor: admin
       )
       |> Ash.create!()

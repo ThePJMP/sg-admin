@@ -9,11 +9,21 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
   require Ash.Query
 
   alias SgAdmin.Accounts.{Profile, User}
-  alias SgAdmin.Groups.{Attendance, Group, Meeting, MeetingAttendanceGroup, Membership, Organization}
+
+  alias SgAdmin.Groups.{
+    Attendance,
+    Group,
+    Meeting,
+    MeetingAttendanceGroup,
+    Membership,
+    Organization
+  }
 
   defp admin_actor do
-    user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
-    Ash.Seed.seed!(Profile, %{name: "Admin", admin: true, user_id: user.id})
+    user =
+      Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com", admin: true})
+
+    Ash.Seed.seed!(Profile, %{name: "Admin", user_id: user.id})
     user
   end
 
@@ -131,9 +141,9 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
 
     assert {:error, %Ash.Error.Invalid{}} =
              Attendance
-             |> Ash.Changeset.for_create(:create, %{meeting_id: meeting.id, profile_id: membership.profile_id},
-               actor: actor
-             )
+             |> Ash.Changeset.for_create(
+               :create,
+               %{meeting_id: meeting.id, profile_id: membership.profile_id}, actor: actor)
              |> Ash.create()
   end
 
@@ -163,16 +173,12 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
 
     {:ok, first} =
       Meeting
-      |> Ash.ActionInput.for_action(:get_or_create_current, %{group_id: group.id},
-        actor: actor
-      )
+      |> Ash.ActionInput.for_action(:get_or_create_current, %{group_id: group.id}, actor: actor)
       |> Ash.run_action()
 
     {:ok, second} =
       Meeting
-      |> Ash.ActionInput.for_action(:get_or_create_current, %{group_id: group.id},
-        actor: actor
-      )
+      |> Ash.ActionInput.for_action(:get_or_create_current, %{group_id: group.id}, actor: actor)
       |> Ash.run_action()
 
     assert first.id == second.id
@@ -389,9 +395,9 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
 
       assert {:error, %Ash.Error.Invalid{}} =
                MeetingAttendanceGroup
-               |> Ash.Changeset.for_create(:create, %{meeting_id: meeting.id, group_id: mentoria.id},
-                 actor: actor
-               )
+               |> Ash.Changeset.for_create(
+                 :create,
+                 %{meeting_id: meeting.id, group_id: mentoria.id}, actor: actor)
                |> Ash.create()
     end
 
@@ -411,9 +417,9 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
 
       assert {:ok, _} =
                MeetingAttendanceGroup
-               |> Ash.Changeset.for_create(:create, %{meeting_id: meeting.id, group_id: mentoria.id},
-                 actor: leader_user
-               )
+               |> Ash.Changeset.for_create(
+                 :create,
+                 %{meeting_id: meeting.id, group_id: mentoria.id}, actor: leader_user)
                |> Ash.create()
     end
 
@@ -433,9 +439,9 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
 
       assert {:error, %Ash.Error.Forbidden{}} =
                MeetingAttendanceGroup
-               |> Ash.Changeset.for_create(:create, %{meeting_id: meeting.id, group_id: mentoria.id},
-                 actor: mentor_user
-               )
+               |> Ash.Changeset.for_create(
+                 :create,
+                 %{meeting_id: meeting.id, group_id: mentoria.id}, actor: mentor_user)
                |> Ash.create()
     end
   end

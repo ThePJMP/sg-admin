@@ -13,8 +13,10 @@ defmodule SgAdmin.Groups.Queries.DescendantGroupsByTypeTest do
   alias SgAdmin.Groups.Queries.DescendantGroupsByType
 
   defp admin_actor do
-    user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
-    Ash.Seed.seed!(Profile, %{name: "Admin", admin: true, user_id: user.id})
+    user =
+      Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com", admin: true})
+
+    Ash.Seed.seed!(Profile, %{name: "Admin", user_id: user.id})
     user
   end
 
@@ -26,13 +28,17 @@ defmodule SgAdmin.Groups.Queries.DescendantGroupsByTypeTest do
 
   defp create_group_type!(actor, name, organization_id: org_id) do
     GroupType
-    |> Ash.Changeset.for_create(:create, %{name: name, organization_id: org_id, allow_root?: true},
-      actor: actor
-    )
+    |> Ash.Changeset.for_create(
+      :create,
+      %{name: name, organization_id: org_id, allow_root?: true}, actor: actor)
     |> Ash.create!()
   end
 
-  defp create_group!(actor, name, parent_id: parent_id, organization_id: org_id, group_type_id: type_id) do
+  defp create_group!(actor, name,
+         parent_id: parent_id,
+         organization_id: org_id,
+         group_type_id: type_id
+       ) do
     Group
     |> Ash.Changeset.for_create(
       :create,
@@ -96,10 +102,18 @@ defmodule SgAdmin.Groups.Queries.DescendantGroupsByTypeTest do
       allow_nesting!(actor, parent_type_id: network_type.id, child_type_id: mentorship_type.id)
 
       network_a =
-        create_group!(actor, "Red A", parent_id: nil, organization_id: org.id, group_type_id: network_type.id)
+        create_group!(actor, "Red A",
+          parent_id: nil,
+          organization_id: org.id,
+          group_type_id: network_type.id
+        )
 
       network_b =
-        create_group!(actor, "Red B", parent_id: nil, organization_id: org.id, group_type_id: network_type.id)
+        create_group!(actor, "Red B",
+          parent_id: nil,
+          organization_id: org.id,
+          group_type_id: network_type.id
+        )
 
       _mentorship_in_b =
         create_group!(actor, "Mentoría en B",
@@ -121,10 +135,18 @@ defmodule SgAdmin.Groups.Queries.DescendantGroupsByTypeTest do
       allow_nesting!(actor, parent_type_id: network_type.id, child_type_id: mentorship_type.id)
 
       network_a =
-        create_group!(actor, "Red A", parent_id: nil, organization_id: org.id, group_type_id: network_type.id)
+        create_group!(actor, "Red A",
+          parent_id: nil,
+          organization_id: org.id,
+          group_type_id: network_type.id
+        )
 
       network_b =
-        create_group!(actor, "Red B", parent_id: nil, organization_id: org.id, group_type_id: network_type.id)
+        create_group!(actor, "Red B",
+          parent_id: nil,
+          organization_id: org.id,
+          group_type_id: network_type.id
+        )
 
       mentorship_a =
         create_group!(actor, "Mentoría en A",
@@ -184,7 +206,11 @@ defmodule SgAdmin.Groups.Queries.DescendantGroupsByTypeTest do
       network_type = create_group_type!(actor, "Red", organization_id: org.id)
       mentorship_type = create_group_type!(actor, "Mentoría", organization_id: org.id)
 
-      create_group!(actor, "Red Norte", parent_id: nil, organization_id: org.id, group_type_id: network_type.id)
+      create_group!(actor, "Red Norte",
+        parent_id: nil,
+        organization_id: org.id,
+        group_type_id: network_type.id
+      )
 
       assert DescendantGroupsByType.find_in_organization(org.id, mentorship_type.id) == []
     end

@@ -28,7 +28,8 @@ defmodule SgAdmin.Groups.AuditLog do
     {SgAdmin.Groups.AbsenceReason.Version, "Motivo de ausencia"},
     {SgAdmin.Groups.Membership.Version, "Membresía"},
     {SgAdmin.Groups.Organization.Version, "Organización"},
-    {SgAdmin.Accounts.Profile.Version, "Persona"}
+    {SgAdmin.Accounts.Profile.Version, "Persona"},
+    {SgAdmin.Accounts.User.Version, "Usuario"}
   ]
 
   @field_labels %{
@@ -47,6 +48,8 @@ defmodule SgAdmin.Groups.AuditLog do
     "approval_status" => "aprobación",
     "archived_at" => "archivado",
     "admin" => "administrador",
+    "suspended?" => "acceso suspendido",
+    "email" => "correo",
     "user_id" => "usuario vinculado",
     "group_type_id" => "tipo de grupo",
     "parent_id" => "grupo padre",
@@ -142,7 +145,8 @@ defmodule SgAdmin.Groups.AuditLog do
         ),
       orgs: batch(Groups.Organization, ids.orgs, & &1.name, :read),
       profiles: batch(Accounts.Profile, ids.profiles, & &1.name, :all_including_archived),
-      reasons: batch(Groups.AbsenceReason, ids.reasons, & &1.name, :all_including_archived)
+      reasons: batch(Groups.AbsenceReason, ids.reasons, & &1.name, :all_including_archived),
+      users: batch(Accounts.User, ids.users, &to_string(&1.email), :read)
     }
   end
 
@@ -161,7 +165,8 @@ defmodule SgAdmin.Groups.AuditLog do
       events: [],
       orgs: [],
       profiles: [],
-      reasons: []
+      reasons: [],
+      users: []
     }
 
   defp add_source_id(acc, SgAdmin.Groups.Group.Version, id), do: push(acc, :groups, id)
@@ -170,6 +175,7 @@ defmodule SgAdmin.Groups.AuditLog do
   defp add_source_id(acc, SgAdmin.Groups.Event.Version, id), do: push(acc, :events, id)
   defp add_source_id(acc, SgAdmin.Groups.Organization.Version, id), do: push(acc, :orgs, id)
   defp add_source_id(acc, SgAdmin.Accounts.Profile.Version, id), do: push(acc, :profiles, id)
+  defp add_source_id(acc, SgAdmin.Accounts.User.Version, id), do: push(acc, :users, id)
   defp add_source_id(acc, SgAdmin.Groups.AbsenceReason.Version, id), do: push(acc, :reasons, id)
   defp add_source_id(acc, _mod, _id), do: acc
 
@@ -219,15 +225,18 @@ defmodule SgAdmin.Groups.AuditLog do
   defp who(%{user: %{email: email}}), do: to_string(email)
   defp who(_), do: "Sistema"
 
+  defp verb(:create, "invite", _type), do: "Invitó"
   defp verb(:create, _name, _type), do: "Creó"
   defp verb(:destroy, "delete_permanently", _type), do: "Borró definitivamente"
   defp verb(:destroy, _name, "Membresía"), do: "Quitó del grupo"
   defp verb(:destroy, _name, "Cargo asignado"), do: "Revocó"
+  defp verb(:destroy, _name, "Usuario"), do: "Borró la cuenta"
   defp verb(:destroy, _name, _type), do: "Archivó"
   defp verb(:update, "unarchive", _type), do: "Restauró"
   defp verb(:update, "merge_into", _type), do: "Fusionó"
   defp verb(:update, "link_user", _type), do: "Vinculó usuario a"
-  defp verb(:update, "set_admin", _type), do: "Cambió permisos de"
+  defp verb(:update, "set_admin", _type), do: "Cambió los permisos de"
+  defp verb(:update, "set_suspended", _type), do: "Cambió el acceso de"
   defp verb(:update, "approve", _type), do: "Aprobó"
   defp verb(:update, "reject", _type), do: "Rechazó"
   defp verb(:update, "set_role", _type), do: "Cambió el rol en"
@@ -254,6 +263,10 @@ defmodule SgAdmin.Groups.AuditLog do
 
   defp object_label(SgAdmin.Groups.AbsenceReason.Version, v, names),
     do: Map.get(names.reasons, v.version_source_id, "motivo")
+
+  defp object_label(SgAdmin.Accounts.User.Version, v, names) do
+    Map.get(names.users, v.version_source_id) || (v.changes || %{})["email"] || "una cuenta"
+  end
 
   defp object_label(SgAdmin.Groups.Membership.Version, v, names) do
     changes = v.changes || %{}

@@ -23,7 +23,7 @@ defmodule SgAdmin.Groups.SystemHealth do
     groups = Ash.read!(Group, actor: actor, load: [:leaders])
     group_types = Ash.read!(GroupType, actor: actor)
     events = Ash.read!(Event, actor: actor)
-    profiles = Ash.read!(Profile, actor: actor)
+    profiles = Ash.read!(Profile, actor: actor, load: [:admin])
     users = Ash.read!(User, actor: actor, load: [:profile])
     memberships = Ash.read!(Membership, actor: actor)
 
@@ -188,7 +188,15 @@ defmodule SgAdmin.Groups.SystemHealth do
   end
 
   defp users_without_profile(users, linked_user_ids) do
-    case Enum.reject(users, &MapSet.member?(linked_user_ids, &1.id)) do
+    # A technical administrator with no ficha is the legitimate case (§4);
+    # only a profile-less *non-admin* (a leader who should appear in an
+    # attendance list) is a problem.
+    unlinked =
+      users
+      |> Enum.reject(&MapSet.member?(linked_user_ids, &1.id))
+      |> Enum.reject(& &1.admin)
+
+    case unlinked do
       [] ->
         []
 

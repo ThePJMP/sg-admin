@@ -20,8 +20,10 @@ defmodule SgAdmin.Groups.PersonAttendanceTest do
   }
 
   defp admin do
-    user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
-    Ash.Seed.seed!(Profile, %{name: "Admin", admin: true, user_id: user.id})
+    user =
+      Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com", admin: true})
+
+    Ash.Seed.seed!(Profile, %{name: "Admin", user_id: user.id})
     user
   end
 
@@ -65,7 +67,9 @@ defmodule SgAdmin.Groups.PersonAttendanceTest do
       GroupType
       |> Ash.Changeset.for_create(
         :create,
-        %{name: "Grupo", organization_id: org.id, allow_root?: true}, actor: actor)
+        %{name: "Grupo", organization_id: org.id, allow_root?: true},
+        actor: actor
+      )
       |> Ash.create!()
 
     group =

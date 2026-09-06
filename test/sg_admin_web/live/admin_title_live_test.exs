@@ -14,8 +14,10 @@ defmodule SgAdminWeb.AdminTitleLiveTest do
   alias SgAdmin.Groups.{Group, Organization, ProfileTitle, Title}
 
   defp admin_actor do
-    user = Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com"})
-    Ash.Seed.seed!(Profile, %{name: "Admin", admin: true, user_id: user.id})
+    user =
+      Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com", admin: true})
+
+    Ash.Seed.seed!(Profile, %{name: "Admin", user_id: user.id})
     user
   end
 
@@ -130,7 +132,10 @@ defmodule SgAdminWeb.AdminTitleLiveTest do
       |> live(~p"/admin/titles/#{title.id}")
 
     view
-    |> form("form[phx-submit='grant']", %{"profile_id" => profile.id, "scope_group_id" => group.id})
+    |> form("form[phx-submit='grant']", %{
+      "profile_id" => profile.id,
+      "scope_group_id" => group.id
+    })
     |> render_submit()
 
     assert has_element?(view, "li", "Beto")

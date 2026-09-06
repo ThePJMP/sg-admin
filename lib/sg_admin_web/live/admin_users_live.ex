@@ -258,11 +258,11 @@ defmodule SgAdminWeb.AdminUsersLive do
           {to_string(user.email)}
         </:col>
         <:col :let={user} label="Rol">
-          <% {role, _scope} = H.role_and_scope(profile_of(user), memberships_of(user)) %>
+          <% {role, _scope} = H.role_and_scope(user, memberships_of(user)) %>
           <.admin_pill kind={(role == "Sin rol" && :plain) || :tag}>{role}</.admin_pill>
         </:col>
         <:col :let={user} label="Alcance" class="text-base-content/70">
-          <% {_role, scope} = H.role_and_scope(profile_of(user), memberships_of(user)) %>
+          <% {_role, scope} = H.role_and_scope(user, memberships_of(user)) %>
           {scope}
         </:col>
         <:col :let={user} label="Persona vinculada">
