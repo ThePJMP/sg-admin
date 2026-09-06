@@ -69,8 +69,16 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
   """
   def for_groups(group_ids, opts \\ [])
 
-  def for_groups([], _opts),
-    do: %{alerts: [], no_data: [], followups: [], settings: %AttendanceAlertSettings{}}
+  def for_groups([], _opts) do
+    %{
+      alerts: [],
+      no_data: [],
+      followups: [],
+      newcomers: [],
+      silent_groups: [],
+      settings: %AttendanceAlertSettings{}
+    }
+  end
 
   def for_groups(group_ids, opts) do
     anchor = Keyword.get(opts, :anchor, Date.utc_today())
@@ -88,7 +96,13 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
 
     evaluations =
       Enum.map(memberships_by_profile, fn {_profile_id, profile_memberships} ->
-        evaluate_profile(profile_memberships, events_by_group, meetings_by_event, settings)
+        evaluate_profile(
+          profile_memberships,
+          events_by_group,
+          meetings_by_event,
+          settings,
+          anchor
+        )
       end)
 
     %{
@@ -99,9 +113,53 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
         |> Enum.filter(&(&1.followup_events != []))
         |> Enum.map(&followup_row/1)
         |> sort_followups(),
+      newcomers:
+        if(settings.watch_newcomers?,
+          do: evaluations |> Enum.filter(& &1.newcomer?) |> Enum.map(&newcomer_row/1),
+          else: []
+        ),
+      silent_groups:
+        if(settings.notify_network_leader_on_silence?,
+          do: silent_groups(events_by_group, group_ids, cutoff, anchor),
+          else: []
+        ),
       settings: settings
     }
   end
+
+  # Groups with a tracked event that have recorded no marked attendance for
+  # the whole window — a network leader should notice before it drifts
+  # (PLAN.md Etapa 7). Only group-scoped meetings are considered; an
+  # org-wide shared event's silence isn't attributable to one group.
+  defp silent_groups(events_by_group, group_ids, cutoff, anchor) do
+    tracked =
+      events_by_group
+      |> Enum.filter(fn {_gid, events} -> events != [] end)
+      |> Enum.map(fn {gid, events} -> {gid, hd(events).group || %{id: gid, name: "grupo"}} end)
+
+    last_seen =
+      Groups.list_meeting_attendances!(
+        authorize?: false,
+        query: [
+          filter: [
+            meeting: [group_id: [in: group_ids], week_date: [greater_than_or_equal: cutoff]],
+            status: [in: [:present, :absent, :justified]]
+          ],
+          load: [:meeting]
+        ]
+      )
+      |> Enum.group_by(& &1.meeting.group_id)
+      |> Map.new(fn {gid, atts} ->
+        {gid, atts |> Enum.map(& &1.meeting.week_date) |> Enum.max(Date)}
+      end)
+
+    for {gid, group} <- tracked, is_nil(Map.get(last_seen, gid)) do
+      %{group: group, weeks: weeks_between(cutoff, anchor)}
+    end
+    |> Enum.sort_by(& &1.group.name)
+  end
+
+  defp weeks_between(from, to), do: max(div(Date.diff(to, from), 7), 1)
 
   # --- loading ---------------------------------------------------------------
 
@@ -175,7 +233,11 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
 
   # --- evaluation ----------------------------------------------------------
 
-  defp evaluate_profile(profile_memberships, events_by_group, meetings_by_event, settings) do
+  # Someone counts as a newcomer for `@newcomer_weeks` weeks after joining.
+  @newcomer_weeks 8
+  @newcomer_absences 2
+
+  defp evaluate_profile(profile_memberships, events_by_group, meetings_by_event, settings, anchor) do
     profile = hd(profile_memberships).profile
 
     events =
@@ -193,7 +255,8 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
           base?: :present in statuses,
           streak: trailing_absence_streak(entries),
           latest_unmarked?: List.last(statuses) == :unmarked,
-          away_run: trailing_away_run(entries)
+          away_run: trailing_away_run(entries),
+          absences: Enum.count(statuses, &(&1 in [:absent, :justified]))
         }
       end)
 
@@ -208,6 +271,9 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
         true -> nil
       end
 
+    joined_at = profile_memberships |> Enum.map(& &1.inserted_at) |> Enum.min(DateTime)
+    total_absences = per_event |> Enum.map(& &1.absences) |> Enum.sum()
+
     %{
       profile: profile,
       membership: display_membership(profile_memberships),
@@ -216,7 +282,27 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
       active_events: Enum.map(still_active, & &1.event),
       action: level && @actions[level],
       no_data_events: per_event |> Enum.filter(& &1.latest_unmarked?) |> Enum.map(& &1.event),
-      followup_events: followup_events(per_event, level)
+      followup_events: followup_events(per_event, level),
+      newcomer?:
+        is_nil(level) and newcomer_joined?(joined_at, anchor) and
+          total_absences >= @newcomer_absences,
+      joined_at: joined_at,
+      newcomer_absences: total_absences
+    }
+  end
+
+  defp newcomer_joined?(nil, _anchor), do: false
+
+  defp newcomer_joined?(%DateTime{} = joined_at, anchor) do
+    Date.diff(anchor, DateTime.to_date(joined_at)) <= @newcomer_weeks * 7
+  end
+
+  defp newcomer_row(evaluation) do
+    %{
+      profile: evaluation.profile,
+      membership: evaluation.membership,
+      joined_at: DateTime.to_date(evaluation.joined_at),
+      absences: evaluation.newcomer_absences
     }
   end
 
@@ -286,7 +372,7 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
 
   # Trailing run of consecutive missed weeks (`:absent` or `:justified`),
   # most recent first, `:unmarked` skipped, `:present` stops it. Unlike
-  # `trailing_absence_streak` this ignores `justified_breaks_streak?` — a
+  # `trailing_absence_streak` this ignores each reason's `breaks_streak?` — a
   # long absence is worth a look whether or not the person keeps sending
   # word. Returns the run's entries, oldest first.
   defp trailing_away_run(entries) do

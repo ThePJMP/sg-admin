@@ -75,9 +75,7 @@ defmodule SgAdminWeb.Router do
       end
 
       live "/admin/motivos", AdminAbsenceReasonsLive, :index
-
-      # Placeholder sections until their etapa lands (design_handoff_admin/PLAN.md).
-      live "/admin/alertas", AdminSoonLive, :alerts_config
+      live "/admin/alertas", AdminAlertsConfigLive, :index
       live "/admin/person-preview-settings", AdminPersonPreviewSettingsLive, :show
       live "/admin/catalog", AdminCatalogLive, :index
       live "/admin/catalog/:type/:id", AdminCatalogLive, :show

@@ -142,6 +142,78 @@ defmodule SgAdmin.Groups.AttendanceAlertsTest do
     AttendanceAlerts.for_groups([group.id], opts)
   end
 
+  alias SgAdmin.Groups.AttendanceAlertSettings
+
+  test "watch_newcomers?: a recent member with two absences lands in :newcomers" do
+    actor = admin_actor()
+    org = org!(actor)
+    type = type!(actor, org, "Grupo pequeño")
+    group = group!(actor, org, "Los Olivos", type)
+    culto = event!(actor, group, type, "Culto")
+    nuevo = member!(actor, group, "Nuevo")
+
+    history!(actor, group, culto, nuevo, [:present, :absent, :absent, :present])
+
+    off = run(group)
+    assert off.newcomers == []
+
+    on = run(group, settings: %AttendanceAlertSettings{watch_newcomers?: true})
+    assert [%{profile: %{name: "Nuevo"}, absences: 2}] = on.newcomers
+    assert on.alerts == []
+  end
+
+  test "watch_newcomers?: someone who joined months ago is not a newcomer" do
+    actor = admin_actor()
+    org = org!(actor)
+    type = type!(actor, org, "Grupo pequeño")
+    group = group!(actor, org, "Los Olivos", type)
+    culto = event!(actor, group, type, "Culto")
+
+    veteran = member!(actor, group, "Veterana")
+
+    veteran
+    |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
+    |> Ash.Changeset.force_change_attribute(
+      :inserted_at,
+      DateTime.add(DateTime.utc_now(), -120 * 24 * 3600, :second)
+    )
+    |> Ash.update!()
+
+    history!(actor, group, culto, veteran, [:present, :absent, :absent, :present])
+
+    assert run(group, settings: %AttendanceAlertSettings{watch_newcomers?: true}).newcomers == []
+  end
+
+  test "notify_network_leader_on_silence?: a group with a tracked event and no marks is silent" do
+    actor = admin_actor()
+    org = org!(actor)
+    type = type!(actor, org, "Grupo pequeño")
+    group = group!(actor, org, "Los Olivos", type)
+    _culto = event!(actor, group, type, "Culto")
+    _member = member!(actor, group, "Ana")
+
+    assert run(group).silent_groups == []
+
+    silent =
+      run(group, settings: %AttendanceAlertSettings{notify_network_leader_on_silence?: true})
+
+    assert [%{group: %{name: "Los Olivos"}}] = silent.silent_groups
+  end
+
+  test "a group that recorded attendance recently is not silent" do
+    actor = admin_actor()
+    org = org!(actor)
+    type = type!(actor, org, "Grupo pequeño")
+    group = group!(actor, org, "Los Olivos", type)
+    culto = event!(actor, group, type, "Culto")
+    ana = member!(actor, group, "Ana")
+
+    history!(actor, group, culto, ana, [nil, nil, nil, :present])
+
+    assert run(group, settings: %AttendanceAlertSettings{notify_network_leader_on_silence?: true}).silent_groups ==
+             []
+  end
+
   test ":dropped_event when one applicable event is fallen but another is still active" do
     actor = admin_actor()
     org = org!(actor)

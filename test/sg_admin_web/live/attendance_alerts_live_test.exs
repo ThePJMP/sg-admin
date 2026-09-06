@@ -197,39 +197,13 @@ defmodule SgAdminWeb.AttendanceAlertsLiveTest do
     refute has_element?(view, "button", "Registrar contacto")
   end
 
-  test "the threshold control is disabled for a non-admin leader", %{conn: conn} do
+  test "the rule is shown read-only, with an admin link to configure it", %{conn: conn} do
     %{leader: leader} = disconnecting_setup()
 
     {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/alertas")
 
-    assert has_element?(view, "button[phx-click='set-threshold'][disabled]")
-  end
-
-  test "an admin can raise the threshold and the alert clears", %{conn: conn} do
-    %{admin: admin, group: group} = disconnecting_setup()
-
-    # Make the admin a leader too so they have a scope.
-    Membership
-    |> Ash.Changeset.for_create(
-      :create,
-      %{
-        group_id: group.id,
-        profile_id: SgAdmin.Groups.Checks.ActorProfile.id(admin),
-        role: :leader
-      },
-      actor: admin
-    )
-    |> Ash.create!()
-
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/alertas")
-
-    assert has_element?(view, "*", "Ana")
-
-    view
-    |> element("button[phx-click='set-threshold'][phx-value-value='4']")
-    |> render_click()
-
-    refute has_element?(view, "td", "Ana")
-    assert has_element?(view, "*", "Nadie en alerta con el umbral actual.")
+    assert has_element?(view, "*", "Alerta tras 3 ausencias seguidas")
+    refute has_element?(view, "button[phx-click='set-threshold']")
+    refute has_element?(view, "a", "Configurar la regla")
   end
 end

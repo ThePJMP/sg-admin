@@ -90,12 +90,22 @@ defmodule SgAdminWeb.AdminLiveTest do
     assert html =~ "Salud del sistema"
   end
 
-  test "placeholder sections render inside the shell and mark their etapa", %{conn: conn} do
+  test "every nav section resolves to a real screen", %{conn: conn} do
     conn = log_in_user(conn, admin_actor())
 
-    {:ok, _view, html} = live(conn, ~p"/admin/alertas")
-    assert html =~ "Configuración de alertas"
-    assert html =~ "Etapa 7"
+    for {path, heading} <- [
+          {~p"/admin/eventos", "Eventos"},
+          {~p"/admin/tipos", "Tipos de grupo"},
+          {~p"/admin/grupos", "Grupos y líderes"},
+          {~p"/admin/personas", "Personas"},
+          {~p"/admin/users", "Usuarios"},
+          {~p"/admin/alertas", "Configuración de alertas"},
+          {~p"/admin/motivos", "Motivos de ausencia"},
+          {~p"/admin/auditoria", "Registro de auditoría"}
+        ] do
+      {:ok, _view, html} = live(conn, path)
+      assert html =~ heading
+    end
   end
 
   test "the leader dashboard links to the admin panel for admins only", %{conn: conn} do

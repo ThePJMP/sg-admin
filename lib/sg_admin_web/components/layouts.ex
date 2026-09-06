@@ -366,8 +366,7 @@ defmodule SgAdminWeb.Layouts do
     """
   end
 
-  # Etapa 1 wires the sections that have a destination; the rest render
-  # `AdminSoonLive` until their etapa lands.
+  # Cada sección del panel de administración y su ruta.
   defp admin_nav do
     [
       {"Estructura",

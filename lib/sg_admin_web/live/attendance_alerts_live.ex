@@ -6,10 +6,12 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
   (`:disconnecting` / `:dropped_event` / `:no_data`), each with its own
   suggested action.
 
-  The two engine knobs (streak threshold, whether a justified absence
-  breaks the streak) live in the header and recompute live. They persist to
-  `AttendanceAlertSettings` on the organization, so only an admin can move
-  them; everyone else sees them read-only.
+  La regla (umbral, ventana, conmutadores) se configura desde
+  `/admin/alertas` (`SgAdminWeb.AdminAlertsConfigLive`); esta pantalla solo
+  la muestra en texto. Un líder de red con `notify_network_leader_on_silence?`
+  activo ve además los grupos suyos que llevan semanas sin registrar, y con
+  `watch_newcomers?` un carril aparte de recién llegados que ya faltaron dos
+  veces (PLAN.md Etapa 7).
 
   "Registrar contacto" logs an `AttendanceContact`, which flips the row to
   attended for the current window — that's what makes this a tool and not
@@ -31,29 +33,17 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
     scope_groups =
       Groups.list_groups_led_by!(actor: actor, query: [filter: [leaders: [id: profile.id]]])
 
-    org_id = scope_groups |> List.first() |> then(&(&1 && &1.organization_id))
-
     {:ok,
      socket
      |> assign(
        scope_groups: scope_groups,
-       org_id: org_id,
-       can_configure?: profile.admin,
+       admin?: socket.assigns.current_user.admin,
        page_title: "Alertas"
      )
      |> load_alerts()}
   end
 
   @impl true
-  def handle_event("set-threshold", %{"value" => value}, socket) do
-    {:noreply,
-     update_settings(socket, %{consecutive_absences_threshold: String.to_integer(value)})}
-  end
-
-  def handle_event("set-justified", %{"value" => value}, socket) do
-    {:noreply, update_settings(socket, %{justified_breaks_streak?: value == "breaks"})}
-  end
-
   def handle_event("log-contact", %{"profile" => profile_id}, socket) do
     case Groups.log_attendance_contact(profile_id, actor: socket.assigns.current_user) do
       {:ok, _contact} ->
@@ -66,39 +56,14 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
 
   # --- data ------------------------------------------------------------
 
-  defp update_settings(%{assigns: %{can_configure?: false}} = socket, _attrs), do: socket
-
-  defp update_settings(socket, attrs) do
-    current = socket.assigns.settings
-
-    merged = %{
-      consecutive_absences_threshold: current.consecutive_absences_threshold,
-      justified_breaks_streak?: current.justified_breaks_streak?,
-      window_weeks: current.window_weeks
-    }
-
-    merged = Map.merge(merged, attrs)
-
-    socket.assigns.org_id
-    |> then(&Groups.get_organization!(&1, authorize?: false))
-    |> Ash.Changeset.for_update(
-      :update_attendance_alert_settings,
-      %{attendance_alert_settings: merged},
-      actor: socket.assigns.current_user
-    )
-    |> Ash.update()
-    |> case do
-      {:ok, _org} -> load_alerts(socket)
-      {:error, _} -> put_flash(socket, :error, "No se pudo guardar la configuración.")
-    end
-  end
-
   defp load_alerts(%{assigns: %{scope_groups: []}} = socket) do
     assign(socket,
       settings: %AttendanceAlertSettings{},
       alerts: [],
       no_data: [],
       followups: [],
+      newcomers: [],
+      silent_groups: [],
       contacted: %{},
       counts: %{disconnecting: 0, dropped_event: 0, no_data: 0}
     )
@@ -107,8 +72,14 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
   defp load_alerts(socket) do
     group_ids = GroupSubtree.ids(socket.assigns.scope_groups)
 
-    %{alerts: alerts, no_data: no_data, followups: followups, settings: settings} =
-      AttendanceAlerts.for_groups(group_ids)
+    %{
+      alerts: alerts,
+      no_data: no_data,
+      followups: followups,
+      newcomers: newcomers,
+      silent_groups: silent_groups,
+      settings: settings
+    } = AttendanceAlerts.for_groups(group_ids)
 
     profile_ids = Enum.map(alerts, & &1.profile.id)
     contacted = recent_contacts(profile_ids, settings.window_weeks)
@@ -118,6 +89,8 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
       alerts: alerts,
       no_data: no_data,
       followups: followups,
+      newcomers: newcomers,
+      silent_groups: silent_groups,
       contacted: contacted,
       counts: %{
         disconnecting: Enum.count(alerts, &(&1.level == :disconnecting)),
@@ -152,11 +125,6 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
   defp people(n), do: "#{n} personas"
 
   defp threshold_note(settings, count) do
-    just =
-      if settings.justified_breaks_streak?,
-        do: "una justificada corta la racha",
-        else: "una justificada cuenta como ausencia"
-
     salen =
       case count do
         0 -> "hoy no sale nadie"
@@ -164,7 +132,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
         n -> "hoy salen #{n} personas"
       end
 
-    "Lo configura la iglesia, no el código. Con #{settings.consecutive_absences_threshold} ausencias seguidas y #{just}, #{salen}."
+    "Con #{settings.consecutive_absences_threshold} ausencias seguidas, #{salen}."
   end
 
   defp alert_title(0), do: "Nadie necesita un contacto ahora"
@@ -273,56 +241,63 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
       back={~p"/"}
     >
       <div class="flex flex-col gap-4">
-        <%!-- config bar --%>
-        <div class="flex flex-wrap items-center gap-x-6 gap-y-3.5 rounded-lg border border-base-300 bg-base-100 px-4 py-3">
-          <div class="flex items-center gap-2">
-            <span class="text-[11px] font-semibold text-base-content/60">Alerta tras</span>
-            <div class="flex gap-0.5 rounded-[7px] border border-base-300 bg-base-200 p-0.5">
-              <button
-                :for={n <- [2, 3, 4]}
-                type="button"
-                disabled={!@can_configure?}
-                phx-click="set-threshold"
-                phx-value-value={n}
-                class={[
-                  "rounded-[5px] px-2.5 py-1 text-xs transition-colors disabled:cursor-not-allowed",
-                  (@settings.consecutive_absences_threshold == n &&
-                     "bg-base-100 font-semibold shadow-sm") ||
-                    "font-medium text-base-content/60"
-                ]}
-              >
-                {n}
-              </button>
-            </div>
-            <span class="text-[11px] font-semibold text-base-content/60">ausencias seguidas</span>
-          </div>
+        <%!-- rule read-out; configured in /admin/alertas --%>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-base-300 bg-base-100 px-4 py-3 text-xs text-base-content/60">
+          <span class="font-semibold text-base-content">
+            Alerta tras {@settings.consecutive_absences_threshold} ausencias seguidas
+          </span>
+          <span>· {threshold_note(@settings, length(@alerts))}</span>
+          <.link
+            :if={@admin?}
+            navigate={~p"/admin/alertas"}
+            class="link link-hover ml-auto font-semibold text-primary"
+          >
+            Configurar la regla
+          </.link>
+        </div>
 
-          <div class="flex items-center gap-2">
-            <span class="text-[11px] font-semibold text-base-content/60">Una ausencia justificada</span>
-            <div class="flex gap-0.5 rounded-[7px] border border-base-300 bg-base-200 p-0.5">
-              <button
-                :for={
-                  {key, label} <- [{"breaks", "corta la racha"}, {"counts", "cuenta como ausencia"}]
-                }
-                type="button"
-                disabled={!@can_configure?}
-                phx-click="set-justified"
-                phx-value-value={key}
-                class={[
-                  "rounded-[5px] px-2.5 py-1 text-xs transition-colors disabled:cursor-not-allowed",
-                  (justified_selected?(@settings, key) && "bg-base-100 font-semibold shadow-sm") ||
-                    "font-medium text-base-content/60"
-                ]}
-              >
-                {label}
-              </button>
+        <%!-- newcomers: joined recently, already missed twice --%>
+        <div :if={@newcomers != []} class="rounded-lg border border-base-300 bg-base-100">
+          <div class="border-b border-base-200 px-4 py-3">
+            <div class="text-sm font-semibold">Recién llegados · {people(length(@newcomers))}</div>
+            <div class="text-xs text-base-content/60">
+              Se integraron hace poco y ya faltaron dos veces
             </div>
           </div>
+          <div
+            :for={n <- @newcomers}
+            class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-base-200 px-4 py-3 last:border-b-0"
+          >
+            <.link
+              navigate={~p"/profiles/#{n.profile.id}"}
+              class="text-[13px] font-semibold hover:text-primary"
+            >
+              {n.profile.name}
+            </.link>
+            <span class="text-xs text-base-content/60">{n.membership.group.name}</span>
+            <span class="text-xs text-base-content/60">
+              · alta {EsDate.short(n.joined_at)} · {n.absences} ausencias
+            </span>
+          </div>
+        </div>
 
-          <p class="min-w-0 flex-1 basis-60 text-xs leading-normal text-base-content/60">
-            {threshold_note(@settings, length(@alerts))}
-            <span :if={!@can_configure?}>· solo un admin puede cambiarlo</span>
-          </p>
+        <%!-- silent groups: a network leader should notice --%>
+        <div :if={@silent_groups != []} class="rounded-lg border border-error/40 bg-error/5">
+          <div class="border-b border-base-200 px-4 py-3">
+            <div class="text-sm font-semibold">
+              Grupos sin registrar · {length(@silent_groups)}
+            </div>
+            <div class="text-xs text-base-content/60">
+              Nadie ha marcado asistencia en estos grupos en toda la ventana
+            </div>
+          </div>
+          <div
+            :for={s <- @silent_groups}
+            class="flex flex-wrap items-center gap-x-3 border-b border-base-200 px-4 py-3 last:border-b-0"
+          >
+            <span class="text-[13px] font-semibold">{s.group.name}</span>
+            <span class="text-xs text-base-content/60">· {s.weeks}+ semanas sin registro</span>
+          </div>
         </div>
 
         <%!-- signal summary --%>
@@ -472,7 +447,4 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
     </Layouts.dashboard>
     """
   end
-
-  defp justified_selected?(settings, "breaks"), do: settings.justified_breaks_streak?
-  defp justified_selected?(settings, "counts"), do: !settings.justified_breaks_streak?
 end
