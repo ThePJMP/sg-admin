@@ -22,6 +22,9 @@ defmodule SgAdmin.Groups.Organization do
     # organizations can be genuinely deleted; keep their history rather than
     # blocking the delete on a FK from the version rows.
     reference_source? false
+    # Who tuned the config — feeds the "Quién" column of the audit log
+    # (design_handoff_admin §8, PLAN.md Etapa 9).
+    belongs_to_actor :user, SgAdmin.Accounts.User, domain: SgAdmin.Accounts
   end
 
   actions do

@@ -25,7 +25,8 @@ defmodule SgAdmin.Groups.Membership do
     otp_app: :sg_admin,
     domain: SgAdmin.Groups,
     data_layer: AshPostgres.DataLayer,
-    authorizers: [Ash.Policy.Authorizer]
+    authorizers: [Ash.Policy.Authorizer],
+    extensions: [AshPaperTrail.Resource]
 
   postgres do
     table "memberships"
@@ -34,6 +35,18 @@ defmodule SgAdmin.Groups.Membership do
     references do
       reference :group, on_delete: :delete
     end
+  end
+
+  # Registro de auditoría (design_handoff_admin §8, PLAN.md Etapa 9): quién
+  # entró o salió de un grupo, cambios de rol y de aprobación. `Membership`
+  # no es archival — `reference_source? false` conserva la versión aunque la
+  # fila se borre de verdad.
+  paper_trail do
+    change_tracking_mode :changes_only
+    store_action_name? true
+    ignore_attributes [:inserted_at, :updated_at]
+    reference_source? false
+    belongs_to_actor :user, SgAdmin.Accounts.User, domain: SgAdmin.Accounts
   end
 
   actions do

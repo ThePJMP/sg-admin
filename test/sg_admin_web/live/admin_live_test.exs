@@ -95,8 +95,9 @@ defmodule SgAdminWeb.AdminLiveTest do
     assert html =~ "Motivos de ausencia"
     assert html =~ "Etapa 8"
 
-    {:ok, _view, html} = live(conn, ~p"/admin/auditoria")
-    assert html =~ "Etapa 9"
+    {:ok, _view, html} = live(conn, ~p"/admin/alertas")
+    assert html =~ "Configuración de alertas"
+    assert html =~ "Etapa 7"
   end
 
   test "the leader dashboard links to the admin panel for admins only", %{conn: conn} do

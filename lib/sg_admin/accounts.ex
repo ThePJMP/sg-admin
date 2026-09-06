@@ -1,12 +1,18 @@
 defmodule SgAdmin.Accounts do
   use Ash.Domain,
     otp_app: :sg_admin,
-    extensions: [AshPhoenix]
+    extensions: [AshPhoenix, AshPaperTrail.Domain]
 
   forms do
     form :create_profile, args: [:user_id]
     form :update_profile
     form :update_person_preview_settings
+  end
+
+  # Registro de auditoría (design_handoff_admin §8, PLAN.md Etapa 9): incluye
+  # `Profile.Version` en el dominio automáticamente.
+  paper_trail do
+    include_versions? true
   end
 
   resources do

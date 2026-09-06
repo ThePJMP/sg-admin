@@ -68,10 +68,15 @@ defmodule SgAdminWeb.Router do
       live "/admin/personas/fusionar/:a/:b", AdminMergeLive, :show
       live "/admin/users", AdminUsersLive, :index
 
+      # `mostrarAuditoria` (design_handoff_admin §10): set
+      # `config :sg_admin, admin_audit_log: false` to drop the section.
+      if Application.compile_env(:sg_admin, :admin_audit_log, true) do
+        live "/admin/auditoria", AdminAuditLive, :index
+      end
+
       # Placeholder sections until their etapa lands (design_handoff_admin/PLAN.md).
       live "/admin/alertas", AdminSoonLive, :alerts_config
       live "/admin/motivos", AdminSoonLive, :absence_reasons
-      live "/admin/auditoria", AdminSoonLive, :audit
       live "/admin/person-preview-settings", AdminPersonPreviewSettingsLive, :show
       live "/admin/catalog", AdminCatalogLive, :index
       live "/admin/catalog/:type/:id", AdminCatalogLive, :show

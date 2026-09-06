@@ -388,10 +388,21 @@ defmodule SgAdminWeb.Layouts do
        ]},
       {"Sistema",
        [
-         {:health, "Salud del sistema", ~p"/admin"},
-         {:audit, "Registro de auditoría", ~p"/admin/auditoria"}
+         {:health, "Salud del sistema", ~p"/admin"}
+         | audit_nav_item()
        ]}
     ]
+  end
+
+  # `mostrarAuditoria` (design_handoff_admin §10).
+  @audit_log_enabled Application.compile_env(:sg_admin, :admin_audit_log, true)
+
+  defp audit_nav_item do
+    if @audit_log_enabled do
+      [{:audit, "Registro de auditoría", ~p"/admin/auditoria"}]
+    else
+      []
+    end
   end
 
   attr :group, :string, required: true

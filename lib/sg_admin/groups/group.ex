@@ -21,7 +21,7 @@ defmodule SgAdmin.Groups.Group do
     domain: SgAdmin.Groups,
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer],
-    extensions: [AshArchival.Resource]
+    extensions: [AshArchival.Resource, AshPaperTrail.Resource]
 
   postgres do
     table "groups"
@@ -43,6 +43,15 @@ defmodule SgAdmin.Groups.Group do
     exclude_destroy_actions [:delete_permanently]
     archive_related [:children]
     archive_related_authorize? false
+  end
+
+  # Registro de auditoría (design_handoff_admin §8, PLAN.md Etapa 9).
+  paper_trail do
+    change_tracking_mode :changes_only
+    store_action_name? true
+    ignore_attributes [:inserted_at, :updated_at]
+    reference_source? false
+    belongs_to_actor :user, SgAdmin.Accounts.User, domain: SgAdmin.Accounts
   end
 
   actions do

@@ -4,7 +4,7 @@ defmodule SgAdmin.Accounts.Profile do
     domain: SgAdmin.Accounts,
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer],
-    extensions: [AshArchival.Resource]
+    extensions: [AshArchival.Resource, AshPaperTrail.Resource]
 
   postgres do
     table "profiles"
@@ -19,6 +19,16 @@ defmodule SgAdmin.Accounts.Profile do
   archive do
     exclude_read_actions [:all_including_archived, :archived]
     exclude_destroy_actions [:delete_permanently]
+  end
+
+  # Registro de auditoría (design_handoff_admin §8, PLAN.md Etapa 9): altas,
+  # cambios de datos, vínculo de usuario, archivado y fusiones.
+  paper_trail do
+    change_tracking_mode :changes_only
+    store_action_name? true
+    ignore_attributes [:inserted_at, :updated_at]
+    reference_source? false
+    belongs_to_actor :user, SgAdmin.Accounts.User, domain: SgAdmin.Accounts
   end
 
   actions do

@@ -13,10 +13,7 @@ defmodule SgAdminWeb.AdminSoonLive do
        "Umbral de ausencias seguidas y conmutadores de la regla base de la iglesia."},
     absence_reasons:
       {:absence_reasons, "Motivos de ausencia", "Etapa 8",
-       "Catálogo de motivos con su efecto sobre la racha y usos del mes."},
-    audit:
-      {:audit, "Registro de auditoría", "Etapa 9",
-       "Lectura del paper trail de Ash: quién cambió qué y qué valor tenía antes."}
+       "Catálogo de motivos con su efecto sobre la racha y usos del mes."}
   }
 
   @impl true
