@@ -34,6 +34,14 @@ defmodule SgAdmin.Groups.AttendanceContact do
       accept [:profile_id, :note]
       change SgAdmin.Groups.Changes.StampContactAuthor
     end
+
+    update :reassign_to do
+      description "Moves this contact log to another Profile during a duplicate merge (`SgAdmin.Accounts.Profile.merge_into`)."
+      accept []
+      require_atomic? false
+      argument :profile_id, :uuid, allow_nil?: false
+      change set_attribute(:profile_id, arg(:profile_id))
+    end
   end
 
   policies do

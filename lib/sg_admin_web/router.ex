@@ -63,6 +63,7 @@ defmodule SgAdminWeb.Router do
       live "/admin/grupos/:id", AdminGroupLive, :show
 
       live "/admin/personas", AdminPeopleLive, :index
+      live "/admin/personas/fusionar/:a/:b", AdminMergeLive, :show
       live "/admin/users", AdminUsersLive, :index
 
       # Placeholder sections until their etapa lands (design_handoff_admin/PLAN.md).

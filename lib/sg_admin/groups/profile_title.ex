@@ -30,6 +30,14 @@ defmodule SgAdmin.Groups.ProfileTitle do
       :destroy,
       create: [:profile_id, :title_id, :scope_group_id]
     ]
+
+    update :reassign_to do
+      description "Moves this title grant to another Profile during a duplicate merge (`SgAdmin.Accounts.Profile.merge_into`). Same-title/scope collisions are dropped by the merge before this runs."
+      accept []
+      require_atomic? false
+      argument :profile_id, :uuid, allow_nil?: false
+      change set_attribute(:profile_id, arg(:profile_id))
+    end
   end
 
   policies do

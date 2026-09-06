@@ -62,6 +62,14 @@ defmodule SgAdmin.Groups.Membership do
       accept []
       change set_attribute(:approval_status, :rejected)
     end
+
+    update :reassign_to do
+      description "Repoints this membership to another Profile during a duplicate merge (`SgAdmin.Accounts.Profile.merge_into`). Skips `EnforceExclusiveMembership` — the merge resolves same-group collisions itself before calling this."
+      accept []
+      require_atomic? false
+      argument :profile_id, :uuid, allow_nil?: false
+      change set_attribute(:profile_id, arg(:profile_id))
+    end
   end
 
   policies do

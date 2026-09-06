@@ -169,7 +169,8 @@ defmodule SgAdmin.Groups.SystemHealth do
 
       groups ->
         count = length(groups)
-        example = groups |> hd() |> elem(1) |> Enum.map(& &1.name) |> Enum.join(" y ")
+        [first, second | _] = groups |> hd() |> elem(1)
+        example = "#{first.name} y #{second.name}"
 
         %{
           key: :duplicate_profiles,
@@ -181,7 +182,7 @@ defmodule SgAdmin.Groups.SystemHealth do
             ),
           detail: "#{example} comparten el mismo teléfono. Compara y fusiona si son la misma.",
           action: "Comparar",
-          to: "/admin/personas"
+          to: "/admin/personas/fusionar/#{first.id}/#{second.id}"
         }
     end
   end

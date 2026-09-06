@@ -54,6 +54,14 @@ defmodule SgAdmin.Groups.Attendance do
       change SgAdmin.Groups.Changes.StampAttendanceMarker
     end
 
+    update :reassign_to do
+      description "Repoints this row to another Profile during a duplicate merge (`SgAdmin.Accounts.Profile.merge_into`). Runs without the marker/status changes of `:update`."
+      accept []
+      require_atomic? false
+      argument :profile_id, :uuid, allow_nil?: false
+      change set_attribute(:profile_id, arg(:profile_id))
+    end
+
     update :update do
       accept [:status, :absence_reason, :absence_reason_note]
       require_atomic? false

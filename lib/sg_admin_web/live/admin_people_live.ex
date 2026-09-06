@@ -142,7 +142,7 @@ defmodule SgAdminWeb.AdminPeopleLive do
       group_by_profile: group_by_profile,
       leads_by_profile: leads_by_profile,
       last_attendance: last_attendance(),
-      duplicate_ids: duplicate_ids(actor)
+      duplicate_partners: duplicate_partners(actor)
     }
   end
 
@@ -158,16 +158,21 @@ defmodule SgAdminWeb.AdminPeopleLive do
     end)
   end
 
-  # Same fingerprint as SystemHealth: profiles sharing a normalized phone.
-  defp duplicate_ids(actor) do
+  # Same fingerprint as SystemHealth: two active fichas sharing a normalized
+  # phone. Returns `%{profile_id => partner_id}` so a row can link straight
+  # to the merge screen (§6) against its duplicate. Archived fichas are out —
+  # a resolved merge already parked one of the pair.
+  defp duplicate_partners(actor) do
     Profile
-    |> Ash.Query.for_read(:all_including_archived, %{}, actor: actor)
-    |> Ash.read!()
+    |> Ash.read!(actor: actor)
     |> Enum.filter(&normalized_phone(&1.phone))
     |> Enum.group_by(&normalized_phone(&1.phone))
     |> Enum.filter(fn {_phone, matches} -> length(matches) > 1 end)
-    |> Enum.flat_map(fn {_phone, matches} -> Enum.map(matches, & &1.id) end)
-    |> MapSet.new()
+    |> Enum.flat_map(fn {_phone, [_, _ | _] = matches} ->
+      ids = Enum.map(matches, & &1.id)
+      for id <- ids, do: {id, Enum.find(ids, &(&1 != id))}
+    end)
+    |> Map.new()
   end
 
   defp normalized_phone(nil), do: nil
@@ -187,7 +192,8 @@ defmodule SgAdminWeb.AdminPeopleLive do
       name: profile.name,
       phone: profile.phone,
       archived?: !!profile.archived_at,
-      duplicate?: MapSet.member?(ctx.duplicate_ids, profile.id),
+      duplicate_partner_id: Map.get(ctx.duplicate_partners, profile.id),
+      duplicate?: Map.has_key?(ctx.duplicate_partners, profile.id),
       group_name: group && group.name,
       network_name: group && root_name(group, ctx.group_by_id),
       last_attendance: Map.get(ctx.last_attendance, profile.id),
@@ -323,7 +329,14 @@ defmodule SgAdminWeb.AdminPeopleLive do
                   Activa
                 </.admin_pill>
               </td>
-              <td>
+              <td class="whitespace-nowrap text-right">
+                <.link
+                  :if={row.duplicate_partner_id}
+                  navigate={~p"/admin/personas/fusionar/#{row.id}/#{row.duplicate_partner_id}"}
+                  class="link link-hover mr-3 text-sm font-semibold text-primary"
+                >
+                  Comparar
+                </.link>
                 <.admin_row_actions
                   id={row.id}
                   open_href={~p"/profiles/#{row.id}"}

@@ -1,0 +1,272 @@
+defmodule SgAdminWeb.AdminMergeLive do
+  @moduledoc """
+  Fusión de duplicados (`/admin/personas/fusionar/:a/:b`) —
+  `design_handoff_admin` §6, PLAN.md Etapa 11. Se llega desde una fila
+  `Duplicado` de Personas o desde el check 3 de Salud del sistema.
+
+  Las dos fichas se comparan lado a lado con los mismos cinco datos en el
+  mismo orden para que la diferencia salte por posición. Al confirmar, el
+  historial de la ficha no elegida se mueve bajo la elegida
+  (`Accounts.merge_profile_into/3`) y la origen queda archivada.
+
+  **Caso simple solamente**: si cualquiera de las dos tiene un `User`
+  vinculado, la fusión se bloquea — resolver qué credencial sobrevive es un
+  paso que aún no está diseñado (§4).
+  """
+  use SgAdminWeb, :live_view
+
+  require Ash.Query
+
+  alias SgAdmin.Accounts
+  alias SgAdmin.Accounts.Profile
+  alias SgAdmin.Groups.{Attendance, Membership}
+  alias SgAdminWeb.Helpers.EsDate
+
+  @leader_roles [:leader, :sub_leader, :coordinator]
+
+  @impl true
+  def mount(%{"a" => a, "b" => b}, _session, socket) do
+    actor = socket.assigns.current_user
+
+    case load_pair(a, b, actor) do
+      {:ok, [left, right]} ->
+        {:ok,
+         socket
+         |> assign(
+           page_title: "Fusionar personas",
+           left: left,
+           right: right,
+           keep_id: left.id,
+           blocked?: left.has_user? or right.has_user?
+         )}
+
+      :error ->
+        {:ok,
+         socket
+         |> put_flash(:error, "Una de las fichas ya no existe.")
+         |> push_navigate(to: ~p"/admin/personas")}
+    end
+  end
+
+  defp load_pair(a, b, _actor) when a == b, do: :error
+
+  defp load_pair(a, b, actor) do
+    with {:ok, left} <- fetch(a, actor),
+         {:ok, right} <- fetch(b, actor) do
+      {:ok, [card(left), card(right)]}
+    else
+      _ -> :error
+    end
+  end
+
+  defp fetch(id, actor) do
+    Profile
+    |> Ash.Query.for_read(:all_including_archived, %{}, actor: actor)
+    |> Ash.Query.filter(id == ^id)
+    |> Ash.Query.load(:user)
+    |> Ash.read_one()
+    |> case do
+      {:ok, nil} -> :error
+      {:ok, profile} -> {:ok, profile}
+      other -> other
+    end
+  end
+
+  defp card(profile) do
+    %{
+      id: profile.id,
+      name: profile.name,
+      archived?: !!profile.archived_at,
+      has_user?: not is_nil(profile.user_id),
+      group: primary_group_name(profile.id),
+      phone: profile.phone || "—",
+      since:
+        EsDate.short(DateTime.to_date(profile.inserted_at)) <> " #{profile.inserted_at.year}",
+      records: attendance_count(profile.id),
+      last_attendance: last_attendance(profile.id),
+      access: access_label(profile)
+    }
+  end
+
+  defp primary_group_name(profile_id) do
+    Membership
+    |> Ash.Query.filter(
+      profile_id == ^profile_id and active == true and approval_status == :approved
+    )
+    |> Ash.Query.load(:group)
+    |> Ash.read!(authorize?: false)
+    |> Enum.min_by(&{(&1.role in @leader_roles && 1) || 0, &1.group.name}, fn -> nil end)
+    |> case do
+      nil -> "Sin grupo"
+      membership -> membership.group.name
+    end
+  end
+
+  defp attendance_count(profile_id) do
+    Attendance
+    |> Ash.Query.filter(profile_id == ^profile_id and status in [:present, :justified])
+    |> Ash.count!(authorize?: false)
+  end
+
+  defp last_attendance(profile_id) do
+    Attendance
+    |> Ash.Query.filter(profile_id == ^profile_id and status in [:present, :justified])
+    |> Ash.Query.load(:meeting)
+    |> Ash.read!(authorize?: false)
+    |> Enum.map(& &1.meeting.week_date)
+    |> case do
+      [] -> "Nunca"
+      dates -> dates |> Enum.max(Date) |> then(&"#{EsDate.short(&1)} #{&1.year}")
+    end
+  end
+
+  defp access_label(%{user_id: nil}), do: "Sin acceso"
+  defp access_label(_), do: "Con acceso"
+
+  @impl true
+  def handle_event("keep", %{"id" => id}, socket) do
+    {:noreply, assign(socket, keep_id: id)}
+  end
+
+  def handle_event("merge", _params, socket) do
+    actor = socket.assigns.current_user
+    %{left: left, right: right, keep_id: keep_id} = socket.assigns
+
+    {target, source} = if keep_id == left.id, do: {left, right}, else: {right, left}
+
+    source_profile = Ash.get!(Profile, source.id, actor: actor, action: :all_including_archived)
+
+    case Accounts.merge_profile_into(source_profile, target.id, actor: actor) do
+      {:ok, _} ->
+        {:noreply,
+         socket
+         |> put_flash(
+           :info,
+           "Fichas fusionadas en #{target.name}. #{source.name} quedó archivada."
+         )
+         |> push_navigate(to: ~p"/admin/personas")}
+
+      {:error, error} ->
+        {:noreply, put_flash(socket, :error, error_message(error))}
+    end
+  end
+
+  defp error_message(%Ash.Error.Invalid{errors: errors}) do
+    errors
+    |> Enum.map(fn
+      %{message: message} when is_binary(message) -> message
+      other -> inspect(other)
+    end)
+    |> Enum.uniq()
+    |> Enum.join(" · ")
+  end
+
+  defp error_message(_), do: "No se pudo fusionar. Revisa las fichas."
+
+  defp keep_name(%{left: left, right: right, keep_id: keep_id}) do
+    if keep_id == left.id, do: left.name, else: right.name
+  end
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <Layouts.admin
+      flash={@flash}
+      current_profile={@current_profile}
+      person_preview={@person_preview}
+      badges={@admin_health.badges}
+      active={:people}
+      back={~p"/admin/personas"}
+      back_label="Personas"
+      page_title="Fusionar personas"
+      subtitle="Dos fichas que parecen la misma persona. Elige cuál se conserva; el historial de la otra se une bajo ella y queda archivada."
+    >
+      <div class="flex items-start gap-3 rounded-lg border border-error/40 bg-error/5 px-4 py-3 text-[13px] text-base-content/80">
+        <span class="mt-1 size-2 flex-none rounded-sm bg-primary"></span>
+        <p class="max-w-[70ch]">
+          Al fusionar, el historial de asistencia de ambas fichas se une bajo la que elijas conservar.
+          La otra queda archivada y su rastro permanece intacto.
+        </p>
+      </div>
+
+      <div
+        :if={@blocked?}
+        class="mt-4 rounded-lg border border-error/40 bg-error/10 px-4 py-3 text-sm text-error"
+      >
+        Una de las dos fichas tiene un usuario vinculado. Resolver qué credencial sobrevive es un paso
+        que todavía no está diseñado, así que esta fusión está bloqueada.
+      </div>
+
+      <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <.merge_card :for={card <- [@left, @right]} card={card} keep?={@keep_id == card.id} />
+      </div>
+
+      <div class="mt-6 flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          phx-click="merge"
+          disabled={@blocked?}
+          data-confirm={"Se fusionan las fichas en #{keep_name(assigns)} y la otra se archiva. Queda registrado, pero no se deshace solo."}
+          class="btn btn-primary btn-sm"
+        >
+          Fusionar en {keep_name(assigns)}
+        </button>
+        <.link navigate={~p"/admin/personas"} class="btn btn-outline btn-sm">
+          No son la misma persona
+        </.link>
+      </div>
+
+      <p class="mt-3 text-xs text-base-content/50">
+        La confirmación por escrito («FUSIONAR») llega con la Etapa 10.
+      </p>
+    </Layouts.admin>
+    """
+  end
+
+  attr :card, :map, required: true
+  attr :keep?, :boolean, required: true
+
+  defp merge_card(assigns) do
+    ~H"""
+    <div class={[
+      "rounded-lg border bg-base-100 p-5",
+      (@keep? && "border-primary ring-1 ring-primary") || "border-base-300"
+    ]}>
+      <div class="flex items-center justify-between gap-3">
+        <div class="text-lg font-bold tracking-tight">{@card.name}</div>
+        <span
+          :if={@keep?}
+          class="rounded-full bg-primary px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-primary-content"
+        >
+          Conservar
+        </span>
+      </div>
+
+      <dl class="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[13px]">
+        <dt class="text-base-content/60">Grupo</dt>
+        <dd class="font-semibold">{@card.group}</dd>
+        <dt class="text-base-content/60">Teléfono</dt>
+        <dd class="font-semibold">{@card.phone}</dd>
+        <dt class="text-base-content/60">Alta</dt>
+        <dd class="font-semibold">{@card.since}</dd>
+        <dt class="text-base-content/60">Registros</dt>
+        <dd class="font-semibold">{@card.records} asistencias</dd>
+        <dt class="text-base-content/60">Última asistencia</dt>
+        <dd class="font-semibold">{@card.last_attendance}</dd>
+        <dt class="text-base-content/60">Acceso</dt>
+        <dd class="font-semibold">{@card.access}</dd>
+      </dl>
+
+      <button
+        type="button"
+        phx-click="keep"
+        phx-value-id={@card.id}
+        disabled={@keep?}
+        class="btn btn-outline btn-sm mt-4 w-full disabled:opacity-60"
+      >
+        {(@keep? && "Ficha que se conserva") || "Conservar esta ficha"}
+      </button>
+    </div>
+    """
+  end
+end

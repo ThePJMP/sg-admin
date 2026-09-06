@@ -29,6 +29,14 @@ defmodule SgAdmin.Accounts.ProfileNote do
       accept [:profile_id, :body]
       change SgAdmin.Accounts.Changes.StampNoteAuthor
     end
+
+    update :reassign_to do
+      description "Moves this note to another Profile during a duplicate merge (`SgAdmin.Accounts.Profile.merge_into`)."
+      accept []
+      require_atomic? false
+      argument :profile_id, :uuid, allow_nil?: false
+      change set_attribute(:profile_id, arg(:profile_id))
+    end
   end
 
   policies do

@@ -75,6 +75,28 @@ defmodule SgAdmin.Accounts.Profile do
       accept [:user_id]
     end
 
+    update :merge_into do
+      description """
+      Fusión de duplicados (`design_handoff_admin` §6, PLAN.md Etapa 11):
+      mueve todo el historial de esta ficha (asistencias, membresías, notas,
+      cargos, contactos) a la ficha `target_id`, resuelve las colisiones y
+      archiva esta ficha con su rastro intacto. Caso simple solamente —
+      falla si cualquiera de las dos tiene un `User` vinculado (§4). Admin
+      only. Una transacción.
+      """
+
+      accept []
+      require_atomic? false
+      transaction? true
+
+      argument :target_id, :uuid, allow_nil?: false
+
+      validate SgAdmin.Accounts.Validations.MergeableProfiles
+
+      change SgAdmin.Accounts.Changes.MergeProfileInto
+      change set_attribute(:archived_at, &DateTime.utc_now/0)
+    end
+
     create :create_roster_member do
       description "Creates a Profile with no linked User — a roster-only person added directly from an activity's member list."
       accept [:first_name, :paternal_last_name, :maternal_last_name, :phone]
@@ -127,7 +149,7 @@ defmodule SgAdmin.Accounts.Profile do
       authorize_if actor_present()
     end
 
-    policy action(:link_user) do
+    policy action([:link_user, :merge_into]) do
       authorize_if SgAdmin.Groups.Checks.ActorIsAdmin
     end
 

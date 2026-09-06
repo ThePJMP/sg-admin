@@ -28,6 +28,7 @@ defmodule SgAdmin.Accounts do
       define :get_profile_detail, action: :get_for_detail, args: [:id]
       define :update_profile, action: :update
       define :link_profile_user, action: :link_user
+      define :merge_profile_into, action: :merge_into, args: [:target_id]
       define :set_profile_admin, action: :set_admin
       define :archive_profile, action: :destroy
       define :unarchive_profile, action: :unarchive
