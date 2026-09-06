@@ -17,10 +17,29 @@ config :sg_admin, SgAdmin.Repo,
 # The watchers configuration can be used to run external
 # watchers to your application. For example, we can use it
 # to bundle .js and .css sources.
+# When forwarding the local port through a public tunnel (e.g. VS Code dev
+# tunnels), export PHX_HOST so generated URLs (magic link emails, etc.) point at
+# the tunnel instead of localhost:
+#
+#     PHX_HOST=7rzs9zzq-4000.usw3.devtunnels.ms mix phx.server
+#
+# PHX_SCHEME/PHX_PORT default to the https/443 that tunnels use; unset PHX_HOST
+# falls back to the normal http://localhost:4000.
+tunnel_host = System.get_env("PHX_HOST")
+
 config :sg_admin, SgAdminWeb.Endpoint,
   # Binding to loopback ipv4 address prevents access from other machines.
   # Change to `ip: {0, 0, 0, 0}` to allow access from other machines.
-  http: [ip: {127, 0, 0, 1}],
+  http: [ip: {127, 0, 0, 1}, port: String.to_integer(System.get_env("PORT") || "4000")],
+  url:
+    if(tunnel_host,
+      do: [
+        host: tunnel_host,
+        scheme: System.get_env("PHX_SCHEME") || "https",
+        port: String.to_integer(System.get_env("PHX_PORT") || "443")
+      ],
+      else: [host: "localhost", port: 4000]
+    ),
   check_origin: false,
   code_reloader: true,
   debug_errors: true,

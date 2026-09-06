@@ -35,3 +35,6 @@ sg_admin-*.tar
 npm-debug.log
 /assets/node_modules/
 
+
+# Local env overrides (per-developer; e.g. PHX_HOST for dev tunnels).
+.env
