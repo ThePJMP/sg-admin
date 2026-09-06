@@ -8,9 +8,6 @@ defmodule SgAdminWeb.AdminSoonLive do
   use SgAdminWeb, :live_view
 
   @sections %{
-    people:
-      {:people, "Personas", "Etapa 6",
-       "Altas, cambios de grupo, columna de acceso y entrada a la fusión de duplicados."},
     alerts_config:
       {:alerts_config, "Configuración de alertas", "Etapa 7",
        "Umbral de ausencias seguidas y conmutadores de la regla base de la iglesia."},

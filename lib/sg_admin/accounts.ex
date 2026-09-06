@@ -15,6 +15,9 @@ defmodule SgAdmin.Accounts do
     resource SgAdmin.Accounts.User do
       define :set_user_suspended, action: :set_suspended
       define :log_out_user_everywhere, action: :log_out_everywhere, args: [:user]
+      define :list_users, action: :read
+      define :invite_user_credential, action: :invite
+      define :request_magic_link, action: :request_magic_link, args: [:email]
     end
 
     resource SgAdmin.Accounts.Profile do
@@ -24,7 +27,9 @@ defmodule SgAdmin.Accounts do
       define :get_profile, action: :read, get_by: :id
       define :get_profile_detail, action: :get_for_detail, args: [:id]
       define :update_profile, action: :update
+      define :link_profile_user, action: :link_user
       define :set_profile_admin, action: :set_admin
+      define :archive_profile, action: :destroy
       define :unarchive_profile, action: :unarchive
       define :delete_profile_permanently, action: :delete_permanently
     end
@@ -52,5 +57,50 @@ defmodule SgAdmin.Accounts do
       [settings | _] -> settings
       [] -> create_person_preview_settings!(%{}, Keyword.put(opts, :authorize?, false))
     end
+  end
+
+  @doc """
+  An admin invites someone into the system (`design_handoff_admin` §4,
+  PLAN.md Etapa 6). Upserts the login `User` for `email`, optionally hangs
+  it off a `Profile` — one already in the directory or a freshly created
+  ficha — and emails the magic link.
+
+  `link` is one of:
+
+    * `{:existing, profile_id}` — link an existing, unlinked ficha
+    * `{:new, attrs}` — create a ficha (`:first_name`, `:paternal_last_name`,
+      optionally `:maternal_last_name` / `:phone`) and link it
+    * `:none` — a technical administrator with no ficha (§4: can administer,
+      but appears in no attendance list and gets no alerts about themselves)
+
+  Offering the existing ficha first is the whole point: creating a `User`
+  and a `Profile` separately is how half the duplicates are born.
+
+  Returns `{:ok, user}` / `{:error, reason}`.
+  """
+  def invite_user(email, link, opts) do
+    actor = Keyword.fetch!(opts, :actor)
+    email = String.trim(email)
+
+    with {:ok, user} <- invite_user_credential(%{email: email}, authorize?: false),
+         {:ok, _} <- attach_ficha(link, user, actor),
+         :ok <- request_magic_link(email, authorize?: false) do
+      {:ok, user}
+    end
+  end
+
+  defp attach_ficha(:none, _user, _actor), do: {:ok, nil}
+
+  defp attach_ficha({:existing, profile_id}, user, actor) do
+    with {:ok, profile} <- get_profile(profile_id, actor: actor) do
+      link_profile_user(profile, %{user_id: user.id}, actor: actor)
+    end
+  end
+
+  defp attach_ficha({:new, attrs}, user, actor) do
+    attrs
+    |> Map.new()
+    |> Map.put(:user_id, user.id)
+    |> create_profile(actor: actor)
   end
 end

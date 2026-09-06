@@ -22,6 +22,10 @@ defmodule SgAdminWeb.AdminComponents do
   attr :on_query, :string, default: "search"
   attr :on_filter, :string, default: "filter"
 
+  attr :show_filter, :boolean,
+    default: true,
+    doc: "hide the Activos/Todos segment for tables with no archival axis (e.g. Usuarios)"
+
   def admin_toolbar(assigns) do
     ~H"""
     <div class="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
@@ -37,7 +41,10 @@ defmodule SgAdminWeb.AdminComponents do
             class="h-11 w-full rounded-[7px] border border-[#bab6b6] bg-base-100 px-2.5 text-[13px] lg:h-8 lg:w-64"
           />
         </form>
-        <div class="-mx-1 flex gap-0.5 overflow-x-auto rounded-[7px] border border-base-300 bg-base-200 p-0.5 lg:mx-0">
+        <div
+          :if={@show_filter}
+          class="-mx-1 flex gap-0.5 overflow-x-auto rounded-[7px] border border-base-300 bg-base-200 p-0.5 lg:mx-0"
+        >
           <button
             :for={{key, label} <- [{"activos", "Activos"}, {"todos", "Todos"}]}
             type="button"

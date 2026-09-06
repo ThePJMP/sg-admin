@@ -47,6 +47,20 @@ defmodule SgAdmin.Accounts.User do
       accept [:suspended?]
     end
 
+    create :invite do
+      description """
+      Admin creates a login credential (`design_handoff_admin` §4, PLAN.md
+      Etapa 6). Upserts on the email so re-inviting an address is idempotent.
+      The linked `Profile` and the magic-link email are handled by
+      `SgAdmin.Accounts.invite_user/3`, not here.
+      """
+
+      accept [:email]
+      upsert? true
+      upsert_identity :unique_email
+      upsert_fields []
+    end
+
     read :get_by_subject do
       description "Get a user by the subject claim in a JWT"
       argument :subject, :string, allow_nil?: false
@@ -74,10 +88,14 @@ defmodule SgAdmin.Accounts.User do
 
       upsert? true
       upsert_identity :unique_email
-      upsert_fields [:email]
+      upsert_fields [:email, :last_signed_in_at]
 
       # Uses the information from the token to create or sign in the user
       change AshAuthentication.Strategy.MagicLink.SignInChange
+
+      # Feeds the "Último acceso" column of the admin Usuarios table
+      # (`design_handoff_admin` §3, PLAN.md Etapa 6).
+      change set_attribute(:last_signed_in_at, &DateTime.utc_now/0)
 
       change {AshAuthentication.Strategy.RememberMe.MaybeGenerateTokenChange,
               strategy_name: :remember_me}
@@ -122,6 +140,12 @@ defmodule SgAdmin.Accounts.User do
     attribute :suspended?, :boolean do
       allow_nil? false
       default false
+      public? true
+    end
+
+    # Stamped by `sign_in_with_magic_link`; `nil` until the invited user
+    # first signs in ("Nunca" in the admin Usuarios table).
+    attribute :last_signed_in_at, :utc_datetime_usec do
       public? true
     end
   end

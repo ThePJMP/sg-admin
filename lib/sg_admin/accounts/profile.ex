@@ -65,6 +65,16 @@ defmodule SgAdmin.Accounts.Profile do
       accept [:admin]
     end
 
+    update :link_user do
+      description """
+      Hangs an existing login `User` off this ficha (`design_handoff_admin`
+      §4, PLAN.md Etapa 6). One ficha per user is enforced by the
+      `unique_user` identity. Admin only — see policies.
+      """
+
+      accept [:user_id]
+    end
+
     create :create_roster_member do
       description "Creates a Profile with no linked User — a roster-only person added directly from an activity's member list."
       accept [:first_name, :paternal_last_name, :maternal_last_name, :phone]
@@ -115,6 +125,10 @@ defmodule SgAdmin.Accounts.Profile do
 
     policy action(:create_roster_member) do
       authorize_if actor_present()
+    end
+
+    policy action(:link_user) do
+      authorize_if SgAdmin.Groups.Checks.ActorIsAdmin
     end
 
     policy action([:create, :destroy]) do
