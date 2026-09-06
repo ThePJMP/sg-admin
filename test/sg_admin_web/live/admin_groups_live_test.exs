@@ -133,4 +133,34 @@ defmodule SgAdminWeb.AdminGroupsLiveTest do
     {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos")
     assert html =~ "Célula A"
   end
+
+  test "filters by tipo (select) and by 'solo sin líder' (checkbox)", %{conn: conn} do
+    admin = admin_actor()
+    org = org!(admin)
+    celula = type!(admin, org, "Célula")
+    zona = type!(admin, org, "Zona")
+    con_lider = group!(admin, org, "Con Líder", group_type_id: celula.id)
+    _sin_lider = group!(admin, org, "Sin Líder", group_type_id: zona.id)
+    leader!(admin, con_lider)
+
+    {:ok, view, _} = conn |> log_in_user(admin) |> live(~p"/admin/grupos")
+
+    view
+    |> form("#admin-groups-filter-form", %{"filters" => %{"group_type.name" => "Zona"}})
+    |> render_change()
+
+    html = render(view)
+    assert html =~ "Sin Líder"
+    refute html =~ "Con Líder"
+
+    {:ok, view, _} = conn |> log_in_user(admin) |> live(~p"/admin/grupos")
+
+    view
+    |> form("#admin-groups-filter-form", %{"filters" => %{"sin_lider" => "true"}})
+    |> render_change()
+
+    html = render(view)
+    assert html =~ "Sin Líder"
+    refute html =~ "Con Líder"
+  end
 end

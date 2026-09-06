@@ -60,6 +60,7 @@ defmodule SgAdmin.Groups.Group do
 
     read :all_including_archived do
       description "Both active and archived rows — for the admin \"Todos\" segment."
+      pagination keyset?: true, offset?: true, countable: true, required?: false
     end
 
     read :archived do
@@ -149,5 +150,15 @@ defmodule SgAdmin.Groups.Group do
       destination_attribute_on_join_resource :profile_id
       join_relationship :leader_memberships
     end
+  end
+
+  aggregates do
+    # Admin table columns (design_handoff_admin §3). `Membership` is not
+    # archival, so active/approved is the only exclusion axis.
+    count :active_members_count, :memberships do
+      filter expr(active == true and approval_status == :approved)
+    end
+
+    count :leaders_count, :leader_memberships
   end
 end

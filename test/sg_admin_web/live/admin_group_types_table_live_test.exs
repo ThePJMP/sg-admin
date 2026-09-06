@@ -84,4 +84,45 @@ defmodule SgAdminWeb.AdminGroupTypesTableLiveTest do
     # same name is free again
     assert %GroupType{} = type!(admin, org, "Zona")
   end
+
+  test "'solo sin eventos asignados' checkbox filter", %{conn: conn} do
+    admin = admin_actor()
+    org = org!(admin)
+    reporting = type!(admin, org, "Célula")
+    _orphan = type!(admin, org, "Liderazgo")
+
+    group =
+      Group
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Célula A", organization_id: org.id, group_type_id: reporting.id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    Event
+    |> Ash.Changeset.for_create(
+      :create,
+      %{
+        group_id: group.id,
+        title: "Culto",
+        is_recurring?: true,
+        weekday: 7,
+        tracks_attendance?: true,
+        reporting_group_type_id: reporting.id
+      },
+      actor: admin
+    )
+    |> Ash.create!()
+
+    {:ok, view, _} = conn |> log_in_user(admin) |> live(~p"/admin/tipos")
+
+    view
+    |> form("#admin-group-types-filter-form", %{"filters" => %{"sin_eventos" => "true"}})
+    |> render_change()
+
+    html = render(view)
+    assert html =~ "Liderazgo"
+    refute html =~ "Célula"
+  end
 end

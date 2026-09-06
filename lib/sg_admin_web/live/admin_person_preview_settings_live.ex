@@ -6,7 +6,8 @@ defmodule SgAdminWeb.AdminPersonPreviewSettingsLive do
   UI component shared by every authenticated `LiveView`
   (`SgAdminWeb.PersonPreviewHook`), with no organization context to key off
   of. Which *group types* show up in the panel is a separate, per-`GroupType`
-  setting — see the "Vista previa" checkbox in `AdminGroupTypesLive`.
+  setting — see "Aparece en la vista rápida de la persona" in
+  `AdminGroupTypeLive`.
   """
   use SgAdminWeb, :live_view
 

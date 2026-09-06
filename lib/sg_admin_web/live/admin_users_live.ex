@@ -5,145 +5,113 @@ defmodule SgAdminWeb.AdminUsersLive do
   una ficha de persona: el líder que registra asistencia también es alguien
   a quien se le registra.
 
-  La tabla la maneja el `User`, no el `Profile`, para poder mostrar el caso
-  señalado del §4: un `User` **sin** ficha vinculada — puede administrar,
-  pero no aparece en ninguna lista de asistencia ni recibe alertas sobre sí
-  mismo (`Sin ficha de persona`, pastilla de alerta).
+  La tabla la maneja `Cinder.collection` sobre `User` (no `Profile`), con
+  estado sincronizado en la URL vía `Cinder.UrlSync`, para poder mostrar el
+  caso señalado del §4: un `User` **sin** ficha vinculada. `User` no es
+  archival en esta vista, así que no hay segmento Activos/Todos.
+  Rol, Alcance y Persona vinculada se derivan por fila de
+  `SgAdminWeb.AdminPeopleHelpers`.
 
   **Invitar usuario** abre un modal que ofrece *primero* vincular una ficha
-  existente antes de crear una nueva: crear `User` y `Profile` por separado
-  es la vía por la que se generan la mitad de los duplicados (§4). El alta
-  llama a `SgAdmin.Accounts.invite_user/3`, que además envía el enlace mágico.
+  existente antes de crear una nueva. El alta llama a
+  `SgAdmin.Accounts.invite_user/3`, que además envía el enlace mágico.
   """
   use SgAdminWeb, :live_view
+  use Cinder.UrlSync
 
   require Ash.Query
 
   alias SgAdmin.Accounts
   alias SgAdmin.Accounts.{Profile, User}
-  alias SgAdmin.Groups.{Group, Membership}
+  alias SgAdmin.Groups.Membership
+  alias SgAdminWeb.AdminPeopleHelpers, as: H
   alias SgAdminWeb.Helpers.EsDate
-
-  @leader_roles [:leader, :sub_leader, :coordinator]
 
   @impl true
   def mount(_params, _session, socket) do
     {:ok,
      socket
-     |> assign(page_title: "Usuarios y roles", invite_open?: false)
+     |> assign(page_title: "Usuarios y roles", invite_open?: false, url_state: false)
+     |> assign(
+       collection_query: Ash.Query.for_read(User, :read, %{}, actor: socket.assigns.current_user)
+     )
+     |> assign_linkable()
      |> reset_invite()}
   end
 
   @impl true
-  def handle_params(params, _uri, socket) do
-    {:noreply, socket |> assign(query: params["q"] || "") |> load()}
+  def handle_params(params, uri, socket) do
+    {:noreply, Cinder.UrlSync.handle_params(params, uri, socket)}
   end
 
-  defp load(socket) do
-    actor = socket.assigns.current_user
+  # `use Cinder.UrlSync` installs a `handle_info` clause, which makes any
+  # unmatched message crash the LiveView. Swoosh's test adapter echoes
+  # `{:email, _}` back to the process that called `deliver` (this LiveView,
+  # during `invite_submit`) — drop it.
+  @impl true
+  def handle_info({:email, _email}, socket), do: {:noreply, socket}
 
-    users =
-      User
-      |> Ash.Query.load(:profile)
-      |> Ash.read!(actor: actor)
-
-    ctx = context(actor)
-
-    rows =
-      users
-      |> Enum.map(&row(&1, ctx))
-      |> Enum.filter(&matches?(&1, socket.assigns.query))
-      |> Enum.sort_by(&{(&1.linked? && 0) || 1, &1.name})
-
-    assign(socket,
-      rows: rows,
-      total: length(users),
-      linkable: linkable_profiles(actor)
-    )
+  defp assign_linkable(socket) do
+    assign(socket, linkable: linkable_profiles(socket.assigns.current_user))
   end
 
-  # --- derived data -------------------------------------------------
-
-  defp context(actor) do
-    groups =
-      Group
-      |> Ash.Query.for_read(:all_including_archived, %{}, actor: actor)
-      |> Ash.Query.load(:group_type)
-      |> Ash.read!()
-
-    group_by_id = Map.new(groups, &{&1.id, &1})
-
-    memberships =
-      Membership
-      |> Ash.Query.filter(active == true and approval_status == :approved)
-      |> Ash.read!(authorize?: false)
-
-    group_by_profile =
-      memberships
-      |> Enum.group_by(& &1.profile_id)
-      |> Map.new(fn {profile_id, mships} ->
-        primary =
-          Enum.min_by(mships, fn m ->
-            {(m.role in @leader_roles && 1) || 0,
-             Map.get(group_by_id, m.group_id, %{name: ""}).name}
-          end)
-
-        {profile_id, Map.get(group_by_id, primary.group_id)}
-      end)
-
-    leads_by_profile =
-      memberships
-      |> Enum.filter(&(&1.role in @leader_roles))
-      |> Enum.group_by(& &1.profile_id, &Map.get(group_by_id, &1.group_id))
-
-    %{group_by_profile: group_by_profile, leads_by_profile: leads_by_profile}
+  defp membership_load do
+    Membership
+    |> Ash.Query.filter(active == true and approval_status == :approved)
+    |> Ash.Query.load(group: :group_type)
   end
 
-  defp row(user, ctx) do
-    profile = if is_struct(user.profile, Ash.NotLoaded), do: nil, else: user.profile
-    group = profile && Map.get(ctx.group_by_profile, profile.id)
-    {role, scope} = role_and_scope(profile, ctx)
+  # Custom filter (`<:filter fn>`): fires only when the checkbox is checked.
+  defp filter_no_profile(query, _config), do: Ash.Query.filter(query, not exists(profile, true))
 
-    %{
-      id: user.id,
-      email: to_string(user.email),
-      name: (profile && profile.name) || to_string(user.email),
-      linked?: !!profile,
-      suspended?: user.suspended?,
-      role: role,
-      scope: scope,
-      linked_label: profile && linked_label(profile, group),
-      last_signed_in_at: user.last_signed_in_at
-    }
-  end
+  # --- per-row derivation ------------------------------------------
 
-  defp role_and_scope(nil, _ctx), do: {"Sin rol", "—"}
-  defp role_and_scope(%{admin: true}, _ctx), do: {"Administrador", "Toda la iglesia"}
+  defp profile_of(%{profile: %Profile{} = profile}), do: profile
+  defp profile_of(_), do: nil
 
-  defp role_and_scope(profile, ctx) do
-    case Map.get(ctx.leads_by_profile, profile.id, []) do
-      [] ->
-        {"Sin rol", "—"}
-
-      led ->
-        role = if Enum.any?(led, &container_group?/1), do: "Líder de red", else: "Líder de grupo"
-        {role, led |> Enum.map(& &1.name) |> scope_label()}
+  defp memberships_of(user) do
+    case profile_of(user) do
+      %{memberships: m} when is_list(m) -> m
+      _ -> []
     end
   end
 
-  defp scope_label([one]), do: one
-  defp scope_label([a, b]), do: "#{a} y #{b}"
-  defp scope_label([a | rest]), do: "#{a} y #{length(rest)} más"
-
-  defp container_group?(nil), do: false
-
-  defp container_group?(group) do
-    settings = group.group_type && group.group_type.settings
-    (settings && settings.shows_nested_members?) || false
+  defp display_name(user) do
+    case profile_of(user) do
+      %{name: name} -> name
+      _ -> to_string(user.email)
+    end
   end
 
-  defp linked_label(profile, nil), do: "#{profile.name} · Sin grupo"
-  defp linked_label(profile, group), do: "#{profile.name} · #{group.name}"
+  defp linked_label(user) do
+    case profile_of(user) do
+      nil ->
+        nil
+
+      profile ->
+        case H.primary_group(memberships_of(user)) do
+          nil -> "#{profile.name} · Sin grupo"
+          group -> "#{profile.name} · #{group.name}"
+        end
+    end
+  end
+
+  defp last_access_label(nil), do: {:alert, "Nunca"}
+
+  defp last_access_label(%DateTime{} = at) do
+    date = DateTime.to_date(at)
+    time = Calendar.strftime(at, "%H:%M")
+    today = Date.utc_today()
+
+    label =
+      cond do
+        date == today -> "hoy, #{time}"
+        Date.diff(today, date) == 1 -> "ayer, #{time}"
+        true -> "#{EsDate.short(date)} #{date.year}"
+      end
+
+    {:plain, label}
+  end
 
   defp linkable_profiles(actor) do
     Profile
@@ -151,13 +119,6 @@ defmodule SgAdminWeb.AdminUsersLive do
     |> Ash.read!(actor: actor)
     |> Enum.map(&%{id: &1.id, name: &1.name, norm: norm(&1.name)})
     |> Enum.sort_by(& &1.name)
-  end
-
-  defp matches?(_row, ""), do: true
-
-  defp matches?(row, q) do
-    haystack = String.downcase("#{row.name} #{row.email}")
-    String.contains?(haystack, String.downcase(q))
   end
 
   defp norm(string) do
@@ -170,10 +131,6 @@ defmodule SgAdminWeb.AdminUsersLive do
   # --- events ------------------------------------------------------
 
   @impl true
-  def handle_event("search", %{"q" => q}, socket) do
-    {:noreply, push_patch(socket, to: users_path(q))}
-  end
-
   def handle_event("open_invite", _params, socket) do
     {:noreply, socket |> reset_invite() |> assign(invite_open?: true)}
   end
@@ -225,7 +182,8 @@ defmodule SgAdminWeb.AdminUsersLive do
          |> assign(invite_open?: false)
          |> put_flash(:info, "Invitación enviada a #{email}. El enlace mágico llega por correo.")
          |> reset_invite()
-         |> load()}
+         |> assign_linkable()
+         |> Cinder.Refresh.refresh_table("admin-users")}
 
       {:error, message} ->
         {:noreply, put_flash(socket, :error, message)}
@@ -255,9 +213,6 @@ defmodule SgAdminWeb.AdminUsersLive do
     )
   end
 
-  defp users_path(""), do: ~p"/admin/users"
-  defp users_path(q), do: ~p"/admin/users?#{[q: q]}"
-
   # --- rendering helpers ------------------------------------------
 
   defp invite_results(%{invite_person_q: q} = _assigns, _linkable) when q == "", do: []
@@ -265,23 +220,6 @@ defmodule SgAdminWeb.AdminUsersLive do
   defp invite_results(assigns, linkable) do
     q = norm(String.trim(assigns.invite_person_q))
     Enum.filter(linkable, &String.contains?(&1.norm, q))
-  end
-
-  defp last_access_label(nil), do: {:alert, "Nunca"}
-
-  defp last_access_label(%DateTime{} = at) do
-    date = DateTime.to_date(at)
-    time = Calendar.strftime(at, "%H:%M")
-    today = Date.utc_today()
-
-    label =
-      cond do
-        date == today -> "hoy, #{time}"
-        Date.diff(today, date) == 1 -> "ayer, #{time}"
-        true -> "#{EsDate.short(date)} #{date.year}"
-      end
-
-    {:plain, label}
   end
 
   @impl true
@@ -302,60 +240,65 @@ defmodule SgAdminWeb.AdminUsersLive do
         </button>
       </:primary_action>
 
-      <.admin_toolbar
-        query={@query}
-        filter="activos"
-        show_filter={false}
-        placeholder="Buscar usuario o correo"
-        count={length(@rows)}
-        total={@total}
-      />
-
-      <div class="mt-4 overflow-x-auto rounded-lg border border-base-300 bg-base-100">
-        <table class="w-full min-w-[860px] text-[13px]">
-          <thead>
-            <tr class="text-[11px] font-semibold text-base-content/60 [&>th]:border-b [&>th]:border-base-200 [&>th]:px-3 [&>th]:py-2.5 [&>th:first-child]:pl-4">
-              <th class="text-left">Usuario</th>
-              <th class="text-left">Correo</th>
-              <th class="text-left">Rol</th>
-              <th class="text-left">Alcance</th>
-              <th class="text-left">Persona vinculada</th>
-              <th class="text-left">Último acceso</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              :for={row <- @rows}
-              class="[&>td]:border-b [&>td]:border-base-200 [&>td]:px-3 [&>td]:py-2.5 [&>td:first-child]:pl-4 last:[&>td]:border-0"
-            >
-              <td class="font-semibold">
-                {row.name}
-                <span :if={row.suspended?} class="ml-1 text-xs font-semibold text-error">
-                  · suspendido
-                </span>
-              </td>
-              <td class="text-base-content/70">{row.email}</td>
-              <td>
-                <.admin_pill kind={(row.role == "Sin rol" && :plain) || :tag}>{row.role}</.admin_pill>
-              </td>
-              <td class="text-base-content/70">{row.scope}</td>
-              <td>
-                <.admin_pill :if={row.linked?} kind={:plain}>{row.linked_label}</.admin_pill>
-                <.admin_pill :if={!row.linked?} kind={:alert}>Sin ficha de persona</.admin_pill>
-              </td>
-              <td>
-                <% {kind, label} = last_access_label(row.last_signed_in_at) %>
-                <.admin_pill kind={kind}>{label}</.admin_pill>
-              </td>
-            </tr>
-            <tr :if={@rows == []}>
-              <td colspan="6" class="px-4 py-8 text-center text-sm text-base-content/60">
-                Nadie coincide con esta búsqueda.
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <Cinder.collection
+        id="admin-users"
+        query={@collection_query}
+        actor={@current_user}
+        url_state={@url_state}
+        page_size={[default: 25, options: [25, 50, 100]]}
+        query_opts={[load: [profile: [memberships: membership_load()]]]}
+      >
+        <:col :let={user} field="profile.name" label="Usuario" sort search class="font-semibold">
+          {display_name(user)}
+          <span :if={user.suspended?} class="ml-1 text-xs font-semibold text-error">
+            · suspendido
+          </span>
+        </:col>
+        <:col :let={user} field="email" label="Correo" sort search class="text-base-content/70">
+          {to_string(user.email)}
+        </:col>
+        <:col :let={user} label="Rol">
+          <% {role, _scope} = H.role_and_scope(profile_of(user), memberships_of(user)) %>
+          <.admin_pill kind={(role == "Sin rol" && :plain) || :tag}>{role}</.admin_pill>
+        </:col>
+        <:col :let={user} label="Alcance" class="text-base-content/70">
+          <% {_role, scope} = H.role_and_scope(profile_of(user), memberships_of(user)) %>
+          {scope}
+        </:col>
+        <:col :let={user} label="Persona vinculada">
+          <.admin_pill :if={linked_label(user)} kind={:plain}>{linked_label(user)}</.admin_pill>
+          <.admin_pill :if={!linked_label(user)} kind={:alert}>Sin ficha de persona</.admin_pill>
+        </:col>
+        <:col
+          :let={user}
+          field="last_signed_in_at"
+          label="Último acceso"
+          sort
+          filter={[type: :date_range]}
+        >
+          <% {kind, label} = last_access_label(user.last_signed_in_at) %>
+          <.admin_pill kind={kind}>{label}</.admin_pill>
+        </:col>
+        <:filter
+          field="suspended?"
+          type="boolean"
+          label="Acceso"
+          labels={%{true: "Suspendido", false: "Activo"}}
+        />
+        <:filter
+          field="sin_ficha"
+          type="checkbox"
+          label="Solo sin ficha de persona"
+          fn={&filter_no_profile/2}
+        />
+        <:empty :let={ctx}>
+          <p class="py-8 text-center text-sm text-base-content/60">
+            {if ctx.filtered?,
+              do: "Nadie coincide con esta búsqueda.",
+              else: "Todavía no hay usuarios."}
+          </p>
+        </:empty>
+      </Cinder.collection>
 
       <p class="mt-3 text-xs text-base-content/50">
         Un usuario sin ficha vinculada puede administrar, pero no aparece en ninguna lista de

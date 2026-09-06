@@ -150,6 +150,68 @@ Las casillas son cuadros de 20-22px con borde de 2px y un cuadro de acento de
 10-12px dentro cuando están activas. Sin `<input type=checkbox>` nativo, sin
 esquinas redondeadas, sin interruptores tipo switch.
 
+## 5b. Detalle de grupo · Personas del grupo
+
+Bloque inferior de la página de detalle de grupo. La tabla lista a quién le
+pide asistencia este grupo: Nombre (con la fecha de alta debajo), Acceso,
+Última asistencia, y las acciones a la derecha.
+
+### Añadir personas (modal)
+
+Una sola acción primaria roja, **Añadir personas**, abre un modal. No hay
+desplegable ni campo de texto libre en la página: se descartaron porque dos
+entradas con un solo botón dejan ambiguo a cuál obedece, un `<select>` no
+escala más allá de unas decenas de personas y no desambigua homónimos, y poner
+"crear persona nueva" al mismo peso que "buscar existente" convierte teclear un
+nombre en el camino de menor resistencia, que es exactamente como se generan
+los duplicados que luego hay que fusionar.
+
+El modal, 620px máximo, marco de 2px, sin radio:
+
+1. Título `Añadir personas a <nombre del grupo>` y una línea que advierte que
+   añadir a alguien que ya está en otro grupo **lo mueve** a este.
+2. Fichas negras con las personas ya seleccionadas, encima del buscador. Cada
+   una se quita con clic (× a la derecha). Es lo que permite ver "van 12" antes
+   de confirmar.
+3. Campo de búsqueda, ancho completo. Filtra mientras se escribe sobre el
+   catálogo completo de personas de la iglesia. **La comparación normaliza
+   acentos y mayúsculas** (`NFD` + quitar diacríticos): escribir `maria`
+   encuentra `María`. No se busca por otros campos en esta versión.
+4. Resultados en lista con scroll (mínimo 120px de alto, borde de 2px arriba y
+   abajo). Cada fila: casilla cuadrada de 19px con borde de 2px —relleno de
+   acento con ✓ cuando está marcada—, nombre en peso 600 y debajo, en gris de
+   12px, **el dato que desambigua: grupo actual · red**, o `Sin grupo · alta
+   <fecha>` para quien no tiene. Sin ese dato no se puede distinguir a dos
+   María González, y hay dos en el catálogo a propósito.
+5. Quien ya pertenece al grupo aparece en la lista al 45% de opacidad, con la
+   casilla inerte y la leyenda `Ya está en el grupo` en lugar de su grupo. No se
+   oculta: ocultarlo produce el "no aparece, la busco otra vez".
+6. Sin texto escrito, la lista muestra `Escribe para buscar entre las N
+   personas de la iglesia`. Nunca se vuelca el catálogo completo de golpe.
+7. **Crear persona nueva es subordinado y condicional.** Solo cuando la
+   búsqueda no devuelve nada aparece `No hay nadie llamado «Ruth Palacios» en
+   la iglesia` y un botón de contorno `Crear persona nueva con ese nombre`. Al
+   pulsarlo, esa persona entra a las fichas de selección como una más y el
+   buscador se vacía. La ficha se crea de verdad al confirmar, no antes.
+8. Pie: la primaria nombra el resultado y su conteo —`Añadir 3 personas al
+   grupo`, singular cuando es una— y está deshabilitada (gris `#d7d3d3`, sin
+   cursor) mientras no haya nadie seleccionado. Junto a ella, `Cancelar`.
+
+Al confirmar: el modal cierra, las filas nuevas entran en la tabla con
+`Desde hoy` y una pastilla roja `Recién añadida`, el conteo de "Personas
+activas" del panel lateral se recalcula, y sale el toast (`3 personas se
+añadieron al grupo`). Cancelar descarta la selección completa sin preguntar.
+
+### Sacar del grupo
+
+Sin modal. Al pulsar `Sacar`, las acciones de esa fila se sustituyen en el
+sitio por `¿Sacar del grupo?` + botón rojo `Sí, sacar` + botón de contorno
+`No`. Solo una fila puede estar en ese estado a la vez. Confirmar quita la fila
+y saca un toast que recuerda la regla: `<nombre> salió del grupo · su historial
+anterior se conserva`. Es reversible volviéndola a añadir, y por eso no merece
+el peso de un diálogo modal —a diferencia de archivar o borrar el grupo entero,
+que sí lo llevan (§9).
+
 ## 6. Fusión de duplicados
 
 Se llega desde Personas (fila marcada `Duplicado`) o desde Salud. Aviso arriba

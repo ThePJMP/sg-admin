@@ -2,9 +2,8 @@ defmodule SgAdminWeb.AdminTitlesLive do
   @moduledoc """
   Admin-only per-`Organization` management of `Title`s (transversal church
   offices like "Anciano", independent of `Membership.role`). Reached from
-  `AdminCatalogLive`'s Organization view via a "Cargos" link, mirrors
-  `AdminGroupTypesLive`. Clicking a title navigates to `AdminTitleLive` to
-  grant/revoke it to profiles.
+  `AdminCatalogLive`'s Organization view via a "Cargos" link. Clicking a
+  title navigates to `AdminTitleLive` to grant/revoke it to profiles.
   """
   use SgAdminWeb, :live_view
 

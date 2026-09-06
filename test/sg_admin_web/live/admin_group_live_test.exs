@@ -1,12 +1,14 @@
 defmodule SgAdminWeb.AdminGroupLiveTest do
   @moduledoc """
-  `/admin/grupos/:id` (`design_handoff_admin` "Detalle de grupo", PLAN.md
-  Etapa 4b): edit name/type/red, change the leader, add/remove members,
-  and the destructive zone.
+  `/admin/grupos/:id` (`design_handoff_admin` §§ "Detalle de grupo" y "5b"):
+  edit name/type/red, the Responsables read-out, per-row role assignment,
+  add/remove members, and the destructive zone.
   """
   use SgAdminWeb.ConnCase, async: true
 
   import Phoenix.LiveViewTest
+
+  require Ash.Query
 
   alias SgAdmin.Accounts.{Profile, User}
   alias SgAdmin.Groups.{Group, GroupType, Membership, Organization}
@@ -68,7 +70,7 @@ defmodule SgAdminWeb.AdminGroupLiveTest do
     |> Ash.create!()
   end
 
-  test "renders the group with its leader and members", %{conn: conn} do
+  test "renders the group with its responsables and members", %{conn: conn} do
     admin = admin_actor()
     org = org!(admin)
     type = type!(admin, org, "Célula")
@@ -81,9 +83,26 @@ defmodule SgAdminWeb.AdminGroupLiveTest do
     {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos/#{group.id}")
 
     assert html =~ "Célula Centro"
+    assert html =~ "Responsables"
     assert html =~ "Marcela"
     assert html =~ "Sofía"
-    assert html =~ "Líder de grupo" or html =~ "Sin acceso"
+    # a leader without a user account can't take attendance
+    assert html =~ "Sin cuenta: no puede registrar"
+  end
+
+  test "Responsables shows several people per role and empty roles", %{conn: conn} do
+    admin = admin_actor()
+    org = org!(admin)
+    group = group!(admin, org, "Grupo A")
+    member!(admin, group, person!(admin, "Ana"), :leader)
+    member!(admin, group, person!(admin, "Bea"), :leader)
+
+    {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos/#{group.id}")
+
+    assert html =~ "Ana"
+    assert html =~ "Bea"
+    # coordinator role has nobody
+    assert html =~ "Sin asignar"
   end
 
   test "saving updates name and type", %{conn: conn} do
@@ -104,28 +123,65 @@ defmodule SgAdminWeb.AdminGroupLiveTest do
     assert reloaded.group_type_id == type_b.id
   end
 
-  test "changing the leader demotes the old one", %{conn: conn} do
+  test "setting a row's role does not touch the other rows", %{conn: conn} do
     admin = admin_actor()
     org = org!(admin)
     group = group!(admin, org, "Grupo A")
-    old = person!(admin, "Vieja Líder")
-    new = person!(admin, "Nueva Líder")
-    old_m = member!(admin, group, old, :leader)
-    new_m = member!(admin, group, new)
+    keep = person!(admin, "Sigue Líder")
+    promote = person!(admin, "Nueva Líder")
+    keep_m = member!(admin, group, keep, :leader)
+    promote_m = member!(admin, group, promote)
 
     {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos/#{group.id}")
 
-    view |> element("button", "Cambiar líder") |> render_click()
-
     view
-    |> form("form[phx-submit='set_leader']", %{"membership_id" => new_m.id})
-    |> render_submit()
+    |> element("#role-#{promote_m.id}")
+    |> render_change(%{"role" => "leader"})
 
-    assert Ash.get!(Membership, new_m.id, actor: admin).role == :leader
-    assert Ash.get!(Membership, old_m.id, actor: admin).role == :member
+    assert Ash.get!(Membership, promote_m.id, actor: admin).role == :leader
+    # the existing leader stays a leader — a group can have several
+    assert Ash.get!(Membership, keep_m.id, actor: admin).role == :leader
   end
 
-  test "removing a member deactivates the membership", %{conn: conn} do
+  test "Dentro de shows the container and moves the group", %{conn: conn} do
+    admin = admin_actor()
+    org = org!(admin)
+    home = group!(admin, org, "Red Norte")
+    other = group!(admin, org, "Red Sur")
+    group = group!(admin, org, "Célula 1", parent_id: home.id)
+
+    {:ok, view, html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos/#{group.id}")
+
+    assert html =~ "Dentro de"
+    assert html =~ "Red Norte"
+
+    view |> element("button[phx-click='toggle_move']") |> render_click()
+
+    view
+    |> form("form[phx-submit='move']", %{"parent_id" => other.id})
+    |> render_submit()
+
+    assert Ash.get!(Group, group.id, actor: admin).parent_id == other.id
+  end
+
+  test "Dentro de can move a group up to the organization", %{conn: conn} do
+    admin = admin_actor()
+    org = org!(admin)
+    home = group!(admin, org, "Red Norte")
+    group = group!(admin, org, "Célula 1", parent_id: home.id)
+
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos/#{group.id}")
+
+    view |> element("button[phx-click='toggle_move']") |> render_click()
+
+    view
+    |> form("form[phx-submit='move']", %{"parent_id" => ""})
+    |> render_submit()
+
+    assert Ash.get!(Group, group.id, actor: admin).parent_id == nil
+  end
+
+  test "removing a member deactivates the membership after in-row confirmation", %{conn: conn} do
     admin = admin_actor()
     org = org!(admin)
     group = group!(admin, org, "Grupo A")
@@ -135,10 +191,138 @@ defmodule SgAdminWeb.AdminGroupLiveTest do
     {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos/#{group.id}")
 
     view
-    |> element("button[phx-click='remove_member'][phx-value-id='#{m.id}']")
+    |> element("button[phx-click='ask_remove'][phx-value-id='#{m.id}']")
     |> render_click()
 
+    assert Ash.get!(Membership, m.id, actor: admin).active
+
+    html =
+      view
+      |> element("button[phx-click='do_remove'][phx-value-id='#{m.id}']")
+      |> render_click()
+
     refute Ash.get!(Membership, m.id, actor: admin).active
+    assert html =~ "salió del grupo"
+  end
+
+  test "the add-people modal searches the catalog ignoring accents and case", %{conn: conn} do
+    admin = admin_actor()
+    org = org!(admin)
+    group = group!(admin, org, "Grupo A")
+    _outside = person!(admin, "María González")
+
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos/#{group.id}")
+
+    view |> element("button[phx-click='open_add_modal']") |> render_click()
+
+    html =
+      view
+      |> form("form[phx-change='add_search']", %{"q" => "maria"})
+      |> render_change()
+
+    assert html =~ "María González"
+  end
+
+  test "adding from the modal creates an active membership and flags the row", %{conn: conn} do
+    admin = admin_actor()
+    org = org!(admin)
+    group = group!(admin, org, "Grupo A")
+    person = person!(admin, "Nuevo Miembro")
+
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos/#{group.id}")
+
+    view |> element("button[phx-click='open_add_modal']") |> render_click()
+
+    view
+    |> form("form[phx-change='add_search']", %{"q" => "Nuevo"})
+    |> render_change()
+
+    view
+    |> element("button[phx-click='toggle_add_select'][phx-value-id='#{person.id}']")
+    |> render_click()
+
+    html =
+      view
+      |> element("button[phx-click='confirm_add']")
+      |> render_click()
+
+    assert html =~ "Recién añadida"
+    assert html =~ "1 persona se añadió al grupo"
+
+    membership =
+      Membership
+      |> Ash.Query.filter(group_id == ^group.id and profile_id == ^person.id)
+      |> Ash.read_one!(actor: admin)
+
+    assert membership.active
+  end
+
+  test "adding someone who is already in another group moves them", %{conn: conn} do
+    admin = admin_actor()
+    org = org!(admin)
+    origin = group!(admin, org, "Grupo Origen")
+    target = group!(admin, org, "Grupo Destino")
+    person = person!(admin, "Persona Móvil")
+    origin_m = member!(admin, origin, person)
+
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos/#{target.id}")
+
+    view |> element("button[phx-click='open_add_modal']") |> render_click()
+
+    view
+    |> form("form[phx-change='add_search']", %{"q" => "Persona"})
+    |> render_change()
+
+    view
+    |> element("button[phx-click='toggle_add_select'][phx-value-id='#{person.id}']")
+    |> render_click()
+
+    view |> element("button[phx-click='confirm_add']") |> render_click()
+
+    refute Ash.get!(Membership, origin_m.id, actor: admin).active
+
+    target_m =
+      Membership
+      |> Ash.Query.filter(group_id == ^target.id and profile_id == ^person.id)
+      |> Ash.read_one!(actor: admin)
+
+    assert target_m.active
+  end
+
+  test "creating a new person from the modal only offered when search is empty", %{conn: conn} do
+    admin = admin_actor()
+    org = org!(admin)
+    group = group!(admin, org, "Grupo A")
+
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos/#{group.id}")
+
+    view |> element("button[phx-click='open_add_modal']") |> render_click()
+
+    html =
+      view
+      |> form("form[phx-change='add_search']", %{"q" => "Ruth Palacios"})
+      |> render_change()
+
+    assert html =~ "Crear persona nueva con ese nombre"
+
+    view |> element("button[phx-click='add_create_new']") |> render_click()
+
+    html =
+      view
+      |> element("button[phx-click='confirm_add']")
+      |> render_click()
+
+    assert html =~ "Ruth Palacios"
+
+    created = Ash.read!(Profile, actor: admin) |> Enum.find(&(&1.name == "Ruth Palacios"))
+    assert created
+
+    membership =
+      Membership
+      |> Ash.Query.filter(group_id == ^group.id and profile_id == ^created.id)
+      |> Ash.read_one!(actor: admin)
+
+    assert membership.active
   end
 
   test "archiving from the destructive zone returns to the list", %{conn: conn} do

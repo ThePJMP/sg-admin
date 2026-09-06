@@ -77,6 +77,33 @@ defmodule SgAdminWeb.AdminUsersLiveTest do
     assert html =~ "Célula Centro"
   end
 
+  test "'solo sin ficha' checkbox and the suspended filter", %{conn: conn} do
+    admin = admin_actor()
+    {_user, linked} = regular_user()
+    Ash.Seed.seed!(User, %{email: "solo@example.com"})
+    Ash.Seed.seed!(User, %{email: "suspendido@example.com", suspended?: true})
+
+    {:ok, view, _} = conn |> log_in_user(admin) |> live(~p"/admin/users")
+
+    view
+    |> form("#admin-users-filter-form", %{"filters" => %{"sin_ficha" => "true"}})
+    |> render_change()
+
+    html = render(view)
+    assert html =~ "solo@example.com"
+    refute html =~ linked.name
+
+    {:ok, view, _} = conn |> log_in_user(admin) |> live(~p"/admin/users")
+
+    view
+    |> form("#admin-users-filter-form", %{"filters" => %{"suspended?" => "true"}})
+    |> render_change()
+
+    html = render(view)
+    assert html =~ "suspendido@example.com"
+    refute html =~ "solo@example.com"
+  end
+
   test "inviting an email links the offered existing ficha and sends a magic link", %{conn: conn} do
     admin = admin_actor()
 

@@ -931,7 +931,7 @@ defmodule SgAdminWeb.AdminCatalogLive do
                   class="dropdown-content menu bg-base-100 rounded-box z-10 mt-2 w-56 p-2 shadow border border-base-300"
                 >
                   <li :if={@type == "organization"}>
-                    <.link navigate={~p"/admin/group-types/#{@node.id}"}>
+                    <.link navigate={~p"/admin/tipos"}>
                       <.icon name="hero-squares-2x2" class="size-4" /> Tipos de grupo
                     </.link>
                   </li>
@@ -1424,8 +1424,8 @@ defmodule SgAdminWeb.AdminCatalogLive do
                 :let={membership}
                 label="Rol"
                 field="role"
-                filter={:select}
-                filter_options={[
+                filter={[
+                  type: :select,
                   options: [
                     {"Miembro", "member"},
                     {"Sublíder", "sub_leader"},

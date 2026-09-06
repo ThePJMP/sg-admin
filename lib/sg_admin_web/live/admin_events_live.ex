@@ -4,16 +4,22 @@ defmodule SgAdminWeb.AdminEventsLive do
   PLAN.md Etapa 4. Cada porcentaje del sistema está acotado a un evento; esto
   es lo que decide qué puede medirse después.
 
+  La lista la maneja `Cinder.collection` (paginación, orden y búsqueda contra
+  Postgres, con estado sincronizado en la URL vía `Cinder.UrlSync`). El eje
+  Activos/Todos no es un concepto de Cinder: lo lleva el segmento propio y el
+  param `?filtro=`, alternando la acción de lectura de la query.
+
   "Abrir" es un puente hacia el nodo del catálogo que aloja el evento
   (`AdminCatalogLive`, donde ya se puede editar/crear eventos) hasta que la
   Etapa 5 le dé su propia página de detalle con el aside "Alcance resultante".
   """
   use SgAdminWeb, :live_view
+  use Cinder.UrlSync
 
   require Ash.Query
 
   alias SgAdmin.Groups
-  alias SgAdmin.Groups.{Event, Group}
+  alias SgAdmin.Groups.Event
 
   @weekday_names %{
     1 => "Lunes",
@@ -27,94 +33,45 @@ defmodule SgAdminWeb.AdminEventsLive do
 
   @impl true
   def mount(_params, _session, socket) do
-    {:ok, assign(socket, page_title: "Eventos")}
+    {:ok, assign(socket, page_title: "Eventos", segment: :activos, url_state: false)}
   end
 
   @impl true
-  def handle_params(params, _uri, socket) do
-    query = params["q"] || ""
-    filter = if params["filtro"] == "todos", do: "todos", else: "activos"
-    actor = socket.assigns.current_user
-
-    action = if filter == "todos", do: :all_including_archived, else: :read
-
-    events =
-      Event
-      |> Ash.Query.for_read(action, %{}, actor: actor)
-      |> Ash.Query.load([:group, :organization, :reporting_group_type, :reporting_title])
-      |> Ash.read!()
-      |> Enum.filter(&matches?(&1, query))
-      |> Enum.sort_by(& &1.title)
-
-    group_counts = group_counts_by_type(actor)
+  def handle_params(params, uri, socket) do
+    socket = Cinder.UrlSync.handle_params(params, uri, socket)
+    segment = if params["filtro"] == "todos", do: :todos, else: :activos
 
     {:noreply,
      assign(socket,
-       events: events,
-       total: total_count(actor),
-       query: query,
-       filter: filter,
-       group_counts: group_counts
+       segment: segment,
+       collection_query: events_query(segment, socket.assigns.current_user)
      )}
   end
 
+  defp events_query(:todos, actor),
+    do: Ash.Query.for_read(Event, :all_including_archived, %{}, actor: actor)
+
+  defp events_query(:activos, actor),
+    do: Ash.Query.for_read(Event, :read, %{}, actor: actor)
+
   @impl true
-  def handle_event("search", %{"q" => q}, socket) do
-    {:noreply, push_patch(socket, to: events_path(q, socket.assigns.filter))}
-  end
-
-  def handle_event("filter", %{"filtro" => filtro}, socket) do
-    {:noreply, push_patch(socket, to: events_path(socket.assigns.query, filtro))}
-  end
-
   def handle_event("toggle_archive", %{"id" => id}, socket) do
     actor = socket.assigns.current_user
 
-    if socket.assigns.filter == "todos" do
-      event = Ash.get!(Event, id, actor: actor, action: :all_including_archived)
+    case socket.assigns.segment do
+      :todos ->
+        event = Ash.get!(Event, id, actor: actor, action: :all_including_archived)
 
-      if event.archived_at do
-        Groups.unarchive_event!(event, actor: actor)
-      else
-        Groups.destroy_event!(event, actor: actor)
-      end
-    else
-      Groups.destroy_event!(Groups.get_event!(id, actor: actor), actor: actor)
+        if event.archived_at,
+          do: Groups.unarchive_event!(event, actor: actor),
+          else: Groups.destroy_event!(event, actor: actor)
+
+      :activos ->
+        Groups.destroy_event!(Groups.get_event!(id, actor: actor), actor: actor)
     end
 
-    {:noreply, push_patch(socket, to: events_path(socket.assigns.query, socket.assigns.filter))}
+    {:noreply, Cinder.Refresh.refresh_table(socket, "admin-events")}
   end
-
-  defp events_path(query, filter) do
-    params = Enum.reject([q: query, filtro: filter], fn {_, v} -> v in [nil, "", "activos"] end)
-    if params == [], do: ~p"/admin/eventos", else: ~p"/admin/eventos?#{params}"
-  end
-
-  defp total_count(actor), do: Ash.count!(Event, actor: actor, action: :all_including_archived)
-
-  defp matches?(_event, ""), do: true
-
-  defp matches?(event, q) do
-    haystack =
-      [event.title, reporting_label(event), cadencia(event)]
-      |> Enum.reject(&is_nil/1)
-      |> Enum.join(" ")
-      |> String.downcase()
-
-    String.contains?(haystack, String.downcase(q))
-  end
-
-  defp group_counts_by_type(actor) do
-    Group
-    |> Ash.Query.for_read(:all_including_archived, %{}, actor: actor)
-    |> Ash.read!()
-    |> Enum.reject(& &1.archived_at)
-    |> Enum.group_by(& &1.group_type_id)
-    |> Map.new(fn {type_id, groups} -> {type_id, length(groups)} end)
-  end
-
-  defp groups_reached(%{reporting_group_type_id: nil}, _counts), do: nil
-  defp groups_reached(%{reporting_group_type_id: id}, counts), do: Map.get(counts, id, 0)
 
   defp reporting_label(%{reporting_group_type: %{name: name}, reporting_title: nil}), do: name
 
@@ -140,8 +97,6 @@ defmodule SgAdminWeb.AdminEventsLive do
 
   defp cadencia(_), do: "Sin cadencia fija"
 
-  defp open_href(event), do: ~p"/admin/eventos/#{event.id}"
-
   @impl true
   def render(assigns) do
     ~H"""
@@ -160,69 +115,80 @@ defmodule SgAdminWeb.AdminEventsLive do
         </.link>
       </:primary_action>
 
-      <.admin_toolbar
-        query={@query}
-        filter={@filter}
-        placeholder="Buscar evento"
-        count={length(@events)}
-        total={@total}
-      />
-
-      <div class="mt-4 overflow-x-auto rounded-lg border border-base-300 bg-base-100">
-        <table class="w-full min-w-[760px] text-[13px]">
-          <thead>
-            <tr class="text-[11px] font-semibold text-base-content/60 [&>th]:border-b [&>th]:border-base-200 [&>th]:px-3 [&>th]:py-2.5 [&>th:first-child]:pl-4">
-              <th class="text-left">Evento</th>
-              <th class="text-left">Cadencia</th>
-              <th class="text-left">Define presencia</th>
-              <th class="text-left">Tipo que lo reporta</th>
-              <th class="text-left">Grupos</th>
-              <th class="text-left">Estado</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              :for={event <- @events}
-              class="[&>td]:border-b [&>td]:border-base-200 [&>td]:px-3 [&>td]:py-2.5 [&>td:first-child]:pl-4 last:[&>td]:border-0"
-            >
-              <td class="font-semibold">{event.title || reporting_label(event)}</td>
-              <td class="text-base-content/70">{cadencia(event)}</td>
-              <td>
-                <.admin_pill kind={if event.defines_presence?, do: :tag, else: :plain}>
-                  {(event.defines_presence? && "Sí") || "No"}
-                </.admin_pill>
-              </td>
-              <td class="text-base-content/70">{reporting_label(event)}</td>
-              <td class="text-base-content/70">
-                {groups_reached(event, @group_counts) || "—"}
-              </td>
-              <td>
-                <.admin_pill kind={(event.archived_at && :alert) || :plain}>
-                  {(event.archived_at && "Archivado") || "Activo"}
-                </.admin_pill>
-              </td>
-              <td>
-                <.admin_row_actions
-                  id={event.id}
-                  open_href={open_href(event)}
-                  archived?={!!event.archived_at}
-                  on_toggle_archive="toggle_archive"
-                  confirm={
-                    if event.archived_at,
-                      do: "¿Restaurar #{event.title || "este evento"}?",
-                      else:
-                        "¿Archivar #{event.title || "este evento"}? Sale de las listas activas y deja de contar en promedios."
-                  }
-                />
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <p :if={@events == []} class="px-4 py-8 text-center text-sm text-base-content/60">
-          Nadie coincide con esta búsqueda.
-        </p>
+      <div class="mb-4">
+        <.admin_segment segment={@segment} base_path="/admin/eventos" url_state={@url_state} />
       </div>
+
+      <Cinder.collection
+        id="admin-events"
+        query={@collection_query}
+        actor={@current_user}
+        url_state={@url_state}
+        page_size={[default: 25, options: [25, 50, 100]]}
+        query_opts={[
+          load: [
+            :reporting_group_type,
+            :reporting_title,
+            :reporting_title_scope_group,
+            :reached_groups_count
+          ]
+        ]}
+      >
+        <:col :let={event} field="title" label="Evento" sort search class="font-semibold">
+          {event.title || reporting_label(event)}
+        </:col>
+        <:col :let={event} label="Cadencia" class="text-base-content/70">
+          {cadencia(event)}
+        </:col>
+        <:col
+          :let={event}
+          field="defines_presence?"
+          label="Define presencia"
+          filter={[type: :boolean, labels: %{true: "Sí", false: "No"}]}
+        >
+          <.admin_pill kind={if event.defines_presence?, do: :tag, else: :plain}>
+            {(event.defines_presence? && "Sí") || "No"}
+          </.admin_pill>
+        </:col>
+        <:col :let={event} label="Tipo que lo reporta" class="text-base-content/70">
+          {reporting_label(event)}
+        </:col>
+        <:col
+          :let={event}
+          field="reached_groups_count"
+          label="Grupos"
+          sort
+          class="text-base-content/70"
+        >
+          {event.reached_groups_count}
+        </:col>
+        <:col :let={event} label="Estado">
+          <.admin_pill kind={(event.archived_at && :alert) || :plain}>
+            {(event.archived_at && "Archivado") || "Activo"}
+          </.admin_pill>
+        </:col>
+        <:col :let={event} label="">
+          <.admin_row_actions
+            id={event.id}
+            open_href={~p"/admin/eventos/#{event.id}"}
+            archived?={!!event.archived_at}
+            on_toggle_archive="toggle_archive"
+            confirm={
+              if event.archived_at,
+                do: "¿Restaurar #{event.title || "este evento"}?",
+                else:
+                  "¿Archivar #{event.title || "este evento"}? Sale de las listas activas y deja de contar en promedios."
+            }
+          />
+        </:col>
+        <:empty :let={ctx}>
+          <p class="py-8 text-center text-sm text-base-content/60">
+            {if ctx.filtered?,
+              do: "Nadie coincide con esta búsqueda.",
+              else: "Todavía no hay eventos."}
+          </p>
+        </:empty>
+      </Cinder.collection>
 
       <p class="mt-3 text-xs text-base-content/50">
         Un evento que no define presencia se registra igual, pero no entra en promedios ni dispara alertas.

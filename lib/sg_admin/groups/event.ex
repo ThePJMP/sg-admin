@@ -137,6 +137,7 @@ defmodule SgAdmin.Groups.Event do
 
     read :all_including_archived do
       description "Both active and archived events — for the admin \"Todos\" segment."
+      pagination keyset?: true, offset?: true, countable: true, required?: false
     end
 
     read :archived do
@@ -251,6 +252,14 @@ defmodule SgAdmin.Groups.Event do
 
     belongs_to :reporting_title_scope_group, SgAdmin.Groups.Group do
       allow_nil? true
+    end
+  end
+
+  aggregates do
+    # "Grupos" column in the admin events table (design_handoff_admin §3):
+    # how many active groups of the reporting type this event reaches.
+    count :reached_groups_count, [:reporting_group_type, :groups] do
+      filter expr(is_nil(archived_at))
     end
   end
 

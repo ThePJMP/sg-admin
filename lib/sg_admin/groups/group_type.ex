@@ -43,6 +43,7 @@ defmodule SgAdmin.Groups.GroupType do
 
     read :all_including_archived do
       description "Both active and archived rows — for the admin \"Todos\" segment."
+      pagination keyset?: true, offset?: true, countable: true, required?: false
     end
 
     read :archived do
@@ -109,6 +110,27 @@ defmodule SgAdmin.Groups.GroupType do
       source_attribute_on_join_resource :parent_type_id
       destination_attribute_on_join_resource :child_type_id
       join_relationship :allowed_child_rules
+    end
+
+    has_many :groups, SgAdmin.Groups.Group do
+      destination_attribute :group_type_id
+    end
+
+    has_many :reporting_events, SgAdmin.Groups.Event do
+      destination_attribute :reporting_group_type_id
+    end
+  end
+
+  aggregates do
+    # Admin table columns (design_handoff_admin §3). Both filter out archived
+    # rows explicitly — the related resources have no `base_filter` (PLAN.md
+    # Etapa 2), so a bare count would include archived ones.
+    count :groups_count, :groups do
+      filter expr(is_nil(archived_at))
+    end
+
+    count :reporting_events_count, :reporting_events do
+      filter expr(is_nil(archived_at))
     end
   end
 

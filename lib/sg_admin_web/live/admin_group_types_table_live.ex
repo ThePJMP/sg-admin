@@ -5,15 +5,20 @@ defmodule SgAdminWeb.AdminGroupTypesTableLive do
   sin eventos deja a sus grupos fuera de todo panel (misma regla que
   `SystemHealth`'s `:types_without_events`).
 
-  "Abrir" es un puente a `AdminGroupTypesLive` (nesting/roles por
-  organización), la pantalla que ya existe para editar tipos.
+  La lista la maneja `Cinder.collection` (estado sincronizado en la URL vía
+  `Cinder.UrlSync`); el eje Activos/Todos lo lleva el segmento propio y el
+  param `?filtro=`.
+
+  "Abrir" va al detalle del tipo (`AdminGroupTypeLive`, `/admin/tipos/:id`) y
+  "Nuevo tipo" a su alta (`/admin/tipos/nueva`).
   """
   use SgAdminWeb, :live_view
+  use Cinder.UrlSync
 
   require Ash.Query
 
   alias SgAdmin.Groups
-  alias SgAdmin.Groups.{Event, Group, GroupType}
+  alias SgAdmin.Groups.GroupType
 
   @impl true
   def mount(_params, _session, socket) do
@@ -25,101 +30,64 @@ defmodule SgAdminWeb.AdminGroupTypesTableLive do
         _ -> nil
       end
 
-    {:ok, assign(socket, page_title: "Tipos de grupo", organization_id: organization_id)}
-  end
-
-  @impl true
-  def handle_params(params, _uri, socket) do
-    query = params["q"] || ""
-    filter = if params["filtro"] == "todos", do: "todos", else: "activos"
-    actor = socket.assigns.current_user
-
-    action = if filter == "todos", do: :all_including_archived, else: :read
-
-    reporting_by_type = reporting_events_by_type(actor)
-    group_counts = group_counts_by_type(actor)
-
-    types =
-      GroupType
-      |> Ash.Query.for_read(action, %{}, actor: actor)
-      |> Ash.read!()
-      |> Enum.filter(&matches?(&1, query))
-      |> Enum.sort_by(& &1.name)
-
-    {:noreply,
+    {:ok,
      assign(socket,
-       types: types,
-       total: total_count(actor),
-       query: query,
-       filter: filter,
-       reporting_by_type: reporting_by_type,
-       group_counts: group_counts
+       page_title: "Tipos de grupo",
+       organization_id: organization_id,
+       segment: :activos,
+       url_state: false
      )}
   end
 
   @impl true
-  def handle_event("search", %{"q" => q}, socket) do
-    {:noreply, push_patch(socket, to: types_path(q, socket.assigns.filter))}
+  def handle_params(params, uri, socket) do
+    socket = Cinder.UrlSync.handle_params(params, uri, socket)
+    segment = if params["filtro"] == "todos", do: :todos, else: :activos
+
+    {:noreply,
+     assign(socket,
+       segment: segment,
+       collection_query: types_query(segment, socket.assigns.current_user)
+     )}
   end
 
-  def handle_event("filter", %{"filtro" => filtro}, socket) do
-    {:noreply, push_patch(socket, to: types_path(socket.assigns.query, filtro))}
-  end
+  defp types_query(:todos, actor),
+    do: Ash.Query.for_read(GroupType, :all_including_archived, %{}, actor: actor)
 
+  defp types_query(:activos, actor),
+    do: Ash.Query.for_read(GroupType, :read, %{}, actor: actor)
+
+  @impl true
   def handle_event("toggle_archive", %{"id" => id}, socket) do
     actor = socket.assigns.current_user
 
-    if socket.assigns.filter == "todos" do
-      type = Ash.get!(GroupType, id, actor: actor, action: :all_including_archived)
+    case socket.assigns.segment do
+      :todos ->
+        type = Ash.get!(GroupType, id, actor: actor, action: :all_including_archived)
 
-      if type.archived_at do
-        Groups.unarchive_group_type!(type, actor: actor)
-      else
-        Groups.destroy_group_type!(type, actor: actor)
-      end
-    else
-      Groups.destroy_group_type!(Groups.get_group_type!(id, actor: actor), actor: actor)
+        if type.archived_at,
+          do: Groups.unarchive_group_type!(type, actor: actor),
+          else: Groups.destroy_group_type!(type, actor: actor)
+
+      :activos ->
+        Groups.destroy_group_type!(Groups.get_group_type!(id, actor: actor), actor: actor)
     end
 
-    {:noreply, push_patch(socket, to: types_path(socket.assigns.query, socket.assigns.filter))}
+    {:noreply, Cinder.Refresh.refresh_table(socket, "admin-group-types")}
   end
 
-  defp types_path(query, filter) do
-    params = Enum.reject([q: query, filtro: filter], fn {_, v} -> v in [nil, "", "activos"] end)
-    if params == [], do: ~p"/admin/tipos", else: ~p"/admin/tipos?#{params}"
-  end
-
-  defp total_count(actor),
-    do: Ash.count!(GroupType, actor: actor, action: :all_including_archived)
-
-  defp matches?(_type, ""), do: true
-
-  defp matches?(type, q), do: String.contains?(String.downcase(type.name), String.downcase(q))
-
-  defp reporting_events_by_type(actor) do
-    Event
-    |> Ash.Query.for_read(:all_including_archived, %{}, actor: actor)
-    |> Ash.read!()
-    |> Enum.reject(& &1.archived_at)
-    |> Enum.reject(&is_nil(&1.reporting_group_type_id))
-    |> Enum.group_by(& &1.reporting_group_type_id, & &1.title)
-  end
-
-  defp group_counts_by_type(actor) do
-    Group
-    |> Ash.Query.for_read(:all_including_archived, %{}, actor: actor)
-    |> Ash.read!()
-    |> Enum.reject(& &1.archived_at)
-    |> Enum.group_by(& &1.group_type_id)
-    |> Map.new(fn {type_id, groups} -> {type_id, length(groups)} end)
-  end
-
-  defp reporting_events_label(type_id, reporting_by_type) do
-    case Map.get(reporting_by_type, type_id, []) do
+  defp reporting_events_label(%{reporting_events: events}) when is_list(events) do
+    case events |> Enum.map(&(&1.title || "Evento")) |> Enum.sort() do
       [] -> nil
-      titles -> titles |> Enum.map(&(&1 || "Evento")) |> Enum.join(", ")
+      titles -> Enum.join(titles, ", ")
     end
   end
+
+  defp reporting_events_label(_), do: nil
+
+  # Custom filter (`<:filter fn>`): fires only when the checkbox is checked.
+  defp filter_no_events(query, _config),
+    do: Ash.Query.filter(query, reporting_events_count == 0)
 
   @impl true
   def render(assigns) do
@@ -134,69 +102,72 @@ defmodule SgAdminWeb.AdminGroupTypesTableLive do
       subtitle="El tipo decide a qué eventos responde un grupo. Un tipo sin eventos deja a sus grupos fuera de todo panel."
     >
       <:primary_action :if={@organization_id}>
-        <.link navigate={~p"/admin/group-types/#{@organization_id}"} class="btn btn-primary btn-sm">
+        <.link navigate={~p"/admin/tipos/nueva"} class="btn btn-primary btn-sm">
           Nuevo tipo
         </.link>
       </:primary_action>
 
-      <.admin_toolbar
-        query={@query}
-        filter={@filter}
-        placeholder="Buscar tipo"
-        count={length(@types)}
-        total={@total}
-      />
-
-      <div class="mt-4 overflow-x-auto rounded-lg border border-base-300 bg-base-100">
-        <table class="w-full min-w-[560px] text-[13px]">
-          <thead>
-            <tr class="text-[11px] font-semibold text-base-content/60 [&>th]:border-b [&>th]:border-base-200 [&>th]:px-3 [&>th]:py-2.5 [&>th:first-child]:pl-4">
-              <th class="text-left">Tipo</th>
-              <th class="text-left">Eventos que reporta</th>
-              <th class="text-left">Grupos</th>
-              <th class="text-left">Estado</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              :for={type <- @types}
-              class="[&>td]:border-b [&>td]:border-base-200 [&>td]:px-3 [&>td]:py-2.5 [&>td:first-child]:pl-4 last:[&>td]:border-0"
-            >
-              <td class="font-semibold">{type.name}</td>
-              <td>
-                <.admin_pill kind={
-                  if reporting_events_label(type.id, @reporting_by_type), do: :plain, else: :alert
-                }>
-                  {reporting_events_label(type.id, @reporting_by_type) || "Sin eventos asignados"}
-                </.admin_pill>
-              </td>
-              <td class="text-base-content/70">{Map.get(@group_counts, type.id, 0)}</td>
-              <td>
-                <.admin_pill kind={(type.archived_at && :alert) || :plain}>
-                  {(type.archived_at && "Archivado") || "Activo"}
-                </.admin_pill>
-              </td>
-              <td>
-                <.admin_row_actions
-                  id={type.id}
-                  open_href={~p"/admin/group-types/#{type.organization_id}"}
-                  archived?={!!type.archived_at}
-                  on_toggle_archive="toggle_archive"
-                  confirm={
-                    if type.archived_at,
-                      do: "¿Restaurar #{type.name}?",
-                      else: "¿Archivar #{type.name}? Sus grupos salen de las listas activas."
-                  }
-                />
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <p :if={@types == []} class="px-4 py-8 text-center text-sm text-base-content/60">
-          Nadie coincide con esta búsqueda.
-        </p>
+      <div class="mb-4">
+        <.admin_segment segment={@segment} base_path="/admin/tipos" url_state={@url_state} />
       </div>
+
+      <Cinder.collection
+        id="admin-group-types"
+        query={@collection_query}
+        actor={@current_user}
+        url_state={@url_state}
+        page_size={[default: 25, options: [25, 50, 100]]}
+        query_opts={[
+          load: [
+            :groups_count,
+            :reporting_events_count,
+            reporting_events: Ash.Query.for_read(SgAdmin.Groups.Event, :read)
+          ]
+        ]}
+      >
+        <:col :let={type} field="name" label="Tipo" sort search class="font-semibold">
+          {type.name}
+        </:col>
+        <:col :let={type} label="Eventos que reporta">
+          <.admin_pill kind={if reporting_events_label(type), do: :plain, else: :alert}>
+            {reporting_events_label(type) || "Sin eventos asignados"}
+          </.admin_pill>
+        </:col>
+        <:col :let={type} field="groups_count" label="Grupos" sort class="text-base-content/70">
+          {type.groups_count}
+        </:col>
+        <:filter
+          field="sin_eventos"
+          type="checkbox"
+          label="Solo sin eventos asignados"
+          fn={&filter_no_events/2}
+        />
+        <:col :let={type} label="Estado">
+          <.admin_pill kind={(type.archived_at && :alert) || :plain}>
+            {(type.archived_at && "Archivado") || "Activo"}
+          </.admin_pill>
+        </:col>
+        <:col :let={type} label="">
+          <.admin_row_actions
+            id={type.id}
+            open_href={~p"/admin/tipos/#{type.id}"}
+            archived?={!!type.archived_at}
+            on_toggle_archive="toggle_archive"
+            confirm={
+              if type.archived_at,
+                do: "¿Restaurar #{type.name}?",
+                else: "¿Archivar #{type.name}? Sus grupos salen de las listas activas."
+            }
+          />
+        </:col>
+        <:empty :let={ctx}>
+          <p class="py-8 text-center text-sm text-base-content/60">
+            {if ctx.filtered?,
+              do: "Nadie coincide con esta búsqueda.",
+              else: "Todavía no hay tipos de grupo."}
+          </p>
+        </:empty>
+      </Cinder.collection>
     </Layouts.admin>
     """
   end

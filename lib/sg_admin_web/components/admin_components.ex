@@ -1,68 +1,64 @@
 defmodule SgAdminWeb.AdminComponents do
   @moduledoc """
   Shared pieces of the admin table screens (`design_handoff_admin/README.md`
-  §3, PLAN.md Etapa 4): the search + Activos/Todos toolbar, the row count,
-  and the three cell treatments the design allows (plain text, an outline
-  pill for catalog values, and a red pill for what's wrong). Styled to match
-  the rest of the system (`PersonasLive`'s toolbar), not the mockup's strict
-  2px Modernist — see PLAN.md's Etapa 1 note on that decision.
+  §3, PLAN.md Etapa 4): the Activos/Todos segment that sits above a
+  `Cinder.collection`, and the three cell treatments the design allows
+  (plain text, an outline pill for catalog values, and a red pill for what's
+  wrong) used inside the collection's `<:col>` slots. Styled to match the
+  rest of the system, not the mockup's strict 2px Modernist — see PLAN.md's
+  Etapa 1 note on that decision.
+
+  Search, per-column filters, sorting and pagination are Cinder's own
+  controls (daisy_ui theme), synced to the URL via `Cinder.UrlSync`; this
+  module only owns the archival axis, which Cinder has no notion of.
   """
   use Phoenix.Component
 
   @doc """
-  Search input + Activos/Todos segment + "N de M registros" count. The
-  LiveView owns `query`/`filter` state (query params, same idiom as
-  `PersonasLive`) and wires `on_query`/`on_filter`.
+  Activos / Todos segment for the tables with an archival axis. Two
+  `<.link patch>` that carry `?filtro=todos` alongside whatever Cinder state
+  is already in the URL (sort/search/filters), so switching segment keeps the
+  view. `page` is dropped so we never land past the last page of the other
+  segment. The LiveView's `handle_params` reads `filtro` and swaps the
+  collection's read action.
   """
-  attr :query, :string, required: true
-  attr :placeholder, :string, required: true
-  attr :filter, :string, required: true, doc: "\"activos\" or \"todos\""
-  attr :count, :integer, required: true
-  attr :total, :integer, required: true
-  attr :on_query, :string, default: "search"
-  attr :on_filter, :string, default: "filter"
+  attr :segment, :atom, required: true, values: [:activos, :todos]
+  attr :base_path, :string, required: true
+  attr :url_state, :any, required: true, doc: "the Cinder url_state assign (map or false)"
 
-  attr :show_filter, :boolean,
-    default: true,
-    doc: "hide the Activos/Todos segment for tables with no archival axis (e.g. Usuarios)"
-
-  def admin_toolbar(assigns) do
+  def admin_segment(assigns) do
     ~H"""
-    <div class="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
-      <div class="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center">
-        <form id="admin-table-search" phx-change={@on_query} phx-submit={@on_query}>
-          <input
-            type="text"
-            name="q"
-            value={@query}
-            placeholder={@placeholder}
-            autocomplete="off"
-            phx-debounce="200"
-            class="h-11 w-full rounded-[7px] border border-[#bab6b6] bg-base-100 px-2.5 text-[13px] lg:h-8 lg:w-64"
-          />
-        </form>
-        <div
-          :if={@show_filter}
-          class="-mx-1 flex gap-0.5 overflow-x-auto rounded-[7px] border border-base-300 bg-base-200 p-0.5 lg:mx-0"
-        >
-          <button
-            :for={{key, label} <- [{"activos", "Activos"}, {"todos", "Todos"}]}
-            type="button"
-            phx-click={@on_filter}
-            phx-value-filtro={key}
-            class={[
-              "whitespace-nowrap rounded-[5px] px-3 py-1.5 text-xs transition-colors lg:px-2.5 lg:py-1",
-              (@filter == key && "bg-base-100 font-semibold shadow-sm") ||
-                "font-medium text-base-content/60"
-            ]}
-          >
-            {label}
-          </button>
-        </div>
-      </div>
-      <div class="text-xs text-base-content/60">{@count} de {@total} registros</div>
+    <div class="-mx-1 flex gap-0.5 overflow-x-auto rounded-[7px] border border-base-300 bg-base-200 p-0.5 lg:mx-0 lg:inline-flex">
+      <.link
+        :for={{key, label} <- [{:activos, "Activos"}, {:todos, "Todos"}]}
+        patch={admin_segment_path(@base_path, @url_state, key)}
+        class={[
+          "whitespace-nowrap rounded-[5px] px-3 py-1.5 text-xs transition-colors lg:px-2.5 lg:py-1",
+          (@segment == key && "bg-base-100 font-semibold shadow-sm") ||
+            "font-medium text-base-content/60"
+        ]}
+      >
+        {label}
+      </.link>
     </div>
     """
+  end
+
+  defp admin_segment_path(base, url_state, segment) do
+    carried =
+      case url_state do
+        %{filters: %{} = filters} -> filters
+        _ -> %{}
+      end
+      |> Map.drop(["filtro", "page"])
+
+    params =
+      case segment do
+        :todos -> Map.put(carried, "filtro", "todos")
+        :activos -> carried
+      end
+
+    if params == %{}, do: base, else: "#{base}?#{URI.encode_query(params)}"
   end
 
   @doc """

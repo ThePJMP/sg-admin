@@ -81,11 +81,12 @@ defmodule SgAdminWeb.AdminEventsLiveTest do
     assert html =~ "Culto dominical"
     assert html =~ "Reunión de grupo"
 
-    html =
-      view
-      |> form("#admin-table-search", %{"q" => "culto"})
-      |> render_change()
+    view
+    |> form("#admin-events-filter-form", %{"search" => "culto"})
+    |> render_change()
 
+    # Cinder syncs search to the URL; the filtered result lands after the patch.
+    html = render(view)
     assert html =~ "Culto dominical"
     refute html =~ "Reunión de grupo"
   end
@@ -114,5 +115,40 @@ defmodule SgAdminWeb.AdminEventsLiveTest do
     |> render_click()
 
     assert has_element?(view, "td", "Activo")
+  end
+
+  test "filters by 'Define presencia'", %{conn: conn} do
+    admin = admin_actor()
+    org = org!(admin)
+    type = type!(admin, org, "Célula")
+    group = group!(admin, org, "Célula Centro", type)
+
+    Event
+    |> Ash.Changeset.for_create(
+      :create,
+      %{
+        group_id: group.id,
+        title: "Define presencia",
+        is_recurring?: true,
+        weekday: 7,
+        tracks_attendance?: true,
+        defines_presence?: true,
+        reporting_group_type_id: type.id
+      },
+      actor: admin
+    )
+    |> Ash.create!()
+
+    event!(admin, group, type, "No define", 3)
+
+    {:ok, view, _} = conn |> log_in_user(admin) |> live(~p"/admin/eventos")
+
+    view
+    |> form("#admin-events-filter-form", %{"filters" => %{"defines_presence?" => "true"}})
+    |> render_change()
+
+    html = render(view)
+    assert html =~ "Define presencia"
+    refute html =~ "No define"
   end
 end

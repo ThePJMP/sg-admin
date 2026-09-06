@@ -145,6 +145,9 @@
                 <tr style="border-bottom:1px solid #d7d3d3" style-hover="background:#f8f4f4">
                   <sc-for list="{{ row.cells }}" as="c" hint-placeholder-count="5">
                     <td style="padding:13px 16px;vertical-align:middle">
+                      <sc-if value="{{ c.indented }}">
+                        <span style="display:inline-block;width:{{ c.indentW }};height:1px;border-bottom:1px solid #bab6b6;vertical-align:middle;margin-right:10px"></span>
+                      </sc-if>
                       <sc-if value="{{ c.tag }}">
                         <span style="display:inline-block;border:1px solid #bab6b6;padding:2px 8px;font-size:12px;font-weight:600;color:#444141;white-space:nowrap">{{ c.text }}</span>
                       </sc-if>
@@ -173,6 +176,41 @@
         </div>
         <sc-if value="{{ tableNote }}">
           <p style="margin:14px 0 0;font-size:13px;color:#7d7979;max-width:70ch;text-wrap:pretty">{{ tableNote }}</p>
+        </sc-if>
+
+        <sc-if value="{{ isTiposList }}">
+          <div style="margin-top:44px;border-top:2px solid #201e1d;padding-top:22px">
+            <h2 style="margin:0;font-size:20px;font-weight:800;letter-spacing:-.02em">Anidamiento permitido</h2>
+            <p style="margin:8px 0 18px;font-size:13px;color:#605d5d;max-width:70ch;text-wrap:pretty">La estructura completa de un vistazo: marca qué tipo puede colgar de cuál. Un tipo puede permitirse a sí mismo. Cada fila es lo mismo que el bloque «Qué puede contener» de esa ficha.</p>
+            <div style="border:2px solid #201e1d;overflow-x:auto">
+              <table style="width:100%;border-collapse:collapse;font-size:14px">
+                <thead>
+                  <tr style="background:#eae9e9;border-bottom:2px solid #201e1d">
+                    <th style="text-align:left;padding:11px 16px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#605d5d;white-space:nowrap">Padre ╲ Hijo</th>
+                    <sc-for list="{{ matrixCols }}" as="c" hint-placeholder-count="4">
+                      <th style="padding:11px 12px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#605d5d;white-space:nowrap">{{ c }}</th>
+                    </sc-for>
+                  </tr>
+                </thead>
+                <tbody>
+                  <sc-for list="{{ matrixRows }}" as="r" hint-placeholder-count="4">
+                    <tr style="border-bottom:1px solid #d7d3d3">
+                      <th style="text-align:left;padding:12px 16px;font-size:14px;font-weight:700;white-space:nowrap;border-right:1px solid #d7d3d3">{{ r.label }}</th>
+                      <sc-for list="{{ r.cells }}" as="m" hint-placeholder-count="4">
+                        <td style="padding:10px 12px;text-align:center">
+                          <button type="button" onClick="{{ m.toggle }}" style="width:22px;height:22px;border:2px solid #201e1d;background:#f3f2f2;cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle" style-hover="background:#ffe0d9">
+                            <sc-if value="{{ m.on }}">
+                              <span style="width:11px;height:11px;background:#ec3013"></span>
+                            </sc-if>
+                          </button>
+                        </td>
+                      </sc-for>
+                    </tr>
+                  </sc-for>
+                </tbody>
+              </table>
+            </div>
+          </div>
         </sc-if>
       </sc-if>
 
@@ -239,6 +277,280 @@
             <sc-if value="{{ allowDelete }}" hint-placeholder-val="{{ true }}">
               <button type="button" onClick="{{ askDelete }}" style="width:100%;background:none;border:2px solid #ec3013;padding:9px 14px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;color:#ae1800;text-align:left" style-hover="background:#ffe0d9">Borrar definitivamente</button>
             </sc-if>
+          </aside>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ isTipo }}">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:40px;align-items:start">
+          <div style="border-top:2px solid #201e1d;padding-top:22px">
+            <label style="display:flex;flex-direction:column;gap:6px;max-width:320px">
+              <span style="font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#605d5d">Nombre del tipo</span>
+              <input value="{{ tp.nombre }}" onChange="{{ onTpNombre }}" style="border:2px solid #201e1d;background:#f3f2f2;padding:10px 12px;font-family:inherit;font-size:15px;font-weight:600;color:#201e1d;border-radius:0">
+            </label>
+
+            <h3 style="margin:34px 0 6px;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#605d5d">Dónde vive</h3>
+            <div style="border-top:1px solid #d7d3d3">
+              <div style="display:flex;gap:14px;align-items:flex-start;padding:14px 0;border-bottom:1px solid #d7d3d3">
+                <button type="button" onClick="{{ tp.toggleRaiz }}" style="flex:none;width:20px;height:20px;margin-top:2px;border:2px solid #201e1d;background:#f3f2f2;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center">
+                  <sc-if value="{{ tp.raiz }}">
+                    <span style="width:10px;height:10px;background:#ec3013"></span>
+                  </sc-if>
+                </button>
+                <div>
+                  <div style="font-size:14px;font-weight:600">Puede existir directamente bajo la organización</div>
+                  <div style="font-size:13px;color:#7d7979;margin-top:3px">Sin esto, un grupo de este tipo siempre necesita un grupo padre.</div>
+                </div>
+              </div>
+            </div>
+
+            <h3 style="margin:34px 0 6px;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#605d5d">Qué puede contener</h3>
+            <p style="margin:0 0 10px;font-size:13px;color:#7d7979;max-width:58ch;text-wrap:pretty">Los tipos que pueden colgar directamente de un grupo de este tipo. Es la misma relación que la matriz de anidamiento, leída desde aquí.</p>
+            <div style="border-top:1px solid #d7d3d3">
+              <sc-for list="{{ tp.contiene }}" as="c" hint-placeholder-count="4">
+                <label style="display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid #d7d3d3;cursor:pointer">
+                  <button type="button" onClick="{{ c.toggle }}" style="flex:none;width:20px;height:20px;border:2px solid #201e1d;background:#f3f2f2;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center">
+                    <sc-if value="{{ c.on }}">
+                      <span style="width:10px;height:10px;background:#ec3013"></span>
+                    </sc-if>
+                  </button>
+                  <span style="flex:1;font-size:14px;font-weight:600">{{ c.label }}</span>
+                  <sc-if value="{{ c.self }}">
+                    <span style="font-size:12px;color:#9b9797">se anida en sí mismo</span>
+                  </sc-if>
+                </label>
+              </sc-for>
+            </div>
+
+            <h3 style="margin:34px 0 6px;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#605d5d">Quién entra en él</h3>
+            <div style="border-top:1px solid #d7d3d3">
+              <sc-for list="{{ tp.flags }}" as="f" hint-placeholder-count="4">
+                <div style="display:flex;gap:14px;align-items:flex-start;padding:14px 0;border-bottom:1px solid #d7d3d3">
+                  <button type="button" onClick="{{ f.toggle }}" style="flex:none;width:20px;height:20px;margin-top:2px;border:2px solid #201e1d;background:#f3f2f2;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center">
+                    <sc-if value="{{ f.on }}">
+                      <span style="width:10px;height:10px;background:#ec3013"></span>
+                    </sc-if>
+                  </button>
+                  <div style="min-width:0">
+                    <div style="font-size:14px;font-weight:600">{{ f.title }}</div>
+                    <div style="font-size:13px;color:#7d7979;margin-top:3px;text-wrap:pretty">{{ f.detail }}</div>
+                  </div>
+                </div>
+              </sc-for>
+            </div>
+
+            <div style="padding:20px 0 0">
+              <div style="font-size:14px;font-weight:600">Alta de miembros por el líder</div>
+              <p style="margin:5px 0 12px;font-size:13px;color:#7d7979;max-width:58ch;text-wrap:pretty">{{ tp.altaNota }}</p>
+              <div style="display:flex;flex-wrap:wrap;border:2px solid #201e1d;width:fit-content;max-width:100%">
+                <sc-for list="{{ tp.altaOpts }}" as="o" hint-placeholder-count="3">
+                  <button type="button" onClick="{{ o.go }}" style="background:none;border:0;border-left:1px solid #d7d3d3;padding:10px 16px;font-family:inherit;font-size:13px;cursor:pointer" style-hover="background:#eae9e9">
+                    <sc-if value="{{ o.active }}">
+                      <span style="font-weight:700;color:#201e1d;border-bottom:2px solid #ec3013;padding-bottom:2px">{{ o.label }}</span>
+                    </sc-if>
+                    <sc-if value="{{ o.inactive }}">
+                      <span style="font-weight:600;color:#7d7979">{{ o.label }}</span>
+                    </sc-if>
+                  </button>
+                </sc-for>
+              </div>
+            </div>
+
+            <h3 style="margin:34px 0 6px;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#605d5d">Cómo se llaman sus roles</h3>
+            <p style="margin:0 0 12px;font-size:13px;color:#7d7979;max-width:58ch;text-wrap:pretty">Sustituye el nombre genérico del rol en toda la aplicación para los grupos de este tipo. Déjalo vacío para usar el genérico.</p>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px">
+              <sc-for list="{{ tp.etiquetas }}" as="e" hint-placeholder-count="4">
+                <label style="display:flex;flex-direction:column;gap:6px">
+                  <span style="font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#605d5d">{{ e.rol }}</span>
+                  <input value="{{ e.value }}" onChange="{{ e.onChange }}" placeholder="{{ e.rol }}" style="border:2px solid #201e1d;background:#f3f2f2;padding:9px 12px;font-family:inherit;font-size:14px;color:#201e1d;border-radius:0">
+                </label>
+              </sc-for>
+            </div>
+          </div>
+
+          <aside style="display:flex;flex-direction:column;gap:20px">
+            <div style="border:2px solid #ec3013;padding:20px;background:#ffe0d9">
+              <div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#ae1800">Un grupo de este tipo</div>
+              <p style="margin:10px 0 0;font-size:15px;line-height:1.55;color:#201e1d;text-wrap:pretty">{{ tp.frase }}</p>
+            </div>
+
+            <div style="border:2px solid #201e1d;padding:20px">
+              <div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#605d5d">Eventos que reporta</div>
+              <sc-if value="{{ tp.tomaAsistencia }}">
+                <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
+                  <sc-for list="{{ tp.eventos }}" as="e" hint-placeholder-count="2">
+                    <div style="border:1px solid #bab6b6;padding:8px 12px;font-size:13px;font-weight:600;color:#444141">{{ e }}</div>
+                  </sc-for>
+                </div>
+                <button type="button" onClick="{{ goEventos }}" style="width:100%;margin-top:14px;background:none;border:2px solid #201e1d;padding:9px 14px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;color:#201e1d;text-align:left" style-hover="background:#eae9e9">Editar desde Eventos</button>
+              </sc-if>
+              <sc-if value="{{ tp.sinEventosAun }}">
+                <p style="margin:10px 0 0;font-size:13px;color:#605d5d;line-height:1.55">Ningún evento asignado todavía. Sus grupos admiten miembros pero no aparecen en el Panel de red hasta que un evento los incluya.</p>
+                <button type="button" onClick="{{ goEventos }}" style="width:100%;margin-top:14px;background:none;border:2px solid #201e1d;padding:9px 14px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;color:#201e1d;text-align:left" style-hover="background:#eae9e9">Asignar desde Eventos</button>
+              </sc-if>
+              <sc-if value="{{ tp.noTomaAsistencia }}">
+                <p style="margin:10px 0 0;font-size:13px;color:#605d5d;line-height:1.55">Sin miembros directos, este tipo no puede reportar ningún evento. Sus subgrupos sí lo hacen por su cuenta.</p>
+              </sc-if>
+            </div>
+
+            <div style="border:2px solid #201e1d;padding:20px">
+              <div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#605d5d">Alcance</div>
+              <div style="font-size:44px;font-weight:800;letter-spacing:-.04em;line-height:1;margin-top:10px">{{ tp.grupos }}</div>
+              <div style="font-size:13px;color:#605d5d;margin-top:2px">grupos usan este tipo hoy</div>
+              <p style="margin:14px 0 0;font-size:12px;color:#7d7979;line-height:1.55">Cualquier cambio aquí se aplica a todos ellos de inmediato.</p>
+            </div>
+
+            <div style="border:2px solid #201e1d;padding:20px">
+              <div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#605d5d;margin-bottom:8px">Zona destructiva</div>
+              <sc-if value="{{ allowDelete }}" hint-placeholder-val="{{ true }}">
+                <button type="button" onClick="{{ tp.askDelete }}" style="width:100%;background:none;border:2px solid #ec3013;padding:9px 14px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;color:#ae1800;text-align:left" style-hover="background:#ffe0d9">Eliminar tipo</button>
+              </sc-if>
+            </div>
+          </aside>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ isGrupo }}">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:40px;align-items:start">
+          <div>
+            <div style="border-top:2px solid #201e1d;padding-top:20px">
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px">
+                <label style="display:flex;flex-direction:column;gap:6px">
+                  <span style="font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#605d5d">Nombre del grupo</span>
+                  <input value="{{ gr.nombre }}" onChange="{{ onGrNombre }}" style="border:2px solid #201e1d;background:#f3f2f2;padding:10px 12px;font-family:inherit;font-size:15px;font-weight:600;color:#201e1d;border-radius:0">
+                </label>
+                <label style="display:flex;flex-direction:column;gap:6px">
+                  <span style="font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#605d5d">Tipo de grupo</span>
+                  <select value="{{ gr.tipo }}" onChange="{{ onGrTipo }}" style="border:2px solid #201e1d;background:#f3f2f2;padding:10px 12px;font-family:inherit;font-size:15px;font-weight:600;color:#201e1d;border-radius:0">
+                    <sc-for list="{{ tiposDisponibles }}" as="t" hint-placeholder-count="4">
+                      <option>{{ t }}</option>
+                    </sc-for>
+                  </select>
+                </label>
+                <div style="display:flex;flex-direction:column;gap:6px">
+                  <span style="font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#605d5d">Dentro de</span>
+                  <div style="display:flex;align-items:center;gap:10px;border:2px solid #201e1d;padding:8px 10px 8px 12px">
+                    <span style="flex:1;min-width:0;font-size:14px;font-weight:600;color:#201e1d">{{ gr.padre }}</span>
+                    <button type="button" onClick="{{ notImpl }}" style="flex:none;background:none;border:0;padding:4px 6px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;color:#201e1d;text-decoration:underline;text-underline-offset:3px" style-hover="color:#ec3013">Mover</button>
+                  </div>
+                </div>
+              </div>
+
+              <h3 style="margin:32px 0 0;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#605d5d">Líder</h3>
+              <div style="margin-top:10px;border:2px solid #201e1d;padding:16px 18px;display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+                <div style="flex:1;min-width:180px">
+                  <div style="font-size:16px;font-weight:700">{{ gr.lider }}</div>
+                  <div style="font-size:13px;color:#7d7979;margin-top:2px">{{ gr.liderNota }}</div>
+                </div>
+                <sc-if value="{{ gr.liderOk }}" hint-placeholder-val="{{ true }}">
+                  <span style="display:inline-block;border:1px solid #bab6b6;padding:2px 8px;font-size:12px;font-weight:600;color:#444141;white-space:nowrap">{{ gr.liderAcceso }}</span>
+                </sc-if>
+                <sc-if value="{{ gr.liderMal }}">
+                  <span style="display:inline-block;background:#ffe0d9;border:1px solid #ec3013;padding:2px 8px;font-size:12px;font-weight:700;color:#ae1800;white-space:nowrap">{{ gr.liderAcceso }}</span>
+                </sc-if>
+                <button type="button" onClick="{{ notImpl }}" style="flex:none;background:none;border:2px solid #201e1d;padding:7px 14px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;color:#201e1d" style-hover="background:#eae9e9">Cambiar líder</button>
+              </div>
+
+              <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin:34px 0 10px;flex-wrap:wrap">
+                <div>
+                  <h3 style="margin:0;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#605d5d">Personas del grupo</h3>
+                  <p style="margin:6px 0 0;font-size:13px;color:#7d7979;max-width:56ch;text-wrap:pretty">Quiénes aparecen en la lista cuando este grupo toma asistencia. Sacar a alguien no borra su historial: deja de contar desde la fecha del cambio.</p>
+                </div>
+                <button type="button" onClick="{{ openAdd }}" style="flex:none;background:#ec3013;color:#ffffff;border:0;padding:9px 16px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;text-align:left" style-hover="background:#c72910">Añadir personas</button>
+              </div>
+              <div style="border:2px solid #201e1d;overflow-x:auto">
+                <table style="width:100%;border-collapse:collapse;font-size:14px">
+                  <thead>
+                    <tr style="background:#eae9e9;border-bottom:2px solid #201e1d">
+                      <th style="text-align:left;padding:11px 14px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#605d5d">Nombre</th>
+                      <th style="text-align:left;padding:11px 14px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#605d5d">Acceso</th>
+                      <th style="text-align:left;padding:11px 14px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#605d5d;white-space:nowrap">Última asist.</th>
+                      <th style="width:1%"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <sc-for list="{{ gr.roster }}" as="p" hint-placeholder-count="6">
+                      <tr style="border-bottom:1px solid #d7d3d3" style-hover="background:#f8f4f4">
+                        <td style="padding:13px 14px">
+                          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                            <span style="font-weight:600">{{ p.nombre }}</span>
+                            <sc-if value="{{ p.nueva }}">
+                              <span style="display:inline-block;background:#ec3013;color:#ffffff;padding:1px 7px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase">Recién añadida</span>
+                            </sc-if>
+                          </div>
+                          <div style="font-size:12px;color:#9b9797;margin-top:1px;white-space:nowrap">Desde {{ p.desde }}</div>
+                        </td>
+                        <td style="padding:13px 14px">
+                          <sc-if value="{{ p.conAcceso }}">
+                            <span style="display:inline-block;border:1px solid #bab6b6;padding:2px 8px;font-size:12px;font-weight:600;color:#444141;white-space:nowrap">{{ p.acceso }}</span>
+                          </sc-if>
+                          <sc-if value="{{ p.sinAcceso }}">
+                            <span style="color:#9b9797">{{ p.acceso }}</span>
+                          </sc-if>
+                        </td>
+                        <td style="padding:13px 14px;white-space:nowrap">
+                          <sc-if value="{{ p.enRiesgo }}">
+                            <span style="display:inline-block;background:#ffe0d9;border:1px solid #ec3013;padding:2px 8px;font-size:12px;font-weight:700;color:#ae1800">{{ p.ultima }}</span>
+                          </sc-if>
+                          <sc-if value="{{ p.alDia }}">
+                            <span style="color:#605d5d">{{ p.ultima }}</span>
+                          </sc-if>
+                        </td>
+                        <td style="padding:13px 14px;text-align:right;white-space:nowrap">
+                          <sc-if value="{{ p.idle }}" hint-placeholder-val="{{ true }}">
+                            <div style="display:flex;gap:2px;justify-content:flex-end">
+                              <button type="button" onClick="{{ p.open }}" style="background:none;border:0;padding:4px 6px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;color:#201e1d;text-decoration:underline;text-underline-offset:3px" style-hover="color:#ec3013">Abrir</button>
+                              <button type="button" onClick="{{ p.askRemove }}" style="background:none;border:0;padding:4px 6px;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;color:#7d7979;text-decoration:underline;text-underline-offset:3px" style-hover="color:#ae1800">Sacar</button>
+                            </div>
+                          </sc-if>
+                          <sc-if value="{{ p.confirming }}">
+                            <div style="display:flex;gap:8px;align-items:center;justify-content:flex-end">
+                              <span style="font-size:13px;color:#444141">¿Sacar del grupo?</span>
+                              <button type="button" onClick="{{ p.doRemove }}" style="background:#ec3013;color:#ffffff;border:0;padding:5px 12px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer" style-hover="background:#c72910">Sí, sacar</button>
+                              <button type="button" onClick="{{ cancelRemove }}" style="background:none;border:2px solid #201e1d;padding:3px 10px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;color:#201e1d" style-hover="background:#eae9e9">No</button>
+                            </div>
+                          </sc-if>
+                        </td>
+                      </tr>
+                    </sc-for>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <aside style="display:flex;flex-direction:column;gap:20px">
+            <div style="border:2px solid #201e1d;padding:20px">
+              <div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#605d5d">Eventos que reporta</div>
+              <p style="margin:8px 0 14px;font-size:13px;color:#7d7979;line-height:1.55">Lo decide el tipo <strong style="font-weight:700;color:#201e1d">{{ gr.tipo }}</strong>, no el grupo. Para cambiarlo hay que editar el tipo.</p>
+              <div style="display:flex;flex-direction:column;gap:8px">
+                <sc-for list="{{ gr.eventos }}" as="e" hint-placeholder-count="2">
+                  <div style="border:1px solid #bab6b6;padding:8px 12px;font-size:13px;font-weight:600;color:#444141">{{ e }}</div>
+                </sc-for>
+              </div>
+              <button type="button" onClick="{{ goTipos }}" style="width:100%;margin-top:14px;background:none;border:2px solid #201e1d;padding:9px 14px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;color:#201e1d;text-align:left" style-hover="background:#eae9e9">Editar tipo {{ gr.tipo }}</button>
+            </div>
+
+            <div style="border:2px solid #201e1d;padding:20px">
+              <div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#605d5d">Registro</div>
+              <div style="font-size:44px;font-weight:800;letter-spacing:-.04em;line-height:1;margin-top:10px">{{ gr.registradas }}</div>
+              <div style="font-size:13px;color:#605d5d;margin-top:2px">de las últimas 6 semanas con registro</div>
+              <div style="height:1px;background:#d7d3d3;margin:18px 0"></div>
+              <dl style="margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 16px;font-size:13px">
+                <dt style="color:#7d7979">Último registro</dt><dd style="margin:0;font-weight:600">{{ gr.ultimoRegistro }}</dd>
+                <dt style="color:#7d7979">Personas activas</dt><dd style="margin:0;font-weight:600">{{ gr.activas }}</dd>
+                <dt style="color:#7d7979">En riesgo hoy</dt><dd style="margin:0;font-weight:600">{{ gr.riesgo }}</dd>
+              </dl>
+              <p style="margin:14px 0 0;font-size:12px;color:#7d7979;line-height:1.55">Los porcentajes de asistencia viven en el Panel de red, acotados a un evento.</p>
+            </div>
+
+            <div style="border:2px solid #201e1d;padding:20px">
+              <div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#605d5d;margin-bottom:8px">Zona destructiva</div>
+              <button type="button" onClick="{{ askArchiveGrupo }}" style="width:100%;background:none;border:2px solid #201e1d;padding:9px 14px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;color:#201e1d;text-align:left;margin-bottom:8px" style-hover="background:#eae9e9">Archivar grupo</button>
+              <sc-if value="{{ allowDelete }}" hint-placeholder-val="{{ true }}">
+                <button type="button" onClick="{{ askDeleteGrupo }}" style="width:100%;background:none;border:2px solid #ec3013;padding:9px 14px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;color:#ae1800;text-align:left" style-hover="background:#ffe0d9">Borrar definitivamente</button>
+              </sc-if>
+            </div>
           </aside>
         </div>
       </sc-if>
@@ -366,6 +678,72 @@
     </div>
   </sc-if>
 
+  <sc-if value="{{ addOpen }}">
+    <div style="position:fixed;inset:0;background:rgba(32,30,29,.55);display:flex;align-items:flex-start;justify-content:center;padding:48px 24px;z-index:50">
+      <div style="background:#f3f2f2;border:2px solid #201e1d;box-shadow:0 12px 32px rgba(45,43,43,.22);width:min(620px,100%);display:flex;flex-direction:column;max-height:100%">
+        <div style="padding:26px 28px 0">
+          <h2 style="margin:0;font-size:24px;font-weight:800;letter-spacing:-.02em">Añadir personas a {{ grNombreActual }}</h2>
+          <p style="margin:10px 0 0;font-size:14px;color:#444141;line-height:1.6;text-wrap:pretty">Busca a quien ya existe en la iglesia. Si alguien está en otro grupo, añadirlo aquí lo mueve a este.</p>
+          <sc-if value="{{ addHasSel }}">
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:18px">
+              <sc-for list="{{ addChips }}" as="c" hint-placeholder-count="2">
+                <button type="button" onClick="{{ c.remove }}" style="display:flex;align-items:center;gap:8px;background:#201e1d;color:#f3f2f2;border:0;padding:6px 10px;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer" style-hover="background:#ec3013">{{ c.nombre }}<span style="font-size:15px;line-height:1;opacity:.7">×</span></button>
+              </sc-for>
+            </div>
+          </sc-if>
+          <input value="{{ addQuery }}" onChange="{{ onAddQuery }}" placeholder="Buscar por nombre" style="width:100%;box-sizing:border-box;margin-top:18px;border:2px solid #201e1d;background:#f3f2f2;padding:11px 13px;font-family:inherit;font-size:15px;color:#201e1d;border-radius:0" />
+        </div>
+        <div style="flex:1;overflow-y:auto;margin-top:16px;border-top:2px solid #201e1d;border-bottom:2px solid #201e1d;min-height:120px">
+          <sc-for list="{{ addResults }}" as="r" hint-placeholder-count="5">
+            <div style="border-bottom:1px solid #d7d3d3">
+              <sc-if value="{{ r.libre }}" hint-placeholder-val="{{ true }}">
+                <button type="button" onClick="{{ r.toggle }}" style="width:100%;display:flex;align-items:center;gap:13px;background:none;border:0;padding:11px 28px;font-family:inherit;text-align:left;cursor:pointer" style-hover="background:#eae9e9">
+                  <sc-if value="{{ r.on }}">
+                    <span style="flex:none;width:19px;height:19px;background:#ec3013;border:2px solid #ec3013;color:#ffffff;font-size:13px;font-weight:800;line-height:15px;text-align:center">✓</span>
+                  </sc-if>
+                  <sc-if value="{{ r.off }}" hint-placeholder-val="{{ true }}">
+                    <span style="flex:none;width:19px;height:19px;border:2px solid #201e1d"></span>
+                  </sc-if>
+                  <span style="flex:1;min-width:0">
+                    <span style="display:block;font-size:14px;font-weight:600;color:#201e1d">{{ r.nombre }}</span>
+                    <span style="display:block;font-size:12px;color:#7d7979;margin-top:1px">{{ r.meta }}</span>
+                  </span>
+                </button>
+              </sc-if>
+              <sc-if value="{{ r.yaEsta }}">
+                <div style="display:flex;align-items:center;gap:13px;padding:11px 28px;opacity:.45">
+                  <span style="flex:none;width:19px;height:19px;border:2px solid #9b9797"></span>
+                  <span style="flex:1;min-width:0">
+                    <span style="display:block;font-size:14px;font-weight:600;color:#201e1d">{{ r.nombre }}</span>
+                    <span style="display:block;font-size:12px;color:#7d7979;margin-top:1px">Ya está en el grupo</span>
+                  </span>
+                </div>
+              </sc-if>
+            </div>
+          </sc-for>
+          <sc-if value="{{ addNoResults }}">
+            <div style="padding:26px 28px">
+              <p style="margin:0;font-size:14px;color:#444141;line-height:1.6">No hay nadie llamado <strong style="font-weight:700;color:#201e1d">«{{ addQuery }}»</strong> en la iglesia.</p>
+              <button type="button" onClick="{{ addCreateNew }}" style="margin-top:14px;background:none;border:2px solid #201e1d;padding:8px 14px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;color:#201e1d;text-align:left" style-hover="background:#eae9e9">Crear persona nueva con ese nombre</button>
+            </div>
+          </sc-if>
+          <sc-if value="{{ addEmptyQuery }}">
+            <div style="padding:26px 28px;font-size:14px;color:#7d7979">Escribe para buscar entre las 128 personas de la iglesia.</div>
+          </sc-if>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;padding:20px 28px 24px">
+          <sc-if value="{{ addHasSel }}">
+            <button type="button" onClick="{{ confirmAdd }}" style="background:#ec3013;color:#ffffff;border:0;padding:11px 18px;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;text-align:left" style-hover="background:#c72910">{{ addCta }}</button>
+          </sc-if>
+          <sc-if value="{{ addNoSel }}" hint-placeholder-val="{{ true }}">
+            <span style="background:#d7d3d3;color:#9b9797;padding:11px 18px;font-size:14px;font-weight:700">Añadir al grupo</span>
+          </sc-if>
+          <button type="button" onClick="{{ closeAdd }}" style="background:none;border:2px solid #201e1d;padding:9px 16px;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;color:#201e1d" style-hover="background:#eae9e9">Cancelar</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
   <sc-if value="{{ toast }}">
     <div style="position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#201e1d;color:#f3f2f2;padding:12px 20px;font-size:14px;font-weight:600;box-shadow:0 12px 32px rgba(45,43,43,.22);z-index:60">{{ toast }}</div>
   </sc-if>
@@ -403,41 +781,50 @@ const EVENTOS = [
   ["Escuela de líderes", "Semanal · entre semana", true, "Liderazgo", 2, "Archivado"],
 ];
 
-const TIPOS = [
-  ["Célula", "Culto dominical, Reunión de grupo", 6, "Activo"],
-  ["Discipulado", "Culto dominical, Reunión de grupo", 4, "Activo"],
-  ["Juventud", "Culto dominical, Encuentro de jóvenes", 3, "Activo"],
-  ["Intercesión", "Servicio de oración", 2, "Activo"],
-  ["Liderazgo", "Sin eventos asignados", 1, "Activo"],
-];
+const ORDEN_TIPOS = ["Red", "Zona", "Grupo pequeño", "Mentoría"];
+
+const TIPO_DEFS = {
+  "Red": { raiz: true, anidados: true, directos: true, subLider: true, preview: false, alta: "Directa", contiene: ["Zona", "Mentoría"], grupos: 2, eventos: ["Culto dominical"], etq: { miembro: "", subLider: "", lider: "", coord: "" } },
+  "Zona": { raiz: false, anidados: true, directos: false, subLider: true, preview: false, alta: "Directa", contiene: ["Grupo pequeño"], grupos: 5, eventos: [], etq: { miembro: "", subLider: "", lider: "", coord: "" } },
+  "Grupo pequeño": { raiz: false, anidados: false, directos: true, subLider: false, preview: false, alta: "Directa", contiene: [], grupos: 11, eventos: ["Culto dominical", "Reunión de grupo"], etq: { miembro: "", subLider: "", lider: "", coord: "Supervisor" } },
+  "Mentoría": { raiz: false, anidados: false, directos: true, subLider: false, preview: true, alta: "Requiere aprobación", contiene: ["Mentoría"], grupos: 4, eventos: ["Reunión de grupo"], etq: { miembro: "Discípulo", subLider: "", lider: "Mentor", coord: "" } },
+};
+
+const ALTA_MODOS = ["Directa", "Requiere aprobación", "Deshabilitada"];
+
+const gruposDeTipo = (n) => GRUPOS.filter((g) => g[2] === n && g[6] !== "Archivado").length;
 
 const GRUPOS = [
-  ["Célula Centro", "Marcela Ruiz", "Célula", "Red Norte", 12, "Activo"],
-  ["Célula Bosques", "Jorge Peña", "Célula", "Red Norte", 9, "Activo"],
-  ["Discipulado Martes", "Ana Villalobos", "Discipulado", "Red Norte", 14, "Activo"],
-  ["Jóvenes Norte", "Sin líder", "Juventud", "Red Norte", 21, "Activo"],
-  ["Intercesión Amanecer", "Rosa Delgado", "Intercesión", "Red Sur", 8, "Activo"],
-  ["Célula Poniente", "Luis Márquez", "Célula", "Red Sur", 11, "Activo"],
-  ["Discipulado Sábado", "Elena Ortiz", "Discipulado", "Red Sur", 7, "Archivado"],
+  ["Red Norte", "Ana Villalobos", "Red", "", 0, 87, "Activo"],
+  ["Zona Centro", "Luis Márquez", "Zona", "Red Norte", 1, 34, "Activo"],
+  ["Célula Centro", "Marcela Ruiz", "Grupo pequeño", "Red Norte › Zona Centro", 2, 12, "Activo"],
+  ["Célula Bosques", "Jorge Peña", "Grupo pequeño", "Red Norte › Zona Centro", 2, 9, "Activo"],
+  ["Mentoría Ana", "Ana Villalobos", "Mentoría", "Red Norte", 1, 5, "Activo"],
+  ["Mentoría Sofía", "Beatriz Salinas", "Mentoría", "Red Norte › Mentoría Ana", 2, 3, "Activo"],
+  ["Red Sur", "Rosa Delgado", "Red", "", 0, 41, "Activo"],
+  ["Zona Poniente", "Sin líder", "Zona", "Red Sur", 1, 19, "Activo"],
+  ["Célula Poniente", "Elena Ortiz", "Grupo pequeño", "Red Sur › Zona Poniente", 2, 11, "Activo"],
+  ["Célula Amanecer", "Miriam Castañeda", "Grupo pequeño", "Red Sur › Zona Poniente", 2, 8, "Archivado"],
 ];
 
 const PERSONAS = [
-  ["Sofía Martínez", "Célula Centro", "Red Norte", "31 ago 2026", "Activa", true, "Sin acceso"],
-  ["Sofia Martinez R.", "Discipulado Martes", "Red Norte", "17 ago 2026", "Duplicado", true, "Sin acceso"],
+  ["Sofía Martínez", "Mentoría Sofía", "Red Norte", "31 ago 2026", "Activa", true, "Sin acceso"],
+  ["Sofia Martinez R.", "Célula Centro", "Red Norte", "17 ago 2026", "Duplicado", true, "Sin acceso"],
   ["Andrés Guzmán", "Célula Bosques", "Red Norte", "24 ago 2026", "Activa", false, "Sin acceso"],
-  ["Paola Enríquez", "Jóvenes Norte", "Red Norte", "31 ago 2026", "Activa", false, "Sin acceso"],
+  ["Paola Enríquez", "Mentoría Ana", "Red Norte", "31 ago 2026", "Activa", false, "Sin acceso"],
   ["Ricardo Tello", "Sin grupo", "—", "6 jul 2026", "Sin grupo", false, "Sin acceso"],
-  ["Miriam Castañeda", "Intercesión Amanecer", "Red Sur", "29 ago 2026", "Activa", false, "Sin acceso"],
+  ["Miriam Castañeda", "Célula Poniente", "Red Sur", "29 ago 2026", "Activa", false, "Sin acceso"],
   ["Marcela Ruiz", "Célula Centro", "Red Norte", "31 ago 2026", "Activa", false, "Líder de grupo"],
-  ["Ana Villalobos", "Discipulado Martes", "Red Norte", "31 ago 2026", "Activa", false, "Líder de red"],
-  ["Julio Bermúdez", "Célula Poniente", "Red Sur", "10 may 2026", "Archivada", false, "Sin acceso"],
+  ["Ana Villalobos", "Mentoría Ana", "Red Norte", "31 ago 2026", "Activa", false, "Líder de red"],
+  ["Rosa Delgado", "Célula Poniente", "Red Sur", "31 ago 2026", "Activa", false, "Líder de red"],
+  ["Julio Bermúdez", "Célula Amanecer", "Red Sur", "10 may 2026", "Archivada", false, "Sin acceso"],
 ];
 
 const USUARIOS = [
   ["Daniel Ochoa", "daniel@iglesiacentral.mx", "Administrador", "Toda la iglesia", "hoy, 09:14", "Sin ficha de persona"],
   ["Marcela Ruiz", "marcela@iglesiacentral.mx", "Líder de grupo", "Célula Centro", "hoy, 08:02", "Marcela Ruiz · Célula Centro"],
-  ["Ana Villalobos", "ana@iglesiacentral.mx", "Líder de red", "Red Norte", "ayer, 21:40", "Ana Villalobos · Discipulado Martes"],
-  ["Rosa Delgado", "rosa@iglesiacentral.mx", "Líder de grupo", "Intercesión Amanecer", "29 ago", "Rosa Delgado · Intercesión Amanecer"],
+  ["Ana Villalobos", "ana@iglesiacentral.mx", "Líder de red", "Red Norte", "ayer, 21:40", "Ana Villalobos · Mentoría Ana"],
+  ["Rosa Delgado", "rosa@iglesiacentral.mx", "Líder de red", "Red Sur", "29 ago", "Rosa Delgado · Célula Poniente"],
   ["Jorge Peña", "jorge@iglesiacentral.mx", "Líder de grupo", "Célula Bosques", "Nunca", "Sin ficha de persona"],
 ];
 
@@ -447,6 +834,40 @@ const MOTIVOS = [
   ["Trabajo", "No corta la racha", 27, "Activo"],
   ["Servicio en otro ministerio", "Corta la racha", 12, "Activo"],
   ["Otro", "No corta la racha", 9, "Activo"],
+];
+
+const CATALOGO = [
+  ["Sofía Martínez", "Mentoría Sofía · Red Norte"],
+  ["Paola Enríquez", "Mentoría Ana · Red Norte"],
+  ["Ricardo Tello", "Sin grupo · alta 6 jul 2026"],
+  ["Miriam Castañeda", "Célula Poniente · Red Sur"],
+  ["Ana Villalobos", "Mentoría Ana · Red Norte"],
+  ["Rosa Delgado", "Célula Poniente · Red Sur"],
+  ["Martín Escobar", "Sin grupo · alta 22 ago 2026"],
+  ["María González", "Célula Bosques · Red Norte"],
+  ["María González T.", "Célula Amanecer · Red Sur"],
+  ["Mario Cepeda", "Sin grupo · alta 12 ago 2026"],
+  ["Gabriela Ponce", "Célula Amanecer · Red Sur"],
+  ["Ruth Palacios", "Célula Bosques · Red Norte"],
+  ["Ignacio Salas", "Sin grupo · alta 28 ago 2026"],
+  ["Verónica Duarte", "Mentoría Sofía · Red Norte"],
+  ["Tomás Aguirre", "Célula Poniente · Red Sur"],
+  ["Elena Mora", "Sin grupo · alta 30 ago 2026"],
+];
+
+const ROSTER = [
+  ["Marcela Ruiz", "14 feb 2026", "Líder de grupo", "31 ago 2026", false],
+  ["Sofia Martinez R.", "14 feb 2026", "Sin acceso", "31 ago 2026", false],
+  ["Andrés Guzmán", "2 mar 2026", "Sin acceso", "24 ago 2026", false],
+  ["Beatriz Salinas", "2 mar 2026", "Sin acceso", "31 ago 2026", false],
+  ["Emilio Vargas", "19 abr 2026", "Sin acceso", "3 ago 2026", true],
+  ["Norma Fuentes", "19 abr 2026", "Sin acceso", "31 ago 2026", false],
+  ["Héctor Lozano", "7 jun 2026", "Sin acceso", "10 ago 2026", true],
+  ["Claudia Rentería", "7 jun 2026", "Sin acceso", "31 ago 2026", false],
+  ["Gabriel Ibarra", "12 jul 2026", "Sin acceso", "24 ago 2026", false],
+  ["Lucía Paredes", "12 jul 2026", "Sin acceso", "31 ago 2026", false],
+  ["Tomás Aguirre", "9 ago 2026", "Sin acceso", "31 ago 2026", false],
+  ["Verónica Nieto", "9 ago 2026", "Sin acceso", "17 ago 2026", false],
 ];
 
 const AUDITORIA = [
@@ -461,10 +882,12 @@ const AUDITORIA = [
 ];
 
 const cell = (text, kind, subText) => {
-  const c = { text: String(text), tag: false, alert: false, strong: false, plain: false, sub: !!subText, subText: subText || "" };
+  const c = { text: String(text), tag: false, alert: false, strong: false, plain: false, sub: !!subText, subText: subText || "", indented: false, indentW: "0px" };
   c[kind || "plain"] = true;
   return c;
 };
+
+const indent = (c, level) => { if (level) { c.indented = true; c.indentW = level * 20 + "px"; } return c; };
 
 class Component extends DCLogic {
   state = {
@@ -479,10 +902,21 @@ class Component extends DCLogic {
     evNombre: "Culto dominical",
     evCadencia: "Semanal · domingos",
     evTipos: { "Célula": true, "Discipulado": true, "Juventud": true, "Intercesión": false, "Liderazgo": false },
+    tipoActual: "Red",
+    tiposCfg: JSON.parse(JSON.stringify(TIPO_DEFS)),
+    grNombre: "Célula Centro",
+    grTipo: "Célula",
+    grRed: "Red Norte",
     keep: 0,
     dialog: null,
     dialogInput: "",
     toast: "",
+    addOpen: false,
+    addQuery: "",
+    addSel: [],
+    addedNames: [],
+    removedNames: [],
+    pendingRemove: null,
   };
 
   go = (section) => () => this.setState({ section, query: "", filter: "Activos" });
@@ -496,6 +930,41 @@ class Component extends DCLogic {
   componentWillUnmount() { clearTimeout(this._t); }
 
   ask = (d) => () => this.setState({ dialog: d, dialogInput: "" });
+
+  norm(s) { return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
+
+  toggleSel = (nombre) => () => this.setState((st) => ({
+    addSel: st.addSel.includes(nombre) ? st.addSel.filter((n) => n !== nombre) : st.addSel.concat(nombre),
+  }));
+
+  setCfg(name, patch) {
+    this.setState((s) => ({ tiposCfg: { ...s.tiposCfg, [name]: { ...s.tiposCfg[name], ...patch } } }));
+  }
+
+  toggleContiene(padre, hijo) {
+    const cur = this.state.tiposCfg[padre].contiene;
+    const next = cur.includes(hijo) ? cur.filter((x) => x !== hijo) : ORDEN_TIPOS.filter((x) => cur.includes(x) || x === hijo);
+    this.setCfg(padre, { contiene: next });
+  }
+
+  frasePara(n, c) {
+    const partes = [];
+    partes.push(c.raiz
+      ? "Vive directamente bajo la organización o dentro de otro grupo que lo admita."
+      : "Solo existe dentro de otro grupo que lo admita.");
+    if (c.contiene.length) partes.push("Puede contener " + c.contiene.join(" y ") + ".");
+    else partes.push("No contiene subgrupos: es el último nivel.");
+    if (!c.directos) partes.push("No tiene miembros propios, solo agrupa: nunca toma asistencia.");
+    else if (c.anidados) partes.push("Sus listas suman a los miembros de todos sus subgrupos.");
+    else partes.push("Solo cuenta a sus miembros directos.");
+    if (c.directos) {
+      if (c.alta === "Directa") partes.push("Su líder puede dar de alta personas nuevas sin pasar por un administrador.");
+      else if (c.alta === "Requiere aprobación") partes.push("Las altas que haga su líder quedan pendientes de aprobación.");
+      else partes.push("Solo un administrador puede dar de alta personas en él.");
+    }
+    if (c.subLider) partes.push("Su líder puede crear subgrupos por su cuenta.");
+    return partes.join(" ");
+  }
 
   tableFor(section) {
     const q = this.state.query.trim().toLowerCase();
@@ -520,14 +989,29 @@ class Component extends DCLogic {
 
     if (section === "tipos") return {
       title: "Tipos de grupo",
-      subtitle: "El tipo decide a qué eventos responde un grupo. Un tipo sin eventos deja a sus grupos fuera de todo panel.",
+      subtitle: "El tipo define el comportamiento de todos sus grupos: dónde pueden existir, qué pueden contener, quién entra en ellos y a qué eventos responden.",
       primary: "Nuevo tipo",
       search: "Buscar tipo",
-      cols: ["Tipo", "Eventos que reporta", "Grupos", "Estado"],
-      rows: TIPOS.filter((r) => match(r)).map((r) => ({
-        cells: [cell(r[0], "strong"), cell(r[1], /Sin eventos/.test(r[1]) ? "alert" : "plain"), cell(r[2]), cell(r[3])],
-        archiveWord: r[0],
-      })),
+      cols: ["Tipo", "Puede contener", "Miembros", "Alta de miembros", "Eventos", "Grupos"],
+      note: "Un tipo sin miembros directos es puramente estructural: agrupa, pero nunca toma asistencia por sí mismo.",
+      rows: ORDEN_TIPOS.filter((n) => !q || n.toLowerCase().includes(q)).map((n) => {
+        const c = this.state.tiposCfg[n];
+        const contiene = c.contiene.length ? c.contiene.join(", ") : "Nada — es hoja";
+        const miembros = c.directos ? (c.anidados ? "Directos y anidados" : "Solo directos") : "Solo estructural";
+        const evs = c.eventos.length ? c.eventos.join(", ") : "No toma asistencia";
+        return {
+          cells: [
+            cell(n, "strong", c.raiz ? "Puede existir en la raíz" : ""),
+            cell(contiene, c.contiene.length ? "plain" : "plain"),
+            cell(miembros, c.directos ? "plain" : "tag"),
+            cell(c.alta, c.alta === "Directa" ? "plain" : "tag"),
+            cell(evs, c.eventos.length ? "plain" : (c.directos ? "alert" : "plain")),
+            cell(gruposDeTipo(n)),
+          ],
+          open: () => this.setState({ section: "tipo", tipoActual: n }),
+          archiveWord: n,
+        };
+      }),
     };
 
     if (section === "grupos") return {
@@ -535,9 +1019,19 @@ class Component extends DCLogic {
       subtitle: "Un grupo sin líder no puede registrar asistencia: aparece en el panel como sin datos, no como ausente.",
       primary: "Nuevo grupo",
       search: "Buscar grupo o líder",
-      cols: ["Grupo", "Líder", "Tipo", "Red", "Personas", "Estado"],
-      rows: GRUPOS.filter((r) => alive(r[5]) && match(r)).map((r) => ({
-        cells: [cell(r[0], "strong"), cell(r[1], r[1] === "Sin líder" ? "alert" : "plain"), cell(r[2]), cell(r[3]), cell(r[4]), cell(r[5])],
+      cols: ["Grupo", "Líder", "Tipo", "Dentro de", "Personas", "Estado"],
+      note: "La sangría refleja el anidamiento real. «Dentro de» muestra el grupo padre, que no siempre es una Red: depende de lo que permita cada tipo.",
+      rows: GRUPOS.filter((r) => alive(r[6]) && match(r)).map((r) => ({
+        cells: [
+          indent(cell(r[0], "strong"), r[4]),
+          cell(r[1], r[1] === "Sin líder" ? "alert" : "plain"),
+          cell(r[2], "tag"),
+          cell(r[3] || "Raíz de la organización", r[3] ? "plain" : "tag"),
+          cell(r[5]),
+          cell(r[6]),
+        ],
+        indent: r[4],
+        open: () => this.setState({ section: "grupo", grNombre: r[0], grTipo: r[2], grRed: r[3] || "Raíz de la organización" }),
         archiveWord: r[0],
       })),
     };
@@ -592,7 +1086,7 @@ class Component extends DCLogic {
     const navGroups = NAV.map((g) => ({
       label: g.label,
       items: g.items.filter((i) => showAudit || i.id !== "auditoria").map((i) => {
-        const active = i.id === sec || (i.id === "eventos" && sec === "evento") || (i.id === "personas" && sec === "fusion");
+        const active = i.id === sec || (i.id === "eventos" && sec === "evento") || (i.id === "personas" && sec === "fusion") || (i.id === "grupos" && sec === "grupo") || (i.id === "tipos" && sec === "tipo");
         return { label: i.label, badge: i.badge, active, inactive: !active, go: this.go(i.id) };
       }),
     }));
@@ -610,6 +1104,18 @@ class Component extends DCLogic {
       primaryLabel = "Guardar evento";
       onPrimary = () => this.flash("Evento guardado");
       backLabel = "Eventos";
+    } else if (sec === "tipo") {
+      title = s.tipoActual;
+      subtitle = "Un tipo de grupo es una plantilla de comportamiento. Lo que decidas aquí gobierna a todos sus grupos a la vez.";
+      primaryLabel = "Guardar tipo";
+      onPrimary = () => this.flash("Tipo guardado");
+      backLabel = "Tipos de grupo";
+    } else if (sec === "grupo") {
+      title = s.grNombre;
+      subtitle = "Quién lo lidera y quién lo compone. El tipo decide a qué eventos responde; el grupo solo decide quién está dentro.";
+      primaryLabel = "Guardar grupo";
+      onPrimary = () => this.flash("Grupo guardado");
+      backLabel = "Grupos y líderes";
     } else if (sec === "fusion") {
       title = "Fusionar personas";
       subtitle = "Dos fichas con el mismo nombre y el mismo teléfono en redes distintas.";
@@ -629,6 +1135,7 @@ class Component extends DCLogic {
 
     const rows = t ? t.rows.map((r) => ({
       cells: r.cells,
+
       onEdit: r.open || (() => this.flash("Ficha de " + r.cells[0].text)),
       onArchive: this.ask({
         title: "Archivar " + r.cells[0].text,
@@ -645,27 +1152,92 @@ class Component extends DCLogic {
     const tiposCount = { "Célula": 3, "Discipulado": 2, "Juventud": 1, "Intercesión": 1, "Liderazgo": 1 };
     const alcance = tiposLabels.reduce((n, k) => n + (s.evTipos[k] ? tiposCount[k] : 0), 0);
 
+    const rosterAll = ROSTER
+      .map((p) => ({ nombre: p[0], desde: p[1], acceso: p[2], ultima: p[3], riesgo: p[4], nueva: false }))
+      .concat(s.addedNames.map((n) => ({ nombre: n, desde: "hoy", acceso: "Sin acceso", ultima: "Nunca", riesgo: false, nueva: true })))
+      .filter((p) => !s.removedNames.includes(p.nombre));
+    const rosterNombres = rosterAll.map((p) => p.nombre);
+
+    const q = this.norm(s.addQuery.trim());
+    const pool = CATALOGO.concat(s.addedNames.filter((n) => !CATALOGO.some((c) => c[0] === n)).map((n) => [n, "Ficha nueva · creada hoy"]));
+    const hits = q ? pool.filter((c) => this.norm(c[0]).includes(q)) : [];
+    const addResults = hits.map((c) => {
+      const dentro = rosterNombres.includes(c[0]);
+      const on = s.addSel.includes(c[0]);
+      return { nombre: c[0], meta: c[1], yaEsta: dentro, libre: !dentro, on, off: !on, toggle: this.toggleSel(c[0]) };
+    });
+    const nSel = s.addSel.length;
+
     const dlg = s.dialog;
     const typedOk = !dlg || !dlg.word || s.dialogInput.trim().toLowerCase() === dlg.word.toLowerCase();
 
     return {
       navGroups, title, subtitle, primaryLabel, onPrimary, backLabel,
-      goBack: () => this.setState({ section: sec === "fusion" ? "personas" : "eventos" }),
+      goBack: () => this.setState({ section: sec === "fusion" ? "personas" : sec === "grupo" ? "grupos" : sec === "tipo" ? "tipos" : "eventos" }),
 
       isSalud: sec === "salud",
       isTable, isEvento: sec === "evento", isFusion: sec === "fusion",
       isAlertas: sec === "alertas", isAuditoria: sec === "auditoria" && showAudit,
+      isGrupo: sec === "grupo",
+      isTipo: sec === "tipo",
+      isTiposList: sec === "tipos",
+      matrixCols: ORDEN_TIPOS,
+      matrixRows: ORDEN_TIPOS.map((padre) => ({
+        label: padre,
+        cells: ORDEN_TIPOS.map((hijo) => ({
+          on: s.tiposCfg[padre].contiene.includes(hijo),
+          toggle: () => this.toggleContiene(padre, hijo),
+        })),
+      })),
+      tp: (() => {
+        const n = s.tipoActual;
+        const c = s.tiposCfg[n];
+        const etqDefs = [["Miembro", "miembro"], ["Sublíder", "subLider"], ["Líder", "lider"], ["Coordinador", "coord"]];
+        return {
+          nombre: n,
+          raiz: c.raiz,
+          toggleRaiz: () => this.setCfg(n, { raiz: !c.raiz }),
+          contiene: ORDEN_TIPOS.map((h) => ({
+            label: h, self: h === n, on: c.contiene.includes(h),
+            toggle: () => this.toggleContiene(n, h),
+          })),
+          flags: [
+            { title: "Admite miembros directos", detail: "Se pueden añadir personas al grupo en sí. Sin esto el tipo solo agrupa a otros grupos y nunca aparece en una lista de asistencia.", on: c.directos, toggle: () => this.setCfg(n, { directos: !c.directos }) },
+            { title: "Cuenta a los miembros de sus subgrupos", detail: "Sus listas y totales suman a todo el árbol que cuelga debajo, no solo a los suyos.", on: c.anidados, toggle: () => this.setCfg(n, { anidados: !c.anidados }) },
+            { title: "Su líder puede crear subgrupos", detail: "Sin pasar por un administrador, dentro de los tipos permitidos arriba.", on: c.subLider, toggle: () => this.setCfg(n, { subLider: !c.subLider }) },
+            { title: "Aparece en la vista rápida de la persona", detail: "La pertenencia a un grupo de este tipo se muestra al abrir la ficha de alguien.", on: c.preview, toggle: () => this.setCfg(n, { preview: !c.preview }) },
+          ],
+          alta: c.alta,
+          altaNota: c.directos
+            ? "Quién puede meter personas nuevas al grupo, y si esas altas necesitan revisión."
+            : "Este tipo no admite miembros directos, así que la opción no tiene efecto hasta que lo actives arriba.",
+          altaOpts: ALTA_MODOS.map((m) => ({ label: m, active: c.alta === m, inactive: c.alta !== m, go: () => this.setCfg(n, { alta: m }) })),
+          etiquetas: etqDefs.map(([rol, key]) => ({
+            rol, value: c.etq[key],
+            onChange: (e) => this.setCfg(n, { etq: { ...c.etq, [key]: e.target.value } }),
+          })),
+          frase: this.frasePara(n, c),
+          eventos: c.eventos,
+          tomaAsistencia: c.directos && c.eventos.length > 0,
+          sinEventosAun: c.directos && c.eventos.length === 0,
+          noTomaAsistencia: !c.directos,
+          grupos: gruposDeTipo(n),
+          askDelete: this.ask({ title: "Eliminar el tipo " + n, body: "Los " + gruposDeTipo(n) + " grupos de este tipo quedan sin tipo y desaparecen del Panel de red hasta que les asignes otro. Esto no se puede deshacer.", cta: "Eliminar tipo", word: n, done: "Tipo eliminado" }),
+        };
+      })(),
+      onTpNombre: (e) => this.setState({ tipoActual: e.target.value }),
+      goEventos: this.go("eventos"),
 
       stats: [
-        { label: "Personas", value: "412", note: "en 11 grupos activos" },
-        { label: "Grupos", value: "11", note: "1 sin líder asignado" },
+        { label: "Personas", value: "128", note: "en 9 grupos activos" },
+        { label: "Grupos", value: "9", note: "1 sin líder asignado" },
         { label: "Eventos", value: "5", note: "4 definen presencia" },
-        { label: "Registro esta semana", value: "8/11", note: "3 grupos sin marcar" },
+        { label: "Registro esta semana", value: "6/9", note: "3 grupos sin marcar" },
       ],
       issues: [
-        { critical: true, minor: false, title: "Jóvenes Norte no tiene líder", detail: "21 personas sin nadie que pueda registrar su asistencia desde el 12 de agosto.", action: "Asignar líder", go: this.go("grupos") },
-        { critical: true, minor: false, title: "El tipo Liderazgo no reporta ningún evento", detail: "Su único grupo no aparece en el Panel de red bajo ningún evento.", action: "Editar tipo", go: this.go("tipos") },
-        { critical: true, minor: false, title: "Dos fichas parecen la misma persona", detail: "Sofía Martínez aparece en Célula Centro y en Discipulado Martes con el mismo teléfono.", action: "Comparar", go: () => this.setState({ section: "fusion" }) },
+        { critical: true, minor: false, title: "Zona Poniente no tiene líder", detail: "19 personas bajo una zona sin nadie que la supervise desde el 12 de agosto.", action: "Asignar líder", go: this.go("grupos") },
+        { critical: true, minor: false, title: "El tipo Zona no reporta ningún evento", detail: "No admite miembros directos, así que sus " + gruposDeTipo("Zona") + " grupos nunca aparecen en el Panel de red. Correcto si solo agrupa; un error si esperabas medirlos.", action: "Editar tipo", go: this.go("tipos") },
+        { critical: true, minor: false, title: "Dos fichas parecen la misma persona", detail: "Sofía Martínez aparece en Mentoría Sofía y en Célula Centro con el mismo teléfono.", action: "Comparar", go: () => this.setState({ section: "fusion" }) },
         { critical: true, minor: false, title: "Jorge Peña nunca ha entrado", detail: "Invitado hace 19 días. Su grupo lleva 3 semanas sin registro.", action: "Reenviar invitación", go: this.go("usuarios") },
         { critical: false, minor: true, title: "Dos usuarios no tienen ficha de persona", detail: "Daniel Ochoa y Jorge Peña administran, pero no existen en ninguna lista de asistencia.", action: "Vincular fichas", go: this.go("usuarios") },
         { critical: false, minor: true, title: "Ricardo Tello no pertenece a ningún grupo", detail: "Alta el 6 de julio. No entra en ningún promedio.", action: "Asignar grupo", go: this.go("personas") },
@@ -697,9 +1269,47 @@ class Component extends DCLogic {
       askArchive: this.ask({ title: "Archivar " + s.evNombre, body: "El evento deja de ofrecerse al tomar asistencia y sale del selector del Panel de red. Los registros históricos siguen consultables.", cta: "Archivar", word: null, done: "Evento archivado" }),
       askDelete: this.ask({ title: "Borrar " + s.evNombre, body: "Se eliminan el evento y sus 1.284 registros de asistencia. Los porcentajes históricos que lo incluían dejarán de cuadrar. Esto no se puede deshacer.", cta: "Borrar definitivamente", word: s.evNombre, done: "Evento borrado" }),
 
+      gr: {
+        nombre: s.grNombre,
+        tipo: s.grTipo,
+        red: s.grRed,
+        lider: "Marcela Ruiz",
+        liderNota: "También es persona de este grupo · marcela@iglesiacentral.mx",
+        liderAcceso: "Último acceso hoy, 08:02",
+        liderOk: true,
+        liderMal: false,
+        roster: rosterAll.map((p) => ({
+          nombre: p.nombre, desde: p.desde, acceso: p.acceso, ultima: p.ultima, nueva: p.nueva,
+          conAcceso: p.acceso !== "Sin acceso", sinAcceso: p.acceso === "Sin acceso",
+          enRiesgo: p.riesgo, alDia: !p.riesgo,
+          idle: s.pendingRemove !== p.nombre,
+          confirming: s.pendingRemove === p.nombre,
+          open: () => this.flash("Ficha de " + p.nombre),
+          askRemove: () => this.setState({ pendingRemove: p.nombre }),
+          doRemove: () => {
+            this.setState((st) => ({ removedNames: st.removedNames.concat(p.nombre), pendingRemove: null }));
+            this.flash(p.nombre + " salió del grupo · su historial anterior se conserva");
+          },
+        })),
+        padre: s.grRed,
+        eventos: (s.tiposCfg[s.grTipo] || { eventos: [] }).eventos,
+        registradas: "5/6",
+        ultimoRegistro: "31 ago · Ana Villalobos",
+        activas: rosterAll.length + " personas",
+        riesgo: "2 personas",
+      },
+      onGrNombre: (e) => this.setState({ grNombre: e.target.value }),
+      onGrTipo: (e) => this.setState({ grTipo: e.target.value }),
+      onGrRed: (e) => this.setState({ grRed: e.target.value }),
+      tiposDisponibles: ORDEN_TIPOS,
+      goTipos: this.go("tipos"),
+      notImpl: () => this.flash("Formulario pendiente de diseño"),
+      askArchiveGrupo: this.ask({ title: "Archivar " + s.grNombre, body: "El grupo deja de pedir asistencia y sale del Panel de red. Sus 12 personas quedan sin grupo hasta que las reasignes, y el historial permanece consultable.", cta: "Archivar", word: null, done: "Grupo archivado" }),
+      askDeleteGrupo: this.ask({ title: "Borrar " + s.grNombre, body: "Se eliminan el grupo y sus 214 registros de asistencia. Los promedios históricos de la red dejarán de cuadrar. Esto no se puede deshacer.", cta: "Borrar definitivamente", word: s.grNombre, done: "Grupo borrado" }),
+
       candidatos: [
-        { nombre: "Sofía Martínez", grupo: "Célula Centro", tel: "55 1842 7730", alta: "14 feb 2026", registros: "38 asistencias", ultima: "31 ago 2026", acceso: "Sin acceso", keep: s.keep === 0, choose: () => this.setState({ keep: 0 }) },
-        { nombre: "Sofia Martinez R.", grupo: "Discipulado Martes", tel: "55 1842 7730", alta: "3 jun 2026", registros: "11 asistencias", ultima: "17 ago 2026", acceso: "Sin acceso", keep: s.keep === 1, choose: () => this.setState({ keep: 1 }) },
+        { nombre: "Sofía Martínez", grupo: "Mentoría Sofía", tel: "55 1842 7730", alta: "14 feb 2026", registros: "38 asistencias", ultima: "31 ago 2026", acceso: "Sin acceso", keep: s.keep === 0, choose: () => this.setState({ keep: 0 }) },
+        { nombre: "Sofia Martinez R.", grupo: "Célula Centro", tel: "55 1842 7730", alta: "3 jun 2026", registros: "11 asistencias", ultima: "17 ago 2026", acceso: "Sin acceso", keep: s.keep === 1, choose: () => this.setState({ keep: 1 }) },
       ],
       keepName: s.keep === 0 ? "Sofía Martínez" : "Sofia Martinez R.",
       askMerge: this.ask({ title: "Fusionar fichas", body: "Las 49 asistencias de ambas fichas quedan bajo una sola persona y la otra se archiva. La operación queda registrada en el paper trail, pero no se deshace sola.", cta: "Fusionar", word: "FUSIONAR", done: "Fichas fusionadas" }),
@@ -725,6 +1335,29 @@ class Component extends DCLogic {
       onDialogInput: (e) => this.setState({ dialogInput: e.target.value }),
       dialogReady: !!dlg && typedOk,
       dialogBlocked: !!dlg && !typedOk,
+      grNombreActual: s.grNombre,
+      cancelRemove: () => this.setState({ pendingRemove: null }),
+      openAdd: () => this.setState({ addOpen: true, addQuery: "", addSel: [] }),
+      closeAdd: () => this.setState({ addOpen: false, addQuery: "", addSel: [] }),
+      addOpen: s.addOpen,
+      addQuery: s.addQuery,
+      onAddQuery: (e) => this.setState({ addQuery: e.target.value }),
+      addResults,
+      addNoResults: !!q && hits.length === 0,
+      addEmptyQuery: !q,
+      addHasSel: nSel > 0,
+      addNoSel: nSel === 0,
+      addCta: nSel === 1 ? "Añadir 1 persona al grupo" : "Añadir " + nSel + " personas al grupo",
+      addChips: s.addSel.map((n) => ({ nombre: n, remove: this.toggleSel(n) })),
+      addCreateNew: () => {
+        const nombre = s.addQuery.trim();
+        this.setState((st) => ({ addSel: st.addSel.concat(nombre), addQuery: "" }));
+      },
+      confirmAdd: () => {
+        const sel = s.addSel;
+        this.setState((st) => ({ addedNames: st.addedNames.concat(sel.filter((n) => !st.addedNames.includes(n))), removedNames: st.removedNames.filter((n) => !sel.includes(n)), addOpen: false, addQuery: "", addSel: [] }));
+        this.flash(sel.length === 1 ? sel[0] + " se añadió al grupo" : sel.length + " personas se añadieron al grupo");
+      },
       confirmDialog: () => this.flash(dlg ? dlg.done : ""),
       closeDialog: () => this.setState({ dialog: null, dialogInput: "" }),
       toast: s.toast,

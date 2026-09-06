@@ -59,6 +59,8 @@ defmodule SgAdminWeb.Router do
       live "/admin/eventos", AdminEventsLive, :index
       live "/admin/eventos/:id", AdminEventLive, :show
       live "/admin/tipos", AdminGroupTypesTableLive, :index
+      live "/admin/tipos/nueva", AdminGroupTypeLive, :new
+      live "/admin/tipos/:id", AdminGroupTypeLive, :show
       live "/admin/grupos", AdminGroupsLive, :index
       live "/admin/grupos/:id", AdminGroupLive, :show
 
@@ -73,7 +75,6 @@ defmodule SgAdminWeb.Router do
       live "/admin/person-preview-settings", AdminPersonPreviewSettingsLive, :show
       live "/admin/catalog", AdminCatalogLive, :index
       live "/admin/catalog/:type/:id", AdminCatalogLive, :show
-      live "/admin/group-types/:organization_id", AdminGroupTypesLive, :show
       live "/admin/titles/organization/:organization_id", AdminTitlesLive, :show
       live "/admin/titles/:id", AdminTitleLive, :show
     end

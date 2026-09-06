@@ -113,6 +113,7 @@ defmodule SgAdmin.Accounts.Profile do
 
     read :all_including_archived do
       description "Both active and archived profiles — for the admin \"Todos\" segment."
+      pagination keyset?: true, offset?: true, countable: true, required?: false
     end
 
     read :archived do
@@ -205,6 +206,23 @@ defmodule SgAdmin.Accounts.Profile do
 
   relationships do
     belongs_to :user, SgAdmin.Accounts.User
+
+    has_many :memberships, SgAdmin.Groups.Membership do
+      destination_attribute :profile_id
+    end
+
+    has_many :attendances, SgAdmin.Groups.Attendance do
+      destination_attribute :profile_id
+    end
+  end
+
+  aggregates do
+    # "Última asistencia" column in the admin people table
+    # (design_handoff_admin §3): most recent week with a present/justified
+    # mark in any group.
+    max :last_attendance_week, [:attendances, :meeting], :week_date do
+      join_filter :attendances, expr(status in [:present, :justified])
+    end
   end
 
   identities do
