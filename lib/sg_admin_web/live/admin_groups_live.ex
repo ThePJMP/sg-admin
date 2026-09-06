@@ -131,8 +131,8 @@ defmodule SgAdminWeb.AdminGroupsLive do
       subtitle="Un grupo sin líder no puede registrar asistencia: aparece en el panel como sin datos, no como ausente."
     >
       <:primary_action>
-        <.link navigate={~p"/admin/catalog"} class="btn btn-outline btn-sm">
-          Crear en el catálogo
+        <.link navigate={~p"/admin/grupos/nueva"} class="btn btn-primary btn-sm">
+          Nuevo grupo
         </.link>
       </:primary_action>
 

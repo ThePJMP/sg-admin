@@ -18,6 +18,10 @@ defmodule SgAdminWeb.AdminPeopleLive do
     vía `@duplicate_partners`) o `Archivada`.
 
   "Abrir" va al perfil (`/profiles/:id`); "Comparar" a la fusión de duplicados.
+
+  "Nueva persona" (§4, PLAN.md Etapa 12) abre un modal que **busca primero**:
+  el botón "Crear ficha de «X»" solo aparece cuando la búsqueda no devuelve
+  nada. Crear una ficha suelta es como nace la mitad de los duplicados.
   """
   use SgAdminWeb, :live_view
   use Cinder.UrlSync
@@ -38,7 +42,10 @@ defmodule SgAdminWeb.AdminPeopleLive do
        segment: :activos,
        groups_by_id: %{},
        duplicate_partners: %{},
-       url_state: false
+       url_state: false,
+       new_open?: false,
+       new_query: "",
+       new_catalog: []
      )}
   end
 
@@ -109,13 +116,37 @@ defmodule SgAdminWeb.AdminPeopleLive do
   end
 
   @impl true
-  def handle_event("soon", _params, socket) do
+  def handle_event("open_new", _params, socket) do
     {:noreply,
-     put_flash(
-       socket,
-       :info,
-       "El alta de personas se diseña en una etapa posterior. Hoy se crean al añadirlas a un grupo o al invitar un usuario."
+     assign(socket,
+       new_open?: true,
+       new_query: "",
+       new_catalog: people_catalog(socket.assigns.current_user)
      )}
+  end
+
+  def handle_event("close_new", _params, socket) do
+    {:noreply, assign(socket, new_open?: false, new_query: "")}
+  end
+
+  def handle_event("new_search", %{"q" => q}, socket) do
+    {:noreply, assign(socket, new_query: q)}
+  end
+
+  def handle_event("new_create", _params, socket) do
+    actor = socket.assigns.current_user
+    {first, last} = split_name(String.trim(socket.assigns.new_query))
+
+    case Accounts.create_roster_member(
+           %{first_name: first, paternal_last_name: (last == "" && nil) || last},
+           actor: actor
+         ) do
+      {:ok, profile} ->
+        {:noreply, push_navigate(socket, to: ~p"/profiles/#{profile.id}")}
+
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, "No se pudo crear la ficha.")}
+    end
   end
 
   def handle_event("toggle_archive", %{"id" => id}, socket) do
@@ -137,6 +168,52 @@ defmodule SgAdminWeb.AdminPeopleLive do
      socket
      |> assign_page_context(actor)
      |> Cinder.Refresh.refresh_table("admin-people")}
+  end
+
+  # --- alta modal ---------------------------------------------------
+
+  # Every ficha with the line that tells two homonyms apart: current group,
+  # or "Sin grupo".
+  defp people_catalog(actor) do
+    group_by_profile =
+      Membership
+      |> Ash.Query.filter(active == true and approval_status == :approved)
+      |> Ash.Query.load(:group)
+      |> Ash.read!(authorize?: false)
+      |> Map.new(&{&1.profile_id, &1.group.name})
+
+    Profile
+    |> Ash.read!(actor: actor)
+    |> Enum.map(fn p ->
+      %{
+        id: p.id,
+        name: p.name,
+        norm: norm(p.name),
+        meta: Map.get(group_by_profile, p.id, "Sin grupo")
+      }
+    end)
+    |> Enum.sort_by(& &1.name)
+  end
+
+  defp norm(string) do
+    string
+    |> String.normalize(:nfd)
+    |> String.replace(~r/[\x{0300}-\x{036f}]/u, "")
+    |> String.downcase()
+  end
+
+  defp split_name(name) do
+    case String.split(name, " ", parts: 2) do
+      [first] -> {first, ""}
+      [first, rest] -> {first, rest}
+    end
+  end
+
+  defp new_results(_catalog, ""), do: []
+
+  defp new_results(catalog, query) do
+    q = norm(String.trim(query))
+    Enum.filter(catalog, &String.contains?(&1.norm, q))
   end
 
   # --- per-row derivation --------------------------------------------
@@ -179,7 +256,7 @@ defmodule SgAdminWeb.AdminPeopleLive do
       subtitle="Toda persona es primero una ficha. El acceso al sistema se concede sobre esa ficha, y no todas lo necesitan."
     >
       <:primary_action>
-        <button type="button" phx-click="soon" class="btn btn-primary btn-sm">
+        <button type="button" phx-click="open_new" class="btn btn-primary btn-sm">
           Nueva persona
         </button>
       </:primary_action>
@@ -276,6 +353,66 @@ defmodule SgAdminWeb.AdminPeopleLive do
         <span class="font-semibold text-error">Duplicado</span>
         y esperan revisión antes de fusionar. Archivar conserva el historial de asistencia; borrar lo elimina.
       </p>
+
+      <div
+        :if={@new_open?}
+        class="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-6 sm:p-12"
+        phx-window-keydown="close_new"
+        phx-key="escape"
+      >
+        <div class="flex max-h-full w-full max-w-[560px] flex-col rounded-lg bg-base-100 shadow-xl">
+          <div class="p-6 pb-0">
+            <h2 class="text-xl font-extrabold tracking-tight">Nueva persona</h2>
+            <p class="mt-2 text-sm text-base-content/70">
+              Busca primero: la mitad de los duplicados nacen de crear una ficha que ya existía.
+            </p>
+            <form id="new-person-search" phx-change="new_search" class="mt-4">
+              <input
+                type="text"
+                name="q"
+                value={@new_query}
+                autocomplete="off"
+                phx-debounce="150"
+                placeholder="Buscar por nombre"
+                class="w-full rounded-[7px] border border-[#bab6b6] bg-base-100 px-3 py-2.5 text-sm"
+              />
+            </form>
+          </div>
+
+          <div class="mt-4 min-h-[120px] flex-1 overflow-y-auto border-y border-base-300">
+            <% results = new_results(@new_catalog, @new_query) %>
+            <p :if={@new_query == ""} class="px-6 py-6 text-sm text-base-content/60">
+              Escribe para buscar entre las {length(@new_catalog)} fichas de la iglesia.
+            </p>
+            <div :if={@new_query != "" && results == []} class="px-6 py-6">
+              <p class="text-sm text-base-content/80">
+                No hay nadie llamado <strong>«{String.trim(@new_query)}»</strong> en la iglesia.
+              </p>
+              <button
+                type="button"
+                phx-click="new_create"
+                class="btn btn-primary btn-sm mt-3.5"
+              >
+                Crear ficha de «{String.trim(@new_query)}»
+              </button>
+            </div>
+            <.link
+              :for={r <- results}
+              navigate={~p"/profiles/#{r.id}"}
+              class="block border-b border-base-200 px-6 py-2.5 last:border-0 hover:bg-base-200"
+            >
+              <span class="block text-sm font-semibold">{r.name}</span>
+              <span class="block text-xs text-base-content/60">{r.meta}</span>
+            </.link>
+          </div>
+
+          <div class="p-6">
+            <button type="button" phx-click="close_new" class="btn btn-outline btn-sm">
+              Cerrar
+            </button>
+          </div>
+        </div>
+      </div>
     </Layouts.admin>
     """
   end

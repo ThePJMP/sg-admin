@@ -62,6 +62,7 @@ defmodule SgAdminWeb.Router do
       live "/admin/tipos/nueva", AdminGroupTypeLive, :new
       live "/admin/tipos/:id", AdminGroupTypeLive, :show
       live "/admin/grupos", AdminGroupsLive, :index
+      live "/admin/grupos/nueva", AdminGroupCreateLive, :new
       live "/admin/grupos/:id", AdminGroupLive, :show
 
       live "/admin/personas", AdminPeopleLive, :index

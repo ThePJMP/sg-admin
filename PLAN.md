@@ -215,7 +215,14 @@ Plan de 12 etapas (`design_handoff_admin/README.md` §§). Estado:
 | 9 · Registro de auditoría (`AshPaperTrail` en 8 recursos) | ✅ |
 | 10 · Diálogos destructivos (`admin_dialog`, teclear el nombre / `FUSIONAR`) | ✅ |
 | 11 · Fusión de duplicados (`Profile.merge_into`) | ✅ |
-| 12 · Formularios de alta (Tipos/Grupos/Personas/Usuarios/Motivos) | ⬜ **falta mockup** |
+| 12 · Formularios de alta (Tipos/Grupos/Personas/Usuarios/Motivos) | ✅ |
+
+**Etapa 12**: sin mockup, se resolvió por precedente. Tipos y Grupos van a
+página propia (`/admin/tipos/nueva`, `/admin/grupos/nueva`) que redirige al
+detalle para el resto. Usuarios usa el modal de invitar (§4). Personas usa
+un modal que **busca primero** — "Crear ficha de «X»" solo aparece sin
+resultados — para no hacer de teclear un nombre el camino de menor
+resistencia. Motivos tiene un alta inline en su propia tabla.
 
 Fuera del plan de etapas, esta tanda de trabajo también:
 
@@ -226,9 +233,6 @@ Fuera del plan de etapas, esta tanda de trabajo también:
 
 ### Límites conocidos
 
-- **Etapa 12** bloqueada: hoy los botones "Nuevo tipo/grupo/persona/motivo"
-  o abren un alta inline mínima (motivos) o muestran un flash "pendiente de
-  diseño". Falta decidir si van a página propia o a panel lateral.
 - Un administrador sin `Profile` puede operar el dominio pero no el shell de
   `/admin` (necesita nombre para la barra lateral). `:ensure_profile` lo
   manda a onboarding.

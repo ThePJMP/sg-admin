@@ -7,6 +7,7 @@ defmodule SgAdminWeb.AdminPeopleLiveTest do
   use SgAdminWeb.ConnCase, async: true
 
   import Phoenix.LiveViewTest
+  require Ash.Query
 
   alias SgAdmin.Accounts.{Profile, User}
   alias SgAdmin.Groups.{Group, Membership, Organization}
@@ -106,5 +107,32 @@ defmodule SgAdminWeb.AdminPeopleLiveTest do
 
     {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/personas?filtro=todos")
     assert render(view) =~ "Julio Bermúdez"
+  end
+
+  test "the 'Nueva persona' modal offers a match before letting you create one", %{conn: conn} do
+    admin = admin_actor()
+    Ash.Seed.seed!(Profile, %{name: "María González"})
+
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/personas")
+
+    view |> element("button", "Nueva persona") |> render_click()
+
+    # a search that matches offers the existing ficha, no create button
+    html = view |> form("#new-person-search", %{"q" => "maria"}) |> render_change()
+    assert html =~ "María González"
+    refute html =~ "Crear ficha de"
+
+    # a search with no match offers to create
+    html = view |> form("#new-person-search", %{"q" => "Ruth Palacios"}) |> render_change()
+    assert html =~ "Crear ficha de «Ruth Palacios»"
+
+    {:error, {:live_redirect, %{to: to}}} = render_click(view, "new_create")
+
+    created =
+      SgAdmin.Accounts.Profile
+      |> Ash.Query.filter(name == "Ruth Palacios")
+      |> Ash.read_one!(actor: admin)
+
+    assert to == "/profiles/#{created.id}"
   end
 end
