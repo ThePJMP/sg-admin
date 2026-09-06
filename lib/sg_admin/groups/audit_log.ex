@@ -25,6 +25,7 @@ defmodule SgAdmin.Groups.AuditLog do
     {SgAdmin.Groups.GroupType.Version, "Tipo de grupo"},
     {SgAdmin.Groups.Title.Version, "Cargo"},
     {SgAdmin.Groups.ProfileTitle.Version, "Cargo asignado"},
+    {SgAdmin.Groups.AbsenceReason.Version, "Motivo de ausencia"},
     {SgAdmin.Groups.Membership.Version, "Membresía"},
     {SgAdmin.Groups.Organization.Version, "Organización"},
     {SgAdmin.Accounts.Profile.Version, "Persona"}
@@ -140,7 +141,8 @@ defmodule SgAdmin.Groups.AuditLog do
           :all_including_archived
         ),
       orgs: batch(Groups.Organization, ids.orgs, & &1.name, :read),
-      profiles: batch(Accounts.Profile, ids.profiles, & &1.name, :all_including_archived)
+      profiles: batch(Accounts.Profile, ids.profiles, & &1.name, :all_including_archived),
+      reasons: batch(Groups.AbsenceReason, ids.reasons, & &1.name, :all_including_archived)
     }
   end
 
@@ -152,7 +154,15 @@ defmodule SgAdmin.Groups.AuditLog do
   end
 
   defp blank_ids,
-    do: %{groups: [], group_types: [], titles: [], events: [], orgs: [], profiles: []}
+    do: %{
+      groups: [],
+      group_types: [],
+      titles: [],
+      events: [],
+      orgs: [],
+      profiles: [],
+      reasons: []
+    }
 
   defp add_source_id(acc, SgAdmin.Groups.Group.Version, id), do: push(acc, :groups, id)
   defp add_source_id(acc, SgAdmin.Groups.GroupType.Version, id), do: push(acc, :group_types, id)
@@ -160,6 +170,7 @@ defmodule SgAdmin.Groups.AuditLog do
   defp add_source_id(acc, SgAdmin.Groups.Event.Version, id), do: push(acc, :events, id)
   defp add_source_id(acc, SgAdmin.Groups.Organization.Version, id), do: push(acc, :orgs, id)
   defp add_source_id(acc, SgAdmin.Accounts.Profile.Version, id), do: push(acc, :profiles, id)
+  defp add_source_id(acc, SgAdmin.Groups.AbsenceReason.Version, id), do: push(acc, :reasons, id)
   defp add_source_id(acc, _mod, _id), do: acc
 
   defp merge_change_ids(acc, changes) do
@@ -240,6 +251,9 @@ defmodule SgAdmin.Groups.AuditLog do
 
   defp object_label(SgAdmin.Accounts.Profile.Version, v, names),
     do: Map.get(names.profiles, v.version_source_id, "persona")
+
+  defp object_label(SgAdmin.Groups.AbsenceReason.Version, v, names),
+    do: Map.get(names.reasons, v.version_source_id, "motivo")
 
   defp object_label(SgAdmin.Groups.Membership.Version, v, names) do
     changes = v.changes || %{}

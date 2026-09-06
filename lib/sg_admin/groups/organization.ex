@@ -28,7 +28,13 @@ defmodule SgAdmin.Groups.Organization do
   end
 
   actions do
-    defaults [:read, :destroy, create: [:name], update: [:name]]
+    defaults [:read, :destroy, update: [:name]]
+
+    create :create do
+      accept [:name]
+      # Seed the standard absence reasons (PLAN.md Etapa 8).
+      change SgAdmin.Groups.Changes.SeedAbsenceReasons
+    end
 
     update :update_attendance_alert_settings do
       accept [:attendance_alert_settings]

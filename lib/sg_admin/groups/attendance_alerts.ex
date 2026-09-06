@@ -11,10 +11,10 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
     * `base?` — the person attended (`:present`) that event at least once.
       "Quien nunca fue al culto no dejó de ir."
     * `streak` — trailing consecutive absences. `:unmarked` neither counts
-      nor breaks it (a missing record is the leader's problem);
-      `:justified` breaks it or counts as an absence per
-      `AttendanceAlertSettings.justified_breaks_streak?`; `:present` breaks
-      it.
+      nor breaks it (a missing record is the leader's problem); a `:justified`
+      absence breaks it or counts toward it per its `AbsenceReason.breaks_streak?`
+      (PLAN.md Etapa 8) — one with no reason on record breaks it, matching the
+      old global default; `:present` breaks it.
     * `fallen?` — `base?` and `streak >= consecutive_absences_threshold`.
 
   Classification per profile:
@@ -167,7 +167,7 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
           week_date: [greater_than_or_equal: cutoff, less_than_or_equal: anchor]
         ],
         sort: [week_date: :asc],
-        load: [attendances: [:marked_by]]
+        load: [attendances: [:marked_by, :reason]]
       ]
     )
     |> Enum.group_by(& &1.event_id)
@@ -191,7 +191,7 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
         %{
           event: event,
           base?: :present in statuses,
-          streak: trailing_absence_streak(statuses, settings.justified_breaks_streak?),
+          streak: trailing_absence_streak(entries),
           latest_unmarked?: List.last(statuses) == :unmarked,
           away_run: trailing_away_run(entries)
         }
@@ -245,27 +245,41 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
     Enum.map(meetings, fn meeting ->
       case Enum.find(meeting.attendances, &(&1.profile_id == profile_id)) do
         %{status: status} = attendance ->
-          %{status: status, reason: attendance.absence_reason, marked_by: marker_name(attendance)}
+          %{
+            status: status,
+            reason: reason_name(attendance),
+            breaks_streak?: reason_breaks_streak?(attendance),
+            marked_by: marker_name(attendance)
+          }
 
         nil ->
-          %{status: :unmarked, reason: nil, marked_by: nil}
+          %{status: :unmarked, reason: nil, breaks_streak?: nil, marked_by: nil}
       end
     end)
   end
 
+  defp reason_name(%{reason: %{name: name}}), do: name
+  defp reason_name(_), do: nil
+
+  defp reason_breaks_streak?(%{reason: %{breaks_streak?: value}}), do: value
+  defp reason_breaks_streak?(_), do: nil
+
   defp marker_name(%{marked_by: %{name: name}}), do: name
   defp marker_name(_), do: nil
 
-  # `:unmarked` is skipped (neither counts nor breaks). `:justified` breaks
-  # or counts per config. `:present` breaks. `:absent` counts.
-  defp trailing_absence_streak(statuses, justified_breaks?) do
-    statuses
+  # `:unmarked` is skipped (neither counts nor breaks). A `:justified` absence
+  # breaks the streak when its reason `breaks_streak?` (or has no reason on
+  # record — historical rows, matching the old default) and counts toward it
+  # otherwise. `:present` breaks. `:absent` counts. (PLAN.md Etapa 8.)
+  defp trailing_absence_streak(entries) do
+    entries
     |> Enum.reverse()
     |> Enum.reduce_while(0, fn
-      :unmarked, acc -> {:cont, acc}
-      :absent, acc -> {:cont, acc + 1}
-      :justified, acc -> if justified_breaks?, do: {:halt, acc}, else: {:cont, acc + 1}
-      :present, acc -> {:halt, acc}
+      %{status: :unmarked}, acc -> {:cont, acc}
+      %{status: :absent}, acc -> {:cont, acc + 1}
+      %{status: :justified, breaks_streak?: false}, acc -> {:cont, acc + 1}
+      %{status: :justified}, acc -> {:halt, acc}
+      %{status: :present}, acc -> {:halt, acc}
       _other, acc -> {:halt, acc}
     end)
   end

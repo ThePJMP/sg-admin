@@ -2,15 +2,15 @@ defmodule SgAdmin.Groups.AttendanceAlertsTest do
   @moduledoc """
   Covers the person-attendance alert engine (PLAN.md Etapa 5): per-event
   streaks against a base line, the `:disconnecting` / `:dropped_event`
-  classification, the `justified_breaks_streak?` toggle, the `:no_data`
-  list for rows the leader never marked, and the `:followups` list for
-  people away a while with a reason already on record.
+  classification, each `AbsenceReason.breaks_streak?` (PLAN.md Etapa 8), the
+  `:no_data` list for rows the leader never marked, and the `:followups`
+  list for people away a while with a reason already on record.
   """
   use SgAdmin.DataCase, async: true
   require Ash.Query
 
   alias SgAdmin.Accounts.{Profile, User}
-  alias SgAdmin.Groups.{AttendanceAlerts, AttendanceAlertSettings}
+  alias SgAdmin.Groups.AttendanceAlerts
   alias SgAdmin.Groups.{Event, Group, GroupType, Meeting, Membership, Organization}
 
   defp admin_actor do
@@ -173,7 +173,7 @@ defmodule SgAdmin.Groups.AttendanceAlertsTest do
     assert [%{profile: %{name: "Ana"}, events: [%{title: "Culto"}]}] = no_data
   end
 
-  test "justified_breaks_streak? toggles whether a run of justified absences fires" do
+  test "a reason with breaks_streak?: false makes a run of justified absences fire" do
     actor = admin_actor()
     org = org!(actor)
     type = type!(actor, org, "Grupo pequeño")
@@ -181,13 +181,41 @@ defmodule SgAdmin.Groups.AttendanceAlertsTest do
     culto = event!(actor, group, type, "Culto")
     ana = member!(actor, group, "Ana")
 
-    history!(actor, group, culto, ana, [:present, :justified, :justified, :justified])
+    # "Trabajo o estudio" is switched to count toward the streak like a plain
+    # absence, even though the status stays :justified.
+    trabajo =
+      SgAdmin.Groups.list_absence_reasons!(authorize?: false)
+      |> Enum.find(&(&1.organization_id == org.id and &1.name == "Trabajo o estudio"))
 
-    breaks = %AttendanceAlertSettings{justified_breaks_streak?: true}
-    counts = %AttendanceAlertSettings{justified_breaks_streak?: false}
+    SgAdmin.Groups.update_absence_reason!(trabajo, %{breaks_streak?: false}, actor: actor)
 
-    assert %{alerts: []} = run(group, settings: breaks)
-    assert %{alerts: [%{level: :disconnecting}]} = run(group, settings: counts)
+    history!(actor, group, culto, ana, [
+      :present,
+      {:justified, :work_or_study},
+      {:justified, :work_or_study},
+      {:justified, :work_or_study}
+    ])
+
+    assert %{alerts: [%{level: :disconnecting}]} = run(group)
+  end
+
+  test "a run of justified absences with a break-the-streak reason does not fire" do
+    actor = admin_actor()
+    org = org!(actor)
+    type = type!(actor, org, "Grupo pequeño")
+    group = group!(actor, org, "Los Olivos", type)
+    culto = event!(actor, group, type, "Culto")
+    ana = member!(actor, group, "Ana")
+
+    # "Enfermedad" keeps its seeded default (breaks_streak?: true).
+    history!(actor, group, culto, ana, [
+      :present,
+      {:justified, :illness},
+      {:justified, :illness},
+      {:justified, :illness}
+    ])
+
+    assert %{alerts: []} = run(group)
   end
 
   test "an event the person never attended in the window generates no alert" do
@@ -231,7 +259,7 @@ defmodule SgAdmin.Groups.AttendanceAlertsTest do
     assert [
              %{
                profile: %{name: "Ana"},
-               events: [%{event: %{title: "Culto"}, weeks: 2, reason: :illness}]
+               events: [%{event: %{title: "Culto"}, weeks: 2, reason: "Enfermedad"}]
              }
            ] =
              followups

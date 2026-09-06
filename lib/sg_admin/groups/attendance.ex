@@ -32,6 +32,7 @@ defmodule SgAdmin.Groups.Attendance do
       reference :source_meeting_attendance_group, on_delete: :delete
       reference :source_meeting_attendance_title, on_delete: :delete
       reference :marked_by, on_delete: :nilify
+      reference :reason, on_delete: :nilify
     end
   end
 
@@ -49,8 +50,12 @@ defmodule SgAdmin.Groups.Attendance do
     ]
 
     update :set_status do
-      accept [:status, :absence_reason, :absence_reason_note]
+      # `:absence_reason` (atom) is transitional — the capture flow still sends
+      # it; `ResolveAbsenceReasonId` maps it to `absence_reason_id`. PLAN.md
+      # Etapa 8, second commit drops the atom.
+      accept [:status, :absence_reason, :absence_reason_id, :absence_reason_note]
       require_atomic? false
+      change SgAdmin.Groups.Changes.ResolveAbsenceReasonId
       change SgAdmin.Groups.Changes.StampAttendanceMarker
     end
 
@@ -63,8 +68,9 @@ defmodule SgAdmin.Groups.Attendance do
     end
 
     update :update do
-      accept [:status, :absence_reason, :absence_reason_note]
+      accept [:status, :absence_reason, :absence_reason_id, :absence_reason_note]
       require_atomic? false
+      change SgAdmin.Groups.Changes.ResolveAbsenceReasonId
       change SgAdmin.Groups.Changes.StampAttendanceMarker
     end
   end
@@ -93,6 +99,10 @@ defmodule SgAdmin.Groups.Attendance do
       public? true
     end
 
+    # Transitional (PLAN.md Etapa 8): the capture flow still writes this atom,
+    # `Changes.ResolveAbsenceReasonId` mirrors it onto `absence_reason_id`,
+    # and the read side (alerts, reports) reads only the relationship. The
+    # second commit of the etapa removes this attribute.
     attribute :absence_reason, :atom do
       constraints one_of: [:illness, :travel, :work_or_study, :family, :other]
       public? true
@@ -126,6 +136,15 @@ defmodule SgAdmin.Groups.Attendance do
     end
 
     belongs_to :source_meeting_attendance_title, SgAdmin.Groups.MeetingAttendanceTitle do
+      allow_nil? true
+    end
+
+    # The reason a `:justified` absence was marked (PLAN.md Etapa 8). Its
+    # `breaks_streak?` is what the alert engine reads, not `status`. Named
+    # `reason` to avoid clashing with the transitional `absence_reason` atom;
+    # the column is `absence_reason_id`.
+    belongs_to :reason, SgAdmin.Groups.AbsenceReason do
+      source_attribute :absence_reason_id
       allow_nil? true
     end
 

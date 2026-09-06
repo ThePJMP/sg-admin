@@ -124,5 +124,15 @@ defmodule SgAdmin.Groups do
       define :list_attendance_contacts, action: :read
       define :log_attendance_contact, action: :log, args: [:profile_id]
     end
+
+    resource SgAdmin.Groups.AbsenceReason do
+      define :get_absence_reason, action: :read, get_by: :id
+      define :list_absence_reasons, action: :read
+      define :create_absence_reason, action: :create
+      define :update_absence_reason, action: :update
+      define :destroy_absence_reason, action: :destroy
+      define :unarchive_absence_reason, action: :unarchive
+      define :delete_absence_reason_permanently, action: :delete_permanently
+    end
   end
 end

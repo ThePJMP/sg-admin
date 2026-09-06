@@ -120,7 +120,7 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
           sort: [week_date: :desc],
           limit: weeks
         ],
-        load: [:attendances, :meeting_attendance_groups]
+        load: [attendances: [:reason], meeting_attendance_groups: []]
       )
       |> Enum.sort_by(& &1.week_date, Date)
 
@@ -217,7 +217,8 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
       meetings
       |> Enum.map(fn meeting ->
         case Enum.find(meeting.attendances, &(&1.profile_id == membership.profile_id)) do
-          %{status: status, absence_reason: reason} -> {status, reason}
+          %{status: status, reason: %{name: name}} -> {status, name}
+          %{status: status} -> {status, nil}
           nil -> {:unmarked, nil}
         end
       end)

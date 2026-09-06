@@ -227,9 +227,9 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
       weeks = if e.weeks == 1, do: "1 semana", else: "#{e.weeks} semanas"
       phrase = "#{weeks} sin #{event_title(e.event)}"
 
-      case e.reason && reason_label(e.reason) do
+      case e.reason do
         nil -> phrase
-        label -> "#{phrase} · #{label}"
+        label -> "#{phrase} · #{String.downcase(label)}"
       end
     end)
   end
@@ -243,13 +243,6 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
 
     "#{who}. ¿Necesita apoyo con este caso?"
   end
-
-  defp reason_label(:illness), do: "enfermedad"
-  defp reason_label(:travel), do: "viaje"
-  defp reason_label(:work_or_study), do: "trabajo o estudio"
-  defp reason_label(:family), do: "familia"
-  defp reason_label(:other), do: "otro motivo"
-  defp reason_label(_), do: nil
 
   # --- render -------------------------------------------------------
 

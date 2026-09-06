@@ -197,13 +197,6 @@ defmodule SgAdminWeb.HomeLive do
 
   defp alert_context_line(_), do: "—"
 
-  defp reason_label(:illness), do: "Enfermedad"
-  defp reason_label(:travel), do: "Viaje"
-  defp reason_label(:work_or_study), do: "Trabajo / estudio"
-  defp reason_label(:family), do: "Familia"
-  defp reason_label(:other), do: "Otro"
-  defp reason_label(_), do: "Otro"
-
   # --- render ----------------------------------------------------------
 
   def render(%{scope_groups: []} = assigns) do
@@ -630,7 +623,7 @@ defmodule SgAdminWeb.HomeLive do
               <% total_absences = with_reason + @panel.absences_without_reason %>
               <div class="flex flex-col gap-2">
                 <div :for={{reason, count} <- reasons} class="flex items-center gap-2.5 text-[13px]">
-                  <div class="w-[118px] flex-none text-base-content/80">{reason_label(reason)}</div>
+                  <div class="w-[118px] flex-none text-base-content/80">{reason}</div>
                   <div class="h-2 flex-1 overflow-hidden rounded-full bg-[#eae7e7]">
                     <div
                       class="h-full rounded-full bg-secondary"
