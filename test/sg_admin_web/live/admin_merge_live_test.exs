@@ -33,6 +33,14 @@ defmodule SgAdminWeb.AdminMergeLiveTest do
     view |> element("button[phx-value-id='#{keep.id}']") |> render_click()
     assert render(view) =~ "Fusionar en Sofía Martínez"
 
+    # the dialog needs the typed FUSIONAR confirmation
+    render_click(view, "dialog_open")
+    refute has_element?(view, "button[phx-click='merge']")
+
+    view
+    |> form("form[phx-change='dialog_type']", %{"confirmation" => "FUSIONAR"})
+    |> render_change()
+
     render_click(view, "merge")
 
     assert Ash.get!(Profile, dup.id, actor: admin, not_found_error?: false) == nil
@@ -49,7 +57,7 @@ defmodule SgAdminWeb.AdminMergeLiveTest do
       conn |> log_in_user(admin) |> live(~p"/admin/personas/fusionar/#{dup.id}/#{keep.id}")
 
     assert render(view) =~ "tiene un usuario vinculado"
-    assert has_element?(view, "button[phx-click='merge'][disabled]")
+    assert has_element?(view, "button[phx-click='dialog_open'][disabled]")
   end
 
   test "a non-admin is redirected away", %{conn: conn} do

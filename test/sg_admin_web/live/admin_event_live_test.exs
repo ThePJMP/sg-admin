@@ -133,8 +133,9 @@ defmodule SgAdminWeb.AdminEventLiveTest do
 
     {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/eventos/#{event.id}")
 
-    assert {:error, {:live_redirect, %{to: "/admin/eventos"}}} =
-             view |> element("button[phx-click='archive']") |> render_click()
+    render_click(view, "dialog_open", %{"which" => "archive"})
+
+    assert {:error, {:live_redirect, %{to: "/admin/eventos"}}} = render_click(view, "archive")
 
     assert Ash.get!(Event, event.id, actor: admin, not_found_error?: false) == nil
   end

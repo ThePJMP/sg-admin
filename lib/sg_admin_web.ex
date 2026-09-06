@@ -88,6 +88,7 @@ defmodule SgAdminWeb do
       import SgAdminWeb.CoreComponents
       import SgAdminWeb.PersonPreviewComponents
       import SgAdminWeb.AdminComponents
+      import SgAdminWeb.AdminDialog
 
       # Common modules used in templates
       alias Phoenix.LiveView.JS

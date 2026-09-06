@@ -37,7 +37,9 @@ defmodule SgAdminWeb.AdminMergeLive do
            left: left,
            right: right,
            keep_id: left.id,
-           blocked?: left.has_user? or right.has_user?
+           blocked?: left.has_user? or right.has_user?,
+           dialog: nil,
+           dialog_typed: ""
          )}
 
       :error ->
@@ -128,6 +130,25 @@ defmodule SgAdminWeb.AdminMergeLive do
     {:noreply, assign(socket, keep_id: id)}
   end
 
+  def handle_event("dialog_open", _params, socket) do
+    dialog = %{
+      title: "Fusionar en #{keep_name(socket.assigns)}",
+      body:
+        "El historial de las dos fichas queda bajo #{keep_name(socket.assigns)} y la otra se archiva. La operación queda registrada en el paper trail, pero no se deshace sola.",
+      confirm_label: "Fusionar",
+      event: "merge",
+      require: "FUSIONAR"
+    }
+
+    {:noreply, assign(socket, dialog: dialog, dialog_typed: "")}
+  end
+
+  def handle_event("dialog_close", _params, socket), do: {:noreply, assign(socket, dialog: nil)}
+
+  def handle_event("dialog_type", %{"confirmation" => value}, socket) do
+    {:noreply, assign(socket, dialog_typed: value)}
+  end
+
   def handle_event("merge", _params, socket) do
     actor = socket.assigns.current_user
     %{left: left, right: right, keep_id: keep_id} = socket.assigns
@@ -204,9 +225,8 @@ defmodule SgAdminWeb.AdminMergeLive do
       <div class="mt-6 flex flex-wrap items-center gap-3">
         <button
           type="button"
-          phx-click="merge"
+          phx-click="dialog_open"
           disabled={@blocked?}
-          data-confirm={"Se fusionan las fichas en #{keep_name(assigns)} y la otra se archiva. Queda registrado, pero no se deshace solo."}
           class="btn btn-primary btn-sm"
         >
           Fusionar en {keep_name(assigns)}
@@ -216,9 +236,7 @@ defmodule SgAdminWeb.AdminMergeLive do
         </.link>
       </div>
 
-      <p class="mt-3 text-xs text-base-content/50">
-        La confirmación por escrito («FUSIONAR») llega con la Etapa 10.
-      </p>
+      <.destructive_dialog dialog={@dialog} typed={@dialog_typed} />
     </Layouts.admin>
     """
   end

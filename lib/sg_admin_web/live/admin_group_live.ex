@@ -48,7 +48,9 @@ defmodule SgAdminWeb.AdminGroupLive do
        add_query: "",
        add_selected: [],
        pending_remove_id: nil,
-       just_added_ids: MapSet.new()
+       just_added_ids: MapSet.new(),
+       dialog: nil,
+       dialog_typed: ""
      )
      |> load()}
   end
@@ -213,6 +215,17 @@ defmodule SgAdminWeb.AdminGroupLive do
   end
 
   @impl true
+  def handle_event("dialog_open", %{"which" => which}, socket) do
+    {:noreply,
+     assign(socket, dialog: group_dialog(which, socket.assigns.group), dialog_typed: "")}
+  end
+
+  def handle_event("dialog_close", _params, socket), do: {:noreply, assign(socket, dialog: nil)}
+
+  def handle_event("dialog_type", %{"confirmation" => value}, socket) do
+    {:noreply, assign(socket, dialog_typed: value)}
+  end
+
   def handle_event("save", %{"name" => name} = params, socket) do
     actor = socket.assigns.current_user
 
@@ -372,6 +385,27 @@ defmodule SgAdminWeb.AdminGroupLive do
   def handle_event("delete", _params, socket) do
     Groups.delete_group_permanently!(socket.assigns.group, actor: socket.assigns.current_user)
     {:noreply, push_navigate(socket, to: ~p"/admin/grupos")}
+  end
+
+  defp group_dialog("archive", group) do
+    %{
+      title: "Archivar #{group.name}",
+      body:
+        "El grupo y todo su subárbol salen de las listas activas y dejan de contar en promedios. El historial permanece y puedes restaurarlo cuando quieras.",
+      confirm_label: "Archivar",
+      event: "archive"
+    }
+  end
+
+  defp group_dialog("delete", group) do
+    %{
+      title: "Borrar #{group.name} definitivamente",
+      body:
+        "Se borran el grupo, sus miembros y su historial de asistencia. Los porcentajes históricos que lo incluían dejarán de cuadrar. No se puede deshacer.",
+      confirm_label: "Borrar definitivamente",
+      event: "delete",
+      require: group.name
+    }
   end
 
   defp new_ref?(id), do: String.starts_with?(id, "new:")
@@ -810,15 +844,16 @@ defmodule SgAdminWeb.AdminGroupLive do
             </div>
             <button
               :if={!@group.archived_at}
-              phx-click="archive"
-              data-confirm={"¿Archivar #{@group.name} y todo su subárbol? El historial permanece y se puede restaurar."}
+              phx-click="dialog_open"
+              phx-value-which="archive"
               class="btn btn-outline btn-sm w-full"
             >
               Archivar grupo
             </button>
             <button
-              phx-click="delete"
-              data-confirm={"Escribe para confirmar en tu cabeza: se borran #{@group.name}, sus miembros y su historial de asistencia. No se puede deshacer."}
+              :if={permanent_delete_enabled?()}
+              phx-click="dialog_open"
+              phx-value-which="delete"
               class="btn btn-outline btn-error btn-sm mt-2 w-full"
             >
               Borrar definitivamente
@@ -826,6 +861,8 @@ defmodule SgAdminWeb.AdminGroupLive do
           </div>
         </aside>
       </div>
+
+      <.destructive_dialog dialog={@dialog} typed={@dialog_typed} />
 
       <div
         :if={@add_modal_open?}

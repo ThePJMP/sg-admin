@@ -27,7 +27,7 @@ defmodule SgAdminWeb.AdminEventLive do
 
   @impl true
   def mount(%{"id" => id}, _session, socket) do
-    {:ok, socket |> assign(event_id: id) |> load()}
+    {:ok, socket |> assign(event_id: id, dialog: nil, dialog_typed: "") |> load()}
   end
 
   defp load(socket) do
@@ -103,6 +103,17 @@ defmodule SgAdminWeb.AdminEventLive do
     end
   end
 
+  def handle_event("dialog_open", %{"which" => which}, socket) do
+    {:noreply,
+     assign(socket, dialog: event_dialog(which, socket.assigns.event), dialog_typed: "")}
+  end
+
+  def handle_event("dialog_close", _params, socket), do: {:noreply, assign(socket, dialog: nil)}
+
+  def handle_event("dialog_type", %{"confirmation" => value}, socket) do
+    {:noreply, assign(socket, dialog_typed: value)}
+  end
+
   def handle_event("archive", _params, socket) do
     Groups.destroy_event!(socket.assigns.event, actor: socket.assigns.current_user)
     {:noreply, push_navigate(socket, to: ~p"/admin/eventos")}
@@ -118,6 +129,27 @@ defmodule SgAdminWeb.AdminEventLive do
   def handle_event("delete", _params, socket) do
     Groups.delete_event_permanently!(socket.assigns.event, actor: socket.assigns.current_user)
     {:noreply, push_navigate(socket, to: ~p"/admin/eventos")}
+  end
+
+  defp event_dialog("archive", event) do
+    %{
+      title: "Archivar #{event.title || "este evento"}",
+      body:
+        "Deja de ofrecerse al tomar asistencia y sale del selector del Panel de red. Los registros históricos siguen consultables y puedes restaurarlo.",
+      confirm_label: "Archivar",
+      event: "archive"
+    }
+  end
+
+  defp event_dialog("delete", event) do
+    %{
+      title: "Borrar #{event.title || "este evento"} definitivamente",
+      body:
+        "Se eliminan el evento y todos sus registros de asistencia. Los porcentajes históricos que lo incluían dejarán de cuadrar. No se puede deshacer.",
+      confirm_label: "Borrar definitivamente",
+      event: "delete",
+      require: event.title || "este evento"
+    }
   end
 
   defp put_cadence(attrs, %{is_recurring?: true}, params) do
@@ -323,15 +355,16 @@ defmodule SgAdminWeb.AdminEventLive do
             </div>
             <button
               :if={!@event.archived_at}
-              phx-click="archive"
-              data-confirm={"¿Archivar #{@event.title || "este evento"}? Deja de ofrecerse al tomar asistencia y sale del selector del Panel de red. Los registros históricos siguen consultables."}
+              phx-click="dialog_open"
+              phx-value-which="archive"
               class="btn btn-outline btn-sm w-full"
             >
               Archivar evento
             </button>
             <button
-              phx-click="delete"
-              data-confirm={"Se eliminan #{@event.title || "el evento"} y todos sus registros de asistencia. Los porcentajes históricos que lo incluían dejarán de cuadrar. No se puede deshacer."}
+              :if={permanent_delete_enabled?()}
+              phx-click="dialog_open"
+              phx-value-which="delete"
               class="btn btn-outline btn-error btn-sm mt-2 w-full"
             >
               Borrar definitivamente
@@ -339,6 +372,8 @@ defmodule SgAdminWeb.AdminEventLive do
           </div>
         </aside>
       </div>
+
+      <.destructive_dialog dialog={@dialog} typed={@dialog_typed} />
     </Layouts.admin>
     """
   end

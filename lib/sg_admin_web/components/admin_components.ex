@@ -14,6 +14,14 @@ defmodule SgAdminWeb.AdminComponents do
   """
   use Phoenix.Component
 
+  # `permitirBorrado` (design_handoff_admin §10): set
+  # `config :sg_admin, admin_permanent_delete: false` to hide "Borrar
+  # definitivamente" from every detail page's destructive zone.
+  @permanent_delete Application.compile_env(:sg_admin, :admin_permanent_delete, true)
+
+  @doc "Whether the detail pages expose permanent deletion (`permitirBorrado`)."
+  def permanent_delete_enabled?, do: @permanent_delete
+
   @doc """
   Activos / Todos segment for the tables with an archival axis. Two
   `<.link patch>` that carry `?filtro=todos` alongside whatever Cinder state

@@ -151,8 +151,9 @@ defmodule SgAdminWeb.AdminGroupTypeLiveTest do
 
     {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/tipos/#{type.id}")
 
-    assert {:error, {:live_redirect, %{to: "/admin/tipos"}}} =
-             view |> element("button[phx-click='archive']") |> render_click()
+    render_click(view, "dialog_open", %{"which" => "archive"})
+
+    assert {:error, {:live_redirect, %{to: "/admin/tipos"}}} = render_click(view, "archive")
 
     assert Ash.get!(GroupType, type.id, actor: admin, not_found_error?: false) == nil
   end

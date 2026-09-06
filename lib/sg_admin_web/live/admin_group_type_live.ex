@@ -63,7 +63,14 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
   def mount(%{"id" => id}, _session, socket) do
     {:ok,
      socket
-     |> assign(type_id: id, new?: false, setting_flags: @setting_flags, flag_copy: @flag_copy)
+     |> assign(
+       type_id: id,
+       new?: false,
+       setting_flags: @setting_flags,
+       flag_copy: @flag_copy,
+       dialog: nil,
+       dialog_typed: ""
+     )
      |> load()}
   end
 
@@ -82,6 +89,8 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
        new?: true,
        setting_flags: @setting_flags,
        flag_copy: @flag_copy,
+       dialog: nil,
+       dialog_typed: "",
        organization_id: organization_id,
        page_title: "Nuevo tipo de grupo",
        type: nil,
@@ -224,6 +233,16 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
     {:noreply, load(socket)}
   end
 
+  def handle_event("dialog_open", %{"which" => which}, socket) do
+    {:noreply, assign(socket, dialog: type_dialog(which, socket.assigns.type), dialog_typed: "")}
+  end
+
+  def handle_event("dialog_close", _params, socket), do: {:noreply, assign(socket, dialog: nil)}
+
+  def handle_event("dialog_type", %{"confirmation" => value}, socket) do
+    {:noreply, assign(socket, dialog_typed: value)}
+  end
+
   def handle_event("archive", _params, socket) do
     Groups.destroy_group_type!(socket.assigns.type, actor: socket.assigns.current_user)
     {:noreply, push_navigate(socket, to: ~p"/admin/tipos")}
@@ -243,12 +262,34 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
 
       {:error, _} ->
         {:noreply,
-         put_flash(
-           socket,
+         socket
+         |> assign(dialog: nil)
+         |> put_flash(
            :error,
            "No se puede borrar: todavía lo usan grupos, reglas de anidamiento o eventos."
          )}
     end
+  end
+
+  defp type_dialog("archive", type) do
+    %{
+      title: "Archivar #{type.name}",
+      body:
+        "Sus grupos salen de las listas activas y dejan de contar en promedios. El historial permanece y puedes restaurarlo cuando quieras.",
+      confirm_label: "Archivar",
+      event: "archive"
+    }
+  end
+
+  defp type_dialog("delete", type) do
+    %{
+      title: "Borrar #{type.name} definitivamente",
+      body:
+        "Se borra el tipo de grupo de forma permanente. Solo es posible si ya no lo usa ningún grupo, regla de anidamiento ni evento. No se puede deshacer.",
+      confirm_label: "Borrar definitivamente",
+      event: "delete",
+      require: type.name
+    }
   end
 
   defp settings_from_params(params) do
@@ -511,15 +552,16 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
             </div>
             <button
               :if={!@type.archived_at}
-              phx-click="archive"
-              data-confirm={"¿Archivar #{@type.name}? Sus grupos salen de las listas activas. El historial permanece y se puede restaurar."}
+              phx-click="dialog_open"
+              phx-value-which="archive"
               class="btn btn-outline btn-sm w-full"
             >
               Archivar tipo
             </button>
             <button
-              phx-click="delete"
-              data-confirm={"Se borra el tipo #{@type.name} de forma permanente. No se puede deshacer."}
+              :if={permanent_delete_enabled?()}
+              phx-click="dialog_open"
+              phx-value-which="delete"
               class="btn btn-outline btn-error btn-sm mt-2 w-full"
             >
               Eliminar tipo
@@ -527,6 +569,8 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
           </div>
         </aside>
       </div>
+
+      <.destructive_dialog dialog={@dialog} typed={@dialog_typed} />
     </Layouts.admin>
     """
   end

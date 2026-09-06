@@ -334,9 +334,38 @@ defmodule SgAdminWeb.AdminGroupLiveTest do
 
     {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos/#{group.id}")
 
-    assert {:error, {:live_redirect, %{to: "/admin/grupos"}}} =
-             view |> element("button[phx-click='archive']") |> render_click()
+    render_click(view, "dialog_open", %{"which" => "archive"})
+    assert {:error, {:live_redirect, %{to: "/admin/grupos"}}} = render_click(view, "archive")
 
     assert Ash.get!(Group, group.id, actor: admin, not_found_error?: false) == nil
+  end
+
+  test "permanent delete stays inert until the exact name is typed", %{conn: conn} do
+    admin = admin_actor()
+    org = org!(admin)
+    group = group!(admin, org, "Célula Bosques")
+
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos/#{group.id}")
+
+    render_click(view, "dialog_open", %{"which" => "delete"})
+    refute has_element?(view, "button[phx-click='delete']")
+
+    view
+    |> form("form[phx-change='dialog_type']", %{"confirmation" => "Célula Equivocada"})
+    |> render_change()
+
+    refute has_element?(view, "button[phx-click='delete']")
+
+    view
+    |> form("form[phx-change='dialog_type']", %{"confirmation" => "Célula Bosques"})
+    |> render_change()
+
+    assert {:error, {:live_redirect, %{to: "/admin/grupos"}}} = render_click(view, "delete")
+
+    assert Ash.get!(Group, group.id,
+             actor: admin,
+             action: :all_including_archived,
+             not_found_error?: false
+           ) == nil
   end
 end
