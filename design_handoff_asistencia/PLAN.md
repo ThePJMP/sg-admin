@@ -240,6 +240,34 @@ alta/deshacer de contacto en Alertas. **8b** tareas asignables,
 
 ---
 
+## Etapa 9 · CRM de personas: asignación, embudo y contacto · **migración** · *posterior al handoff*
+
+> **Estado: en diseño.** Detalle en `ETAPA_9.md`. Nace de una revisión
+> competitiva (myiglesia.app, miiglesia.app) del 31 ago 2026: rescata la
+> capa de consolidación y seguimiento de personas que esas plataformas
+> tienen y `sg-admin` no. Asume Etapa 8a mergeada; varias piezas necesitan
+> 8b.
+
+- **9a** — responsable de seguimiento por persona
+  (`Profile.follow_up_owner_id`) + embudo de etapas configurable por
+  organización (`ConsolidationStage`) + tablero `/consolidacion`. `Activity`
+  gana `:handoff` y `:stage_change`.
+- **9b** — alta de visita sin `Profile` previo desde enlace público
+  (`Group.public_signup_token`, endpoint sin actor) + "click para WhatsApp"
+  con plantilla que deja `Activity{kind: :message}`. Normalización de
+  teléfono a E.164.
+- **9c** — consentimiento de foto/datos en `Profile` + `Household`
+  (familia) en `Accounts`.
+- **9d** — digest diario de tareas vencidas al `assigned_to` (`AshOban`).
+- **9e** — transversal, sin esquema: `mix sg_admin.seed_org` y tarjeta
+  "Primeros pasos" en `HomeLive` para admins sin grupos.
+
+Sin nombres de `GroupType` ni de etapas hardcodeados: todo lo configurable
+vive por `Organization`. Nota de seguridad para 9b (endpoint público que
+crea filas) en `ETAPA_9.md` §8.
+
+---
+
 ## Fuera de alcance de este handoff
 
 Interfaz de administración (crear tipos de grupo, eventos, reglas de reporte).
