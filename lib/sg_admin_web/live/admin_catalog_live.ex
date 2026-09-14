@@ -622,7 +622,7 @@ defmodule SgAdminWeb.AdminCatalogLive do
 
     approved_member_count =
       active_memberships
-      |> Enum.filter(&(&1.approval_status == :approved))
+      |> Enum.filter(&(&1.approval_status == :approved and &1.kind == :member))
       |> Enum.uniq_by(& &1.profile_id)
       |> Enum.count()
 

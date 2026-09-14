@@ -17,7 +17,7 @@ defmodule SgAdminWeb.AdminPeopleLive do
   - **Estado**: `Duplicado` (misma huella de teléfono que otra ficha activa,
     vía `@duplicate_partners`) o `Archivada`.
 
-  "Abrir" va al perfil (`/profiles/:id`); "Comparar" a la fusión de duplicados.
+  El nombre enlaza al perfil (`/profiles/:id`); "Comparar" a la fusión de duplicados.
 
   "Nueva persona" (§4, PLAN.md Etapa 12) abre un modal que **busca primero**:
   el botón "Crear ficha de «X»" solo aparece cuando la búsqueda no devuelve
@@ -274,7 +274,7 @@ defmodule SgAdminWeb.AdminPeopleLive do
         query_opts={[load: [:user, :last_attendance_week, memberships: membership_load()]]}
       >
         <:col :let={profile} field="name" label="Nombre" sort search class="font-semibold">
-          {profile.name}
+          <.admin_name_link navigate={~p"/profiles/#{profile.id}"}>{profile.name}</.admin_name_link>
         </:col>
         <:col :let={profile} label="Grupo">
           <% group = primary_group(profile) %>
@@ -326,7 +326,6 @@ defmodule SgAdminWeb.AdminPeopleLive do
             </.link>
             <.admin_row_actions
               id={profile.id}
-              open_href={~p"/profiles/#{profile.id}"}
               archived?={!!profile.archived_at}
               on_toggle_archive="toggle_archive"
               confirm={

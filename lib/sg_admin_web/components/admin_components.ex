@@ -95,9 +95,18 @@ defmodule SgAdminWeb.AdminComponents do
     """
   end
 
-  @doc "Abrir (link) + Archivar/Restaurar (button), right-aligned row actions."
+  @doc "Enlace al detalle sobre el nombre de la fila."
+  attr :navigate, :string, required: true
+  slot :inner_block, required: true
+
+  def admin_name_link(assigns) do
+    ~H"""
+    <.link navigate={@navigate} class="link link-hover">{render_slot(@inner_block)}</.link>
+    """
+  end
+
+  @doc "Archivar/Restaurar (button), right-aligned row action."
   attr :id, :string, required: true, doc: "record id, sent as phx-value-id"
-  attr :open_href, :string, required: true
   attr :archived?, :boolean, required: true
   attr :on_toggle_archive, :string, required: true
   attr :confirm, :string, required: true
@@ -105,7 +114,6 @@ defmodule SgAdminWeb.AdminComponents do
   def admin_row_actions(assigns) do
     ~H"""
     <div class="flex items-center justify-end gap-3 whitespace-nowrap">
-      <.link navigate={@open_href} class="link link-hover text-sm font-semibold">Abrir</.link>
       <button
         type="button"
         phx-click={@on_toggle_archive}

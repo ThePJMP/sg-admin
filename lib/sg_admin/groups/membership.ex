@@ -17,6 +17,19 @@ defmodule SgAdmin.Groups.Membership do
   `:rejected` membership is excluded from official counts/attendance even
   if `active` is true.
 
+  `kind` is a third, orthogonal axis (added for invitado tracking): `:guest`
+  is someone the group is following who isn't a member yet and may never
+  become one — unlike `:pending`, a guest is never waiting on anyone's
+  approval (`EnforceMemberCreationMode` skips the mode restriction and
+  approval workflow entirely for guests — always `:approved`, same
+  authorization scope as adding a member) and is never blocked by
+  `member_creation_mode: :disabled` either. A guest *does* get `Attendance`
+  rows generated and appears in the capture roster like anyone else — the
+  point is to see whether they keep coming — but is excluded from "official"
+  roster counts (`Group.active_members_count`, `SubtreeMemberCount`) the
+  same way a pending membership is. `:convert_to_member` promotes a guest,
+  running the same `member_creation_mode` logic a fresh membership would.
+
   A `GroupType` may also set `settings.exclusive_membership?`, restricting a
   profile to one active+approved `Membership` per type at a time — see
   `SgAdmin.Groups.Validations.EnforceExclusiveMembership`.
@@ -53,7 +66,7 @@ defmodule SgAdmin.Groups.Membership do
     defaults [:read, :destroy]
 
     create :create do
-      accept [:role, :active, :profile_id, :group_id]
+      accept [:role, :active, :kind, :profile_id, :group_id]
       change SgAdmin.Groups.Changes.EnforceMemberCreationMode
       validate SgAdmin.Groups.Validations.EnforceExclusiveMembership
     end
@@ -74,6 +87,15 @@ defmodule SgAdmin.Groups.Membership do
     update :reject do
       accept []
       change set_attribute(:approval_status, :rejected)
+    end
+
+    update :convert_to_member do
+      description "Promotes a :guest to a real :member, running member_creation_mode as if this were a fresh membership."
+      accept []
+      require_atomic? false
+      change set_attribute(:kind, :member)
+      change SgAdmin.Groups.Changes.EnforceMemberCreationMode
+      validate SgAdmin.Groups.Validations.EnforceExclusiveMembership
     end
 
     update :reassign_to do
@@ -123,6 +145,13 @@ defmodule SgAdmin.Groups.Membership do
       constraints one_of: [:pending, :approved, :rejected]
       allow_nil? false
       default :approved
+      public? true
+    end
+
+    attribute :kind, :atom do
+      constraints one_of: [:member, :guest]
+      allow_nil? false
+      default :member
       public? true
     end
 

@@ -175,7 +175,8 @@ defmodule SgAdminWeb.ProfileLiveTest do
     assert has_element?(view, "*", "Cambió de turno en el trabajo.")
 
     notes =
-      SgAdmin.Accounts.ProfileNote
+      SgAdmin.Groups.Activity
+      |> Ash.Query.filter(kind == :note)
       |> Ash.read!(authorize?: false)
 
     assert [%{body: "Cambió de turno en el trabajo."}] = notes

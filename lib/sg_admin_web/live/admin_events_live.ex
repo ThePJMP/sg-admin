@@ -9,9 +9,8 @@ defmodule SgAdminWeb.AdminEventsLive do
   Activos/Todos no es un concepto de Cinder: lo lleva el segmento propio y el
   param `?filtro=`, alternando la acción de lectura de la query.
 
-  "Abrir" es un puente hacia el nodo del catálogo que aloja el evento
-  (`AdminCatalogLive`, donde ya se puede editar/crear eventos) hasta que la
-  Etapa 5 le dé su propia página de detalle con el aside "Alcance resultante".
+  El nombre de cada fila abre su detalle (`AdminEventLive`, `/admin/eventos/:id`)
+  y "Nuevo evento" su alta (`/admin/eventos/nuevo`).
   """
   use SgAdminWeb, :live_view
   use Cinder.UrlSync
@@ -110,8 +109,8 @@ defmodule SgAdminWeb.AdminEventsLive do
       subtitle="Cada porcentaje del sistema está acotado a un evento. Lo que se define aquí determina qué puede medirse después."
     >
       <:primary_action>
-        <.link navigate={~p"/admin/catalog"} class="btn btn-outline btn-sm">
-          Crear en el catálogo
+        <.link navigate={~p"/admin/eventos/nuevo"} class="btn btn-primary btn-sm">
+          Nuevo evento
         </.link>
       </:primary_action>
 
@@ -135,7 +134,9 @@ defmodule SgAdminWeb.AdminEventsLive do
         ]}
       >
         <:col :let={event} field="title" label="Evento" sort search class="font-semibold">
-          {event.title || reporting_label(event)}
+          <.admin_name_link navigate={~p"/admin/eventos/#{event.id}"}>
+            {event.title || reporting_label(event)}
+          </.admin_name_link>
         </:col>
         <:col :let={event} label="Cadencia" class="text-base-content/70">
           {cadencia(event)}
@@ -170,7 +171,6 @@ defmodule SgAdminWeb.AdminEventsLive do
         <:col :let={event} label="">
           <.admin_row_actions
             id={event.id}
-            open_href={~p"/admin/eventos/#{event.id}"}
             archived?={!!event.archived_at}
             on_toggle_archive="toggle_archive"
             confirm={

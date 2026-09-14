@@ -1,8 +1,9 @@
 defmodule SgAdminWeb.AttendanceAlertsLiveTest do
   @moduledoc """
-  Covers the Alertas screen (PLAN.md Etapa 6): a leader sees the alerts for
-  their subtree, "Registrar contacto" logs an `AttendanceContact` and flips
-  the row to attended, and the threshold control is admin-only.
+  Covers the Alertas screen (PLAN.md Etapa 6, activity logging per
+  `design_handoff_asistencia/ETAPA_8.md` §4c): a leader sees the alerts for
+  their subtree, "Registrar contacto" logs an `Activity` and flips the row
+  to attended, and the threshold control is admin-only.
   """
   use SgAdminWeb.ConnCase, async: true
   require Ash.Query
@@ -162,18 +163,25 @@ defmodule SgAdminWeb.AttendanceAlertsLiveTest do
     |> element("button", "Registrar contacto")
     |> render_click()
 
+    view
+    |> form("form[phx-submit='log-contact']", %{kind: "call"})
+    |> render_submit()
+
     refute has_element?(view, "button", "Registrar contacto")
     assert has_element?(view, "*", "Contacto ·")
+    assert has_element?(view, "button", "Deshacer")
 
     contacts =
-      SgAdmin.Groups.AttendanceContact
-      |> Ash.Query.filter(profile_id == ^ana.profile_id)
+      SgAdmin.Groups.Activity
+      |> Ash.Query.filter(profile_id == ^ana.profile_id and kind == :call)
       |> Ash.read!(authorize?: false)
 
     assert length(contacts) == 1
   end
 
-  test "a leader sees the followup block for someone away a while with a reason", %{conn: conn} do
+  test "a leader sees the followup block for someone away a while with a reason, and " <>
+         "registering a contact from it postpones the row (Etapa 8b)",
+       %{conn: conn} do
     admin = admin_actor()
     org = org!(admin)
     type = type!(admin, org, "Grupo")
@@ -194,7 +202,18 @@ defmodule SgAdminWeb.AttendanceAlertsLiveTest do
     assert has_element?(view, "*", "En seguimiento")
     assert has_element?(view, "*", "Beto")
     assert has_element?(view, "*", "2 semanas sin Culto · enfermedad")
-    refute has_element?(view, "button", "Registrar contacto")
+    assert has_element?(view, "button", "Registrar contacto")
+
+    view
+    |> element("button", "Registrar contacto")
+    |> render_click()
+
+    view
+    |> form("form[phx-submit='log-contact']", %{kind: "call"})
+    |> render_submit()
+
+    refute has_element?(view, "*", "En seguimiento")
+    refute has_element?(view, "*", "Beto")
   end
 
   test "the rule is shown read-only, with an admin link to configure it", %{conn: conn} do

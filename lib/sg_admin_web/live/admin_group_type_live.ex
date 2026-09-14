@@ -5,8 +5,8 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
   plantilla de comportamiento: lo que se decide aquí gobierna a todos sus
   grupos a la vez.
 
-  "Nuevo tipo" y "Abrir" de la tabla (`AdminGroupTypesTableLive`) apuntan
-  aquí. El alta solo pide nombre y `allow_root?` y redirige al detalle para
+  "Nuevo tipo" y el nombre de cada fila de la tabla (`AdminGroupTypesTableLive`)
+  apuntan aquí. El alta solo pide nombre y `allow_root?` y redirige al detalle para
   configurar el resto (mismo patrón que "Detalle de grupo"). El formulario
   "Guardar tipo" del detalle persiste el nombre, `allow_root?` y todos los
   `GroupTypeSettings` de una vez; las casillas de "Qué puede contener"

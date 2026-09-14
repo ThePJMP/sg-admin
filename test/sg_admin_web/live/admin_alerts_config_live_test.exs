@@ -58,6 +58,19 @@ defmodule SgAdminWeb.AdminAlertsConfigLiveTest do
              configured_settings(admin)
   end
 
+  test "the aside breaks out newcomers and no-data alongside the risk count", %{conn: conn} do
+    admin = admin_actor()
+
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/alertas")
+
+    # "Sin datos" is always shown; "Recién llegados" only while the switch is on.
+    assert has_element?(view, "dt", "Sin datos")
+    refute has_element?(view, "dt", "Recién llegados")
+
+    view |> element("button", "Vigilar a los recién llegados") |> render_click()
+    assert has_element?(view, "dt", "Recién llegados")
+  end
+
   test "the two switches toggle and persist", %{conn: conn} do
     admin = admin_actor()
 

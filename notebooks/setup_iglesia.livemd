@@ -1,0 +1,248 @@
+# Puesta en marcha de una iglesia
+
+```elixir
+# Este notebook corre DENTRO del proyecto: abre Livebook con
+#   Runtime > Mix standalone  apuntando a la raíz de sg-admin
+# (o "Attached node" si ya tienes el server arriba).
+#
+# No instala dependencias: usa el código de la app tal cual.
+Application.ensure_all_started(:sg_admin)
+
+alias SgAdmin.Accounts
+alias SgAdmin.Groups
+
+require Ash.Query
+Kino.nothing()
+```
+
+## 0 · Actor administrador
+
+Todo lo de abajo se ejecuta como un `User` con `admin: true`. El bare seed
+(`priv/repo/seeds_bare.exs`) ya crea `admin@example.com`. Si trabajas contra
+otra base, cambia el correo.
+
+```elixir
+admin_email = "admin@example.com"
+
+admin =
+  SgAdmin.Accounts.User
+  |> Ash.Query.filter(email == ^admin_email)
+  |> Ash.read_one!(authorize?: false)
+
+unless admin && admin.admin, do: raise("No hay admin habilitado para #{admin_email}")
+admin
+```
+
+## 1 · Organización
+
+Una sola fila. Su `:create` siembra los 5 motivos de ausencia estándar.
+Get-or-create para que el notebook sea reejecutable.
+
+```elixir
+org =
+  case Groups.list_organizations!(actor: admin) do
+    [o | _] -> o
+    [] -> Groups.create_organization!(%{name: "Iglesia Central"}, actor: admin)
+  end
+```
+
+## 2 · Tipos de grupo y reglas de anidamiento
+
+Edita este mapa a la jerarquía real de la iglesia. `member_creation_mode`:
+
+* `:direct` — el líder añade miembros sin aprobación (recomendado para el piloto)
+* `:requires_approval` — la sugerencia la aprueba un líder ancestro
+* `:disabled` — el tipo no lleva miembros directos (contenedores: Red, Zona)
+
+Ejemplo mínimo para el piloto: **Red → Grupo pequeño**. Si necesitas una
+capa "Zona" entre ambos, añádela a `tipos` y cambia `anidamiento` a
+`{"Red", ["Zona"]}, {"Zona", ["Grupo pequeño"]}` (y en la sección 5 cuelga
+el SG de una Zona, no de la Red).
+
+```elixir
+tipos = [
+  %{name: "Red", allow_root?: true,
+    settings: %{shows_nested_members?: true, allow_direct_members?: false, member_creation_mode: :disabled}},
+  %{name: "Grupo pequeño", allow_root?: false,
+    settings: %{shows_nested_members?: false, allow_direct_members?: true, member_creation_mode: :direct}}
+]
+
+# parent => hijos permitidos
+anidamiento = [
+  {"Red", ["Grupo pequeño"]}
+]
+
+Kino.nothing()
+```
+
+```elixir
+tipos_por_nombre =
+  Map.new(tipos, fn attrs ->
+    existente =
+      Groups.list_group_types!(actor: admin)
+      |> Enum.find(&(&1.name == attrs.name))
+
+    tipo =
+      existente ||
+        Groups.create_group_type!(Map.put(attrs, :organization_id, org.id), actor: admin)
+
+    {tipo.name, tipo}
+  end)
+
+reglas_existentes =
+  Groups.list_group_type_nestings!(actor: admin)
+  |> MapSet.new(&{&1.parent_type_id, &1.child_type_id})
+
+for {padre, hijos} <- anidamiento, hijo <- hijos do
+  par = {tipos_por_nombre[padre].id, tipos_por_nombre[hijo].id}
+
+  unless MapSet.member?(reglas_existentes, par) do
+    Groups.create_group_type_nesting!(
+      %{parent_type_id: elem(par, 0), child_type_id: elem(par, 1)},
+      actor: admin
+    )
+  end
+end
+
+tipos_por_nombre |> Map.keys()
+```
+
+## 3 · Evento semanal de los grupos pequeños
+
+El evento recurrente cuya asistencia es la cifra de compromiso del tipo
+"Grupo pequeño". `defines_presence?: true` lo marca como esa medida.
+Org-scoped: agrega la asistencia de todos los grupos de ese tipo.
+
+```elixir
+lunes = 1
+domingo = 7
+
+evento_sg_params = %{
+  title: "Reunión de Grupos Pequeños",
+  is_recurring?: true,
+  weekday: domingo,
+  tracks_attendance?: true,
+  allow_visitors?: true,
+  defines_presence?: true,
+  organization_id: org.id,
+  reporting_group_type_id: tipos_por_nombre["Grupo pequeño"].id
+}
+
+evento_sg =
+  Groups.list_events!(actor: admin)
+  |> Enum.find(&(&1.title == evento_sg_params.title)) ||
+    Groups.create_event!(evento_sg_params, actor: admin)
+```
+
+## 4 · Redes (grupos raíz)
+
+```elixir
+redes = ["Red Norte", "Red Sur"]
+
+redes_por_nombre =
+  Map.new(redes, fn nombre ->
+    existente =
+      Groups.list_groups!(actor: admin)
+      |> Enum.find(&(&1.name == nombre and is_nil(&1.parent_id)))
+
+    grupo =
+      existente ||
+        Groups.create_group!(
+          %{name: nombre, organization_id: org.id, group_type_id: tipos_por_nombre["Red"].id},
+          actor: admin
+        )
+
+    {nombre, grupo}
+  end)
+```
+
+## 5 · Alta de un grupo pequeño con su líder
+
+Un formulario reejecutable: nombre del SG, red a la que cuelga, y los datos
+del líder. Crea el grupo, invita la credencial del líder (magic link — en
+dev llega a `/dev/mailbox`), y le pone rol `:leader` en ese grupo.
+
+```elixir
+form =
+  Kino.Control.form(
+    [
+      sg_nombre: Kino.Input.text("Nombre del grupo pequeño"),
+      red: Kino.Input.select("Red", Enum.map(redes_por_nombre, fn {n, _} -> {n, n} end)),
+      lider_nombre: Kino.Input.text("Nombre(s) del líder"),
+      lider_apellido: Kino.Input.text("Apellido paterno del líder"),
+      lider_email: Kino.Input.text("Correo del líder")
+    ],
+    submit: "Crear grupo e invitar líder"
+  )
+```
+
+```elixir
+Kino.listen(form, fn %{data: d} ->
+  with true <- d.sg_nombre != "" or {:error, "Falta el nombre del grupo"},
+       true <- d.lider_email != "" or {:error, "Falta el correo del líder"} do
+    red = redes_por_nombre[d.red]
+
+    grupo =
+      Groups.create_group!(
+        %{
+          name: d.sg_nombre,
+          organization_id: org.id,
+          group_type_id: tipos_por_nombre["Grupo pequeño"].id,
+          parent_id: red.id
+        },
+        actor: admin
+      )
+
+    {:ok, user} =
+      Accounts.invite_user(
+        d.lider_email,
+        {:new, %{first_name: d.lider_nombre, paternal_last_name: d.lider_apellido}},
+        actor: admin
+      )
+
+    user = Ash.load!(user, :profile, authorize?: false)
+
+    Groups.create_membership!(
+      %{profile_id: user.profile.id, group_id: grupo.id, role: :leader},
+      actor: admin
+    )
+
+    IO.puts("✓ #{grupo.name} · líder #{d.lider_email} invitado (magic link enviado)")
+  else
+    {:error, msg} -> IO.puts("✗ #{msg}")
+  end
+end)
+```
+
+## 6 · Verificación
+
+`SystemHealth` es lo que ve `/admin` en la portada: conteos base y "Cosas
+que arreglar". Debe salir sin pendientes que invaliden una medición
+(grupo sin líder, tipo sin evento, usuario sin ficha…).
+
+Nota: el tipo contenedor "Red" disparará "Red no reporta ningún evento" y
+cada Red sin líder saldrá como "sin líder". Es esperado en el piloto —
+resuélvelo asignando un líder de Red y, si quieres un rollup por Red,
+creando un evento que reporte sobre el tipo "Red".
+
+```elixir
+SgAdmin.Groups.SystemHealth.report(admin)
+```
+
+```elixir
+# Los grupos pequeños y sus líderes
+Groups.list_groups!(actor: admin, load: [:group_type, :parent])
+|> Enum.filter(&(&1.group_type && &1.group_type.name == "Grupo pequeño"))
+|> Enum.map(fn g ->
+  lideres =
+    Groups.list_group_memberships!(
+      actor: admin,
+      query: [filter: [group_id: g.id, role: :leader]],
+      load: [:profile]
+    )
+    |> Enum.map(& &1.profile.name)
+
+  %{grupo: g.name, red: g.parent && g.parent.name, lideres: lideres}
+end)
+|> Kino.DataTable.new()
+```

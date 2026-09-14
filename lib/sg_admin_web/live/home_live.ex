@@ -14,6 +14,7 @@ defmodule SgAdminWeb.HomeLive do
   is query-param plumbing (`?event_id`, `?rango`, `?week`) and rendering.
   """
   use SgAdminWeb, :live_view
+  require Ash.Query
 
   alias SgAdmin.Accounts
   alias SgAdmin.Groups
@@ -33,12 +34,14 @@ defmodule SgAdminWeb.HomeLive do
     admin_summary = if profile.admin && scope_groups == [], do: admin_summary(actor)
 
     {:ok,
-     assign(socket,
+     socket
+     |> assign(
        scope_groups: scope_groups,
        admin_summary: admin_summary,
        panel: nil,
        page_title: "Panel"
-     )}
+     )
+     |> assign_pending_tasks()}
   end
 
   def handle_params(params, _uri, %{assigns: %{scope_groups: []}} = socket),
@@ -91,6 +94,29 @@ defmodule SgAdminWeb.HomeLive do
     end
   end
 
+  def handle_event("complete-task", %{"activity" => activity_id}, socket) do
+    actor = socket.assigns.current_user
+
+    with {:ok, activity} <- Ash.get(SgAdmin.Groups.Activity, activity_id, actor: actor),
+         {:ok, _} <- Groups.complete_activity(activity, actor: actor) do
+      {:noreply, socket |> put_flash(:info, "Tarea completada.") |> assign_pending_tasks()}
+    else
+      _ -> {:noreply, put_flash(socket, :error, "No se pudo completar la tarea.")}
+    end
+  end
+
+  def handle_event("postpone-task", %{"activity" => activity_id}, socket) do
+    actor = socket.assigns.current_user
+
+    with {:ok, activity} <- Ash.get(SgAdmin.Groups.Activity, activity_id, actor: actor),
+         {:ok, _} <- Groups.postpone_activity(activity, actor: actor) do
+      {:noreply,
+       socket |> put_flash(:info, "Tarea pospuesta una semana.") |> assign_pending_tasks()}
+    else
+      _ -> {:noreply, put_flash(socket, :error, "No se pudo posponer la tarea.")}
+    end
+  end
+
   defp panel_path(%{assigns: assigns}, overrides), do: panel_path(assigns, overrides)
 
   defp panel_path(%{panel: panel} = assigns, overrides) do
@@ -106,6 +132,45 @@ defmodule SgAdminWeb.HomeLive do
 
     ~p"/?#{params}"
   end
+
+  # "Pendientes" (design_handoff_asistencia/ETAPA_8.md §4b, 8b): pending
+  # tasks assigned to me, or created by me and left unassigned — a loose
+  # task with no target belongs to its creator's own Hoy, per §7's "sí,
+  # propuesta". Overdue first, then soonest due, undated tasks last.
+  defp assign_pending_tasks(socket) do
+    profile_id = socket.assigns.current_profile.id
+
+    tasks =
+      SgAdmin.Groups.Activity
+      |> Ash.Query.filter(kind == :task and status == :pending)
+      |> Ash.Query.filter(
+        assigned_to_id == ^profile_id or
+          (is_nil(assigned_to_id) and created_by_id == ^profile_id)
+      )
+      |> Ash.Query.load([:profile, :group, :event, :created_by])
+      |> Ash.read!(authorize?: false)
+      |> Enum.sort_by(&{&1.due_on == nil, &1.due_on || Date.utc_today()})
+
+    assign(socket, pending_tasks: tasks)
+  end
+
+  defp task_target_line(%{profile: %{name: name}}) when is_binary(name), do: name
+  defp task_target_line(%{group: %{name: name}}) when is_binary(name), do: name
+  defp task_target_line(%{event: %{title: title}}) when is_binary(title), do: title
+  defp task_target_line(_), do: nil
+
+  defp task_due_label(nil), do: nil
+
+  defp task_due_label(due_on) do
+    cond do
+      Date.compare(due_on, Date.utc_today()) == :lt -> "Venció #{EsDate.short(due_on)}"
+      due_on == Date.utc_today() -> "Vence hoy"
+      true -> "Vence #{EsDate.short(due_on)}"
+    end
+  end
+
+  defp task_overdue?(nil), do: false
+  defp task_overdue?(due_on), do: Date.compare(due_on, Date.utc_today()) == :lt
 
   # --- formatting --------------------------------------------------------
 
@@ -208,6 +273,10 @@ defmodule SgAdminWeb.HomeLive do
       page_title="Panel"
       active={:panel}
     >
+      <div class="flex flex-col gap-4">
+        <.pending_tasks_card tasks={@pending_tasks} />
+      </div>
+
       <div :if={@admin_summary} class="flex flex-col gap-4">
         <p class="text-sm opacity-70">
           No lideras ningún grupo todavía, pero tienes acceso de administrador.
@@ -309,6 +378,10 @@ defmodule SgAdminWeb.HomeLive do
           Tomar asistencia
         </.link>
       </:controls>
+
+      <div :if={@view != :metricas} class="mb-4">
+        <.pending_tasks_card tasks={@pending_tasks} />
+      </div>
 
       <div :if={@panel.events == []} class="card border border-base-300 bg-base-100 p-8 text-center">
         <p class="text-sm opacity-70">
@@ -677,4 +750,58 @@ defmodule SgAdminWeb.HomeLive do
   end
 
   defp cta_path(_), do: nil
+
+  # "Pendientes" (design_handoff_asistencia/ETAPA_8.md §4b): my own pending
+  # tasks, shared between both render clauses (an admin with no groups still
+  # sees theirs).
+  defp pending_tasks_card(assigns) do
+    ~H"""
+    <div :if={@tasks != []} class="rounded-lg border border-base-300 bg-base-100">
+      <div class="border-b border-base-200 px-4 py-3">
+        <div class="text-sm font-semibold">Pendientes · {length(@tasks)}</div>
+      </div>
+      <div
+        :for={task <- @tasks}
+        class="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 border-b border-base-200 px-4 py-3 last:border-b-0"
+      >
+        <div class="min-w-0 flex-1 basis-60">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-[13px] font-semibold">{task.body}</span>
+            <span
+              :if={task_due_label(task.due_on)}
+              class={[
+                "rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                (task_overdue?(task.due_on) && "bg-primary text-primary-content") ||
+                  "bg-base-200 text-base-content/70"
+              ]}
+            >
+              {task_due_label(task.due_on)}
+            </span>
+          </div>
+          <p :if={task_target_line(task)} class="mt-0.5 text-xs text-base-content/60">
+            {task_target_line(task)}
+          </p>
+        </div>
+        <div class="flex flex-none gap-1.5">
+          <button
+            type="button"
+            phx-click="complete-task"
+            phx-value-activity={task.id}
+            class="whitespace-nowrap rounded-[7px] border border-primary bg-primary px-2.5 py-1.5 text-xs font-semibold text-primary-content hover:bg-primary/90"
+          >
+            Completar
+          </button>
+          <button
+            type="button"
+            phx-click="postpone-task"
+            phx-value-activity={task.id}
+            class="whitespace-nowrap rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-1.5 text-xs font-semibold hover:bg-base-200"
+          >
+            Posponer
+          </button>
+        </div>
+      </div>
+    </div>
+    """
+  end
 end

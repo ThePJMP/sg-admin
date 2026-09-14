@@ -79,7 +79,9 @@ Las seis comparten un mismo armazón:
   gris (valores de catálogo: rol, sí/no, efecto), y pastilla de alerta con
   fondo `#ffe0d9` y borde de acento para lo que está mal (Sin líder, Sin eventos
   asignados, Duplicado, Nunca, Sin ficha de persona).
-- **Acciones por fila:** `Abrir` y `Archivar`, subrayadas, alineadas a la derecha.
+- **Nombre enlazado:** la primera columna es un enlace al detalle de la fila
+  (subrayado solo al hover).
+- **Acciones por fila:** `Archivar` / `Restaurar`, subrayada, alineada a la derecha.
 - **Nota al pie** de la tabla cuando hay una regla que la tabla no explica sola.
 
 Columnas por sección:

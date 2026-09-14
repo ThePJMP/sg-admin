@@ -149,7 +149,7 @@ defmodule SgAdminWeb.AdminGroupsLive do
         query_opts={[load: [:leaders, :leaders_count, :active_members_count, :group_type]]}
       >
         <:col :let={group} field="name" label="Grupo" sort search class="font-semibold">
-          {group.name}
+          <.admin_name_link navigate={~p"/admin/grupos/#{group.id}"}>{group.name}</.admin_name_link>
         </:col>
         <:col :let={group} field="leaders.name" label="Líder" search>
           <.admin_pill kind={if leader_names(group), do: :plain, else: :alert}>
@@ -185,7 +185,6 @@ defmodule SgAdminWeb.AdminGroupsLive do
         <:col :let={group} label="">
           <.admin_row_actions
             id={group.id}
-            open_href={~p"/admin/grupos/#{group.id}"}
             archived?={!!group.archived_at}
             on_toggle_archive="toggle_archive"
             confirm={

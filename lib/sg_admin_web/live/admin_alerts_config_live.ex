@@ -107,13 +107,17 @@ defmodule SgAdminWeb.AdminAlertsConfigLive do
   end
 
   defp assign_at_risk(socket) do
-    %{alerts: alerts} =
+    %{alerts: alerts, newcomers: newcomers, no_data: no_data} =
       AttendanceAlerts.for_groups(
         socket.assigns.group_ids,
         settings: struct(AttendanceAlertSettings, socket.assigns.pending)
       )
 
-    assign(socket, at_risk: length(alerts))
+    assign(socket,
+      at_risk: length(alerts),
+      newcomer_count: length(newcomers),
+      no_data_count: length(no_data)
+    )
   end
 
   defp settings_map(%AttendanceAlertSettings{} = s) do
@@ -251,6 +255,17 @@ defmodule SgAdminWeb.AdminAlertsConfigLive do
             </span>
             en toda la iglesia. El número cambia al mover el umbral, antes de guardar.
           </p>
+
+          <dl class="mt-4 space-y-1 border-t border-base-300 pt-3 text-xs text-base-content/60">
+            <div :if={@pending.watch_newcomers?} class="flex justify-between gap-2">
+              <dt>Recién llegados</dt>
+              <dd class="font-semibold tabular-nums text-base-content">{@newcomer_count}</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt>Sin datos</dt>
+              <dd class="font-semibold tabular-nums text-base-content">{@no_data_count}</dd>
+            </div>
+          </dl>
         </aside>
       </div>
     </Layouts.admin>

@@ -1040,9 +1040,14 @@ defmodule SgAdminWeb.AttendanceLive do
       <div class="card bg-base-100 shadow-sm max-w-lg mx-auto">
         <div class="card-body gap-4">
           <h1 class="text-xl font-bold">{@group.name}</h1>
-          <.link navigate={~p"/groups/#{@group.id}/dashboard"} class="link text-sm opacity-60">
-            Ver panel del grupo
-          </.link>
+          <div class="flex gap-3">
+            <.link navigate={~p"/groups/#{@group.id}/dashboard"} class="link text-sm opacity-60">
+              Ver panel del grupo
+            </.link>
+            <.link navigate={~p"/groups/#{@group.id}/members"} class="link text-sm opacity-60">
+              Miembros
+            </.link>
+          </div>
           <p class="opacity-60 text-sm py-6 text-center">
             Este grupo todavía no tiene ningún evento con seguimiento de asistencia.
           </p>
@@ -1167,14 +1172,22 @@ defmodule SgAdminWeb.AttendanceLive do
                   {event_when(@week_date, @event)}
                 </p>
               </div>
-              <button
-                :if={@meeting && count_by_status(@attendances, :unmarked) > 0}
-                type="button"
-                phx-click="mark_all_present"
-                class="btn btn-sm self-start rounded-[7px]"
-              >
-                Todos presentes
-              </button>
+              <div class="flex items-center gap-3">
+                <button
+                  :if={@meeting && count_by_status(@attendances, :unmarked) > 0}
+                  type="button"
+                  phx-click="mark_all_present"
+                  class="btn btn-sm self-start rounded-[7px]"
+                >
+                  Todos presentes
+                </button>
+                <.link
+                  navigate={~p"/groups/#{@group.id}/members"}
+                  class="link text-xs text-base-content/60"
+                >
+                  Miembros
+                </.link>
+              </div>
             </div>
             <div class="flex flex-none flex-wrap items-center gap-2">
               <.link

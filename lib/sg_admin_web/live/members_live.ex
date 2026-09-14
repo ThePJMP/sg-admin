@@ -3,7 +3,10 @@ defmodule SgAdminWeb.MembersLive do
   Roster CRUD for an activity's `Membership`s. Adding a member means either
   picking an existing `Profile` from a dropdown (people not yet in this
   activity), or creating a new roster-only `Profile` (no linked `User`)
-  inline via "Nueva persona" — see `Accounts.create_roster_member`.
+  inline via "Nueva persona" — see `Accounts.create_roster_member`. The
+  same form adds a `kind: :guest` row instead — someone the group is
+  following who isn't a member yet; "Convertir a miembro" promotes them
+  later (`SgAdmin.Groups.Membership.convert_to_member`).
   """
   use SgAdminWeb, :live_view
 
@@ -52,7 +55,12 @@ defmodule SgAdminWeb.MembersLive do
 
     membership =
       Groups.create_membership!(
-        %{profile_id: profile.id, group_id: socket.assigns.group.id, role: :member},
+        %{
+          profile_id: profile.id,
+          group_id: socket.assigns.group.id,
+          role: :member,
+          kind: membership_kind(params)
+        },
         actor: actor
       )
 
@@ -65,12 +73,18 @@ defmodule SgAdminWeb.MembersLive do
      |> push_event("close_modal", %{id: "add_member_modal"})}
   end
 
-  def handle_event("create", %{"profile_id" => profile_id}, socket) when profile_id != "" do
+  def handle_event("create", %{"profile_id" => profile_id} = params, socket)
+      when profile_id != "" do
     actor = socket.assigns.current_user
 
     membership =
       Groups.create_membership!(
-        %{profile_id: profile_id, group_id: socket.assigns.group.id, role: :member},
+        %{
+          profile_id: profile_id,
+          group_id: socket.assigns.group.id,
+          role: :member,
+          kind: membership_kind(params)
+        },
         actor: actor
       )
 
@@ -83,6 +97,18 @@ defmodule SgAdminWeb.MembersLive do
   end
 
   def handle_event("create", _params, socket), do: {:noreply, socket}
+
+  def handle_event("convert_to_member", %{"id" => id}, socket) do
+    actor = socket.assigns.current_user
+    membership = Enum.find(socket.assigns.memberships, &(&1.id == id))
+
+    Groups.convert_guest_to_member!(membership, actor: actor)
+
+    {:noreply,
+     socket
+     |> put_flash(:info, "Convertido a miembro")
+     |> assign_memberships()}
+  end
 
   def handle_event("approve", %{"id" => id}, socket) do
     actor = socket.assigns.current_user
@@ -126,6 +152,11 @@ defmodule SgAdminWeb.MembersLive do
 
     {:noreply, assign_memberships(socket)}
   end
+
+  defp membership_kind(%{"kind" => "guest"}), do: :guest
+  defp membership_kind(_params), do: :member
+
+  defp creation_flash(%{kind: :guest}), do: "Invitado agregado"
 
   defp creation_flash(%{approval_status: :pending}),
     do: "Sugerencia enviada, pendiente de aprobación"
@@ -217,6 +248,9 @@ defmodule SgAdminWeb.MembersLive do
                     <.person_link profile={membership.profile} />
                   </span>
                   <span :if={membership.role == :leader} class="badge badge-sm">líder</span>
+                  <span :if={membership.kind == :guest} class="badge badge-sm badge-info">
+                    invitado
+                  </span>
                   <span
                     :if={membership.approval_status == :pending}
                     class="badge badge-sm badge-warning"
@@ -231,6 +265,14 @@ defmodule SgAdminWeb.MembersLive do
                   </span>
                 </div>
                 <div class="flex flex-wrap gap-2">
+                  <button
+                    :if={membership.kind == :guest}
+                    phx-click="convert_to_member"
+                    phx-value-id={membership.id}
+                    class="btn btn-primary btn-xs"
+                  >
+                    Convertir a miembro
+                  </button>
                   <button
                     :if={
                       membership.approval_status == :pending &&
@@ -279,6 +321,10 @@ defmodule SgAdminWeb.MembersLive do
           <select :if={!@new_person?} name="profile_id" class="select w-full">
             <option value="">Selecciona una persona</option>
             <option :for={profile <- @available_profiles} value={profile.id}>{profile.name}</option>
+          </select>
+          <select name="kind" class="select w-full">
+            <option value="member">Miembro</option>
+            <option value="guest">Invitado — todavía no es miembro</option>
           </select>
           <input
             :if={@new_person?}

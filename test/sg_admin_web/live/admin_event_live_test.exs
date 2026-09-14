@@ -7,6 +7,7 @@ defmodule SgAdminWeb.AdminEventLiveTest do
   use SgAdminWeb.ConnCase, async: true
 
   import Phoenix.LiveViewTest
+  require Ash.Query
 
   alias SgAdmin.Accounts.{Profile, User}
   alias SgAdmin.Groups.{Event, Group, GroupType, Organization}
@@ -115,7 +116,6 @@ defmodule SgAdminWeb.AdminEventLiveTest do
     |> form("#event-form", %{
       "title" => "Culto renombrado",
       "weekday" => "7",
-      "tracks_attendance?" => "on",
       "reporting_group_type_id" => cell.id
     })
     |> render_submit()
@@ -123,6 +123,30 @@ defmodule SgAdminWeb.AdminEventLiveTest do
     reloaded = Ash.get!(Event, event.id, actor: admin)
     assert reloaded.title == "Culto renombrado"
     refute reloaded.defines_presence?
+  end
+
+  test "new event form creates it and redirects to its detail", %{conn: conn} do
+    admin = admin_actor()
+    org!(admin)
+
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/eventos/nuevo")
+
+    {:error, {:live_redirect, %{to: to}}} =
+      view
+      |> form("#event-form", %{"title" => "Vigilia", "weekday" => "6"})
+      |> render_submit()
+
+    assert to =~ ~r"^/admin/eventos/[0-9a-f-]+$"
+
+    created =
+      Event
+      |> Ash.Query.filter(title == "Vigilia")
+      |> Ash.read_one!(actor: admin)
+
+    assert created.weekday == 6
+    assert created.is_recurring?
+    refute created.tracks_attendance?
+    refute created.defines_presence?
   end
 
   test "archiving returns to the list", %{conn: conn} do

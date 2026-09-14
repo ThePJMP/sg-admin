@@ -1,11 +1,11 @@
 defmodule SgAdmin.Groups.Queries.SubtreeMemberCount do
   @moduledoc """
-  Counts distinct profiles with a membership (any role) anywhere in
-  `root_group_id`'s subtree (the group itself plus every descendant,
-  walked recursively down via `parent_id`) — a profile belonging to both a
-  group and one of its descendants only counts once. Mirrors the
-  frontier-walk style of `DescendantGroupsByType` rather than a SQL
-  recursive CTE, since the hierarchy here is shallow in practice.
+  Counts distinct profiles with an approved, non-guest membership (any
+  role) anywhere in `root_group_id`'s subtree (the group itself plus every
+  descendant, walked recursively down via `parent_id`) — a profile
+  belonging to both a group and one of its descendants only counts once.
+  Mirrors the frontier-walk style of `DescendantGroupsByType` rather than a
+  SQL recursive CTE, since the hierarchy here is shallow in practice.
   """
   require Ash.Query
 
@@ -33,7 +33,9 @@ defmodule SgAdmin.Groups.Queries.SubtreeMemberCount do
 
   defp count_distinct_members(group_ids) do
     SgAdmin.Groups.Membership
-    |> Ash.Query.filter(group_id in ^group_ids and approval_status == :approved)
+    |> Ash.Query.filter(
+      group_id in ^group_ids and approval_status == :approved and kind == :member
+    )
     |> Ash.Query.select([:profile_id])
     |> Ash.read!(authorize?: false)
     |> Enum.uniq_by(& &1.profile_id)

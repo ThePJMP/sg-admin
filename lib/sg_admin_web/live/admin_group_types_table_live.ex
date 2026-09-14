@@ -9,8 +9,8 @@ defmodule SgAdminWeb.AdminGroupTypesTableLive do
   `Cinder.UrlSync`); el eje Activos/Todos lo lleva el segmento propio y el
   param `?filtro=`.
 
-  "Abrir" va al detalle del tipo (`AdminGroupTypeLive`, `/admin/tipos/:id`) y
-  "Nuevo tipo" a su alta (`/admin/tipos/nueva`).
+  El nombre del tipo enlaza a su detalle (`AdminGroupTypeLive`,
+  `/admin/tipos/:id`) y "Nuevo tipo" a su alta (`/admin/tipos/nueva`).
   """
   use SgAdminWeb, :live_view
   use Cinder.UrlSync
@@ -126,7 +126,7 @@ defmodule SgAdminWeb.AdminGroupTypesTableLive do
         ]}
       >
         <:col :let={type} field="name" label="Tipo" sort search class="font-semibold">
-          {type.name}
+          <.admin_name_link navigate={~p"/admin/tipos/#{type.id}"}>{type.name}</.admin_name_link>
         </:col>
         <:col :let={type} label="Eventos que reporta">
           <.admin_pill kind={if reporting_events_label(type), do: :plain, else: :alert}>
@@ -150,7 +150,6 @@ defmodule SgAdminWeb.AdminGroupTypesTableLive do
         <:col :let={type} label="">
           <.admin_row_actions
             id={type.id}
-            open_href={~p"/admin/tipos/#{type.id}"}
             archived?={!!type.archived_at}
             on_toggle_archive="toggle_archive"
             confirm={

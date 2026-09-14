@@ -46,11 +46,6 @@ defmodule SgAdmin.Accounts do
       define :create_person_preview_settings, action: :create
       define :update_person_preview_settings, action: :update
     end
-
-    resource SgAdmin.Accounts.ProfileNote do
-      define :list_profile_notes, action: :read
-      define :add_profile_note, action: :add, args: [:profile_id]
-    end
   end
 
   @doc """

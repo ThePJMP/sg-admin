@@ -12,10 +12,24 @@
 require Ash.Query
 
 alias SgAdmin.Accounts.{Profile, User}
-alias SgAdmin.Groups.{Event, Group, GroupType, GroupTypeNesting, Membership, Organization, Title}
 
-admin_user = Ash.Seed.seed!(User, %{email: "admin@example.com"})
-Ash.Seed.seed!(Profile, %{name: "Admin", admin: true, user_id: admin_user.id})
+alias SgAdmin.Groups.{
+  AbsenceReason,
+  Activity,
+  Attendance,
+  Event,
+  Group,
+  GroupType,
+  GroupTypeNesting,
+  Meeting,
+  Membership,
+  Organization,
+  Title
+}
+
+# Admin authority lives on User, not Profile (Profile.admin mirrors user.admin).
+admin_user = Ash.Seed.seed!(User, %{email: "admin@example.com", admin: true})
+Ash.Seed.seed!(Profile, %{name: "Admin", user_id: admin_user.id})
 
 IO.puts("Admin user: admin@example.com (sign in via magic link)")
 
@@ -81,9 +95,22 @@ Enum.each(nesting_rules, fn {parent_name, child_name} ->
   |> Ash.create!()
 end)
 
+# The `:create` action composes `name` from the parts and requires a first and
+# paternal last name, so split the seed's full name: last word is the paternal
+# last name, everything before it is the first name.
+split_name = fn name ->
+  case String.split(name, ~r/\s+/, trim: true) do
+    [single] ->
+      %{first_name: single, paternal_last_name: single}
+
+    parts ->
+      %{first_name: Enum.join(Enum.drop(parts, -1), " "), paternal_last_name: List.last(parts)}
+  end
+end
+
 roster_member = fn name ->
   Profile
-  |> Ash.Changeset.for_create(:create, %{name: name}, authorize?: false)
+  |> Ash.Changeset.for_create(:create, split_name.(name), authorize?: false)
   |> Ash.create!()
 end
 
@@ -91,7 +118,9 @@ roster_member_with_login = fn name, email ->
   user = Ash.Seed.seed!(User, %{email: email})
 
   Profile
-  |> Ash.Changeset.for_create(:create, %{name: name, user_id: user.id}, authorize?: false)
+  |> Ash.Changeset.for_create(:create, Map.put(split_name.(name), :user_id, user.id),
+    authorize?: false
+  )
   |> Ash.create!()
 end
 
@@ -341,6 +370,137 @@ tabernaculo_de_oracion =
   )
   |> Ash.create!()
 
+# --- Historial de asistencia + actividades (Etapa 8a): deja Alertas,
+# `/profiles/:id` y la fusión de duplicados con datos reales para probar,
+# sin tener que capturar semanas a mano ni crear duplicados en la UI.
+profile_by_name = fn name ->
+  Profile |> Ash.Query.filter(name == ^name) |> Ash.read_one!(authorize?: false)
+end
+
+user_by_email = fn email ->
+  User |> Ash.Query.filter(email == ^email) |> Ash.read_one!(authorize?: false)
+end
+
+reason_names = %{illness: "Enfermedad", travel: "Viaje", work_or_study: "Trabajo o estudio"}
+
+reason_id = fn atom ->
+  name = Map.fetch!(reason_names, atom)
+
+  AbsenceReason
+  |> Ash.Query.filter(organization_id == ^org.id and name == ^name)
+  |> Ash.read_one!(authorize?: false)
+  |> Map.fetch!(:id)
+end
+
+# Last 4 Wednesdays (grupos_pequenos' weekday), oldest first.
+alert_weeks =
+  Date.beginning_of_week(Date.add(Date.utc_today(), -7))
+  |> then(fn base -> for i <- 3..0//-1, do: Date.add(base, -7 * i) end)
+
+# Gets-or-creates the org-scoped Meeting for that week and attaches every
+# "Grupo pequeño" roster to it, the same way the daily AshOban trigger does.
+meeting_for_week = fn week ->
+  grupos_pequenos
+  |> Ash.Changeset.for_update(:generate_meeting, %{week_date: week}, authorize?: false)
+  |> Ash.update!()
+
+  Meeting
+  |> Ash.Query.filter(
+    organization_id == ^org.id and week_date == ^Date.beginning_of_week(week) and
+      event_id == ^grupos_pequenos.id
+  )
+  |> Ash.read_one!(authorize?: false)
+end
+
+mark_history = fn profile, statuses ->
+  alert_weeks
+  |> Enum.zip(statuses)
+  |> Enum.each(fn {week, status} ->
+    meeting = meeting_for_week.(week)
+
+    attrs =
+      case status do
+        nil -> nil
+        {s, reason} -> %{status: s, absence_reason_id: reason_id.(reason)}
+        s -> %{status: s}
+      end
+
+    if attrs do
+      Attendance
+      |> Ash.Query.filter(meeting_id == ^meeting.id and profile_id == ^profile.id)
+      |> Ash.read_one!(authorize?: false)
+      |> Ash.Changeset.for_update(:set_status, attrs, authorize?: false)
+      |> Ash.update!()
+    end
+  end)
+end
+
+carlos = profile_by_name.("Carlos Ramírez")
+ana_torres = profile_by_name.("Ana Torres")
+miguel = profile_by_name.("Miguel Ortiz")
+juan_perez_user = user_by_email.("juan.perez@example.com")
+pedro_sanchez_user = user_by_email.("pedro.sanchez@example.com")
+
+# Carlos: 3 ausencias seguidas -> alerta "Se está desconectando", sin
+# contacto todavía — para probar el flujo "Registrar contacto" completo
+# (abrir el mini-formulario, elegir tipo, guardar, deshacer).
+mark_history.(carlos, [:present, :absent, :absent, :absent])
+
+# Miguel: mismo patrón, pero con un contacto reciente ya registrado — para
+# ver el chip "ya contactado" al lado del caso pendiente de Carlos.
+mark_history.(miguel, [:present, :absent, :absent, :absent])
+
+Activity
+|> Ash.Changeset.for_create(
+  :log,
+  %{kind: :call, body: "Quedamos de vernos el sábado.", profile_id: miguel.id},
+  actor: pedro_sanchez_user,
+  authorize?: false
+)
+|> Ash.create!()
+
+# Ana: dos ausencias con motivo -> carril "En seguimiento" (no "alerta"
+# activa: el líder ya está registrando el motivo cada semana).
+mark_history.(ana_torres, [:present, :present, {:justified, :illness}, {:justified, :illness}])
+
+# Nota previa en el timeline de Ana, para ver contenido ya existente además
+# de lo que se registre durante la prueba.
+Activity
+|> Ash.Changeset.for_create(
+  :log,
+  %{
+    kind: :note,
+    body: "Cambió de turno en el trabajo; el domingo se le complica.",
+    profile_id: ana_torres.id
+  },
+  actor: juan_perez_user,
+  authorize?: false
+)
+|> Ash.create!()
+
+# Ficha duplicada de Carlos (mismo teléfono) para probar
+# /admin/personas/fusionar — trae su propia actividad, así se ve que se
+# reasigna al fusionar en vez de perderse.
+Ash.Changeset.for_update(carlos, :update, %{phone: "9991234567"}, authorize?: false)
+|> Ash.update!()
+
+carlos_duplicado =
+  Profile
+  |> Ash.Changeset.for_create(
+    :create,
+    %{first_name: "Carlos", paternal_last_name: "Ramirez", phone: "9991234567"},
+    authorize?: false
+  )
+  |> Ash.create!()
+
+Activity
+|> Ash.Changeset.for_create(
+  :log,
+  %{kind: :note, body: "Ficha duplicada de prueba.", profile_id: carlos_duplicado.id},
+  authorize?: false
+)
+|> Ash.create!()
+
 IO.puts("""
 Seeded:
   Organization: #{org.name}
@@ -368,4 +528,18 @@ Seeded:
   Recurring event: #{tabernaculo_de_oracion.title} (organization-scoped, every Sunday 5am)
     Attendance reported at Mentoría level
     Visitor count disabled (counted globally, not per group)
+
+  Etapa 8a test data (log in as juan.perez@example.com, leads Grupo Los Olivos
+  and Grupo Las Higueras, /alertas):
+    Carlos Ramírez — 3 ausencias seguidas, SIN contactar todavía. Prueba
+      "Registrar contacto" completo: abrir el formulario, elegir tipo,
+      guardar, deshacer.
+    Miguel Ortiz — mismo patrón, YA contactado (Activity kind: :call por
+      Pedro Sánchez). Verifica el chip y que no ofrezca "Registrar contacto".
+    Ana Torres — 2 ausencias con motivo ("Enfermedad"): carril "En
+      seguimiento", no alerta activa. Ya tiene una nota previa en su timeline
+      (/profiles/#{ana_torres.id}) para ver contenido migrado + nuevo mezclado.
+    Carlos Ramirez (ficha duplicada, mismo teléfono que Carlos Ramírez) —
+      aparece con la insignia "Duplicado" en /admin/personas; trae su propia
+      nota para verificar que se reasigna al fusionar, no se pierde.
 """)

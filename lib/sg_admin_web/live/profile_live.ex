@@ -28,11 +28,13 @@ defmodule SgAdminWeb.ProfileLive do
      |> assign(
        editing: false,
        adding_note?: false,
+       note_kind: :note,
        profile: profile,
        attendance: PersonAttendance.by_event(profile.id, actor),
        page_title: profile.name
      )
      |> assign_memberships()
+     |> assign_assignable_leaders()
      |> assign_notes()}
   end
 
@@ -40,23 +42,58 @@ defmodule SgAdminWeb.ProfileLive do
   def handle_event("cancel_edit", _params, socket), do: {:noreply, assign(socket, editing: false)}
 
   def handle_event("toggle_note_form", _params, socket) do
-    {:noreply, assign(socket, adding_note?: !socket.assigns.adding_note?)}
+    {:noreply, assign(socket, adding_note?: !socket.assigns.adding_note?, note_kind: :note)}
   end
 
-  def handle_event("add_note", %{"body" => body}, socket) do
+  def handle_event("note_kind_changed", %{"kind" => kind}, socket) do
+    {:noreply, assign(socket, note_kind: String.to_existing_atom(kind))}
+  end
+
+  def handle_event("add_note", %{"kind" => "task", "body" => body} = params, socket) do
     case String.trim(body) do
       "" ->
         {:noreply, socket}
 
       trimmed ->
-        Accounts.add_profile_note!(socket.assigns.profile.id, %{body: trimmed},
-          actor: socket.assigns.current_user
-        )
+        attrs = %{
+          body: trimmed,
+          profile_id: socket.assigns.profile.id,
+          due_on: blank_to_nil(params["due_on"]),
+          assigned_to_id: blank_to_nil(params["assigned_to_id"])
+        }
+
+        case Groups.add_activity_task(attrs, actor: socket.assigns.current_user) do
+          {:ok, _} ->
+            {:noreply,
+             socket
+             |> assign(adding_note?: false, note_kind: :note)
+             |> put_flash(:info, "Tarea creada.")
+             |> assign_notes()}
+
+          {:error, _} ->
+            {:noreply, put_flash(socket, :error, "No se pudo crear la tarea.")}
+        end
+    end
+  end
+
+  def handle_event("add_note", %{"kind" => kind, "body" => body}, socket) do
+    case String.trim(body) do
+      "" ->
+        {:noreply, socket}
+
+      trimmed ->
+        attrs = %{
+          kind: String.to_existing_atom(kind),
+          body: trimmed,
+          profile_id: socket.assigns.profile.id
+        }
+
+        Groups.log_activity!(attrs, actor: socket.assigns.current_user)
 
         {:noreply,
          socket
-         |> assign(adding_note?: false)
-         |> put_flash(:info, "Nota agregada.")
+         |> assign(adding_note?: false, note_kind: :note)
+         |> put_flash(:info, "Actividad registrada.")
          |> assign_notes()}
     end
   end
@@ -102,25 +139,59 @@ defmodule SgAdminWeb.ProfileLive do
     assign(socket, memberships: memberships)
   end
 
-  # The leader-notes timeline: dedicated `ProfileNote`s plus every
-  # `Attendance.absence_reason_note` written during capture, interleaved and
-  # newest first. Absence notes are read-only here — they're edited in
-  # capture.
+  # Candidate `assigned_to` for a task on this profile: leaders/sub-leaders/
+  # coordinators of the profile's own (active) groups — always a subset the
+  # actor manages too, since reaching this LiveView already requires
+  # managing at least one of them (`ActorManagesProfileGroups`), so every
+  # option here passes `Validations.AssignedToInScope`.
+  defp assign_assignable_leaders(socket) do
+    actor = socket.assigns.current_user
+    group_ids = socket.assigns.memberships |> Enum.filter(& &1.active) |> Enum.map(& &1.group_id)
+
+    leaders =
+      case group_ids do
+        [] ->
+          []
+
+        _ ->
+          Groups.list_group_memberships!(
+            actor: actor,
+            query: [
+              filter: [
+                group_id: [in: group_ids],
+                role: [in: [:leader, :sub_leader, :coordinator]],
+                active: true
+              ],
+              load: [:profile]
+            ]
+          )
+          |> Enum.map(& &1.profile)
+          |> Enum.uniq_by(& &1.id)
+          |> Enum.sort_by(& &1.name)
+      end
+
+    assign(socket, assignable_leaders: leaders)
+  end
+
+  # The leader-notes timeline: `Activity` rows for this profile (notes,
+  # contacts, tasks) plus every `Attendance.absence_reason_note` written
+  # during capture, interleaved and newest first. Absence notes are
+  # read-only here — they're edited in capture.
   defp assign_notes(socket) do
     actor = socket.assigns.current_user
     profile_id = socket.assigns.profile.id
 
     authored =
-      Accounts.list_profile_notes!(
+      Groups.list_activities!(
         authorize?: false,
-        query: [filter: [profile_id: profile_id], load: [:author_profile]]
+        query: [filter: [profile_id: profile_id], load: [:created_by, :assigned_to]]
       )
-      |> Enum.map(fn note ->
+      |> Enum.map(fn activity ->
         %{
-          at: DateTime.to_date(note.inserted_at),
-          author: note.author_profile && note.author_profile.name,
-          body: note.body,
-          tag: nil
+          at: DateTime.to_date(activity.inserted_at),
+          author: activity.created_by && activity.created_by.name,
+          body: activity.body,
+          tag: activity_tag(activity)
         }
       end)
 
@@ -148,6 +219,20 @@ defmodule SgAdminWeb.ProfileLive do
 
   defp blank?(nil), do: true
   defp blank?(str), do: String.trim(str) == ""
+
+  defp activity_tag(%{kind: :note}), do: nil
+  defp activity_tag(%{kind: :call}), do: "Llamada"
+  defp activity_tag(%{kind: :visit}), do: "Visita"
+  defp activity_tag(%{kind: :message}), do: "Mensaje"
+
+  defp activity_tag(%{kind: :task, status: :done}), do: "Tarea · hecha"
+  defp activity_tag(%{kind: :task, status: :cancelled}), do: "Tarea · cancelada"
+
+  defp activity_tag(%{kind: :task} = task) do
+    who = task.assigned_to && " · #{task.assigned_to.name}"
+    due = task.due_on && " · vence #{EsDate.short(task.due_on)}"
+    "Tarea#{who}#{due}"
+  end
 
   defp event_title(%{title: title}) when is_binary(title) and title != "", do: title
   defp event_title(_), do: "reunión"
@@ -303,17 +388,47 @@ defmodule SgAdminWeb.ProfileLive do
                 Todavía no hay notas.
               </p>
 
-              <form :if={@adding_note?} phx-submit="add_note" class="flex flex-col gap-2">
+              <form
+                :if={@adding_note?}
+                id="add-note-form"
+                phx-change="note_kind_changed"
+                phx-submit="add_note"
+                class="flex flex-col gap-2"
+              >
+                <select name="kind" class="select select-sm w-fit rounded-[7px]">
+                  <option value="note" selected={@note_kind == :note}>Nota</option>
+                  <option value="call" selected={@note_kind == :call}>Llamada</option>
+                  <option value="visit" selected={@note_kind == :visit}>Visita</option>
+                  <option value="message" selected={@note_kind == :message}>Mensaje</option>
+                  <option value="task" selected={@note_kind == :task}>Tarea</option>
+                </select>
                 <textarea
                   name="body"
                   rows="3"
                   required
                   autofocus
-                  placeholder="Ej: cambió de turno, seguir la próxima semana…"
+                  placeholder={
+                    (@note_kind == :task && "Ej: visitar, preguntar cómo sigue…") ||
+                      "Ej: cambió de turno, seguir la próxima semana…"
+                  }
                   class="w-full rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-2 text-[13px]"
                 ></textarea>
+                <div :if={@note_kind == :task} class="flex flex-wrap gap-2">
+                  <input
+                    type="date"
+                    name="due_on"
+                    class="rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-1.5 text-[13px]"
+                  />
+                  <select
+                    name="assigned_to_id"
+                    class="min-w-0 flex-1 rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-1.5 text-[13px]"
+                  >
+                    <option value="">Yo mismo</option>
+                    <option :for={p <- @assignable_leaders} value={p.id}>{p.name}</option>
+                  </select>
+                </div>
                 <div class="flex gap-2">
-                  <button type="submit" class="btn btn-sm btn-primary rounded-[7px]">Guardar nota</button>
+                  <button type="submit" class="btn btn-sm btn-primary rounded-[7px]">Guardar</button>
                   <button
                     type="button"
                     phx-click="toggle_note_form"

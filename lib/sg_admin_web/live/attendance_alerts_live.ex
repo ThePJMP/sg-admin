@@ -13,9 +13,11 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
   `watch_newcomers?` un carril aparte de recién llegados que ya faltaron dos
   veces (PLAN.md Etapa 7).
 
-  "Registrar contacto" logs an `AttendanceContact`, which flips the row to
+  "Registrar contacto" logs an `Activity` (`kind: :call/:visit/:message`,
+  `design_handoff_asistencia/ETAPA_8.md` §4c), which flips the row to
   attended for the current window — that's what makes this a tool and not
-  just a board.
+  just a board. Deletable in the same session only (`@undoable`) — once the
+  page reloads or the leader navigates away, it's a fact like any other.
   """
   use SgAdminWeb, :live_view
   require Ash.Query
@@ -38,19 +40,57 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
      |> assign(
        scope_groups: scope_groups,
        admin?: socket.assigns.current_user.admin,
-       page_title: "Alertas"
+       page_title: "Alertas",
+       contact_form_for: nil,
+       undoable: MapSet.new()
      )
      |> load_alerts()}
   end
 
   @impl true
-  def handle_event("log-contact", %{"profile" => profile_id}, socket) do
-    case Groups.log_attendance_contact(profile_id, actor: socket.assigns.current_user) do
-      {:ok, _contact} ->
-        {:noreply, socket |> put_flash(:info, "Contacto registrado.") |> load_alerts()}
+  def handle_event("open-contact-form", %{"profile" => profile_id}, socket) do
+    {:noreply, assign(socket, contact_form_for: profile_id)}
+  end
+
+  def handle_event("cancel-contact-form", _params, socket) do
+    {:noreply, assign(socket, contact_form_for: nil)}
+  end
+
+  def handle_event("log-contact", %{"profile" => profile_id} = params, socket) do
+    kind = String.to_existing_atom(params["kind"] || "call")
+    body = params["body"] |> to_string() |> String.trim()
+
+    attrs =
+      %{kind: kind, profile_id: profile_id}
+      |> then(&if body == "", do: &1, else: Map.put(&1, :body, body))
+
+    case Groups.log_activity(attrs, actor: socket.assigns.current_user) do
+      {:ok, activity} ->
+        {:noreply,
+         socket
+         |> update(:undoable, &MapSet.put(&1, activity.id))
+         |> assign(contact_form_for: nil)
+         |> put_flash(:info, "Contacto registrado.")
+         |> load_alerts()}
 
       {:error, _} ->
         {:noreply, put_flash(socket, :error, "No se pudo registrar el contacto.")}
+    end
+  end
+
+  def handle_event("undo-contact", %{"activity" => activity_id}, socket) do
+    actor = socket.assigns.current_user
+
+    with true <- MapSet.member?(socket.assigns.undoable, activity_id),
+         {:ok, activity} <- Ash.get(SgAdmin.Groups.Activity, activity_id, actor: actor),
+         :ok <- Groups.destroy_activity(activity, actor: actor) do
+      {:noreply,
+       socket
+       |> update(:undoable, &MapSet.delete(&1, activity_id))
+       |> put_flash(:info, "Contacto deshecho.")
+       |> load_alerts()}
+    else
+      _ -> {:noreply, put_flash(socket, :error, "No se pudo deshacer.")}
     end
   end
 
@@ -69,20 +109,30 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
     )
   end
 
+  # How long a contact-kind activity postpones a followup row before it
+  # would resurface (`design_handoff_asistencia/ETAPA_8.md` §3/§7, decided
+  # 8b: 3 weeks — the followup lane is already "the leader is on it", so a
+  # fresh contact just extends that, it doesn't need alert-window scrutiny).
+  @followup_postpone_weeks 3
+
   defp load_alerts(socket) do
     group_ids = GroupSubtree.ids(socket.assigns.scope_groups)
 
     %{
       alerts: alerts,
       no_data: no_data,
-      followups: followups,
+      followups: all_followups,
       newcomers: newcomers,
       silent_groups: silent_groups,
       settings: settings
     } = AttendanceAlerts.for_groups(group_ids)
 
     profile_ids = Enum.map(alerts, & &1.profile.id)
-    contacted = recent_contacts(profile_ids, settings.window_weeks)
+    contacted = recent_activities(profile_ids, settings.window_weeks)
+
+    followup_ids = Enum.map(all_followups, & &1.profile.id)
+    followup_contacted = recent_activities(followup_ids, @followup_postpone_weeks)
+    followups = Enum.reject(all_followups, &Map.has_key?(followup_contacted, &1.profile.id))
 
     assign(socket,
       settings: settings,
@@ -100,22 +150,26 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
     )
   end
 
-  # profile_id => most recent contact within the alert window
-  defp recent_contacts([], _window_weeks), do: %{}
+  # profile_id => most recent contact-kind activity within the alert window
+  defp recent_activities([], _window_weeks), do: %{}
 
-  defp recent_contacts(profile_ids, window_weeks) do
+  defp recent_activities(profile_ids, window_weeks) do
     cutoff = DateTime.add(DateTime.utc_now(), -window_weeks * 7 * 24 * 3600, :second)
 
-    Groups.list_attendance_contacts!(
+    Groups.list_activities!(
       authorize?: false,
       query: [
-        filter: [profile_id: [in: profile_ids], contacted_at: [greater_than_or_equal: cutoff]],
-        sort: [contacted_at: :desc],
-        load: [:by_profile]
+        filter: [
+          profile_id: [in: profile_ids],
+          kind: [in: [:call, :visit, :message]],
+          inserted_at: [greater_than_or_equal: cutoff]
+        ],
+        sort: [inserted_at: :desc],
+        load: [:created_by]
       ]
     )
-    |> Enum.reduce(%{}, fn contact, acc ->
-      Map.put_new(acc, contact.profile_id, contact)
+    |> Enum.reduce(%{}, fn activity, acc ->
+      Map.put_new(acc, activity.profile_id, activity)
     end)
   end
 
@@ -361,31 +415,12 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
               <p class="mt-0.5 text-xs text-base-content/60">{action_line(alert.level)}</p>
             </div>
 
-            <div class="flex w-full flex-wrap gap-1.5 pl-[1.375rem] lg:w-auto lg:flex-none lg:pl-0">
-              <% contact = @contacted[alert.profile.id] %>
-              <span
-                :if={contact}
-                class="whitespace-nowrap rounded-[7px] border border-base-300 bg-base-200 px-2.5 py-1.5 text-xs font-semibold text-base-content/60"
-                title={contact.by_profile && "por #{contact.by_profile.name}"}
-              >
-                Contacto · {EsDate.short(DateTime.to_date(contact.contacted_at))}
-              </span>
-              <button
-                :if={!contact}
-                type="button"
-                phx-click="log-contact"
-                phx-value-profile={alert.profile.id}
-                class="whitespace-nowrap rounded-[7px] border border-primary bg-primary px-2.5 py-1.5 text-xs font-semibold text-primary-content hover:bg-primary/90"
-              >
-                Registrar contacto
-              </button>
-              <.link
-                navigate={~p"/profiles/#{alert.profile.id}"}
-                class="whitespace-nowrap rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-1.5 text-xs font-semibold text-base-content/70 hover:bg-base-200"
-              >
-                Ver perfil
-              </.link>
-            </div>
+            <.contact_actions
+              profile_id={alert.profile.id}
+              contact={@contacted[alert.profile.id]}
+              contact_form_for={@contact_form_for}
+              undoable={@undoable}
+            />
           </div>
 
           <p :if={@alerts == []} class="px-4 py-8 text-center text-sm text-base-content/60">
@@ -435,16 +470,82 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
               <p class="mt-0.5 text-xs text-base-content/60">{followup_action(f)}</p>
             </div>
 
-            <.link
-              navigate={~p"/profiles/#{f.profile.id}"}
-              class="whitespace-nowrap rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-1.5 text-xs font-semibold text-base-content/70 hover:bg-base-200 lg:flex-none"
-            >
-              Ver perfil
-            </.link>
+            <.contact_actions
+              profile_id={f.profile.id}
+              contact={@contacted[f.profile.id]}
+              contact_form_for={@contact_form_for}
+              undoable={@undoable}
+            />
           </div>
         </div>
       </div>
     </Layouts.dashboard>
+    """
+  end
+
+  # Shared between the alerts list and the followups lane: the "already
+  # contacted" chip (+ same-session "Deshacer"), the "Registrar contacto"
+  # button, and the inline mini-form it opens — keyed by `profile_id` so
+  # both lists can drive the same `open-contact-form`/`log-contact`/
+  # `undo-contact` handlers.
+  defp contact_actions(assigns) do
+    ~H"""
+    <div class="flex w-full flex-wrap gap-1.5 pl-5.5 lg:w-auto lg:flex-none lg:pl-0">
+      <span
+        :if={@contact}
+        class="whitespace-nowrap rounded-[7px] border border-base-300 bg-base-200 px-2.5 py-1.5 text-xs font-semibold text-base-content/60"
+        title={@contact.created_by && "por #{@contact.created_by.name}"}
+      >
+        {@contact.body || "Contacto"} · {EsDate.short(DateTime.to_date(@contact.inserted_at))}
+      </span>
+      <button
+        :if={@contact && MapSet.member?(@undoable, @contact.id)}
+        type="button"
+        phx-click="undo-contact"
+        phx-value-activity={@contact.id}
+        class="whitespace-nowrap rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-1.5 text-xs font-semibold text-base-content/70 hover:bg-base-200"
+      >
+        Deshacer
+      </button>
+      <button
+        :if={!@contact && @contact_form_for != @profile_id}
+        type="button"
+        phx-click="open-contact-form"
+        phx-value-profile={@profile_id}
+        class="whitespace-nowrap rounded-[7px] border border-primary bg-primary px-2.5 py-1.5 text-xs font-semibold text-primary-content hover:bg-primary/90"
+      >
+        Registrar contacto
+      </button>
+      <.link
+        navigate={~p"/profiles/#{@profile_id}"}
+        class="whitespace-nowrap rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-1.5 text-xs font-semibold text-base-content/70 hover:bg-base-200"
+      >
+        Ver perfil
+      </.link>
+    </div>
+
+    <form
+      :if={!@contact && @contact_form_for == @profile_id}
+      phx-submit="log-contact"
+      class="mt-1 flex w-full flex-wrap items-center gap-1.5 pl-5.5"
+    >
+      <input type="hidden" name="profile" value={@profile_id} />
+      <select name="kind" class="select select-xs rounded-[7px]">
+        <option value="call">Llamada</option>
+        <option value="visit">Visita</option>
+        <option value="message">Mensaje</option>
+      </select>
+      <input
+        type="text"
+        name="body"
+        placeholder="Nota (opcional)"
+        class="min-w-40 flex-1 rounded-[7px] border border-base-300 bg-base-100 px-2 py-1 text-xs"
+      />
+      <button type="submit" class="btn btn-xs btn-primary rounded-[7px]">Guardar</button>
+      <button type="button" phx-click="cancel-contact-form" class="btn btn-xs btn-ghost rounded-[7px]">
+        Cancelar
+      </button>
+    </form>
     """
   end
 end

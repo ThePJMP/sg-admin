@@ -18,7 +18,9 @@ defmodule SgAdminWeb.GroupDashboardLive do
     member_count =
       Groups.list_group_memberships!(
         actor: actor,
-        query: [filter: [group_id: group.id, active: true]]
+        query: [
+          filter: [group_id: group.id, active: true, approval_status: :approved, kind: :member]
+        ]
       )
       |> length()
 

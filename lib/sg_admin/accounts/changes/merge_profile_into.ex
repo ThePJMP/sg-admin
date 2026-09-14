@@ -2,7 +2,8 @@ defmodule SgAdmin.Accounts.Changes.MergeProfileInto do
   @moduledoc """
   Moves every trace of the source `Profile` onto the target during a
   duplicate merge (`design_handoff_admin` §6, PLAN.md Etapa 11): attendances,
-  memberships, church-office grants, notes and contact logs. Collisions —
+  memberships, church-office grants, and activities (notes/contacts/tasks).
+  Collisions —
   both fichas marked at the same `Meeting`, both in the same `Group`, both
   holding the same `Title` at the same scope — are resolved by dropping the
   source row and keeping the target's. Runs inside `merge_into`'s
@@ -15,8 +16,7 @@ defmodule SgAdmin.Accounts.Changes.MergeProfileInto do
 
   require Ash.Query
 
-  alias SgAdmin.Accounts.ProfileNote
-  alias SgAdmin.Groups.{Attendance, AttendanceContact, Membership, ProfileTitle}
+  alias SgAdmin.Groups.{Activity, Attendance, Membership, ProfileTitle}
 
   @impl true
   def change(changeset, _opts, _context) do
@@ -27,8 +27,7 @@ defmodule SgAdmin.Accounts.Changes.MergeProfileInto do
       merge_with_collision(Attendance, source_id, target_id, & &1.meeting_id)
       merge_with_collision(Membership, source_id, target_id, & &1.group_id)
       merge_with_collision(ProfileTitle, source_id, target_id, &{&1.title_id, &1.scope_group_id})
-      reassign_all(ProfileNote, source_id, target_id)
-      reassign_all(AttendanceContact, source_id, target_id)
+      reassign_all(Activity, source_id, target_id)
 
       changeset
     end)

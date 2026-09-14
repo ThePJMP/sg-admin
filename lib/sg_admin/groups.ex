@@ -66,6 +66,7 @@ defmodule SgAdmin.Groups do
       define :update_membership, action: :update
       define :approve_membership, action: :approve
       define :reject_membership, action: :reject
+      define :convert_guest_to_member, action: :convert_to_member
       define :destroy_membership, action: :destroy
     end
 
@@ -120,9 +121,15 @@ defmodule SgAdmin.Groups do
       define :destroy_profile_title, action: :destroy
     end
 
-    resource SgAdmin.Groups.AttendanceContact do
-      define :list_attendance_contacts, action: :read
-      define :log_attendance_contact, action: :log, args: [:profile_id]
+    resource SgAdmin.Groups.Activity do
+      define :list_activities, action: :read
+      define :log_activity, action: :log
+      define :add_activity_task, action: :add_task
+      define :complete_activity, action: :complete
+      define :reopen_activity, action: :reopen
+      define :cancel_activity, action: :cancel
+      define :postpone_activity, action: :postpone
+      define :destroy_activity, action: :destroy
     end
 
     resource SgAdmin.Groups.AbsenceReason do

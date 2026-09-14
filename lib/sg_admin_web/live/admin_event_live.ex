@@ -1,12 +1,15 @@
 defmodule SgAdminWeb.AdminEventLive do
   @moduledoc """
-  Detalle de un evento (`/admin/eventos/:id`) — `design_handoff_admin` §5,
-  PLAN.md Etapa 5. Un evento agrupa registros comparables entre sí; cambiar
-  quién lo reporta cambia el denominador de todos sus porcentajes.
+  Alta (`/admin/eventos/nuevo`) y detalle (`/admin/eventos/:id`) de un evento —
+  `design_handoff_admin` §5, PLAN.md Etapa 5. Un evento agrupa registros
+  comparables entre sí; cambiar quién lo reporta cambia el denominador de todos
+  sus porcentajes.
 
-  El aside "Alcance resultante" se recalcula en vivo al cambiar el tipo
-  reportador (`phx-change`), sin guardar. Estilo DaisyUI como el resto del
-  panel, no las reglas de 2px del mockup.
+  El alta solo pide nombre y cadencia y redirige al detalle para configurar el
+  resto (mismo patrón que "Detalle de tipo"). En el detalle, el aside "Alcance
+  resultante" se recalcula en vivo al cambiar el tipo reportador (`phx-change`),
+  sin guardar. Estilo DaisyUI como el resto del panel, no las reglas de 2px del
+  mockup.
   """
   use SgAdminWeb, :live_view
 
@@ -27,7 +30,27 @@ defmodule SgAdminWeb.AdminEventLive do
 
   @impl true
   def mount(%{"id" => id}, _session, socket) do
-    {:ok, socket |> assign(event_id: id, dialog: nil, dialog_typed: "") |> load()}
+    {:ok, socket |> assign(event_id: id, new?: false, dialog: nil, dialog_typed: "") |> load()}
+  end
+
+  def mount(_params, _session, socket) do
+    actor = socket.assigns.current_user
+
+    organization_id =
+      case Groups.list_organizations!(actor: actor) do
+        [%{id: id} | _] -> id
+        _ -> nil
+      end
+
+    {:ok,
+     assign(socket,
+       event_id: nil,
+       new?: true,
+       dialog: nil,
+       dialog_typed: "",
+       organization_id: organization_id,
+       page_title: "Nuevo evento"
+     )}
   end
 
   defp load(socket) do
@@ -82,13 +105,42 @@ defmodule SgAdminWeb.AdminEventLive do
      )}
   end
 
+  def handle_event("save", params, %{assigns: %{new?: true}} = socket) do
+    actor = socket.assigns.current_user
+
+    weekday =
+      case Integer.parse(params["weekday"] || "") do
+        {n, _} when n in 1..7 -> n
+        _ -> 7
+      end
+
+    attrs = %{
+      title: blank(params["title"]),
+      organization_id: socket.assigns.organization_id,
+      is_recurring?: true,
+      weekday: weekday,
+      tracks_attendance?: false,
+      defines_presence?: false
+    }
+
+    case Groups.create_event(attrs, actor: actor) do
+      {:ok, event} ->
+        {:noreply,
+         socket
+         |> put_flash(:info, "Evento creado. Ahora define quién lo reporta.")
+         |> push_navigate(to: ~p"/admin/eventos/#{event.id}")}
+
+      {:error, error} ->
+        {:noreply, put_flash(socket, :error, error_message(error))}
+    end
+  end
+
   def handle_event("save", params, socket) do
     actor = socket.assigns.current_user
 
     attrs =
       %{
         title: blank(params["title"]),
-        tracks_attendance?: params["tracks_attendance?"] == "on",
         defines_presence?: params["defines_presence?"] == "on",
         reporting_group_type_id: blank(params["reporting_group_type_id"])
       }
@@ -188,7 +240,7 @@ defmodule SgAdminWeb.AdminEventLive do
 
   defp alcance_nota(true),
     do:
-      "Sus registros entran en los promedios del Panel de red y alimentan las rachas de ausencia que disparan alertas."
+      "Sus registros entran en los promedios del Panel de red y alimentan las rachas de ausencia."
 
   defp alcance_nota(false),
     do: "No entra en promedios ni dispara alertas: se registra, pero no mide compromiso."
@@ -206,22 +258,60 @@ defmodule SgAdminWeb.AdminEventLive do
       active={:events}
       back={~p"/admin/eventos"}
       back_label="Eventos"
-      page_title={@event.title || "Evento"}
+      page_title={(@new? && "Nuevo evento") || @event.title || "Evento"}
       subtitle="Un evento agrupa registros comparables entre sí. Cambiar quién lo reporta cambia el denominador de todos sus porcentajes."
     >
       <:primary_action>
-        <button type="submit" form="event-form" class="btn btn-primary btn-sm">Guardar evento</button>
+        <button type="submit" form="event-form" class="btn btn-primary btn-sm">
+          {(@new? && "Crear evento") || "Guardar evento"}
+        </button>
       </:primary_action>
 
+      <form
+        :if={@new?}
+        id="event-form"
+        phx-submit="save"
+        class="min-w-0 max-w-lg space-y-6"
+      >
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+            Nombre del evento
+          </span>
+          <input
+            name="title"
+            class="h-10 rounded-[7px] border border-[#bab6b6] bg-base-100 px-3 text-sm font-semibold"
+          />
+        </label>
+
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+            Cadencia
+          </span>
+          <select
+            name="weekday"
+            class="h-10 rounded-[7px] border border-[#bab6b6] bg-base-100 px-3 text-sm font-semibold"
+          >
+            <option :for={{n, label} <- weekday_options()} value={n} selected={n == 7}>
+              Semanal · {label}
+            </option>
+          </select>
+        </label>
+
+        <p class="max-w-[58ch] text-xs text-base-content/60">
+          Guarda el evento para definir si registra asistencia, qué tipo de grupo lo reporta y si
+          define presencia.
+        </p>
+      </form>
+
       <div
-        :if={@event.archived_at}
+        :if={!@new? && @event.archived_at}
         class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-error/40 bg-error/10 px-4 py-3 text-sm text-error"
       >
         <span>Este evento está archivado. No se ofrece al tomar asistencia ni sale en el selector del Panel de red.</span>
         <button phx-click="unarchive" class="btn btn-outline btn-xs">Restaurar</button>
       </div>
 
-      <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div :if={!@new?} class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <form id="event-form" phx-change="form_change" phx-submit="save" class="min-w-0 space-y-6">
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <label class="flex flex-col gap-1.5">
@@ -265,22 +355,6 @@ defmodule SgAdminWeb.AdminEventLive do
           <label class="flex items-start gap-3 rounded-lg border border-base-300 bg-base-100 p-4">
             <input
               type="checkbox"
-              name="tracks_attendance?"
-              checked={@event.tracks_attendance?}
-              class="checkbox checkbox-sm mt-0.5"
-            />
-            <span>
-              <span class="text-sm font-semibold">Registra asistencia</span>
-              <span class="mt-1 block text-[13px] text-base-content/60">
-                Genera reuniones semanales y una lista de asistencia. Sin esto, el evento es solo
-                informativo.
-              </span>
-            </span>
-          </label>
-
-          <label class="flex items-start gap-3 rounded-lg border border-base-300 bg-base-100 p-4">
-            <input
-              type="checkbox"
               name="defines_presence?"
               checked={@defines_presence?}
               class="checkbox checkbox-sm mt-0.5"
@@ -297,23 +371,13 @@ defmodule SgAdminWeb.AdminEventLive do
 
           <div>
             <h3 class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
-              Tipo de grupo que lo reporta
+              Tipos de grupo que lo reportan
             </h3>
             <p class="mt-1 max-w-[60ch] text-xs text-base-content/60">
-              Solo los grupos de este tipo aparecen en el Panel de red cuando el evento está
+              Solo los grupos de estos tipos aparecen en el Panel de red cuando el evento está
               seleccionado.
             </p>
             <div class="mt-2 divide-y divide-base-200 rounded-lg border border-base-300 bg-base-100">
-              <label class="flex cursor-pointer items-center gap-3 px-4 py-2.5">
-                <input
-                  type="radio"
-                  name="reporting_group_type_id"
-                  value=""
-                  checked={is_nil(@reporting_group_type_id)}
-                  class="radio radio-sm"
-                />
-                <span class="flex-1 text-sm text-base-content/60">Ninguno (sin tipo reportador)</span>
-              </label>
               <label
                 :for={type <- @types}
                 class="flex cursor-pointer items-center gap-3 px-4 py-2.5"

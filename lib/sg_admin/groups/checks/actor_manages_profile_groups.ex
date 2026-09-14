@@ -1,7 +1,8 @@
 defmodule SgAdmin.Groups.Checks.ActorManagesProfileGroups do
   @moduledoc """
-  SimpleCheck for `Profile`'s `:get_for_detail`/`:update` policies (and
-  `AttendanceContact`'s `:log`): true when the target profile — resolved
+  SimpleCheck for `Profile`'s `:get_for_detail`/`:update` policies (and,
+  via `ActorManagesActivityTarget`, `Activity`'s profile-targeted
+  create/update): true when the target profile — resolved
   from the `:id` argument for reads, or from the changeset's `:id` /
   `:profile_id` for writes — holds an active, approved `Membership` in a
   group the actor manages (directly leads, or any of its descendants), per

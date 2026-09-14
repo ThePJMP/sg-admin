@@ -13,6 +13,11 @@ defmodule SgAdmin.Groups.Changes.EnforceMemberCreationMode do
     membership instead, requiring an ancestor's leader to `:approve` or
     `:reject` it.
   - `:disabled` — the group's own leader cannot create memberships at all.
+
+  Also backs `:convert_to_member` (an update, not a create): resolves
+  `group_id` off the changeset's data when it isn't itself being changed,
+  and skips entirely when the row is (still) a `:guest` — a guest is never
+  subject to this mode, see `Membership`'s moduledoc.
   """
   use Ash.Resource.Change
 
@@ -22,13 +27,24 @@ defmodule SgAdmin.Groups.Changes.EnforceMemberCreationMode do
 
   @impl true
   def change(changeset, _opts, context) do
-    group_id = Ash.Changeset.get_attribute(changeset, :group_id)
+    group_id =
+      Ash.Changeset.get_attribute(changeset, :group_id) ||
+        Ash.Changeset.get_data(changeset, :group_id)
+
     profile_id = ActorProfile.id(context.actor)
 
-    if profile_id && ActorManagesGroupRecursively.relation(group_id, profile_id, @roles) == :self do
-      apply_mode(changeset, group_id)
-    else
-      changeset
+    kind =
+      Ash.Changeset.get_attribute(changeset, :kind) || Ash.Changeset.get_data(changeset, :kind)
+
+    cond do
+      kind == :guest ->
+        Ash.Changeset.force_change_attribute(changeset, :role, :member)
+
+      profile_id && ActorManagesGroupRecursively.relation(group_id, profile_id, @roles) == :self ->
+        apply_mode(changeset, group_id)
+
+      true ->
+        changeset
     end
   end
 

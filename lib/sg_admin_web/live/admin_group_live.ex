@@ -335,6 +335,30 @@ defmodule SgAdminWeb.AdminGroupLive do
     {:noreply, assign(socket, add_selected: selected)}
   end
 
+  # Enter in the search field: pick the first person not already in the group or
+  # selected; if the name matches nobody, fall through to "create new".
+  def handle_event("add_search_submit", _params, socket) do
+    case add_results(socket.assigns) do
+      {:results, rows} ->
+        case Enum.find(rows, &(not &1.member? and not &1.selected?)) do
+          nil ->
+            {:noreply, socket}
+
+          r ->
+            selected =
+              socket.assigns.add_selected ++ [%{id: r.id, name: r.name, new?: new_ref?(r.id)}]
+
+            {:noreply, assign(socket, add_selected: selected)}
+        end
+
+      {:no_results, _} ->
+        handle_event("add_create_new", %{}, socket)
+
+      {:empty_query, _} ->
+        {:noreply, socket}
+    end
+  end
+
   def handle_event("add_create_new", _params, socket) do
     name = String.trim(socket.assigns.add_query)
     id = "new:" <> name
@@ -707,7 +731,9 @@ defmodule SgAdminWeb.AdminGroupLive do
                   >
                     <td>
                       <div class="flex flex-wrap items-center gap-2">
-                        <span class="font-semibold">{m.profile.name}</span>
+                        <.admin_name_link navigate={~p"/profiles/#{m.profile_id}"}>
+                          <span class="font-semibold">{m.profile.name}</span>
+                        </.admin_name_link>
                         <span
                           :if={MapSet.member?(@just_added_ids, m.profile_id)}
                           class="inline-block bg-error px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-error-content"
@@ -751,12 +777,6 @@ defmodule SgAdminWeb.AdminGroupLive do
                         :if={@pending_remove_id != m.id}
                         class="flex items-center justify-end gap-3"
                       >
-                        <.link
-                          navigate={~p"/profiles/#{m.profile_id}"}
-                          class="link link-hover text-sm font-semibold"
-                        >
-                          Abrir
-                        </.link>
                         <button
                           phx-click="ask_remove"
                           phx-value-id={m.id}
@@ -893,7 +913,12 @@ defmodule SgAdminWeb.AdminGroupLive do
               </button>
             </div>
 
-            <form id="add-search-form" phx-change="add_search" class="mt-4">
+            <form
+              id="add-search-form"
+              phx-change="add_search"
+              phx-submit="add_search_submit"
+              class="mt-4"
+            >
               <input
                 type="text"
                 name="q"

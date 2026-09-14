@@ -163,9 +163,10 @@ defmodule SgAdmin.Groups.Group do
 
   aggregates do
     # Admin table columns (design_handoff_admin §3). `Membership` is not
-    # archival, so active/approved is the only exclusion axis.
+    # archival; excludes guests (`kind == :guest`) same as a pending/rejected
+    # signup — a guest isn't a roster member yet.
     count :active_members_count, :memberships do
-      filter expr(active == true and approval_status == :approved)
+      filter expr(active == true and approval_status == :approved and kind == :member)
     end
 
     count :leaders_count, :leader_memberships
