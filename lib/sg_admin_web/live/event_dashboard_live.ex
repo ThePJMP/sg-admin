@@ -49,7 +49,8 @@ defmodule SgAdminWeb.EventDashboardLive do
     end
   end
 
-  defp anchor_path(event, date), do: ~p"/events/#{event.id}/dashboard?week=#{Date.to_iso8601(date)}"
+  defp anchor_path(event, date),
+    do: ~p"/events/#{event.id}/dashboard?week=#{Date.to_iso8601(date)}"
 
   defp ensure_meeting_exists(event, actor) do
     if EventScope.attendee_group_ids(event, actor) == [] do
@@ -65,10 +66,12 @@ defmodule SgAdminWeb.EventDashboardLive do
     if profile_id do
       tree
       |> flatten_tree()
-      |> Enum.find(&Enum.any?(&1.rows, fn row ->
-        row.membership.profile_id == profile_id and
-          row.membership.role in [:leader, :sub_leader, :coordinator]
-      end))
+      |> Enum.find(
+        &Enum.any?(&1.rows, fn row ->
+          row.membership.profile_id == profile_id and
+            row.membership.role in [:leader, :sub_leader, :coordinator]
+        end)
+      )
       |> case do
         nil -> nil
         node -> node.group.id
@@ -155,7 +158,9 @@ defmodule SgAdminWeb.EventDashboardLive do
 
         values
         |> Enum.with_index()
-        |> Enum.map_join(" ", fn {v, i} -> "#{Float.round(i * step, 1)},#{height - v * height}" end)
+        |> Enum.map_join(" ", fn {v, i} ->
+          "#{Float.round(i * step, 1)},#{height - v * height}"
+        end)
     end
   end
 
@@ -234,7 +239,11 @@ defmodule SgAdminWeb.EventDashboardLive do
       |> assign(:display_week, elem(current_week, 0) || assigns.anchor)
 
     ~H"""
-    <Layouts.dashboard flash={@flash} current_profile={@current_profile} person_preview={@person_preview} page_title={@event.title || @scope_name}>
+    <Layouts.dashboard
+      flash={@flash}
+      current_profile={@current_profile}
+      page_title={@event.title || @scope_name}
+    >
       <div class="flex items-center justify-between mb-6">
         <p class="text-sm opacity-70">
           Panel de asistencia — {@event.title || @scope_name}
@@ -244,7 +253,11 @@ defmodule SgAdminWeb.EventDashboardLive do
           </span>
         </p>
         <div class="flex gap-2">
-          <.link :if={@event.group_id} navigate={~p"/groups/#{@event.group_id}/members"} class="link text-sm">Miembros</.link>
+          <.link
+            :if={@event.group_id}
+            navigate={~p"/groups/#{@event.group_id}/members"}
+            class="link text-sm"
+          >Miembros</.link>
           <.link navigate={~p"/events/#{@event.id}/attendance"} class="link text-sm">Tomar asistencia</.link>
         </div>
       </div>
@@ -256,7 +269,10 @@ defmodule SgAdminWeb.EventDashboardLive do
         <.link patch={anchor_path(@event, Date.add(@display_week, 7))} class="btn btn-ghost btn-xs">›</.link>
       </div>
 
-      <div class={["grid grid-cols-2 gap-4 mb-6", if(@event.allow_visitors?, do: "lg:grid-cols-6", else: "lg:grid-cols-5")]}>
+      <div class={[
+        "grid grid-cols-2 gap-4 mb-6",
+        if(@event.allow_visitors?, do: "lg:grid-cols-6", else: "lg:grid-cols-5")
+      ]}>
         <div class="card bg-base-100 shadow-sm border border-base-300">
           <div class="card-body p-4">
             <.metric_label
@@ -265,8 +281,8 @@ defmodule SgAdminWeb.EventDashboardLive do
             />
             <p class="text-2xl font-bold">{format_percent(@report.average_percent)}</p>
             <p class="text-xs opacity-60 flex items-center gap-1">
-              últimas {length(@report.weeks)} semanas
-              <% delta_info = format_delta(@report.period_delta) %>
+              últimas {length(@report.weeks)} semanas <% delta_info =
+                format_delta(@report.period_delta) %>
               <span :if={delta_info} class={"font-medium #{elem(delta_info, 1)}"}>
                 {elem(delta_info, 0)}
               </span>
@@ -346,7 +362,11 @@ defmodule SgAdminWeb.EventDashboardLive do
               </tr>
             </thead>
             <tbody>
-              <.group_rollup_rows nodes={@group_tree} depth={0} show_visitors?={@event.allow_visitors?} />
+              <.group_rollup_rows
+                nodes={@group_tree}
+                depth={0}
+                show_visitors?={@event.allow_visitors?}
+              />
             </tbody>
           </table>
         </div>
@@ -371,9 +391,11 @@ defmodule SgAdminWeb.EventDashboardLive do
             <li :for={alert <- @report.alerts} class="py-2 flex items-center gap-2">
               <span class="inline-block w-2 h-2 rounded-full bg-error shrink-0"></span>
               <span>
-                <.person_link profile={alert.membership.profile} />
+                <span>{alert.membership.profile.name}</span>
                 <span :if={alert.reason == :low_attendance} class="opacity-70">
-                  — {alert.percent}% de asistencia en este evento (bajo el {trunc(AttendanceThresholds.low_attendance_threshold())}%)
+                  — {alert.percent}% de asistencia en este evento (bajo el {trunc(
+                    AttendanceThresholds.low_attendance_threshold()
+                  )}%)
                 </span>
                 <span :if={alert.reason == :cross_event_absence} class="opacity-70">
                   — {alert.streak} semanas consecutivas con ausencias en todos los eventos
@@ -384,12 +406,19 @@ defmodule SgAdminWeb.EventDashboardLive do
         </div>
       </div>
 
-      <div :if={map_size(@report.absence_reasons) > 0} class="card bg-base-100 shadow-sm border border-base-300 mt-6">
+      <div
+        :if={map_size(@report.absence_reasons) > 0}
+        class="card bg-base-100 shadow-sm border border-base-300 mt-6"
+      >
         <div class="card-body">
           <h2 class="card-title text-base">Razones de ausencia</h2>
           <div class="flex flex-wrap gap-3 text-sm">
-            <div :for={{reason, count} <- Enum.sort_by(@report.absence_reasons, fn {_, c} -> c end, :desc)}
-                 class="flex items-center gap-1">
+            <div
+              :for={
+                {reason, count} <- Enum.sort_by(@report.absence_reasons, fn {_, c} -> c end, :desc)
+              }
+              class="flex items-center gap-1"
+            >
               <span class="font-semibold">{count}</span>
               <span class="opacity-70">{reason_label(reason)}</span>
             </div>
@@ -422,8 +451,17 @@ defmodule SgAdminWeb.EventDashboardLive do
     <p class="text-xs uppercase opacity-60 flex items-center gap-1">
       {@text}
       <span :if={@tip} class={["tooltip", @tip_position, "normal-case font-normal"]} data-tip={@tip}>
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-3 h-3 opacity-50 cursor-help shrink-0">
-          <path fill-rule="evenodd" d="M2.25 12c0-5.385 4.365-9.75 9.75-9.75s9.75 4.365 9.75 9.75-4.365 9.75-9.75 9.75S2.25 17.385 2.25 12Zm8.706-1.442c1.146-.573 2.437.463 2.126 1.706l-.709 2.836.042-.02a.75.75 0 0 1 .67 1.34l-.04.022c-1.147.573-2.438-.463-2.127-1.706l.71-2.836-.042.02a.75.75 0 1 1-.671-1.34l.041-.022ZM12 9a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Z" clip-rule="evenodd" />
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="currentColor"
+          class="w-3 h-3 opacity-50 cursor-help shrink-0"
+        >
+          <path
+            fill-rule="evenodd"
+            d="M2.25 12c0-5.385 4.365-9.75 9.75-9.75s9.75 4.365 9.75 9.75-4.365 9.75-9.75 9.75S2.25 17.385 2.25 12Zm8.706-1.442c1.146-.573 2.437.463 2.126 1.706l-.709 2.836.042-.02a.75.75 0 0 1 .67 1.34l-.04.022c-1.147.573-2.438-.463-2.127-1.706l.71-2.836-.042.02a.75.75 0 1 1-.671-1.34l.041-.022ZM12 9a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Z"
+            clip-rule="evenodd"
+          />
         </svg>
       </span>
     </p>
@@ -496,7 +534,7 @@ defmodule SgAdminWeb.EventDashboardLive do
         <tbody>
           <tr :for={row <- @rows}>
             <td class="font-medium">
-              <.person_link profile={row.membership.profile} />
+              <span>{row.membership.profile.name}</span>
               <span :if={row.membership.role == :leader} class="badge badge-sm ml-1">líder</span>
             </td>
             <td>
@@ -516,7 +554,12 @@ defmodule SgAdminWeb.EventDashboardLive do
                     fill="none"
                     stroke="currentColor"
                     stroke-width="2"
-                    class={if(is_number(trend_delta(row.statuses)) && trend_delta(row.statuses) < 0, do: "text-error", else: "text-success")}
+                    class={
+                      if(is_number(trend_delta(row.statuses)) && trend_delta(row.statuses) < 0,
+                        do: "text-error",
+                        else: "text-success"
+                      )
+                    }
                   />
                 </svg>
                 <span
@@ -580,7 +623,10 @@ defmodule SgAdminWeb.EventDashboardLive do
       |> assign(:axis_marks, @axis_marks)
 
     ~H"""
-    <div :if={length(@report.weeks) >= 2} class="card bg-base-100 shadow-sm border border-base-300 mb-6">
+    <div
+      :if={length(@report.weeks) >= 2}
+      class="card bg-base-100 shadow-sm border border-base-300 mb-6"
+    >
       <div class="card-body p-4">
         <.metric_label
           text="Tendencia semanal del grupo"
@@ -608,7 +654,11 @@ defmodule SgAdminWeb.EventDashboardLive do
                 style={"bottom: #{dot_bottom(pct)}%"}
               />
             </div>
-            <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
+            <svg
+              class="absolute inset-0 w-full h-full pointer-events-none"
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+            >
               <path
                 :if={@trend_path != ""}
                 d={@trend_path}
@@ -640,7 +690,10 @@ defmodule SgAdminWeb.EventDashboardLive do
           </div>
         </div>
         <div class="flex gap-1 mt-1 pl-10">
-          <span :for={{date, _pct, _present, _marked} <- @weekly_percents} class="flex-1 text-center text-[10px] opacity-50 tabular-nums">
+          <span
+            :for={{date, _pct, _present, _marked} <- @weekly_percents}
+            class="flex-1 text-center text-[10px] opacity-50 tabular-nums"
+          >
             {Calendar.strftime(date, "%d/%m")}
           </span>
         </div>

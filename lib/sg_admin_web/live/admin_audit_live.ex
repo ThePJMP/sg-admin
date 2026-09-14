@@ -40,7 +40,6 @@ defmodule SgAdminWeb.AdminAuditLive do
     <Layouts.admin
       flash={@flash}
       current_profile={@current_profile}
-      person_preview={@person_preview}
       badges={@admin_health.badges}
       active={:audit}
       page_title="Registro de auditoría"

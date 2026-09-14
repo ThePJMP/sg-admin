@@ -164,7 +164,6 @@ defmodule SgAdminWeb.GroupDashboardLive do
     <Layouts.dashboard
       flash={@flash}
       current_profile={@current_profile}
-      person_preview={@person_preview}
       page_title={@group.name}
       back={~p"/"}
     >
@@ -289,7 +288,7 @@ defmodule SgAdminWeb.GroupDashboardLive do
             <li :for={alert <- @all_alerts} class="py-2 flex items-center gap-2">
               <span class="inline-block w-2 h-2 rounded-full bg-error shrink-0"></span>
               <span>
-                <.person_link profile={alert.membership.profile} />
+                <span>{alert.membership.profile.name}</span>
                 <span class="opacity-70">
                   — {alert.percent}% de asistencia (bajo el {trunc(
                     AttendanceThresholds.low_attendance_threshold()

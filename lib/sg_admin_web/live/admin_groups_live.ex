@@ -124,7 +124,6 @@ defmodule SgAdminWeb.AdminGroupsLive do
     <Layouts.admin
       flash={@flash}
       current_profile={@current_profile}
-      person_preview={@person_preview}
       badges={@admin_health.badges}
       active={:groups}
       page_title="Grupos y líderes"
