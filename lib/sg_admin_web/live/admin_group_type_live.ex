@@ -30,7 +30,6 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
     :allow_direct_members?,
     :shows_nested_members?,
     :allow_leader_subgroups?,
-    :show_in_person_preview?,
     :exclusive_membership?
   ]
 
@@ -48,10 +47,6 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
     allow_leader_subgroups?: {
       "Su líder puede crear subgrupos",
       "Sin pasar por un administrador, dentro de los tipos permitidos arriba."
-    },
-    show_in_person_preview?: {
-      "Aparece en la vista rápida de la persona",
-      "La pertenencia a un grupo de este tipo se muestra al abrir la ficha de alguien."
     },
     exclusive_membership?: {
       "Pertenencia exclusiva",
@@ -321,7 +316,6 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
     <Layouts.admin
       flash={@flash}
       current_profile={@current_profile}
-      person_preview={@person_preview}
       badges={@admin_health.badges}
       active={:group_types}
       back={~p"/admin/tipos"}

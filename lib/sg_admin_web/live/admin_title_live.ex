@@ -118,7 +118,6 @@ defmodule SgAdminWeb.AdminTitleLive do
     <Layouts.admin
       flash={@flash}
       current_profile={@current_profile}
-      person_preview={@person_preview}
       page_title={@page_title}
       badges={@admin_health.badges}
     >
@@ -172,7 +171,7 @@ defmodule SgAdminWeb.AdminTitleLive do
             <ul :if={@grants != []} class="divide-y divide-base-200">
               <li :for={grant <- @grants} class="py-2 flex items-center justify-between gap-4">
                 <span>
-                  <.person_link profile={grant.profile} />
+                  <span>{grant.profile.name}</span>
                   <span :if={grant.scope_group} class="opacity-60 text-sm">
                     · {grant.scope_group.name}
                   </span>

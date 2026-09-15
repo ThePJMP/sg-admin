@@ -854,7 +854,6 @@ defmodule SgAdminWeb.AdminCatalogLive do
     <Layouts.admin
       flash={@flash}
       current_profile={@current_profile}
-      person_preview={@person_preview}
       page_title="Eventos, tipos y grupos"
       active={:groups}
       badges={@admin_health.badges}
@@ -1413,7 +1412,7 @@ defmodule SgAdminWeb.AdminCatalogLive do
                     {initials(membership.profile.name)}
                   </span>
                   <div>
-                    <.person_link profile={membership.profile} />
+                    <span>{membership.profile.name}</span>
                     <span :if={membership.group_id != @node.id} class="block text-xs opacity-60">
                       {membership.group.name}
                     </span>

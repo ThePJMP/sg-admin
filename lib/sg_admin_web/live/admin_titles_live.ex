@@ -70,7 +70,6 @@ defmodule SgAdminWeb.AdminTitlesLive do
     <Layouts.admin
       flash={@flash}
       current_profile={@current_profile}
-      person_preview={@person_preview}
       page_title={@page_title}
       badges={@admin_health.badges}
     >

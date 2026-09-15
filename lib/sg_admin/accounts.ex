@@ -6,7 +6,6 @@ defmodule SgAdmin.Accounts do
   forms do
     form :create_profile, args: [:user_id]
     form :update_profile
-    form :update_person_preview_settings
   end
 
   # Registro de auditoría (design_handoff_admin §8, PLAN.md Etapa 9): incluye
@@ -39,25 +38,6 @@ defmodule SgAdmin.Accounts do
       define :archive_profile, action: :destroy
       define :unarchive_profile, action: :unarchive
       define :delete_profile_permanently, action: :delete_permanently
-    end
-
-    resource SgAdmin.Accounts.PersonPreviewSettings do
-      define :list_person_preview_settings, action: :read
-      define :create_person_preview_settings, action: :create
-      define :update_person_preview_settings, action: :update
-    end
-  end
-
-  @doc """
-  Fetches the single `PersonPreviewSettings` row, creating it with defaults
-  on first use. There's no admin-facing way to end up with more than one row
-  (only this function and `AdminPersonPreviewSettingsLive` touch the table),
-  so taking the first is safe.
-  """
-  def get_or_create_person_preview_settings(opts \\ []) do
-    case list_person_preview_settings!(opts) do
-      [settings | _] -> settings
-      [] -> create_person_preview_settings!(%{}, Keyword.put(opts, :authorize?, false))
     end
   end
 

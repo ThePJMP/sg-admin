@@ -29,11 +29,6 @@ defmodule SgAdmin.Groups.GroupTypeSettings do
     ancestor group is unaffected either way, same reasoning as
     `member_creation_mode`.
 
-  - `show_in_person_preview?` — when true, a profile's active membership in
-    a group of this type is listed in the global person-preview panel
-    (`SgAdminWeb.PersonPreviewComponents`). Off by default so container/admin
-    group types don't clutter the quick-view panel.
-
   - `exclusive_membership?` — when true, a `Profile` can only hold one
     active, approved `Membership` in a group of this type at a time;
     creating (or reactivating/approving) a second one in a different group
@@ -48,7 +43,7 @@ defmodule SgAdmin.Groups.GroupTypeSettings do
     cosmetic: `Membership.role` itself stays one of the four fixed atoms
     everywhere in policies/business logic — only the rendered text changes.
     `nil`/blank falls back to the generic Spanish label. See
-    `SgAdminWeb.PersonPreviewComponents.role_label/2`.
+    `SgAdminWeb.RoleLabels.role_label/2`.
   """
   use Ash.Resource, data_layer: :embedded
 
@@ -70,11 +65,6 @@ defmodule SgAdmin.Groups.GroupTypeSettings do
     end
 
     attribute :allow_leader_subgroups?, :boolean do
-      default false
-      public? true
-    end
-
-    attribute :show_in_person_preview?, :boolean do
       default false
       public? true
     end

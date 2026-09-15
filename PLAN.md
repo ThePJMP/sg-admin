@@ -38,9 +38,6 @@ nullable con `User` en ambos sentidos.
 
 **`ProfileNote`** — nota pastoral libre sobre un `Profile`, con `author_profile`.
 
-**`PersonPreviewSettings`** — fila única; qué campos muestra el panel de
-vista rápida de persona (`PersonPreviewComponents`).
-
 ### `SgAdmin.Groups`
 
 **`Organization`** — raíz de la jerarquía; hoy una sola fila.
@@ -57,7 +54,7 @@ vista rápida de persona (`PersonPreviewComponents`).
 - `settings` (embebido `GroupTypeSettings`, JSONB): `shows_nested_members?`,
   `allow_direct_members?`, `member_creation_mode`
   (`:direct` / `:requires_approval` / `:disabled`), `allow_leader_subgroups?`,
-  `show_in_person_preview?`, `exclusive_membership?`, y etiquetas de rol
+  `exclusive_membership?`, y etiquetas de rol
   (`member_label`, …)
 - `GroupTypeNesting` (`parent_type_id`, `child_type_id`) expresa qué tipos se
   anidan bajo cuáles.
@@ -190,7 +187,7 @@ nullable (nil = nivel org). `AshArchival` + paper trail.
 | `/admin/alertas` | `AdminAlertsConfigLive` — la regla base |
 | `/admin/motivos` | `AdminAbsenceReasonsLive` |
 | `/admin/auditoria` | `AdminAuditLive` |
-| `/admin/catalog` · `/admin/titles/*` · `/admin/person-preview-settings` | catálogo y cargos |
+| `/admin/catalog` · `/admin/titles/*` | catálogo y cargos |
 
 Las cinco tablas de `/admin` usan `Cinder.collection` (paginación, orden,
 búsqueda y filtros sincronizados en la URL); el eje Activos/Todos lo lleva

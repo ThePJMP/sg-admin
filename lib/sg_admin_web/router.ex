@@ -29,8 +29,7 @@ defmodule SgAdminWeb.Router do
       on_mount: [
         {SgAdminWeb.LiveUserAuth, :live_user_required},
         {SgAdminWeb.LiveUserAuth, :ensure_not_suspended},
-        {SgAdminWeb.LiveUserAuth, :ensure_profile},
-        SgAdminWeb.PersonPreviewHook
+        {SgAdminWeb.LiveUserAuth, :ensure_profile}
       ] do
       live "/", HomeLive, :index
       live "/alertas", AttendanceAlertsLive, :index
@@ -51,7 +50,6 @@ defmodule SgAdminWeb.Router do
         {SgAdminWeb.LiveUserAuth, :ensure_not_suspended},
         {SgAdminWeb.LiveUserAuth, :ensure_profile},
         {SgAdminWeb.LiveUserAuth, :ensure_admin},
-        SgAdminWeb.PersonPreviewHook,
         SgAdminWeb.AdminBadgesHook
       ] do
       live "/admin", AdminLive, :index
@@ -78,7 +76,6 @@ defmodule SgAdminWeb.Router do
 
       live "/admin/motivos", AdminAbsenceReasonsLive, :index
       live "/admin/alertas", AdminAlertsConfigLive, :index
-      live "/admin/person-preview-settings", AdminPersonPreviewSettingsLive, :show
       live "/admin/catalog", AdminCatalogLive, :index
       live "/admin/catalog/:type/:id", AdminCatalogLive, :show
       live "/admin/titles/organization/:organization_id", AdminTitlesLive, :show

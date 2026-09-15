@@ -269,7 +269,6 @@ defmodule SgAdminWeb.HomeLive do
     <Layouts.dashboard
       flash={@flash}
       current_profile={@current_profile}
-      person_preview={@person_preview}
       page_title="Panel"
       active={:panel}
     >
@@ -323,7 +322,6 @@ defmodule SgAdminWeb.HomeLive do
     <Layouts.dashboard
       flash={@flash}
       current_profile={@current_profile}
-      person_preview={@person_preview}
       page_title="Panel"
       crumb={@panel.selected_event && week_label(@panel.compliance_week)}
       active={(@view == :metricas && :metricas) || :panel}

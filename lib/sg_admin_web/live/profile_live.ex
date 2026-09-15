@@ -284,7 +284,6 @@ defmodule SgAdminWeb.ProfileLive do
     <Layouts.dashboard
       flash={@flash}
       current_profile={@current_profile}
-      person_preview={@person_preview}
       page_title={@profile.name}
       crumb="Personas"
       active={:people}

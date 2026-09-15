@@ -27,7 +27,6 @@ defmodule SgAdminWeb.AdminLive do
     <Layouts.admin
       flash={@flash}
       current_profile={@current_profile}
-      person_preview={@person_preview}
       org_name={@org_name}
       active={:health}
       badges={@admin_health.badges}

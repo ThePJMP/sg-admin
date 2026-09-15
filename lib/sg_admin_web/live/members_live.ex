@@ -198,7 +198,6 @@ defmodule SgAdminWeb.MembersLive do
     <Layouts.dashboard
       flash={@flash}
       current_profile={@current_profile}
-      person_preview={@person_preview}
       page_title={@group.name}
       back={~p"/"}
     >
@@ -245,7 +244,7 @@ defmodule SgAdminWeb.MembersLive do
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
                   <span class={not membership.active && "opacity-50 line-through"}>
-                    <.person_link profile={membership.profile} />
+                    <span>{membership.profile.name}</span>
                   </span>
                   <span :if={membership.role == :leader} class="badge badge-sm">líder</span>
                   <span :if={membership.kind == :guest} class="badge badge-sm badge-info">

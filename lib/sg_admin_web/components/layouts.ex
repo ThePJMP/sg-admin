@@ -100,8 +100,6 @@ defmodule SgAdminWeb.Layouts do
     doc:
       "which nav item to mark active (:panel, :metricas, :attendance, :people, :alerts, :admin)"
 
-  attr :person_preview, :map, default: %{status: :closed, profile: nil}
-
   slot :inner_block, required: true
 
   slot :controls,
@@ -222,16 +220,14 @@ defmodule SgAdminWeb.Layouts do
         active={@active == :people}
       />
     </nav>
-
-    <.person_preview_panel person_preview={@person_preview} />
     """
   end
 
   @doc """
   Renders the system-administration shell (`design_handoff_admin/README.md` §1,
   PLAN.md Etapa 1): the same chrome as `dashboard/1` — drawer sidebar,
-  breadcrumb header, person preview — but with the four admin navigation
-  groups and a header that also carries a subtitle and a primary action.
+  breadcrumb header — but with the four admin navigation groups and a header
+  that also carries a subtitle and a primary action.
 
   ## Example
 
@@ -262,8 +258,6 @@ defmodule SgAdminWeb.Layouts do
   attr :badges, :map,
     default: %{},
     doc: "nav-item pending counts, e.g. %{health: 5, people: 1} — renders a red pill"
-
-  attr :person_preview, :map, default: %{status: :closed, profile: nil}
 
   slot :inner_block, required: true
   slot :primary_action, doc: "right-aligned primary action in the content header"
@@ -361,8 +355,6 @@ defmodule SgAdminWeb.Layouts do
         </div>
       </div>
     </div>
-
-    <.person_preview_panel person_preview={@person_preview} />
     """
   end
 

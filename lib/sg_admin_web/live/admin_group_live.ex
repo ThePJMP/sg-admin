@@ -8,7 +8,7 @@ defmodule SgAdminWeb.AdminGroupLive do
   **Responsables** lista los tres roles de liderazgo (coordinador, líder,
   sublíder), cada uno con sus personas — un grupo puede tener varias en cada
   rol. Los nombres de los roles salen del `GroupType`
-  (`PersonPreviewComponents.role_label/2`); el rol se cambia desde el
+  (`RoleLabels.role_label/2`); el rol se cambia desde el
   `<select>` de cada fila de la tabla (`set_role`), sin degradar a nadie más.
   Un líder sin usuario se marca en rojo ("no puede registrar").
 
@@ -556,7 +556,6 @@ defmodule SgAdminWeb.AdminGroupLive do
     <Layouts.admin
       flash={@flash}
       current_profile={@current_profile}
-      person_preview={@person_preview}
       badges={@admin_health.badges}
       active={:groups}
       back={~p"/admin/grupos"}

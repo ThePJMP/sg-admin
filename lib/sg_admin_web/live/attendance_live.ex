@@ -1033,7 +1033,6 @@ defmodule SgAdminWeb.AttendanceLive do
     <Layouts.dashboard
       flash={@flash}
       current_profile={@current_profile}
-      person_preview={@person_preview}
       page_title={@group.name}
       back={~p"/"}
     >
@@ -1079,7 +1078,6 @@ defmodule SgAdminWeb.AttendanceLive do
     <Layouts.dashboard
       flash={@flash}
       current_profile={@current_profile}
-      person_preview={@person_preview}
       page_title={@event.title || @group.name}
       crumb={group_label(@group)}
       active={:attendance}
@@ -1267,10 +1265,9 @@ defmodule SgAdminWeb.AttendanceLive do
               >
                 <div class="flex items-start justify-between gap-2.5">
                   <div class="min-w-0 flex-1 pt-0.5">
-                    <.person_link
-                      profile={attendance.profile}
-                      class="block text-[15px] font-semibold leading-tight"
-                    />
+                    <span class="block text-[15px] font-semibold leading-tight">
+                      {attendance.profile.name}
+                    </span>
                     <div
                       :if={member_meta(attendance, @member_history)}
                       class="mt-0.5 text-xs leading-snug text-base-content/60"
@@ -1351,7 +1348,7 @@ defmodule SgAdminWeb.AttendanceLive do
                     class="[&>td]:border-b [&>td]:border-base-200 [&>td]:px-2.5 [&>td]:py-2.5 [&>td:first-child]:pl-4 lg:[&>td:first-child]:pl-[22px]"
                   >
                     <td>
-                      <.person_link profile={attendance.profile} class="font-semibold" />
+                      <span class="font-semibold">{attendance.profile.name}</span>
                       <div
                         :if={member_meta(attendance, @member_history)}
                         class="text-xs text-base-content/60"

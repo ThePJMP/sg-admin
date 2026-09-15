@@ -86,7 +86,7 @@ defmodule SgAdminWeb do
       import Phoenix.HTML
       # Core UI components
       import SgAdminWeb.CoreComponents
-      import SgAdminWeb.PersonPreviewComponents
+      import SgAdminWeb.RoleLabels
       import SgAdminWeb.AdminComponents
       import SgAdminWeb.AdminDialog
 
