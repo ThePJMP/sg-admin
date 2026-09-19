@@ -274,6 +274,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
     <Layouts.dashboard
       flash={@flash}
       current_profile={@current_profile}
+      can_take_attendance?={@can_take_attendance?}
       page_title="Alertas"
       active={:alerts}
     >
@@ -287,6 +288,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
     <Layouts.dashboard
       flash={@flash}
       current_profile={@current_profile}
+      can_take_attendance?={@can_take_attendance?}
       page_title="Alertas"
       crumb={"umbral #{@settings.consecutive_absences_threshold} ausencias · #{people(length(@alerts))} en alerta"}
       active={:alerts}

@@ -22,6 +22,7 @@ defmodule SgAdmin.Groups.ProfileTitle do
 
     references do
       reference :scope_group, on_delete: :nilify
+      reference :title, on_delete: :delete
     end
   end
 

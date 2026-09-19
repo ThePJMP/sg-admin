@@ -1,8 +1,9 @@
 defmodule SgAdminWeb.AdminTitleLiveTest do
   @moduledoc """
-  Covers the admin-only `Title` detail view at `/admin/titles/:id`: renaming
-  a title, granting it to a `Profile` (org-wide or scoped to a `Group`), and
-  revoking an existing grant.
+  Covers the admin-only `Title` detail view at `/admin/cargos/:id` and its
+  alta at `/admin/cargos/nuevo`: creating and renaming a title, granting it
+  to a `Profile` (org-wide or scoped to a `Group`), revoking an existing
+  grant, and the destructive zone (archive/unarchive/delete).
   """
   use SgAdminWeb.ConnCase, async: true
 
@@ -59,7 +60,25 @@ defmodule SgAdminWeb.AdminTitleLiveTest do
     assert {:error, {:redirect, %{to: "/"}}} =
              conn
              |> log_in_user(user)
-             |> live(~p"/admin/titles/#{title.id}")
+             |> live(~p"/admin/cargos/#{title.id}")
+  end
+
+  test "an admin can create a title from the alta page", %{conn: conn} do
+    admin = admin_actor()
+    create_organization!(admin)
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/admin/cargos/nuevo")
+
+    {:error, {:live_redirect, %{to: to}}} =
+      view
+      |> form("#title-form", %{"name" => "Tesorero"})
+      |> render_submit()
+
+    title = Ash.read_one!(Ash.Query.filter(Title, name == "Tesorero"))
+    assert to == ~p"/admin/cargos/#{title.id}"
   end
 
   test "an admin can rename a title", %{conn: conn} do
@@ -70,7 +89,7 @@ defmodule SgAdminWeb.AdminTitleLiveTest do
     {:ok, view, _html} =
       conn
       |> log_in_user(admin)
-      |> live(~p"/admin/titles/#{title.id}")
+      |> live(~p"/admin/cargos/#{title.id}")
 
     view |> element("button", "Editar") |> render_click()
 
@@ -93,7 +112,7 @@ defmodule SgAdminWeb.AdminTitleLiveTest do
     {:ok, view, _html} =
       conn
       |> log_in_user(admin)
-      |> live(~p"/admin/titles/#{title.id}")
+      |> live(~p"/admin/cargos/#{title.id}")
 
     assert has_element?(view, "p", "Nadie tiene este cargo todavía")
 
@@ -129,7 +148,7 @@ defmodule SgAdminWeb.AdminTitleLiveTest do
     {:ok, view, _html} =
       conn
       |> log_in_user(admin)
-      |> live(~p"/admin/titles/#{title.id}")
+      |> live(~p"/admin/cargos/#{title.id}")
 
     view
     |> form("form[phx-submit='grant']", %{
@@ -147,5 +166,77 @@ defmodule SgAdminWeb.AdminTitleLiveTest do
       |> Ash.read!(actor: admin)
 
     assert grant.scope_group_id == group.id
+  end
+
+  test "an admin can archive and restore a title", %{conn: conn} do
+    admin = admin_actor()
+    org = create_organization!(admin)
+    title = create_title!(admin, org.id)
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/admin/cargos/#{title.id}")
+
+    view |> element("button[phx-value-which='archive']") |> render_click()
+
+    {:error, {:live_redirect, %{to: to}}} =
+      view
+      |> element("button[phx-click='archive']")
+      |> render_click()
+
+    assert to == ~p"/admin/cargos"
+    assert Ash.get!(Title, title.id, actor: admin, action: :all_including_archived).archived_at
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/admin/cargos/#{title.id}")
+
+    view |> element("button[phx-click='unarchive']") |> render_click()
+
+    refute Ash.get!(Title, title.id, actor: admin).archived_at
+  end
+
+  test "deleting a title permanently revokes all of its grants", %{conn: conn} do
+    admin = admin_actor()
+    org = create_organization!(admin)
+    title = create_title!(admin, org.id)
+    profile = create_profile!("Carla")
+
+    grant =
+      ProfileTitle
+      |> Ash.Changeset.for_create(
+        :create,
+        %{profile_id: profile.id, title_id: title.id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/admin/cargos/#{title.id}")
+
+    view |> element("button[phx-value-which='delete']") |> render_click()
+
+    view
+    |> form("form[phx-change='dialog_type']", %{"confirmation" => title.name})
+    |> render_change()
+
+    {:error, {:live_redirect, %{to: to}}} =
+      view
+      |> element("button[phx-click='delete']")
+      |> render_click()
+
+    assert to == ~p"/admin/cargos"
+
+    assert Ash.get!(Title, title.id,
+             actor: admin,
+             action: :all_including_archived,
+             not_found_error?: false
+           ) == nil
+
+    assert Ash.get!(ProfileTitle, grant.id, actor: admin, not_found_error?: false) == nil
   end
 end

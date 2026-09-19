@@ -273,7 +273,7 @@ defmodule SgAdminWeb.AdminPeopleLive do
         query_opts={[load: [:user, :last_attendance_week, memberships: membership_load()]]}
       >
         <:col :let={profile} field="name" label="Nombre" sort search class="font-semibold">
-          <.admin_name_link navigate={~p"/profiles/#{profile.id}"}>{profile.name}</.admin_name_link>
+          {profile.name}
         </:col>
         <:col :let={profile} label="Grupo">
           <% group = primary_group(profile) %>
@@ -325,6 +325,7 @@ defmodule SgAdminWeb.AdminPeopleLive do
             </.link>
             <.admin_row_actions
               id={profile.id}
+              open_href={~p"/profiles/#{profile.id}"}
               archived?={!!profile.archived_at}
               on_toggle_archive="toggle_archive"
               confirm={

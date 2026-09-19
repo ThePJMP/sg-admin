@@ -10,6 +10,13 @@ defmodule SgAdminWeb.AdminGroupsLive do
   param `?filtro=`. "Red" es el ancestro raíz del grupo
   (el modelo no tiene una `Red` como recurso propio — ver README §11) y se
   resuelve recorriendo `parent_id` sobre `@groups_by_id`.
+
+  §13 (retiro de `AdminCatalogLive`): la única capacidad de esa vista que no
+  vivía ya en otro lado era navegar el árbol de subgrupos anidados. Se
+  conserva aquí, dentro de esta misma tabla, con sangría por nivel en la
+  columna "Grupo" y una columna "Dentro de" que nombra al padre directo
+  (distinto de "Red", que es el ancestro raíz) — ambas resueltas con el
+  mismo recorrido de `parent_id` sobre `@groups_by_id`.
   """
   use SgAdminWeb, :live_view
   use Cinder.UrlSync
@@ -110,6 +117,27 @@ defmodule SgAdminWeb.AdminGroupsLive do
     end
   end
 
+  # Direct parent's name — "Dentro de" (§13), distinct from "Red" (the root
+  # ancestor). `nil` for a root group.
+  defp parent_name(%{parent_id: nil}, _by_id), do: nil
+
+  defp parent_name(%{parent_id: parent_id}, by_id),
+    do: Map.get(by_id, parent_id) |> then(&(&1 && &1.name))
+
+  # Nesting depth for the "Grupo" column's indentation, capped like `root/3`
+  # so a cyclic tree (shouldn't happen, but this reads other groups outside
+  # any transaction) can't loop forever.
+  defp depth(group, by_id), do: depth(group, by_id, 0)
+  defp depth(%{parent_id: nil}, _by_id, hops), do: hops
+  defp depth(_group, _by_id, hops) when hops >= 10, do: hops
+
+  defp depth(%{parent_id: parent_id}, by_id, hops) do
+    case Map.get(by_id, parent_id) do
+      nil -> hops
+      parent -> depth(parent, by_id, hops + 1)
+    end
+  end
+
   defp leader_names(%{leaders: leaders}) when is_list(leaders) and leaders != [],
     do: Enum.map_join(leaders, ", ", & &1.name)
 
@@ -148,7 +176,12 @@ defmodule SgAdminWeb.AdminGroupsLive do
         query_opts={[load: [:leaders, :leaders_count, :active_members_count, :group_type]]}
       >
         <:col :let={group} field="name" label="Grupo" sort search class="font-semibold">
-          <.admin_name_link navigate={~p"/admin/grupos/#{group.id}"}>{group.name}</.admin_name_link>
+          <span style={"padding-left: #{depth(group, @groups_by_id) * 16}px"} class="inline-block">
+            {group.name}
+          </span>
+        </:col>
+        <:col :let={group} label="Dentro de" class="text-base-content/70">
+          {parent_name(group, @groups_by_id) || "—"}
         </:col>
         <:col :let={group} field="leaders.name" label="Líder" search>
           <.admin_pill kind={if leader_names(group), do: :plain, else: :alert}>
@@ -184,6 +217,7 @@ defmodule SgAdminWeb.AdminGroupsLive do
         <:col :let={group} label="">
           <.admin_row_actions
             id={group.id}
+            open_href={~p"/admin/grupos/#{group.id}"}
             archived?={!!group.archived_at}
             on_toggle_archive="toggle_archive"
             confirm={

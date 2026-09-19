@@ -133,9 +133,7 @@ defmodule SgAdminWeb.AdminEventsLive do
         ]}
       >
         <:col :let={event} field="title" label="Evento" sort search class="font-semibold">
-          <.admin_name_link navigate={~p"/admin/eventos/#{event.id}"}>
-            {event.title || reporting_label(event)}
-          </.admin_name_link>
+          {event.title || reporting_label(event)}
         </:col>
         <:col :let={event} label="Cadencia" class="text-base-content/70">
           {cadencia(event)}
@@ -170,6 +168,7 @@ defmodule SgAdminWeb.AdminEventsLive do
         <:col :let={event} label="">
           <.admin_row_actions
             id={event.id}
+            open_href={~p"/admin/eventos/#{event.id}"}
             archived?={!!event.archived_at}
             on_toggle_archive="toggle_archive"
             confirm={

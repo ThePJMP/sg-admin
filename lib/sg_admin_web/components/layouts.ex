@@ -86,6 +86,11 @@ defmodule SgAdminWeb.Layouts do
   attr :current_profile, :map, required: true, doc: "the current user's Profile"
   attr :page_title, :string, default: nil
 
+  attr :can_take_attendance?, :boolean,
+    default: true,
+    doc:
+      "whether to show \"Tomar asistencia\" in the nav (§14: hidden for a pure Sublíder). Assigned by SgAdminWeb.LiveUserAuth's :assign_can_take_attendance on_mount."
+
   attr :crumb, :string,
     default: nil,
     doc: "small context line above the screen title (§1 breadcrumb bar)"
@@ -163,6 +168,7 @@ defmodule SgAdminWeb.Layouts do
             <.nav_item label="Panel" href={~p"/"} active={@active in [:panel, :metricas]} />
             <.nav_item label="Alertas" href={~p"/alertas"} active={@active == :alerts} />
             <.nav_item
+              :if={@can_take_attendance?}
               label="Tomar asistencia"
               href={~p"/asistencia"}
               active={@active == :attendance}
@@ -208,6 +214,7 @@ defmodule SgAdminWeb.Layouts do
         active={@active in [:panel, :metricas, :alerts]}
       />
       <.bottom_nav_item
+        :if={@can_take_attendance?}
         label="Asistencia"
         href={~p"/asistencia"}
         icon="hero-clipboard-document-check"
@@ -365,7 +372,8 @@ defmodule SgAdminWeb.Layouts do
        [
          {:events, "Eventos", ~p"/admin/eventos"},
          {:group_types, "Tipos de grupo", ~p"/admin/tipos"},
-         {:groups, "Grupos y líderes", ~p"/admin/grupos"}
+         {:groups, "Grupos y líderes", ~p"/admin/grupos"},
+         {:titles, "Cargos", ~p"/admin/cargos"}
        ]},
       {"Personas",
        [

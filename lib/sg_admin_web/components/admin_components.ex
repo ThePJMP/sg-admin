@@ -105,8 +105,14 @@ defmodule SgAdminWeb.AdminComponents do
     """
   end
 
-  @doc "Archivar/Restaurar (button), right-aligned row action."
+  @doc """
+  Right-aligned row actions: "Abrir" (navigate to the row's detail page) and
+  Archivar/Restaurar — `design_handoff_admin` §3, replacing the earlier
+  first-column-as-link pattern (`admin_name_link`) so the name column is
+  plain text and every table makes navigation explicit the same way.
+  """
   attr :id, :string, required: true, doc: "record id, sent as phx-value-id"
+  attr :open_href, :string, required: true, doc: "detail page for this row's \"Abrir\" link"
   attr :archived?, :boolean, required: true
   attr :on_toggle_archive, :string, required: true
   attr :confirm, :string, required: true
@@ -114,6 +120,9 @@ defmodule SgAdminWeb.AdminComponents do
   def admin_row_actions(assigns) do
     ~H"""
     <div class="flex items-center justify-end gap-3 whitespace-nowrap">
+      <.link navigate={@open_href} class="link link-hover text-sm text-base-content/60">
+        Abrir
+      </.link>
       <button
         type="button"
         phx-click={@on_toggle_archive}

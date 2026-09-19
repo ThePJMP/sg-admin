@@ -79,8 +79,12 @@ defmodule SgAdmin.Groups.Attendance do
       authorize_if always()
     end
 
+    # `design_handoff_admin` §14: only Líder-and-above take attendance — a
+    # Sublíder is still a "leader" for `Group`/`Membership`/`Event` purposes
+    # (the default `roles`), but not for marking attendance.
     policy action_type([:create, :update, :destroy]) do
-      authorize_if SgAdmin.Groups.Checks.ActorManagesGroupRecursively
+      authorize_if {SgAdmin.Groups.Checks.ActorManagesGroupRecursively,
+                    roles: [:leader, :coordinator]}
     end
   end
 

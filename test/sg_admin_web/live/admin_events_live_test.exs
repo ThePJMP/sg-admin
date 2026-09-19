@@ -93,6 +93,21 @@ defmodule SgAdminWeb.AdminEventsLiveTest do
     refute html =~ "Reunión de grupo"
   end
 
+  test "each row has an explicit 'Abrir' action to its detail page (design_handoff_admin §3)", %{
+    conn: conn
+  } do
+    admin = admin_actor()
+    org = org!(admin)
+    type = type!(admin, org, "Célula")
+    group = group!(admin, org, "Célula Centro", type)
+    event = event!(admin, group, type, "Culto dominical", 7)
+
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/eventos")
+
+    assert has_element?(view, "td", "Culto dominical")
+    assert has_element?(view, "a[href='/admin/eventos/#{event.id}']", "Abrir")
+  end
+
   test "archiving an event hides it from Activos and shows it under Todos", %{conn: conn} do
     admin = admin_actor()
     org = org!(admin)

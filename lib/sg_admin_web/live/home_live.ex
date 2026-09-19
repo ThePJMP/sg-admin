@@ -269,6 +269,7 @@ defmodule SgAdminWeb.HomeLive do
     <Layouts.dashboard
       flash={@flash}
       current_profile={@current_profile}
+      can_take_attendance?={@can_take_attendance?}
       page_title="Panel"
       active={:panel}
     >
@@ -282,20 +283,20 @@ defmodule SgAdminWeb.HomeLive do
         </p>
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <.link
-            navigate={~p"/admin/catalog"}
+            navigate={~p"/admin"}
             class="card border border-base-300 bg-base-100 p-4 shadow-sm transition-all hover:border-primary/50"
           >
             <p class="text-xs uppercase opacity-60">Organizaciones</p>
             <p class="text-2xl font-bold">{@admin_summary.organization_count}</p>
-            <p class="text-sm link">Ver catálogo</p>
+            <p class="text-sm link">Ver panel</p>
           </.link>
           <.link
-            navigate={~p"/admin/catalog"}
+            navigate={~p"/admin/grupos"}
             class="card border border-base-300 bg-base-100 p-4 shadow-sm transition-all hover:border-primary/50"
           >
             <p class="text-xs uppercase opacity-60">Grupos</p>
             <p class="text-2xl font-bold">{@admin_summary.group_count}</p>
-            <p class="text-sm link">Ver catálogo</p>
+            <p class="text-sm link">Ver grupos</p>
           </.link>
           <.link
             navigate={~p"/admin/users"}
@@ -322,6 +323,7 @@ defmodule SgAdminWeb.HomeLive do
     <Layouts.dashboard
       flash={@flash}
       current_profile={@current_profile}
+      can_take_attendance?={@can_take_attendance?}
       page_title="Panel"
       crumb={@panel.selected_event && week_label(@panel.compliance_week)}
       active={(@view == :metricas && :metricas) || :panel}

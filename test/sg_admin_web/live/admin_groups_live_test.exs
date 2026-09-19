@@ -100,6 +100,27 @@ defmodule SgAdminWeb.AdminGroupsLiveTest do
     assert row =~ "Red Norte"
   end
 
+  test "'Dentro de' names the direct parent and nested rows are indented (§13)", %{conn: conn} do
+    admin = admin_actor()
+    org = org!(admin)
+    network = group!(admin, org, "Red Norte")
+    zone = group!(admin, org, "Zona 1", parent_id: network.id)
+    cell = group!(admin, org, "Célula A", parent_id: zone.id)
+
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos")
+
+    root_row = element(view, "tr[data-item-id='#{network.id}']") |> render()
+    assert root_row =~ "padding-left: 0px"
+
+    zone_row = element(view, "tr[data-item-id='#{zone.id}']") |> render()
+    assert zone_row =~ "Red Norte"
+    assert zone_row =~ "padding-left: 16px"
+
+    cell_row = element(view, "tr[data-item-id='#{cell.id}']") |> render()
+    assert cell_row =~ "Zona 1"
+    assert cell_row =~ "padding-left: 32px"
+  end
+
   test "archiving a network archives its whole subtree", %{conn: conn} do
     admin = admin_actor()
     org = org!(admin)

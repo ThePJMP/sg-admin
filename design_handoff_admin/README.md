@@ -4,12 +4,24 @@
 septiembre de 2026. Si algo de este README no aparece en ese archivo, el archivo
 es viejo: pedir una copia fresca antes de asumir que el diseño falta.
 
-**Sistema de diseño:** Modernist (`_ds/modernist-14f23433-.../styles.css`).
-Archivo en todos los pesos, radio 0 en todas partes, reglas de 2px para dividir
-secciones, acento `#ec3013` reservado para la acción primaria y para el riesgo.
-Las etiquetas de los botones van alineadas a la izquierda, también cuando el
-botón es más ancho que su texto. Las 7 pantallas de Fase 1 aún usan el lenguaje
-anterior; el plan acordado es migrarlas después, no adaptar este panel hacia atrás.
+**Sistema de diseño:** Modernist (`_ds/modernist-14f23433-.../styles.css`), con
+las **mismas dos desviaciones deliberadas que ya usa Escritorio v2** (ver
+`design_handoff_asistencia/README.md` §Tokens) — confirmadas en el código real
+(`assets/css/app.css`, tema daisyUI de la app): **radio 7–8px en lugar de 0** y
+**bordes de 1px `#d7d3d3` en lugar de reglas de 2px `#201e1d`**. Todo lo demás
+(Archivo, acento `#ec3013` reservado para la acción primaria y el riesgo,
+etiquetas de botón alineadas a la izquierda) viene de Modernist sin cambios.
+Este mockup usaba el radio 0 / borde 2px original — ya corregido para que
+Administración y Escritorio compartan el mismo lenguaje visual, el que la app
+implementa de verdad. Las 7 pantallas de Fase 1 aún usan un lenguaje anterior a
+esto; el plan acordado es migrarlas después, no adaptar este panel hacia atrás.
+
+Referencia rápida de la desviación (aplica a todo el mockup):
+tarjetas/tablas/diálogos con borde 1px + radio 8px + sombra `0 1px 2px
+rgba(32,30,29,.06–.10)`; controles (botones, inputs, selects, segmentados) con
+borde 1px + radio 7px; etiquetas y pastillas con radio 999px; el ítem de nav
+activo es una píldora con fondo, borde y sombra — no una barra de acento a la
+izquierda.
 
 ## 0. Quién usa esto
 
@@ -79,9 +91,7 @@ Las seis comparten un mismo armazón:
   gris (valores de catálogo: rol, sí/no, efecto), y pastilla de alerta con
   fondo `#ffe0d9` y borde de acento para lo que está mal (Sin líder, Sin eventos
   asignados, Duplicado, Nunca, Sin ficha de persona).
-- **Nombre enlazado:** la primera columna es un enlace al detalle de la fila
-  (subrayado solo al hover).
-- **Acciones por fila:** `Archivar` / `Restaurar`, subrayada, alineada a la derecha.
+- **Acciones por fila:** `Abrir` y `Archivar`, subrayadas, alineadas a la derecha.
 - **Nota al pie** de la tabla cuando hay una regla que la tabla no explica sola.
 
 Columnas por sección:
@@ -90,7 +100,7 @@ Columnas por sección:
 | --- | --- |
 | Eventos | Evento · Cadencia · Define presencia · Tipos que lo reportan · Grupos · Estado |
 | Tipos de grupo | Tipo · Eventos que reporta · Grupos · Estado |
-| Grupos y líderes | Grupo · Líder · Tipo · Red · Personas · Estado |
+| Grupos y líderes | Grupo · Dentro de · Líder · Tipo · Red · Personas · Estado |
 | Personas | Nombre · Grupo · Red · Última asistencia · Acceso · Estado |
 | Usuarios y roles | Usuario · Correo · Rol · Alcance · Persona vinculada · Último acceso |
 | Motivos de ausencia | Motivo · Efecto sobre la racha · Usos este mes · Estado |
@@ -273,7 +283,50 @@ Acordado: archivar por defecto, borrar con confirmación escrita.
 | `permitirBorrado` | booleano | Oculta el borrado definitivo en las páginas de detalle |
 | `mostrarAuditoria` | booleano | Retira la sección de auditoría de la navegación |
 
-## 11. Fuera de alcance
+## 12. Cargos
+
+Nueva sección en **Estructura**, junto a Grupos y líderes. Cubre `Title` /
+`ProfileTitle` del dominio: cargos transversales de la iglesia (Anciano,
+Diácono, Tesorero) **independientes del rol dentro de un grupo** — alguien es
+Miembro de su célula y Anciano de toda la iglesia a la vez, sin contradicción.
+
+La tabla lista cada cargo con quién lo tiene hoy. Su detalle es una sola
+pantalla: renombrar, un formulario "Otorgar cargo" (persona + alcance —
+`Toda la organización` o un grupo específico), la lista de personas con ese
+cargo y "Revocar" por fila (mismo patrón de confirmación en línea que "Sacar"
+del grupo, §5b). Eliminar un cargo revoca todos sus otorgamientos; usa la
+misma zona destructiva de las demás páginas de detalle.
+
+Esto resuelve una vista que existía en el código (`admin_titles_live.ex`,
+`admin_title_live.ex`) pero era huérfana: solo se llegaba desde el menú de
+Catálogo (ver §13), sin estilo y sin lugar en el nav.
+
+## 13. Catálogo — retirada del alcance
+
+`admin_catalog_live.ex` (árbol Organización → Grupos con alta de eventos,
+miembros y tipos, en HTML sin estilar) **no está en el nav de Administración**
+y duplica por completo lo que ya cubren Eventos, Tipos de grupo y Grupos y
+líderes. Decisión: retirarla. Su única capacidad que no vive ya en otro lado
+es la navegación en árbol para subgrupos anidados — la iglesia sí tiene varios
+niveles reales (red › zona › célula, mentorías anidadas), así que esa
+capacidad se conserva, pero dentro de la tabla ya rediseñada:
+
+- **Grupos y líderes** ya muestra la jerarquía con sangría por nivel (columna
+  Grupo) y la columna "Dentro de" nombra al padre directo — ver §3, la tabla
+  ya implementada en el mockup.
+- Cuando se diseñe el formulario de alta de grupo (pendiente, §3), debe llevar
+  un campo **Grupo padre** opcional: mismo formulario para un grupo raíz y
+  para un subgrupo, sin una pantalla de árbol separada.
+
+## 14. Jerarquía de roles y permisos — decisiones
+
+- Los roles de grupo son **jerárquicos**: Coordinador > Líder > Sublíder >
+  Miembro. No son etiquetas planas — cada nivel implica los permisos del
+  que sigue.
+- **Solo Líder y superiores registran asistencia.** Un Sublíder o Miembro no
+  ve la acción de tomar asistencia para el grupo.
+
+## 15. Fuera de alcance
 
 Métricas de asistencia (viven en el Panel de red), redes como sección propia
 (hoy la red es un campo del grupo), importación masiva, branding y facturación.

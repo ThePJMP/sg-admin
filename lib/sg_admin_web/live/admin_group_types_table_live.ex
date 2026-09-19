@@ -125,7 +125,7 @@ defmodule SgAdminWeb.AdminGroupTypesTableLive do
         ]}
       >
         <:col :let={type} field="name" label="Tipo" sort search class="font-semibold">
-          <.admin_name_link navigate={~p"/admin/tipos/#{type.id}"}>{type.name}</.admin_name_link>
+          {type.name}
         </:col>
         <:col :let={type} label="Eventos que reporta">
           <.admin_pill kind={if reporting_events_label(type), do: :plain, else: :alert}>
@@ -149,6 +149,7 @@ defmodule SgAdminWeb.AdminGroupTypesTableLive do
         <:col :let={type} label="">
           <.admin_row_actions
             id={type.id}
+            open_href={~p"/admin/tipos/#{type.id}"}
             archived?={!!type.archived_at}
             on_toggle_archive="toggle_archive"
             confirm={

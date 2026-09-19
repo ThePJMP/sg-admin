@@ -46,6 +46,7 @@ defmodule SgAdmin.Groups.Title do
 
     read :all_including_archived do
       description "Both active and archived rows — for the admin \"Todos\" segment."
+      pagination keyset?: true, offset?: true, countable: true, required?: false
     end
 
     read :archived do

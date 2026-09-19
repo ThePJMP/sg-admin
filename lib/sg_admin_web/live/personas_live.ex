@@ -86,6 +86,7 @@ defmodule SgAdminWeb.PersonasLive do
     <Layouts.dashboard
       flash={@flash}
       current_profile={@current_profile}
+      can_take_attendance?={@can_take_attendance?}
       page_title="Personas"
       crumb={"#{length(@people)} #{(length(@people) == 1 && "persona") || "personas"}"}
       active={:people}

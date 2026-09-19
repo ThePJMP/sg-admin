@@ -271,6 +271,36 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
     assert %DateTime{} = updated.marked_at
   end
 
+  test "a Sublíder cannot mark attendance, but a Líder can (design_handoff_admin §14)" do
+    admin = admin_actor()
+    group = create_group!(admin)
+    {sub_leader, sub_leader_profile} = actor_with_profile!("Sublíder")
+    assign_leader!(admin, group, sub_leader_profile, :sub_leader)
+    {leader, leader_profile} = actor_with_profile!("Líder")
+    assign_leader!(admin, group, leader_profile, :leader)
+    membership = create_membership!(admin, group)
+
+    {:ok, meeting} =
+      Meeting
+      |> Ash.ActionInput.for_action(:get_or_create_current, %{group_id: group.id}, actor: admin)
+      |> Ash.run_action()
+
+    attendance =
+      Attendance
+      |> Ash.Query.filter(meeting_id == ^meeting.id and profile_id == ^membership.profile_id)
+      |> Ash.read_one!(actor: admin)
+
+    assert {:error, %Ash.Error.Forbidden{}} =
+             SgAdmin.Groups.set_attendance_status(attendance, %{status: :present},
+               actor: sub_leader
+             )
+
+    assert %Attendance{status: :present} =
+             SgAdmin.Groups.set_attendance_status!(attendance, %{status: :present},
+               actor: leader
+             )
+  end
+
   test "a status change with no actor (seeds, system) leaves the marker blank" do
     admin = admin_actor()
     group = create_group!(admin)

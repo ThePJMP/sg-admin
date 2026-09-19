@@ -49,6 +49,22 @@ defmodule SgAdminWeb.HomeLiveTest do
     user
   end
 
+  defp sub_leader_actor(group) do
+    admin = admin_actor()
+    user = Ash.Seed.seed!(User, %{email: "sublider-#{System.unique_integer()}@example.com"})
+    profile = Ash.Seed.seed!(Profile, %{name: "Sublider", user_id: user.id})
+
+    Membership
+    |> Ash.Changeset.for_create(
+      :create,
+      %{group_id: group.id, profile_id: profile.id, role: :sub_leader},
+      actor: admin
+    )
+    |> Ash.create!()
+
+    user
+  end
+
   defp create_member!(actor, group, name) do
     user = Ash.Seed.seed!(User, %{email: "#{name}-#{System.unique_integer()}@example.com"})
     profile = Ash.Seed.seed!(Profile, %{name: name, user_id: user.id})
@@ -129,7 +145,8 @@ defmodule SgAdminWeb.HomeLiveTest do
 
     assert has_element?(view, "p", "acceso de administrador")
     assert has_element?(view, "*", "Organizaciones")
-    assert has_element?(view, "a", "Ver catálogo")
+    assert has_element?(view, "a", "Ver panel")
+    assert has_element?(view, "a", "Ver grupos")
   end
 
   test "a leader whose groups report no tracked event sees the empty-panel notice", %{conn: conn} do
@@ -175,6 +192,21 @@ defmodule SgAdminWeb.HomeLiveTest do
     # KPI reflects the event-scoped average
     assert has_element?(view, "*", "100.0%")
     assert has_element?(view, "a", "Tomar asistencia")
+  end
+
+  test "a Sublíder doesn't see 'Tomar asistencia' in the nav (design_handoff_admin §14)", %{
+    conn: conn
+  } do
+    admin = admin_actor()
+    group = create_group!(admin, "Grupo Sin Eventos")
+    sub_leader = sub_leader_actor(group)
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(sub_leader)
+      |> live(~p"/")
+
+    refute has_element?(view, "a", "Tomar asistencia")
   end
 
   test "picking a different period patches the ?rango param", %{conn: conn} do

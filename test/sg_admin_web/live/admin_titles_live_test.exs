@@ -1,7 +1,6 @@
 defmodule SgAdminWeb.AdminTitlesLiveTest do
   @moduledoc """
-  Covers admin-only management of `Title`s (transversal church offices) for
-  a single `Organization` at `/admin/titles/organization/:organization_id`.
+  Covers the Cargos table (`/admin/cargos`), `design_handoff_admin` §12.
   """
   use SgAdminWeb.ConnCase, async: true
 
@@ -32,44 +31,64 @@ defmodule SgAdminWeb.AdminTitlesLiveTest do
     |> Ash.create!()
   end
 
+  defp create_title!(actor, org_id, name) do
+    Title
+    |> Ash.Changeset.for_create(:create, %{name: name, organization_id: org_id}, actor: actor)
+    |> Ash.create!()
+  end
+
   test "a non-admin is redirected away", %{conn: conn} do
-    admin = admin_actor()
     user = regular_user()
-    org = create_organization!(admin)
 
     assert {:error, {:redirect, %{to: "/"}}} =
              conn
              |> log_in_user(user)
-             |> live(~p"/admin/titles/organization/#{org.id}")
+             |> live(~p"/admin/cargos")
   end
 
-  test "an admin can create a title and delete it", %{conn: conn} do
+  test "lists titles and links to their detail page", %{conn: conn} do
     admin = admin_actor()
     org = create_organization!(admin)
+    title = create_title!(admin, org.id, "Anciano")
 
     {:ok, view, _html} =
       conn
       |> log_in_user(admin)
-      |> live(~p"/admin/titles/organization/#{org.id}")
+      |> live(~p"/admin/cargos")
 
-    assert has_element?(view, "p", "Sin cargos todavía")
+    assert has_element?(view, "td", "Anciano")
+    assert has_element?(view, "a[href='/admin/cargos/#{title.id}']", "Abrir")
+  end
+
+  test "an admin can archive a title and restore it from the Todos segment", %{conn: conn} do
+    admin = admin_actor()
+    org = create_organization!(admin)
+    title = create_title!(admin, org.id, "Diácono")
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/admin/cargos")
 
     view
-    |> form("form[phx-submit='create_title']", %{"name" => "Anciano"})
-    |> render_submit()
-
-    assert has_element?(view, "a", "Anciano")
-
-    [title] =
-      Title
-      |> Ash.Query.filter(organization_id == ^org.id)
-      |> Ash.read!(actor: admin)
-
-    view
-    |> element("button[phx-click='destroy_title'][phx-value-id='#{title.id}']")
+    |> element("button[phx-click='toggle_archive'][phx-value-id='#{title.id}']")
     |> render_click()
 
-    refute has_element?(view, "a", "Anciano")
-    assert has_element?(view, "p", "Sin cargos todavía")
+    refute has_element?(view, "td", "Diácono")
+    assert Ash.get!(Title, title.id, actor: admin, action: :all_including_archived).archived_at
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/admin/cargos?filtro=todos")
+
+    assert has_element?(view, "*", "Archivado")
+
+    view
+    |> element("button[phx-click='toggle_archive'][phx-value-id='#{title.id}']")
+    |> render_click()
+
+    assert Ash.get!(Title, title.id, actor: admin, action: :all_including_archived).archived_at ==
+             nil
   end
 end

@@ -29,7 +29,8 @@ defmodule SgAdminWeb.Router do
       on_mount: [
         {SgAdminWeb.LiveUserAuth, :live_user_required},
         {SgAdminWeb.LiveUserAuth, :ensure_not_suspended},
-        {SgAdminWeb.LiveUserAuth, :ensure_profile}
+        {SgAdminWeb.LiveUserAuth, :ensure_profile},
+        {SgAdminWeb.LiveUserAuth, :assign_can_take_attendance}
       ] do
       live "/", HomeLive, :index
       live "/alertas", AttendanceAlertsLive, :index
@@ -63,6 +64,9 @@ defmodule SgAdminWeb.Router do
       live "/admin/grupos", AdminGroupsLive, :index
       live "/admin/grupos/nueva", AdminGroupCreateLive, :new
       live "/admin/grupos/:id", AdminGroupLive, :show
+      live "/admin/cargos", AdminTitlesLive, :index
+      live "/admin/cargos/nuevo", AdminTitleLive, :new
+      live "/admin/cargos/:id", AdminTitleLive, :show
 
       live "/admin/personas", AdminPeopleLive, :index
       live "/admin/personas/fusionar/:a/:b", AdminMergeLive, :show
@@ -76,10 +80,6 @@ defmodule SgAdminWeb.Router do
 
       live "/admin/motivos", AdminAbsenceReasonsLive, :index
       live "/admin/alertas", AdminAlertsConfigLive, :index
-      live "/admin/catalog", AdminCatalogLive, :index
-      live "/admin/catalog/:type/:id", AdminCatalogLive, :show
-      live "/admin/titles/organization/:organization_id", AdminTitlesLive, :show
-      live "/admin/titles/:id", AdminTitleLive, :show
     end
   end
 

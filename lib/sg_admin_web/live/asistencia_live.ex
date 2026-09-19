@@ -53,6 +53,7 @@ defmodule SgAdminWeb.AsistenciaLive do
     <Layouts.dashboard
       flash={@flash}
       current_profile={@current_profile}
+      can_take_attendance?={@can_take_attendance?}
       page_title="Tomar asistencia"
       active={:attendance}
     >

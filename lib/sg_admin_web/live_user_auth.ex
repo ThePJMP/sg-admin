@@ -6,6 +6,8 @@ defmodule SgAdminWeb.LiveUserAuth do
   import Phoenix.Component
   use SgAdminWeb, :verified_routes
 
+  require Ash.Query
+
   # This is used for nested liveviews to fetch the current user.
   # To use, place the following at the top of that liveview:
   # on_mount {SgAdminWeb.LiveUserAuth, :current_user}
@@ -87,5 +89,36 @@ defmodule SgAdminWeb.LiveUserAuth do
     else
       {:halt, Phoenix.LiveView.redirect(socket, to: ~p"/")}
     end
+  end
+
+  # `design_handoff_admin` §14: group roles are hierarchical (Coordinador >
+  # Líder > Sublíder > Miembro) and only Líder-and-above take attendance — a
+  # Sublíder shouldn't even see the action. Assigns `@can_take_attendance?`
+  # once per LiveView mount (via `Layouts.dashboard`'s nav) so every
+  # `:authenticated_routes` screen can hide "Tomar asistencia" for a pure
+  # Sublíder. Admins always see it (their bypass already lets them mark
+  # attendance anywhere). Requires `:ensure_profile` to have already run.
+  def on_mount(
+        :assign_can_take_attendance,
+        _params,
+        _session,
+        %{view: SgAdminWeb.OnboardingLive} = socket
+      ) do
+    {:cont, socket}
+  end
+
+  def on_mount(:assign_can_take_attendance, _params, _session, socket) do
+    profile = socket.assigns.current_profile
+
+    can_take_attendance? =
+      profile.admin ||
+        SgAdmin.Groups.Membership
+        |> Ash.Query.filter(
+          profile_id == ^profile.id and active == true and approval_status == :approved and
+            role in [:leader, :coordinator]
+        )
+        |> Ash.exists?(authorize?: false)
+
+    {:cont, assign(socket, :can_take_attendance?, can_take_attendance?)}
   end
 end

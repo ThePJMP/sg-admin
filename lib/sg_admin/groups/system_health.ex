@@ -134,7 +134,7 @@ defmodule SgAdmin.Groups.SystemHealth do
           detail:
             "Nadie puede registrar la asistencia de sus miembros hasta que se asigne un líder.",
           action: "Asignar líder",
-          to: "/admin/catalog"
+          to: "/admin/grupos"
         }
     end
   end
@@ -153,7 +153,7 @@ defmodule SgAdmin.Groups.SystemHealth do
           title: title_list(names, "no reporta ningún evento", "no reportan ningún evento"),
           detail: "Sus grupos no aparecen en el Panel de red bajo ningún evento.",
           action: "Editar tipo",
-          to: "/admin/catalog"
+          to: "/admin/tipos"
         }
     end
   end

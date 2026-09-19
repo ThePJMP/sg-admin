@@ -242,6 +242,7 @@ defmodule SgAdminWeb.EventDashboardLive do
     <Layouts.dashboard
       flash={@flash}
       current_profile={@current_profile}
+      can_take_attendance?={@can_take_attendance?}
       page_title={@event.title || @scope_name}
     >
       <div class="flex items-center justify-between mb-6">
