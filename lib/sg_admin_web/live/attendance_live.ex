@@ -18,7 +18,8 @@ defmodule SgAdminWeb.AttendanceLive do
        event: event,
        events: [event],
        attachable_group_id: nil,
-       reason_sheet_for: nil
+       reason_sheet_for: nil,
+       group_switcher_open: false
      )}
   end
 
@@ -38,7 +39,8 @@ defmodule SgAdminWeb.AttendanceLive do
        events: events,
        shared_event_ids: shared_event_ids,
        attachable_group_id: nil,
-       reason_sheet_for: nil
+       reason_sheet_for: nil,
+       group_switcher_open: false
      )}
   end
 
@@ -46,7 +48,14 @@ defmodule SgAdminWeb.AttendanceLive do
     actor = socket.assigns.current_user
     {event, group} = resolve_event_and_group(socket.assigns.entry, params, socket, actor)
 
-    handle_params_with_group(group, event, event && event.id, params, actor, socket)
+    handle_params_with_group(
+      group,
+      event,
+      event && event.id,
+      params,
+      actor,
+      assign(socket, group_switcher_open: false)
+    )
   end
 
   defp resolve_event_and_group(:event, params, socket, actor) do
@@ -263,6 +272,41 @@ defmodule SgAdminWeb.AttendanceLive do
      |> put_flash(:info, "Marcados los pendientes como presentes. Cambia los que falten.")}
   end
 
+  # Marks this group's own participation in the current meeting as
+  # deliberately skipped (holiday, special activity), so it doesn't read as
+  # non-compliance in the network panel — see `EventAttendanceReport`'s
+  # `group_skipped?/2`. Lives on the `MeetingAttendanceGroup` (the group's
+  # attachment row), not on `Meeting` itself — an organization-scoped
+  # `Meeting` is shared across every attached group, so skipping the
+  # `Meeting` would wrongly affect groups other than the one being viewed.
+  # The underlying `:unmarked` `Attendance` rows are left untouched; only
+  # whether the roster is shown depends on `@current_mag.skipped?`. Uses the
+  # non-bang update so a stale render still shows a flash instead of
+  # crashing the LiveView.
+  def handle_event("skip_meeting", _params, socket) do
+    case socket.assigns.current_mag
+         |> Ash.Changeset.for_update(:skip, %{}, actor: socket.assigns.current_user)
+         |> Ash.update() do
+      {:ok, mag} ->
+        {:noreply,
+         socket
+         |> assign(current_mag: mag)
+         |> put_flash(:info, "Marcado: no hubo reunión esta semana.")}
+
+      {:error, _error} ->
+        {:noreply, put_flash(socket, :error, "No se pudo marcar la reunión como saltada.")}
+    end
+  end
+
+  def handle_event("restore_meeting", _params, socket) do
+    mag =
+      socket.assigns.current_mag
+      |> Ash.Changeset.for_update(:restore, %{}, actor: socket.assigns.current_user)
+      |> Ash.update!()
+
+    {:noreply, assign(socket, current_mag: mag)}
+  end
+
   # For a group-scoped event, offered to any leader viewing the "no meeting
   # yet" empty state below. For an organization-scoped event, only offered
   # to admins there (see `@current_profile.admin` in the template) — a
@@ -318,6 +362,14 @@ defmodule SgAdminWeb.AttendanceLive do
 
   def handle_event("close_reason_sheet", _params, socket) do
     {:noreply, assign(socket, reason_sheet_for: nil)}
+  end
+
+  def handle_event("open_group_switcher", _params, socket) do
+    {:noreply, assign(socket, group_switcher_open: true)}
+  end
+
+  def handle_event("close_group_switcher", _params, socket) do
+    {:noreply, assign(socket, group_switcher_open: false)}
   end
 
   def handle_event("pick_reason", %{"id" => attendance_id} = params, socket) do
@@ -985,6 +1037,41 @@ defmodule SgAdminWeb.AttendanceLive do
     end
   end
 
+  # Shared row markup for the group list, rendered both in the desktop
+  # `<aside>` and the mobile bottom sheet. `outer_assigns` is the parent
+  # LiveView's assigns, needed by `attendance_path/2` to build the patch URL.
+  attr :sidebar_groups, :list, required: true
+  attr :current_group_id, :string, required: true
+  attr :outer_assigns, :map, required: true
+
+  defp group_switcher_rows(assigns) do
+    ~H"""
+    <.link
+      :for={sg <- @sidebar_groups}
+      patch={attendance_path(@outer_assigns, group_id: sg.group_id)}
+      class={[
+        "flex items-center gap-2.5 rounded-[7px] px-2.5 py-2",
+        (sg.group_id == @current_group_id &&
+           "bg-base-100 shadow-[0_1px_2px_rgba(32,30,29,.10)] ring-1 ring-inset ring-base-300") ||
+          "hover:bg-base-100/60"
+      ]}
+    >
+      <span class="min-w-0 flex-1">
+        <span class="block truncate text-[13px] font-semibold">{sg.name}</span>
+        <span :if={sg.leader_name} class="block truncate text-xs text-base-content/60">
+          {sg.leader_name}
+        </span>
+      </span>
+      <span class={[
+        "flex-none rounded-full px-2 py-0.5 text-[10px] font-semibold",
+        sidebar_tag_class(sg.status)
+      ]}>
+        {sidebar_tag_label(sg.status)}
+      </span>
+    </.link>
+    """
+  end
+
   # The network groups list of §4: each switchable group with a
   # Listo / Incompleto / Sin marcar tag. Sibling groups use `base_counts` —
   # the per-group snapshot from `sidebar_group_counts/3`, correct regardless
@@ -1098,29 +1185,11 @@ defmodule SgAdminWeb.AttendanceLive do
             Solo estás marcando este grupo. Los demás grupos de la red aparecen aquí cuando puedes capturarlos.
           </p>
           <div :if={@sidebar_groups != []} class="flex flex-col gap-0.5 px-2 pb-2">
-            <.link
-              :for={sg <- @sidebar_groups}
-              patch={attendance_path(assigns, group_id: sg.group_id)}
-              class={[
-                "flex items-center gap-2.5 rounded-[7px] px-2.5 py-2",
-                (sg.group_id == @group.id &&
-                   "bg-base-100 shadow-[0_1px_2px_rgba(32,30,29,.10)] ring-1 ring-inset ring-base-300") ||
-                  "hover:bg-base-100/60"
-              ]}
-            >
-              <span class="min-w-0 flex-1">
-                <span class="block truncate text-[13px] font-semibold">{sg.name}</span>
-                <span :if={sg.leader_name} class="block truncate text-xs text-base-content/60">
-                  {sg.leader_name}
-                </span>
-              </span>
-              <span class={[
-                "flex-none rounded-full px-2 py-0.5 text-[10px] font-semibold",
-                sidebar_tag_class(sg.status)
-              ]}>
-                {sidebar_tag_label(sg.status)}
-              </span>
-            </.link>
+            <.group_switcher_rows
+              sidebar_groups={@sidebar_groups}
+              current_group_id={@group.id}
+              outer_assigns={assigns}
+            />
           </div>
         </aside>
 
@@ -1134,6 +1203,15 @@ defmodule SgAdminWeb.AttendanceLive do
 
           <div class="flex flex-wrap items-center gap-2.5 border-b border-base-200 bg-base-200 px-4 py-2.5 lg:px-[22px]">
             <span class="text-[11px] font-semibold text-base-content/60">Evento</span>
+            <button
+              :if={@sidebar_groups != []}
+              type="button"
+              phx-click="open_group_switcher"
+              class="order-first flex h-8 items-center gap-1.5 rounded-[7px] border border-[#bab6b6] bg-base-100 px-2 text-[13px] font-semibold md:hidden"
+            >
+              {@group.name}
+              <span class="text-xs text-base-content/50">▾</span>
+            </button>
             <form :if={@events != []} id="pick_event_form" phx-change="pick_event">
               <select
                 name="event_id"
@@ -1168,18 +1246,31 @@ defmodule SgAdminWeb.AttendanceLive do
               <div class="min-w-0">
                 <p class="text-[17px] font-bold">{group_label(@group)}</p>
                 <p class="mt-px text-xs text-base-content/60">
-                  <span :if={@meeting}>{count_marked(@attendances)} de {length(@attendances)} marcados · </span>
+                  <span :if={@meeting && @current_mag && not @current_mag.skipped?}>
+                    {count_marked(@attendances)} de {length(@attendances)} marcados ·
+                  </span>
                   {event_when(@week_date, @event)}
                 </p>
               </div>
               <div class="flex items-center gap-3">
                 <button
-                  :if={@meeting && count_by_status(@attendances, :unmarked) > 0}
+                  :if={
+                    @meeting && @current_mag && not @current_mag.skipped? &&
+                      count_by_status(@attendances, :unmarked) > 0
+                  }
                   type="button"
                   phx-click="mark_all_present"
                   class="btn btn-sm self-start rounded-[7px]"
                 >
                   Todos presentes
+                </button>
+                <button
+                  :if={@meeting && @current_mag && not @current_mag.skipped?}
+                  type="button"
+                  phx-click="skip_meeting"
+                  class="btn btn-sm btn-ghost self-start rounded-[7px]"
+                >
+                  No hubo reunión
                 </button>
                 <.link
                   navigate={~p"/groups/#{@group.id}/members"}
@@ -1216,9 +1307,26 @@ defmodule SgAdminWeb.AttendanceLive do
             </div>
           </div>
 
-          <div :if={@meeting} class="h-[3px] w-full bg-base-200">
+          <div
+            :if={@meeting && @current_mag && not @current_mag.skipped?}
+            class="h-[3px] w-full bg-base-200"
+          >
             <div class="h-full bg-primary transition-all" style={"width:#{marked_pct(@attendances)}%"}>
             </div>
+          </div>
+
+          <div :if={@meeting && @current_mag && @current_mag.skipped?} class="p-10 text-center">
+            <p class="text-sm font-semibold">No hubo reunión esta semana</p>
+            <p class="mt-1 text-xs text-base-content/60">
+              No se cuenta como pendiente para nadie del grupo.
+            </p>
+            <button
+              type="button"
+              phx-click="restore_meeting"
+              class="btn btn-sm btn-ghost mt-3 rounded-[7px]"
+            >
+              Deshacer
+            </button>
           </div>
 
           <div :if={is_nil(@meeting) && @event.group_id} class="p-10 text-center">
@@ -1253,7 +1361,11 @@ defmodule SgAdminWeb.AttendanceLive do
 
           <%!-- Mobile roster: one card per member, two taps max (§4). Marks
                persist on tap; "Ausente" opens the reason bottom sheet. --%>
-          <div :if={@meeting} id="roster-mobile" class="flex flex-col lg:hidden">
+          <div
+            :if={@meeting && @current_mag && not @current_mag.skipped?}
+            id="roster-mobile"
+            class="flex flex-col lg:hidden"
+          >
             <%= for group_attendances <- grouped_attendances(@attendances) do %>
               <div
                 :if={length(grouped_attendances(@attendances)) > 1}
@@ -1324,7 +1436,11 @@ defmodule SgAdminWeb.AttendanceLive do
             </p>
           </div>
 
-          <div :if={@meeting} id="roster" class="hidden overflow-x-auto lg:block">
+          <div
+            :if={@meeting && @current_mag && not @current_mag.skipped?}
+            id="roster"
+            class="hidden overflow-x-auto lg:block"
+          >
             <table class="w-full min-w-[680px] text-[13px]">
               <thead>
                 <tr class="text-[11px] font-semibold text-base-content/60 [&>th]:border-b [&>th]:border-base-200 [&>th]:px-2.5 [&>th]:py-2.5 [&>th:first-child]:pl-4 lg:[&>th:first-child]:pl-[22px]">
@@ -1588,6 +1704,29 @@ defmodule SgAdminWeb.AttendanceLive do
               No sé por qué
             </button>
             <span class="text-xs text-base-content/60">Se guarda como ausente</span>
+          </div>
+        </div>
+      </div>
+
+      <%!-- Group switcher bottom sheet (mobile only; the desktop <aside> above
+           covers this at md+). --%>
+      <div :if={@group_switcher_open} class="fixed inset-0 z-50 md:hidden">
+        <button
+          type="button"
+          phx-click="close_group_switcher"
+          aria-label="Cerrar"
+          class="absolute inset-0 bg-black/45"
+        ></button>
+        <div class="absolute inset-x-0 bottom-0 max-h-[75vh] overflow-y-auto rounded-t-[7px] border-t border-base-300 bg-base-100 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+          <div class="mb-2 px-1 text-[11px] font-semibold text-base-content/60">
+            Grupos de la red
+          </div>
+          <div class="flex flex-col gap-0.5 rounded-[7px] bg-base-200 p-1">
+            <.group_switcher_rows
+              sidebar_groups={@sidebar_groups}
+              current_group_id={@group.id}
+              outer_assigns={assigns}
+            />
           </div>
         </div>
       </div>

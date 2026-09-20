@@ -140,7 +140,7 @@ defmodule SgAdminWeb.EventDashboardLive do
   defp reason_label(_), do: "Desconocido"
 
   defp trend_points(statuses) do
-    marked = Enum.reject(statuses, &(&1 == :unmarked))
+    marked = Enum.reject(statuses, &(&1 in [:unmarked, :skipped]))
     values = Enum.map(marked, &if(&1 == :present, do: 1, else: 0))
     width = 60
     height = 20
@@ -165,7 +165,7 @@ defmodule SgAdminWeb.EventDashboardLive do
   end
 
   defp trend_delta(statuses) do
-    marked = Enum.reject(statuses, &(&1 == :unmarked))
+    marked = Enum.reject(statuses, &(&1 in [:unmarked, :skipped]))
     values = Enum.map(marked, &if(&1 == :present, do: 1, else: 0))
     half = div(length(values), 2)
 
@@ -190,7 +190,7 @@ defmodule SgAdminWeb.EventDashboardLive do
       statuses_this_week =
         report.rows
         |> Enum.map(fn row -> Enum.at(row.statuses, idx) end)
-        |> Enum.reject(&(&1 == :unmarked))
+        |> Enum.reject(&(&1 in [:unmarked, :skipped]))
 
       present = Enum.count(statuses_this_week, &(&1 == :present))
       marked = length(statuses_this_week)

@@ -83,7 +83,7 @@ defmodule SgAdminWeb.GroupDashboardLive do
       statuses =
         rows
         |> Enum.map(&Enum.at(&1.statuses, idx))
-        |> Enum.reject(&(&1 == :unmarked))
+        |> Enum.reject(&(&1 in [:unmarked, :skipped]))
 
       case statuses do
         [] -> nil

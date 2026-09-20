@@ -1,9 +1,9 @@
 defmodule SgAdminWeb.MembersLiveTest do
   @moduledoc """
-  Covers the activity membership roster flow: adding an existing profile as
-  a member, toggling leader role and active status, and confirms the
-  existing hierarchy policies are enforced from the LiveView, not just
-  bypassed.
+  Covers the group roster flow: searching and adding an existing profile as
+  a member, creating a brand-new person, changing role, removing (with
+  confirm) and reactivating someone, and confirms the existing hierarchy
+  policies are enforced from the LiveView, not just bypassed.
   """
   use SgAdminWeb.ConnCase, async: true
   require Ash.Query
@@ -72,7 +72,22 @@ defmodule SgAdminWeb.MembersLiveTest do
     user
   end
 
-  test "a group leader can add a member, make them leader, and deactivate them", %{conn: conn} do
+  # Types the name into the search box, then picks the (only) matching
+  # unselected result row, mirroring what a person clicking through the
+  # "Añadir personas" modal would do.
+  defp search_and_select(view, name) do
+    view
+    |> form("#add-search-form", %{"q" => name})
+    |> render_change()
+
+    view
+    |> element("button[phx-click='toggle_add_select']", name)
+    |> render_click()
+  end
+
+  test "a leader can open the add-people modal, search, and add an existing profile", %{
+    conn: conn
+  } do
     admin = admin_actor()
     group = create_group!(admin)
     leader = leader_actor(group)
@@ -83,9 +98,9 @@ defmodule SgAdminWeb.MembersLiveTest do
       |> log_in_user(leader)
       |> live(~p"/groups/#{group.id}/members")
 
-    view
-    |> form("form[phx-submit='create']", %{"profile_id" => profile.id})
-    |> render_submit()
+    view |> element("button", "Añadir personas") |> render_click()
+    search_and_select(view, "Ana Pérez")
+    view |> element("button[phx-click='confirm_add']") |> render_click()
 
     assert has_element?(view, "span", "Ana Pérez")
 
@@ -94,21 +109,81 @@ defmodule SgAdminWeb.MembersLiveTest do
       |> Ash.Query.filter(profile_id == ^profile.id)
       |> Ash.read!(actor: admin)
 
-    view
-    |> element("button[phx-click='toggle_role'][phx-value-id='#{membership.id}']")
-    |> render_click()
+    assert membership.group_id == group.id
+    assert membership.kind == :member
+  end
 
-    updated = Ash.get!(Membership, membership.id, actor: admin)
+  test "a leader can add someone as a guest from the modal", %{conn: conn} do
+    admin = admin_actor()
+    group = create_group!(admin)
+    leader = leader_actor(group)
+    profile = create_profile!("Beto Invitado")
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(leader)
+      |> live(~p"/groups/#{group.id}/members")
+
+    view |> element("button", "Añadir personas") |> render_click()
+    view |> element("button[phx-click='set_add_kind'][phx-value-kind='guest']") |> render_click()
+    search_and_select(view, "Beto Invitado")
+    view |> element("button[phx-click='confirm_add']") |> render_click()
+
+    assert has_element?(view, "span.badge-info", "invitado")
+
+    [membership] =
+      Membership
+      |> Ash.Query.filter(profile_id == ^profile.id)
+      |> Ash.read!(actor: admin)
+
+    assert membership.kind == :guest
+
+    assert has_element?(
+             view,
+             "button[phx-click='convert_to_member'][phx-value-id='#{membership.id}']"
+           )
+  end
+
+  test "a leader can change role, remove (with confirm), and reactivate a member", %{
+    conn: conn
+  } do
+    admin = admin_actor()
+    group = create_group!(admin)
+    leader = leader_actor(group)
+    member = create_member!(admin, group, name: "Ana Pérez", role: :member)
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(leader)
+      |> live(~p"/groups/#{group.id}/members")
+
+    view
+    |> element("form[phx-change='set_role'][phx-value-id='#{member.id}']")
+    |> render_change(%{"role" => "leader"})
+
+    updated = Ash.get!(Membership, member.id, actor: admin)
     assert updated.role == :leader
 
+    # "Sacar" asks for confirmation before actually deactivating.
     view
-    |> element("button[phx-click='toggle_active'][phx-value-id='#{membership.id}']")
+    |> element("button[phx-click='ask_remove'][phx-value-id='#{member.id}']")
     |> render_click()
 
-    updated = Ash.get!(Membership, membership.id, actor: admin)
+    assert has_element?(view, "span", "¿Sacar del grupo?")
+
+    view
+    |> element("button[phx-click='do_remove'][phx-value-id='#{member.id}']")
+    |> render_click()
+
+    updated = Ash.get!(Membership, member.id, actor: admin)
     refute updated.active
 
-    assert has_element?(view, "span.line-through", "Ana Pérez")
+    view
+    |> element("button[phx-click='reactivate'][phx-value-id='#{member.id}']")
+    |> render_click()
+
+    updated = Ash.get!(Membership, member.id, actor: admin)
+    assert updated.active
   end
 
   test "a group leader can add a brand-new person without an existing profile", %{conn: conn} do
@@ -121,16 +196,14 @@ defmodule SgAdminWeb.MembersLiveTest do
       |> log_in_user(leader)
       |> live(~p"/groups/#{group.id}/members")
 
-    view
-    |> element("button", "Nueva persona")
-    |> render_click()
+    view |> element("button", "Añadir personas") |> render_click()
 
     view
-    |> form("form[phx-submit='create']", %{
-      "new_first_name" => "Persona",
-      "new_paternal_last_name" => "Nueva"
-    })
-    |> render_submit()
+    |> form("#add-search-form", %{"q" => "Persona Nueva"})
+    |> render_change()
+
+    view |> element("button[phx-click='add_create_new']") |> render_click()
+    view |> element("button[phx-click='confirm_add']") |> render_click()
 
     assert has_element?(view, "span", "Persona Nueva")
 
@@ -233,11 +306,10 @@ defmodule SgAdminWeb.MembersLiveTest do
       |> log_in_user(leader)
       |> live(~p"/groups/#{group.id}/members")
 
-    view
-    |> form("form[phx-submit='create']", %{"profile_id" => profile.id})
-    |> render_submit()
+    view |> element("button", "Añadir personas") |> render_click()
+    search_and_select(view, "Nuevo Miembro")
+    view |> element("button[phx-click='confirm_add']") |> render_click()
 
-    assert render(view) =~ "pendiente de aprobación"
     assert has_element?(view, "span.badge", "pendiente")
     refute has_element?(view, "button[phx-click='approve']")
     refute has_element?(view, "button[phx-click='reject']")
@@ -261,9 +333,9 @@ defmodule SgAdminWeb.MembersLiveTest do
       |> log_in_user(group_leader)
       |> live(~p"/groups/#{group.id}/members")
 
-    leader_view
-    |> form("form[phx-submit='create']", %{"profile_id" => profile.id})
-    |> render_submit()
+    leader_view |> element("button", "Añadir personas") |> render_click()
+    search_and_select(leader_view, "Nuevo Miembro")
+    leader_view |> element("button[phx-click='confirm_add']") |> render_click()
 
     [membership] =
       Membership
@@ -297,9 +369,9 @@ defmodule SgAdminWeb.MembersLiveTest do
       |> log_in_user(group_leader)
       |> live(~p"/groups/#{group.id}/members")
 
-    leader_view
-    |> form("form[phx-submit='create']", %{"profile_id" => profile.id})
-    |> render_submit()
+    leader_view |> element("button", "Añadir personas") |> render_click()
+    search_and_select(leader_view, "Nuevo Miembro")
+    leader_view |> element("button[phx-click='confirm_add']") |> render_click()
 
     [membership] =
       Membership

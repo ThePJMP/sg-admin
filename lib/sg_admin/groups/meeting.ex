@@ -36,7 +36,7 @@ defmodule SgAdmin.Groups.Meeting do
     end
 
     identity_wheres_to_sql unique_group_week_event: "group_id IS NOT NULL",
-                            unique_organization_week_event: "organization_id IS NOT NULL"
+                           unique_organization_week_event: "organization_id IS NOT NULL"
   end
 
   actions do

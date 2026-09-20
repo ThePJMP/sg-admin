@@ -225,7 +225,7 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
           week_date: [greater_than_or_equal: cutoff, less_than_or_equal: anchor]
         ],
         sort: [week_date: :asc],
-        load: [attendances: [:marked_by, :reason]]
+        load: [attendances: [:marked_by, :reason, source_meeting_attendance_group: []]]
       ]
     )
     |> Enum.group_by(& &1.event_id)
@@ -254,7 +254,7 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
           event: event,
           base?: :present in statuses,
           streak: trailing_absence_streak(entries),
-          latest_unmarked?: List.last(statuses) == :unmarked,
+          latest_unmarked?: List.last(statuses) in [:unmarked, :skipped],
           away_run: trailing_away_run(entries),
           absences: Enum.count(statuses, &(&1 in [:absent, :justified]))
         }
@@ -330,6 +330,9 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
   defp profile_entries(profile_id, meetings) do
     Enum.map(meetings, fn meeting ->
       case Enum.find(meeting.attendances, &(&1.profile_id == profile_id)) do
+        %{source_meeting_attendance_group: %{skipped?: true}} ->
+          %{status: :skipped, reason: nil, breaks_streak?: nil, marked_by: nil}
+
         %{status: status} = attendance ->
           %{
             status: status,
@@ -361,7 +364,7 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
     entries
     |> Enum.reverse()
     |> Enum.reduce_while(0, fn
-      %{status: :unmarked}, acc -> {:cont, acc}
+      %{status: status}, acc when status in [:unmarked, :skipped] -> {:cont, acc}
       %{status: :absent}, acc -> {:cont, acc + 1}
       %{status: :justified, breaks_streak?: false}, acc -> {:cont, acc + 1}
       %{status: :justified}, acc -> {:halt, acc}
@@ -379,7 +382,7 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
     entries
     |> Enum.reverse()
     |> Enum.reduce_while([], fn
-      %{status: :unmarked}, acc ->
+      %{status: status}, acc when status in [:unmarked, :skipped] ->
         {:cont, acc}
 
       %{status: status} = entry, acc when status in [:absent, :justified] ->

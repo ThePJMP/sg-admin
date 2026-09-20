@@ -160,4 +160,37 @@ defmodule SgAdmin.Groups.NetworkAttendancePanelTest do
     assert year.period == "12m"
     assert six.compliance_week == year.compliance_week
   end
+
+  test "a group that marked its meeting as skipped counts as reported, not delinquent" do
+    actor = admin_actor()
+    org = org!(actor)
+    cell_type = type!(actor, org, "Grupo")
+    cell = group!(actor, org, "Grupo Los Olivos", cell_type)
+    _member = member!(actor, cell, "Ana")
+    culto = event!(actor, cell, cell_type, "Culto dominical", defines_presence?: true)
+
+    week = ~D[2026-08-24]
+    m = meeting!(actor, cell, culto, week)
+
+    mag =
+      SgAdmin.Groups.MeetingAttendanceGroup
+      |> Ash.Query.filter(meeting_id == ^m.id and group_id == ^cell.id)
+      |> Ash.read_one!(actor: actor)
+
+    mag
+    |> Ash.Changeset.for_update(:skip, %{}, actor: actor)
+    |> Ash.update!()
+
+    panel =
+      NetworkAttendancePanel.build([cell], actor, event_id: culto.id, compliance_week: week)
+
+    {reported, total} = panel.kpis.groups_reported
+    assert reported == 1
+    assert total == 1
+
+    [row] = panel.compliance
+    assert row.skipped?
+    assert row.unmarked == 0
+    assert row.reported?
+  end
 end

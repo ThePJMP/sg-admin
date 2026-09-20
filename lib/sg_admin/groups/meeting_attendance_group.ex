@@ -47,6 +47,16 @@ defmodule SgAdmin.Groups.MeetingAttendanceGroup do
       accept [:visitor_count]
       require_atomic? false
     end
+
+    update :skip do
+      accept []
+      change set_attribute(:skipped?, true)
+    end
+
+    update :restore do
+      accept []
+      change set_attribute(:skipped?, false)
+    end
   end
 
   policies do
@@ -62,7 +72,7 @@ defmodule SgAdmin.Groups.MeetingAttendanceGroup do
       authorize_if SgAdmin.Groups.Checks.ActorManagesGroupRecursively
     end
 
-    policy action(:update) do
+    policy action_type(:update) do
       authorize_if SgAdmin.Groups.Checks.ActorManagesGroupRecursively
     end
   end
@@ -73,6 +83,12 @@ defmodule SgAdmin.Groups.MeetingAttendanceGroup do
     attribute :visitor_count, :integer do
       allow_nil? false
       default 0
+      public? true
+    end
+
+    attribute :skipped?, :boolean do
+      allow_nil? false
+      default false
       public? true
     end
 

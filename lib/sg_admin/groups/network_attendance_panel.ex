@@ -165,9 +165,16 @@ defmodule SgAdmin.Groups.NetworkAttendancePanel do
       period_nodes
       |> Enum.map(fn node ->
         week =
-          Map.get(week_nodes, node.group.id, %{present: 0, absent: 0, justified: 0, unmarked: 0})
+          Map.get(week_nodes, node.group.id, %{
+            present: 0,
+            absent: 0,
+            justified: 0,
+            unmarked: 0,
+            skipped?: false
+          })
 
-        reported? = week.present + week.absent + week.justified > 0
+        reported? =
+          week.present + week.absent + week.justified > 0 or Map.get(week, :skipped?, false)
 
         %{
           group: node.group,
@@ -178,6 +185,7 @@ defmodule SgAdmin.Groups.NetworkAttendancePanel do
           absent: week.absent,
           justified: week.justified,
           unmarked: week.unmarked,
+          skipped?: Map.get(week, :skipped?, false),
           reported?: reported?
         }
       end)

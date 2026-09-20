@@ -19,6 +19,7 @@ defmodule SgAdminWeb.HomeLive do
   alias SgAdmin.Accounts
   alias SgAdmin.Groups
   alias SgAdmin.Groups.{AttendanceThresholds, NetworkAttendancePanel}
+  alias SgAdmin.Groups.Queries.GroupSubtree
   alias SgAdminWeb.Helpers.EsDate
 
   def mount(_params, _session, socket) do
@@ -33,11 +34,15 @@ defmodule SgAdminWeb.HomeLive do
 
     admin_summary = if profile.admin && scope_groups == [], do: admin_summary(actor)
 
+    leads_network? =
+      scope_groups != [] and length(GroupSubtree.groups(scope_groups)) > length(scope_groups)
+
     {:ok,
      socket
      |> assign(
        scope_groups: scope_groups,
        admin_summary: admin_summary,
+       leads_network?: leads_network?,
        panel: nil,
        page_title: "Panel"
      )
@@ -409,7 +414,15 @@ defmodule SgAdminWeb.HomeLive do
         </.link>
       </div>
 
-      <div :if={@panel.selected_event} class="flex flex-col gap-4.5">
+      <details
+        :if={@panel.selected_event}
+        open={@leads_network? or @view == :metricas}
+        class="flex flex-col gap-4.5"
+      >
+        <summary class="hidden cursor-pointer select-none list-none items-center gap-1.5 text-[13px] font-semibold text-base-content/70 lg:flex [&::-webkit-details-marker]:hidden">
+          Ver métricas de la red <span class="text-xs">▾</span>
+        </summary>
+
         <%!-- KPIs --%>
         <% {disc, dropped, _no_data} = alert_breakdown(@panel.alerts) %>
         <% {reported, total_groups} = @panel.kpis.groups_reported %>
@@ -719,7 +732,7 @@ defmodule SgAdminWeb.HomeLive do
             </div>
           </div>
         </div>
-      </div>
+      </details>
     </Layouts.dashboard>
     """
   end
@@ -756,10 +769,13 @@ defmodule SgAdminWeb.HomeLive do
   # sees theirs).
   defp pending_tasks_card(assigns) do
     ~H"""
-    <div :if={@tasks != []} class="rounded-lg border border-base-300 bg-base-100">
+    <div class="rounded-lg border border-base-300 bg-base-100">
       <div class="border-b border-base-200 px-4 py-3">
         <div class="text-sm font-semibold">Pendientes · {length(@tasks)}</div>
       </div>
+      <p :if={@tasks == []} class="px-4 py-6 text-center text-sm text-base-content/60">
+        Sin pendientes. Estás al día.
+      </p>
       <div
         :for={task <- @tasks}
         class="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 border-b border-base-200 px-4 py-3 last:border-b-0"

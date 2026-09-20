@@ -143,7 +143,7 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
     visitor_counts_by_group = current_week_visitor_counts(meetings)
 
     %{
-      weeks: Enum.map(meetings, &week_summary(&1, profile_ids)),
+      weeks: Enum.map(meetings, &week_summary(&1, memberships)),
       rows: unique_rows,
       average_percent: average(unique_rows),
       period_delta: period_delta(unique_rows, length(meetings)),
@@ -190,16 +190,29 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
     |> Enum.group_by(& &1.profile_id)
   end
 
-  # Scoped to `profile_ids` (the actor's own visible memberships) rather
+  # True when the given group's roster opted out of this specific meeting
+  # (see `MeetingAttendanceGroup.skipped?`) — a group attached to a shared,
+  # organization-scoped meeting can mark its own participation as skipped
+  # without affecting any other group attached to the same meeting.
+  defp group_skipped?(meeting, group_id) do
+    Enum.any?(meeting.meeting_attendance_groups, &(&1.group_id == group_id and &1.skipped?))
+  end
+
+  # Scoped to `memberships` (the actor's own visible memberships) rather
   # than every `Attendance` row on the meeting — an organization-scoped
   # event's `Meeting` is shared across every contributing group, so an
   # unscoped count would mix in other groups' marked/unmarked totals a
-  # plain leader can't otherwise see anywhere else on this dashboard.
-  defp week_summary(meeting, profile_ids) do
-    profile_id_set = MapSet.new(profile_ids)
+  # plain leader can't otherwise see anywhere else on this dashboard. A
+  # membership whose group skipped this particular meeting is excluded from
+  # both the numerator and denominator, same as `member_row/3`.
+  defp week_summary(meeting, memberships) do
+    relevant_profile_ids =
+      memberships
+      |> Enum.reject(&group_skipped?(meeting, &1.group_id))
+      |> MapSet.new(& &1.profile_id)
 
     relevant_attendances =
-      Enum.filter(meeting.attendances, &MapSet.member?(profile_id_set, &1.profile_id))
+      Enum.filter(meeting.attendances, &MapSet.member?(relevant_profile_ids, &1.profile_id))
 
     total = length(relevant_attendances)
 
@@ -216,15 +229,19 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
     {statuses, reasons} =
       meetings
       |> Enum.map(fn meeting ->
-        case Enum.find(meeting.attendances, &(&1.profile_id == membership.profile_id)) do
-          %{status: status, reason: %{name: name}} -> {status, name}
-          %{status: status} -> {status, nil}
-          nil -> {:unmarked, nil}
+        if group_skipped?(meeting, membership.group_id) do
+          {:skipped, nil}
+        else
+          case Enum.find(meeting.attendances, &(&1.profile_id == membership.profile_id)) do
+            %{status: status, reason: %{name: name}} -> {status, name}
+            %{status: status} -> {status, nil}
+            nil -> {:unmarked, nil}
+          end
         end
       end)
       |> Enum.unzip()
 
-    marked = Enum.reject(statuses, &(&1 == :unmarked))
+    marked = Enum.reject(statuses, &(&1 in [:unmarked, :skipped]))
     present_count = Enum.count(marked, &(&1 == :present))
     meeting_count = length(marked)
 
@@ -294,7 +311,7 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
   end
 
   defp slice_percent(statuses, start, len) do
-    marked = statuses |> Enum.slice(start, len) |> Enum.reject(&(&1 == :unmarked))
+    marked = statuses |> Enum.slice(start, len) |> Enum.reject(&(&1 in [:unmarked, :skipped]))
 
     if marked == [] do
       nil
@@ -340,6 +357,7 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
       absent: Enum.count(node_rows, &(&1.last_status == :absent)),
       justified: Enum.count(node_rows, &(&1.last_status == :justified)),
       unmarked: Enum.count(node_rows, &(&1.last_status in [:unmarked, nil])),
+      skipped?: node_rows != [] and Enum.all?(node_rows, &(&1.last_status == :skipped)),
       average_percent: average(node_rows),
       visitor_count: Map.get(visitor_counts_by_group, group_id, 0),
       children: children

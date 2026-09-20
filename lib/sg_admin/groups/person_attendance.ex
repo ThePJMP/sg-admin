@@ -90,16 +90,17 @@ defmodule SgAdmin.Groups.PersonAttendance do
           filter: [event_id: event.id, week_date: [greater_than_or_equal: cutoff]],
           sort: [week_date: :asc]
         ],
-        load: [:attendances]
+        load: [attendances: [source_meeting_attendance_group: []]]
       )
       |> Enum.map(fn meeting ->
         case Enum.find(meeting.attendances, &(&1.profile_id == profile_id)) do
+          %{source_meeting_attendance_group: %{skipped?: true}} -> :skipped
           %{status: status} -> status
           nil -> :unmarked
         end
       end)
 
-    marked = Enum.reject(statuses, &(&1 == :unmarked))
+    marked = Enum.reject(statuses, &(&1 in [:unmarked, :skipped]))
     present = Enum.count(marked, &(&1 == :present))
 
     %{
@@ -117,7 +118,7 @@ defmodule SgAdmin.Groups.PersonAttendance do
     statuses
     |> Enum.reverse()
     |> Enum.reduce_while(0, fn
-      :unmarked, acc -> {:cont, acc}
+      status, acc when status in [:unmarked, :skipped] -> {:cont, acc}
       status, acc when status in [:absent, :justified] -> {:cont, acc + 1}
       _present, acc -> {:halt, acc}
     end)
