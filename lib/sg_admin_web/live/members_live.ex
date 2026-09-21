@@ -22,6 +22,7 @@ defmodule SgAdminWeb.MembersLive do
   alias SgAdmin.Accounts.Profile
   alias SgAdmin.Groups
   alias SgAdmin.Groups.{Attendance, AttendanceAlerts, Meeting, Membership}
+  alias SgAdminWeb.Components.GroupSwitcher
   alias SgAdminWeb.Helpers.EsDate
 
   def mount(%{"id" => group_id}, _session, socket) do
@@ -34,7 +35,8 @@ defmodule SgAdminWeb.MembersLive do
        add_selected: [],
        add_kind: :member,
        pending_remove_id: nil,
-       just_added_ids: MapSet.new()
+       just_added_ids: MapSet.new(),
+       group_switcher_open: false
      )
      |> load()}
   end
@@ -93,8 +95,37 @@ defmodule SgAdminWeb.MembersLive do
       catalog: catalog(actor, group.organization_id),
       last_attendance: last_attendance(id),
       registro: registro(id, memberships),
+      switcher_rows: switcher_rows(actor, group.id),
       page_title: "Miembros — #{group.name}"
     )
+  end
+
+  # Todo el subárbol que el actor gestiona (`GroupSwitcher`) — grupos que
+  # lidera directamente más sus descendientes, igual que
+  # `ActorManagesProfileGroups`/`FollowUpOwnerInScope` — no solo liderazgo
+  # directo, si no el grupo que se está viendo (gestionado como ancestro,
+  # p. ej. marcando en nombre de un sub-líder) desaparecería del switcher.
+  # Siempre incluye el grupo actual, aunque quede fuera del subárbol
+  # gestionado (p. ej. un admin entrando directo por URL).
+  # Sin estado de asistencia, que no aplica aquí; ver el módulo del componente.
+  defp switcher_rows(actor, current_group_id) do
+    profile_id = SgAdmin.Groups.Checks.ActorProfile.id(actor)
+
+    group_ids =
+      [current_group_id | SgAdmin.Groups.Checks.ActorManagesMembershipGroup.managed_group_ids(profile_id)]
+      |> Enum.uniq()
+
+    Groups.list_groups!(actor: actor, query: [filter: [id: [in: group_ids]]])
+    |> Enum.map(fn group ->
+      %{
+        group_id: group.id,
+        name: group.name,
+        leader_name: nil,
+        status: nil,
+        path: ~p"/groups/#{group.id}/members"
+      }
+    end)
+    |> Enum.sort_by(& &1.name)
   end
 
   # Pending suggestions first (need action), then active, then inactive last.
@@ -180,6 +211,14 @@ defmodule SgAdminWeb.MembersLive do
   end
 
   # --- events: search-based "add people" modal ------------------------------
+
+  def handle_event("open_group_switcher", _params, socket) do
+    {:noreply, assign(socket, group_switcher_open: true)}
+  end
+
+  def handle_event("close_group_switcher", _params, socket) do
+    {:noreply, assign(socket, group_switcher_open: false)}
+  end
 
   def handle_event("open_add_modal", _params, socket) do
     {:noreply,
@@ -465,24 +504,36 @@ defmodule SgAdminWeb.MembersLive do
       page_title={@group.name}
       back={~p"/"}
     >
-      <div class="mx-auto grid max-w-5xl grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
-        <div class="min-w-0 space-y-8">
-          <div>
-            <div class="flex items-start justify-between gap-4">
-              <div>
-                <p class="text-xs font-semibold uppercase tracking-wide text-primary">Miembros</p>
-                <h1 class="text-xl font-bold">{@group.name}</h1>
-              </div>
-              <button
-                type="button"
-                phx-click="open_add_modal"
-                class="btn btn-primary btn-sm whitespace-nowrap"
-              >
-                Añadir personas
-              </button>
-            </div>
+      <div class="-m-4 flex min-h-[calc(100vh-3.5rem)] lg:-m-[22px]">
+        <GroupSwitcher.aside rows={@switcher_rows} current_group_id={@group.id} />
 
-            <div class="mt-4 flex flex-wrap gap-2">
+        <div class="min-w-0 flex-1 overflow-y-auto p-4 lg:p-[22px]">
+          <div class="mx-auto grid max-w-5xl grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+            <div class="min-w-0 space-y-8">
+              <div>
+                <div class="flex items-start justify-between gap-4">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <GroupSwitcher.mobile_trigger
+                        rows={@switcher_rows}
+                        current_group_name={@group.name}
+                      />
+                      <p class="text-xs font-semibold uppercase tracking-wide text-primary">
+                        Miembros
+                      </p>
+                    </div>
+                    <h1 class="text-xl font-bold">{@group.name}</h1>
+                  </div>
+                  <button
+                    type="button"
+                    phx-click="open_add_modal"
+                    class="btn btn-primary btn-sm whitespace-nowrap"
+                  >
+                    Añadir personas
+                  </button>
+                </div>
+
+                <div class="mt-4 flex flex-wrap gap-2">
               <.link navigate={~p"/groups/#{@group.id}/dashboard"} class="btn btn-soft btn-sm">
                 Panel del grupo
               </.link>
@@ -729,6 +780,14 @@ defmodule SgAdminWeb.MembersLive do
           </div>
         </aside>
       </div>
+        </div>
+      </div>
+
+      <GroupSwitcher.sheet
+        open={@group_switcher_open}
+        rows={@switcher_rows}
+        current_group_id={@group.id}
+      />
 
       <div
         :if={@add_modal_open?}

@@ -149,4 +149,32 @@ defmodule SgAdminWeb.GroupDashboardLiveTest do
     assert has_element?(view, "li", "Ana Ausente")
     assert has_element?(view, "*", "0.0% de asistencia (bajo el 65%)")
   end
+
+  test "a leader of more than one group sees the group switcher with a link to each", %{
+    conn: conn
+  } do
+    admin = admin_actor()
+    group_a = create_group!(admin, "Grupo A")
+    group_b = create_group!(admin, "Grupo B")
+
+    leader_user = Ash.Seed.seed!(User, %{email: "leader-#{System.unique_integer()}@example.com"})
+    leader_profile = Ash.Seed.seed!(Profile, %{name: "Lider", user_id: leader_user.id})
+
+    for group <- [group_a, group_b] do
+      Membership
+      |> Ash.Changeset.for_create(
+        :create,
+        %{group_id: group.id, profile_id: leader_profile.id, role: :leader},
+        actor: admin
+      )
+      |> Ash.create!()
+    end
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(leader_user)
+      |> live(~p"/groups/#{group_a.id}/dashboard")
+
+    assert has_element?(view, "#group-switcher a[href='/groups/#{group_b.id}/dashboard']", "Grupo B")
+  end
 end

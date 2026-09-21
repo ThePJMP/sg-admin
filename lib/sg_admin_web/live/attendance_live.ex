@@ -3,6 +3,8 @@ defmodule SgAdminWeb.AttendanceLive do
   require Ash.Query
 
   alias SgAdmin.Groups
+  alias SgAdmin.Groups.Checks.ActorManagesMembershipGroup
+  alias SgAdminWeb.Components.GroupSwitcher
   alias SgAdminWeb.Helpers.{EventScope, GroupTrackedEvents}
 
   # Event-first entry (`/events/:event_id/attendance`): the event is fixed by
@@ -73,18 +75,41 @@ defmodule SgAdminWeb.AttendanceLive do
     {event, group}
   end
 
-  defp resolve_event_and_group(:group, params, socket, _actor) do
-    events = socket.assigns.events
+  # `params["id"]` changes when the group switcher patches to a sibling
+  # group (`attendance_path/2` rewrites the `:id` path segment) — re-fetch
+  # rather than trusting `socket.assigns.group`, which is only ever set at
+  # `mount/3` and would otherwise stay stuck on whichever group the
+  # LiveView process first joined on. Only hits the DB again when the group
+  # actually changed — switching weeks alone reuses `socket.assigns.group`.
+  defp resolve_event_and_group(:group, params, socket, actor) do
+    group =
+      if params["id"] == socket.assigns.group.id do
+        socket.assigns.group
+      else
+        Groups.get_group!(params["id"], actor: actor, load: [:parent, :group_type])
+      end
+
+    events = events_for(:group, group, nil, socket, actor)
     event = Enum.find(events, &(&1.id == params["event_id"])) || List.first(events)
 
-    {event, socket.assigns.group}
+    {event, group}
   end
 
-  # The events offered in the header `<select>`. Group-first already resolved
-  # the group's tracked events at mount; event-first only knows the one event
-  # from the route, so resolve the viewing group's other tracked events too
-  # (§4 shows the selector regardless of how you got here).
-  defp events_for(:group, _group, _event, socket, _actor), do: socket.assigns.events
+  # The events offered in the header `<select>`. Group-first reuses
+  # `socket.assigns.events` when still on the same group (cached at mount /
+  # the last group switch) and only re-resolves them when the group actually
+  # changed — see `resolve_event_and_group/4` above, which is also the only
+  # other caller of this clause, so `event`/`_event` here is unused.
+  # Event-first only knows the one event from the route, so resolve the
+  # viewing group's other tracked events too (§4 shows the selector
+  # regardless of how you got here).
+  defp events_for(:group, group, _event, socket, actor) do
+    if group.id == socket.assigns.group.id do
+      socket.assigns.events
+    else
+      GroupTrackedEvents.resolve(group, actor) |> elem(0)
+    end
+  end
 
   defp events_for(:event, nil, event, _socket, _actor), do: [event]
 
@@ -137,6 +162,12 @@ defmodule SgAdminWeb.AttendanceLive do
   end
 
   defp handle_params_with_group(group, event, event_id, params, actor, socket) do
+    # Computed once per request and reused (via each query's `context:`) by
+    # every Membership read below instead of each re-walking the group tree
+    # from scratch — see the moduledoc note above `ActorManagesMembershipGroup.filter/3`.
+    managed_group_ids =
+      ActorManagesMembershipGroup.managed_group_ids(SgAdmin.Groups.Checks.ActorProfile.id(actor))
+
     socket =
       assign(socket,
         group: group,
@@ -144,7 +175,8 @@ defmodule SgAdminWeb.AttendanceLive do
         events: events_for(socket.assigns.entry, group, event, socket, actor),
         organizer?: event.group_id == group.id,
         leads_directly?: leads_directly?(group, actor),
-        group_leader_name: group_leader_name(group, actor),
+        managed_group_ids: managed_group_ids,
+        group_leader_name: group_leader_name(group, actor, managed_group_ids),
         absence_reasons: absence_reasons_for(group),
         page_title: "Asistencia — #{group.name}"
       )
@@ -186,6 +218,7 @@ defmodule SgAdminWeb.AttendanceLive do
             attendance_groups: [],
             attachable_groups: [],
             switchable_attendance_groups: [],
+            group_leader_names: %{},
             sidebar_group_counts: %{},
             group_progress: [],
             total_visitor_count: 0,
@@ -576,9 +609,10 @@ defmodule SgAdminWeb.AttendanceLive do
     end
   end
 
-  defp group_leader_name(group, actor) do
+  defp group_leader_name(group, actor, managed_group_ids) do
     Groups.list_group_memberships!(
       actor: actor,
+      context: %{ActorManagesMembershipGroup.context_key() => managed_group_ids},
       query: [filter: [group_id: group.id, role: :leader, active: true]],
       load: [:profile]
     )
@@ -678,6 +712,9 @@ defmodule SgAdminWeb.AttendanceLive do
           member_profile_ids =
             Groups.list_group_memberships!(
               actor: actor,
+              context: %{
+                ActorManagesMembershipGroup.context_key() => socket.assigns.managed_group_ids
+              },
               query: [filter: [group_id: group.id, active: true]]
             )
             |> MapSet.new(& &1.profile_id)
@@ -694,7 +731,8 @@ defmodule SgAdminWeb.AttendanceLive do
       attendances: attendances,
       organizer?: organizer?,
       current_mag: current_mag,
-      member_history: member_history(socket.assigns.event, actor)
+      member_history:
+        member_history(socket.assigns.event, actor, socket.assigns.managed_group_ids)
     )
   end
 
@@ -702,10 +740,13 @@ defmodule SgAdminWeb.AttendanceLive do
   # Scoped to the meeting's **event** and covering every contributing group's
   # roster (`EventAttendanceReport`), so a supervisor marking a multi-group
   # meeting sees each person's history, not just their own group's members.
-  defp member_history(nil, _actor), do: %{}
+  defp member_history(nil, _actor, _managed_group_ids), do: %{}
 
-  defp member_history(event, actor) do
-    SgAdmin.Groups.EventAttendanceReport.by_member(event, actor, weeks: 6)
+  defp member_history(event, actor, managed_group_ids) do
+    SgAdmin.Groups.EventAttendanceReport.by_member(event, actor,
+      weeks: 6,
+      managed_group_ids: managed_group_ids
+    )
     |> Map.fetch!(:rows)
     |> Map.new(&{&1.membership.profile_id, &1})
   end
@@ -717,7 +758,7 @@ defmodule SgAdminWeb.AttendanceLive do
       Groups.list_meeting_attendance_groups!(
         actor: actor,
         query: [filter: [meeting_id: socket.assigns.meeting.id]],
-        load: [group: [:leaders]]
+        load: [:group]
       )
       |> Enum.sort_by(& &1.group.name)
 
@@ -738,9 +779,36 @@ defmodule SgAdminWeb.AttendanceLive do
       attendance_groups: attendance_groups,
       attachable_groups: attachable_groups,
       switchable_attendance_groups: switchable_attendance_groups,
+      group_leader_names:
+        leader_names_by_group_id(
+          Enum.map(attendance_groups, & &1.group_id),
+          actor,
+          socket.assigns.managed_group_ids
+        ),
       sidebar_group_counts:
         sidebar_group_counts(socket.assigns.event, socket.assigns.week_date, actor)
     )
+  end
+
+  # One group's leader name each, for every attached group at once — shared
+  # by the sidebar (`sidebar_groups/5`, one row per switchable group) and
+  # `assign_group_progress/1` (the organizer's per-group breakdown), rather
+  # than each separately loading `Group.leaders` (a `Membership` read whose
+  # authorization the `context:` optimization above can't reach, since it's
+  # a nested relationship load rather than a direct `Groups.list_group_memberships!`
+  # call — see the moduledoc note above `ActorManagesMembershipGroup.filter/3`).
+  defp leader_names_by_group_id([], _actor, _managed_group_ids), do: %{}
+
+  defp leader_names_by_group_id(group_ids, actor, managed_group_ids) do
+    Groups.list_group_memberships!(
+      actor: actor,
+      context: %{ActorManagesMembershipGroup.context_key() => managed_group_ids},
+      query: [
+        filter: [group_id: [in: group_ids], role: [in: [:leader, :sub_leader, :coordinator]]]
+      ],
+      load: [:profile]
+    )
+    |> Map.new(&{&1.group_id, &1.profile.name})
   end
 
   # Per-group `{total, unmarked}` counts for every group contributing to this
@@ -863,17 +931,7 @@ defmodule SgAdminWeb.AttendanceLive do
       Enum.reject(socket.assigns.attendance_groups, &(&1.group_id == socket.assigns.group.id))
 
     if socket.assigns.organizer? && !own_roster? && length(reporting_groups) > 1 do
-      actor = socket.assigns.current_user
       attendances_by_group = Enum.group_by(socket.assigns.attendances, &source_group_id/1)
-      group_ids = Enum.map(reporting_groups, & &1.group_id)
-
-      leaders_by_group_id =
-        Groups.list_group_memberships!(
-          actor: actor,
-          query: [filter: [group_id: [in: group_ids], role: :leader]],
-          load: [:profile]
-        )
-        |> Map.new(&{&1.group_id, &1.profile.name})
 
       group_progress =
         reporting_groups
@@ -883,7 +941,7 @@ defmodule SgAdminWeb.AttendanceLive do
           %{
             id: attendance_group.group_id,
             name: attendance_group.group.name,
-            leader_name: Map.get(leaders_by_group_id, attendance_group.group_id),
+            leader_name: Map.get(socket.assigns.group_leader_names, attendance_group.group_id),
             total: length(group_attendances),
             present: count_by_status(group_attendances, :present),
             absent: count_by_status(group_attendances, :absent),
@@ -972,10 +1030,19 @@ defmodule SgAdminWeb.AttendanceLive do
 
   defp history_strip(_), do: List.duplicate(:unmarked, 6)
 
+  # Border style/width carries the status too, not just background color
+  # (handoff_ux_sugerencias.md #7) — present is the unmarked-exception
+  # baseline (solid fill, no border); absent/justified/sin marcar each get a
+  # distinct stroke so they're still told apart without relying on hue.
   defp history_dot_class(:present), do: "bg-secondary"
-  defp history_dot_class(:justified), do: "bg-[#ffe0d9]"
-  defp history_dot_class(:absent), do: "bg-primary"
-  defp history_dot_class(_unmarked), do: "bg-[#eae7e7]"
+
+  defp history_dot_class(:justified),
+    do: "bg-[#ffe0d9] border border-dashed border-base-content/40"
+
+  defp history_dot_class(:absent), do: "bg-primary border-2 border-base-content/60"
+
+  defp history_dot_class(_unmarked),
+    do: "bg-[#eae7e7] border border-dotted border-base-content/30"
 
   defp history_percent(%{percent: nil}), do: "—"
   defp history_percent(%{percent: percent}), do: "#{round(percent)}%"
@@ -1037,47 +1104,21 @@ defmodule SgAdminWeb.AttendanceLive do
     end
   end
 
-  # Shared row markup for the group list, rendered both in the desktop
-  # `<aside>` and the mobile bottom sheet. `outer_assigns` is the parent
-  # LiveView's assigns, needed by `attendance_path/2` to build the patch URL.
-  attr :sidebar_groups, :list, required: true
-  attr :current_group_id, :string, required: true
-  attr :outer_assigns, :map, required: true
-
-  defp group_switcher_rows(assigns) do
-    ~H"""
-    <.link
-      :for={sg <- @sidebar_groups}
-      patch={attendance_path(@outer_assigns, group_id: sg.group_id)}
-      class={[
-        "flex items-center gap-2.5 rounded-[7px] px-2.5 py-2",
-        (sg.group_id == @current_group_id &&
-           "bg-base-100 shadow-[0_1px_2px_rgba(32,30,29,.10)] ring-1 ring-inset ring-base-300") ||
-          "hover:bg-base-100/60"
-      ]}
-    >
-      <span class="min-w-0 flex-1">
-        <span class="block truncate text-[13px] font-semibold">{sg.name}</span>
-        <span :if={sg.leader_name} class="block truncate text-xs text-base-content/60">
-          {sg.leader_name}
-        </span>
-      </span>
-      <span class={[
-        "flex-none rounded-full px-2 py-0.5 text-[10px] font-semibold",
-        sidebar_tag_class(sg.status)
-      ]}>
-        {sidebar_tag_label(sg.status)}
-      </span>
-    </.link>
-    """
-  end
-
   # The network groups list of §4: each switchable group with a
-  # Listo / Incompleto / Sin marcar tag. Sibling groups use `base_counts` —
-  # the per-group snapshot from `sidebar_group_counts/3`, correct regardless
-  # of which group is selected — while the currently-viewed group uses its
-  # live `@attendances` so its own tag reflects unsaved marks immediately.
-  defp sidebar_groups(switchable, attendances, current_group_id, base_counts) do
+  # Listo / Incompleto / Sin marcar tag, plus the `patch` path to switch to
+  # it (see `SgAdminWeb.Components.GroupSwitcher`). Sibling groups use
+  # `base_counts` — the per-group snapshot from `sidebar_group_counts/3`,
+  # correct regardless of which group is selected — while the
+  # currently-viewed group uses its live `@attendances` so its own tag
+  # reflects unsaved marks immediately.
+  defp sidebar_groups(
+         switchable,
+         attendances,
+         current_group_id,
+         base_counts,
+         leader_names,
+         outer_assigns
+       ) do
     live_counts =
       attendances
       |> Enum.group_by(&source_group_id/1)
@@ -1086,8 +1127,6 @@ defmodule SgAdminWeb.AttendanceLive do
       end)
 
     Enum.map(switchable, fn ag ->
-      leader = ag.group |> Map.get(:leaders, []) |> List.wrap() |> List.first()
-
       counts =
         if ag.group_id == current_group_id,
           do: Map.get(live_counts, ag.group_id, {0, 0}),
@@ -1096,8 +1135,9 @@ defmodule SgAdminWeb.AttendanceLive do
       %{
         group_id: ag.group_id,
         name: ag.group.name,
-        leader_name: leader && leader.name,
-        status: sidebar_status(counts)
+        leader_name: Map.get(leader_names, ag.group_id),
+        status: sidebar_status(counts),
+        path: attendance_path(outer_assigns, group_id: ag.group_id)
       }
     end)
   end
@@ -1105,14 +1145,6 @@ defmodule SgAdminWeb.AttendanceLive do
   defp sidebar_status({total, unmarked}) when total == 0 or total == unmarked, do: :untouched
   defp sidebar_status({_total, 0}), do: :done
   defp sidebar_status(_), do: :partial
-
-  defp sidebar_tag_label(:done), do: "Listo"
-  defp sidebar_tag_label(:partial), do: "Incompleto"
-  defp sidebar_tag_label(:untouched), do: "Sin marcar"
-
-  defp sidebar_tag_class(:done), do: "bg-base-300 text-base-content/70"
-  defp sidebar_tag_class(:partial), do: "bg-[#fff2ef] text-[#7c1405]"
-  defp sidebar_tag_class(:untouched), do: "bg-primary text-primary-content"
 
   # Group-first entry, group contributes to no tracked event yet.
   def render(%{entry: :group, event: nil} = assigns) do
@@ -1153,7 +1185,9 @@ defmodule SgAdminWeb.AttendanceLive do
           assigns.switchable_attendance_groups,
           assigns.attendances,
           assigns.group.id,
-          assigns.sidebar_group_counts
+          assigns.sidebar_group_counts,
+          assigns.group_leader_names,
+          assigns
         )
       )
       |> assign(
@@ -1173,25 +1207,12 @@ defmodule SgAdminWeb.AttendanceLive do
       back={~p"/"}
     >
       <div class="-m-4 flex min-h-[calc(100vh-3.5rem)] lg:-m-[22px]">
-        <aside
-          id="group-switcher"
-          class="hidden w-[284px] flex-none flex-col border-r border-base-300 bg-base-200 md:flex"
-        >
-          <div class="px-4 py-3 text-[11px] font-semibold text-base-content/60">Grupos de la red</div>
-          <p
-            :if={@sidebar_groups == []}
-            class="px-4 pb-3 text-xs leading-normal text-base-content/50"
-          >
-            Solo estás marcando este grupo. Los demás grupos de la red aparecen aquí cuando puedes capturarlos.
-          </p>
-          <div :if={@sidebar_groups != []} class="flex flex-col gap-0.5 px-2 pb-2">
-            <.group_switcher_rows
-              sidebar_groups={@sidebar_groups}
-              current_group_id={@group.id}
-              outer_assigns={assigns}
-            />
-          </div>
-        </aside>
+        <GroupSwitcher.aside
+          rows={@sidebar_groups}
+          current_group_id={@group.id}
+          kind={:patch}
+          empty_text="Solo estás marcando este grupo. Los demás grupos de la red aparecen aquí cuando puedes capturarlos."
+        />
 
         <div class="flex min-w-0 flex-1 flex-col">
           <div
@@ -1203,15 +1224,7 @@ defmodule SgAdminWeb.AttendanceLive do
 
           <div class="flex flex-wrap items-center gap-2.5 border-b border-base-200 bg-base-200 px-4 py-2.5 lg:px-[22px]">
             <span class="text-[11px] font-semibold text-base-content/60">Evento</span>
-            <button
-              :if={@sidebar_groups != []}
-              type="button"
-              phx-click="open_group_switcher"
-              class="order-first flex h-8 items-center gap-1.5 rounded-[7px] border border-[#bab6b6] bg-base-100 px-2 text-[13px] font-semibold md:hidden"
-            >
-              {@group.name}
-              <span class="text-xs text-base-content/50">▾</span>
-            </button>
+            <GroupSwitcher.mobile_trigger rows={@sidebar_groups} current_group_name={@group.name} />
             <form :if={@events != []} id="pick_event_form" phx-change="pick_event">
               <select
                 name="event_id"
@@ -1272,6 +1285,12 @@ defmodule SgAdminWeb.AttendanceLive do
                 >
                   No hubo reunión
                 </button>
+                <.link
+                  navigate={~p"/groups/#{@group.id}/dashboard"}
+                  class="link text-xs text-base-content/60"
+                >
+                  Ver panel
+                </.link>
                 <.link
                   navigate={~p"/groups/#{@group.id}/members"}
                   class="link text-xs text-base-content/60"
@@ -1708,28 +1727,12 @@ defmodule SgAdminWeb.AttendanceLive do
         </div>
       </div>
 
-      <%!-- Group switcher bottom sheet (mobile only; the desktop <aside> above
-           covers this at md+). --%>
-      <div :if={@group_switcher_open} class="fixed inset-0 z-50 md:hidden">
-        <button
-          type="button"
-          phx-click="close_group_switcher"
-          aria-label="Cerrar"
-          class="absolute inset-0 bg-black/45"
-        ></button>
-        <div class="absolute inset-x-0 bottom-0 max-h-[75vh] overflow-y-auto rounded-t-[7px] border-t border-base-300 bg-base-100 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-          <div class="mb-2 px-1 text-[11px] font-semibold text-base-content/60">
-            Grupos de la red
-          </div>
-          <div class="flex flex-col gap-0.5 rounded-[7px] bg-base-200 p-1">
-            <.group_switcher_rows
-              sidebar_groups={@sidebar_groups}
-              current_group_id={@group.id}
-              outer_assigns={assigns}
-            />
-          </div>
-        </div>
-      </div>
+      <GroupSwitcher.sheet
+        open={@group_switcher_open}
+        rows={@sidebar_groups}
+        current_group_id={@group.id}
+        kind={:patch}
+      />
     </Layouts.dashboard>
     """
   end

@@ -44,7 +44,40 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
        contact_form_for: nil,
        undoable: MapSet.new()
      )
+     |> assign_assignable_leaders()
      |> load_alerts()}
+  end
+
+  # Candidatos a responsable de seguimiento (ETAPA_9.md §2): todo
+  # líder/sub-líder/coordinador activo en el subárbol que el actor ya
+  # gestiona — mismo pool que valida `FollowUpOwnerInScope` en la acción.
+  defp assign_assignable_leaders(socket) do
+    actor = socket.assigns.current_user
+    group_ids = GroupSubtree.ids(socket.assigns.scope_groups)
+
+    leaders =
+      case group_ids do
+        [] ->
+          []
+
+        _ ->
+          Groups.list_group_memberships!(
+            actor: actor,
+            query: [
+              filter: [
+                group_id: [in: group_ids],
+                role: [in: [:leader, :sub_leader, :coordinator]],
+                active: true
+              ],
+              load: [:profile]
+            ]
+          )
+          |> Enum.map(& &1.profile)
+          |> Enum.uniq_by(& &1.id)
+          |> Enum.sort_by(& &1.name)
+      end
+
+    assign(socket, assignable_leaders: leaders)
   end
 
   @impl true
@@ -78,6 +111,23 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
     end
   end
 
+  def handle_event("assign-follow-up-owner", %{"profile" => profile_id, "owner_id" => owner_id}, socket) do
+    actor = socket.assigns.current_user
+
+    with {:ok, profile} <- Ash.get(SgAdmin.Accounts.Profile, profile_id, actor: actor),
+         {:ok, _profile} <-
+           SgAdmin.Accounts.assign_follow_up_owner(profile, %{follow_up_owner_id: blank_to_nil(owner_id)},
+             actor: actor
+           ) do
+      {:noreply,
+       socket
+       |> put_flash(:info, "Responsable de seguimiento actualizado.")
+       |> load_alerts()}
+    else
+      _ -> {:noreply, put_flash(socket, :error, "No se pudo asignar el responsable.")}
+    end
+  end
+
   def handle_event("undo-contact", %{"activity" => activity_id}, socket) do
     actor = socket.assigns.current_user
 
@@ -105,6 +155,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
       newcomers: [],
       silent_groups: [],
       contacted: %{},
+      follow_up_owners: %{},
       counts: %{disconnecting: 0, dropped_event: 0, no_data: 0}
     )
   end
@@ -134,6 +185,8 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
     followup_contacted = recent_activities(followup_ids, @followup_postpone_weeks)
     followups = Enum.reject(all_followups, &Map.has_key?(followup_contacted, &1.profile.id))
 
+    follow_up_owners = follow_up_owners(Enum.uniq(profile_ids ++ followup_ids))
+
     assign(socket,
       settings: settings,
       alerts: alerts,
@@ -142,6 +195,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
       newcomers: newcomers,
       silent_groups: silent_groups,
       contacted: contacted,
+      follow_up_owners: follow_up_owners,
       counts: %{
         disconnecting: Enum.count(alerts, &(&1.level == :disconnecting)),
         dropped_event: Enum.count(alerts, &(&1.level == :dropped_event)),
@@ -172,6 +226,21 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
       Map.put_new(acc, activity.profile_id, activity)
     end)
   end
+
+  # profile_id => current follow_up_owner Profile (or nil), for the
+  # responsable picker on each alert/followup row (ETAPA_9.md §2).
+  defp follow_up_owners([]), do: %{}
+
+  defp follow_up_owners(profile_ids) do
+    SgAdmin.Accounts.Profile
+    |> Ash.Query.filter(id in ^profile_ids)
+    |> Ash.Query.load(:follow_up_owner)
+    |> Ash.read!(authorize?: false)
+    |> Map.new(&{&1.id, &1.follow_up_owner})
+  end
+
+  defp blank_to_nil(""), do: nil
+  defp blank_to_nil(value), do: value
 
   # --- formatting ----------------------------------------------------
 
@@ -243,6 +312,16 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
 
     "#{people(n)} #{verb} sin evaluar porque su líder no marcó la última semana. No aparecen como ausentes."
   end
+
+  # "Completar registros" apunta directo al primer grupo/evento sin marcar —
+  # mismo patrón de deep-link que `cta_path/1` y las filas de cumplimiento
+  # en `home_live.ex` (`/groups/:id/attendance?event_id=...`), en vez de
+  # dejar al líder volver a ubicarlo manualmente desde el Home.
+  defp no_data_path([%{membership: membership, events: [event | _]} | _]) do
+    ~p"/groups/#{membership.group_id}/attendance?event_id=#{event.id}"
+  end
+
+  defp no_data_path(_no_data), do: ~p"/"
 
   defp followup_reason(%{events: events}) do
     Enum.map_join(events, ", ", fn e ->
@@ -415,6 +494,12 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
               <p class="mt-0.5 text-xs text-base-content/60">{action_line(alert.level)}</p>
             </div>
 
+            <.follow_up_owner_picker
+              profile_id={alert.profile.id}
+              owner={@follow_up_owners[alert.profile.id]}
+              assignable_leaders={@assignable_leaders}
+              current_profile={@current_profile}
+            />
             <.contact_actions
               profile_id={alert.profile.id}
               contact={@contacted[alert.profile.id]}
@@ -433,7 +518,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
             </p>
             <.link
               :if={@no_data != []}
-              navigate={~p"/"}
+              navigate={no_data_path(@no_data)}
               class="whitespace-nowrap rounded-[7px] border border-[#bab6b6] bg-base-100 px-2.5 py-1.5 text-xs font-semibold hover:bg-base-200"
             >
               Completar registros
@@ -470,6 +555,12 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
               <p class="mt-0.5 text-xs text-base-content/60">{followup_action(f)}</p>
             </div>
 
+            <.follow_up_owner_picker
+              profile_id={f.profile.id}
+              owner={@follow_up_owners[f.profile.id]}
+              assignable_leaders={@assignable_leaders}
+              current_profile={@current_profile}
+            />
             <.contact_actions
               profile_id={f.profile.id}
               contact={@contacted[f.profile.id]}
@@ -480,6 +571,31 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
         </div>
       </div>
     </Layouts.dashboard>
+    """
+  end
+
+  # Responsable de seguimiento (ETAPA_9.md §2): un <select> de auto-submit
+  # por fila, para asignar sin salir de la pantalla de triage — la misma
+  # acción/validación que el bloque "Seguimiento" en ProfileLive.
+  defp follow_up_owner_picker(assigns) do
+    ~H"""
+    <form phx-change="assign-follow-up-owner" class="w-full lg:w-auto lg:flex-none">
+      <input type="hidden" name="profile" value={@profile_id} />
+      <select name="owner_id" class="select select-xs w-full rounded-[7px] lg:w-40">
+        <option value="">Sin responsable</option>
+        <option value={@current_profile.id} selected={@owner && @owner.id == @current_profile.id}>
+          Yo mismo
+        </option>
+        <option
+          :for={p <- @assignable_leaders}
+          :if={p.id != @current_profile.id}
+          value={p.id}
+          selected={@owner && @owner.id == p.id}
+        >
+          {p.name}
+        </option>
+      </select>
+    </form>
     """
   end
 

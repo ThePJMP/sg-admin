@@ -21,7 +21,7 @@ defmodule SgAdminWeb.ProfileLive do
 
     profile =
       Accounts.get_profile_detail!(id, actor: actor)
-      |> Ash.load!(:user, authorize?: false)
+      |> Ash.load!([:user, :follow_up_owner], authorize?: false)
 
     {:ok,
      socket
@@ -120,6 +120,26 @@ defmodule SgAdminWeb.ProfileLive do
      socket
      |> put_flash(:info, "Perfil actualizado")
      |> assign(editing: false, profile: profile, page_title: profile.name)}
+  end
+
+  def handle_event("assign_follow_up_owner", %{"owner_id" => owner_id}, socket) do
+    actor = socket.assigns.current_user
+
+    case Accounts.assign_follow_up_owner(socket.assigns.profile, %{follow_up_owner_id: blank_to_nil(owner_id)},
+           actor: actor
+         ) do
+      {:ok, profile} ->
+        profile = Ash.load!(profile, [:user, :follow_up_owner], authorize?: false)
+
+        {:noreply,
+         socket
+         |> put_flash(:info, "Responsable de seguimiento actualizado.")
+         |> assign(profile: profile)
+         |> assign_notes()}
+
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, "No se pudo asignar el responsable.")}
+    end
   end
 
   defp blank_to_nil(""), do: nil
@@ -224,6 +244,7 @@ defmodule SgAdminWeb.ProfileLive do
   defp activity_tag(%{kind: :call}), do: "Llamada"
   defp activity_tag(%{kind: :visit}), do: "Visita"
   defp activity_tag(%{kind: :message}), do: "Mensaje"
+  defp activity_tag(%{kind: :handoff}), do: "Responsable"
 
   defp activity_tag(%{kind: :task, status: :done}), do: "Tarea · hecha"
   defp activity_tag(%{kind: :task, status: :cancelled}), do: "Tarea · cancelada"
@@ -250,10 +271,12 @@ defmodule SgAdminWeb.ProfileLive do
   # Attendance status over time is categorical, not a magnitude — one equal
   # cell per week coloured by status (a heatmap row), the same visual used in
   # the roster, the people index and the alerts screen. No fake bar heights.
+  # Border style/width carries the status too, not just color
+  # (handoff_ux_sugerencias.md #7).
   defp cell_class(:present), do: "bg-secondary"
-  defp cell_class(:justified), do: "bg-[#ffe0d9]"
-  defp cell_class(:absent), do: "bg-primary"
-  defp cell_class(_), do: "bg-[#eae7e7]"
+  defp cell_class(:justified), do: "bg-[#ffe0d9] border border-dashed border-base-content/40"
+  defp cell_class(:absent), do: "bg-primary border-2 border-base-content/60"
+  defp cell_class(_), do: "bg-[#eae7e7] border border-dotted border-base-content/30"
 
   # Pads the strip to at least `n` cells, "no data" at the front.
   defp padded(statuses, n) do
@@ -481,6 +504,24 @@ defmodule SgAdminWeb.ProfileLive do
               </span>
             </.fact>
             <.fact :if={@profile.user} label="Correo">{@profile.user.email}</.fact>
+            <.fact label="Responsable de seguimiento">
+              <form phx-change="assign_follow_up_owner">
+                <select name="owner_id" class="select select-xs w-full rounded-[7px]">
+                  <option value="">Sin asignar</option>
+                  <option value={@current_profile.id} selected={@profile.follow_up_owner_id == @current_profile.id}>
+                    Yo mismo
+                  </option>
+                  <option
+                    :for={p <- @assignable_leaders}
+                    :if={p.id != @current_profile.id}
+                    value={p.id}
+                    selected={@profile.follow_up_owner_id == p.id}
+                  >
+                    {p.name}
+                  </option>
+                </select>
+              </form>
+            </.fact>
           </div>
 
           <form :if={@editing} phx-submit="save" class="p-4">

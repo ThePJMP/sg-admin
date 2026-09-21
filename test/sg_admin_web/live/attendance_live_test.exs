@@ -567,6 +567,58 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     assert has_element?(admin_view, "#group-switcher a", jovenes.name)
   end
 
+  test "clicking a sibling group in the switcher, from the group-first entry, actually switches the group",
+       %{conn: conn} do
+    admin = admin_actor()
+    network = create_group!(admin)
+    leader = leader_actor(network)
+
+    org_id = network.organization_id
+
+    los_olivos =
+      Group
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Los Olivos", organization_id: org_id, parent_id: network.id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    los_robles =
+      Group
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Los Robles", organization_id: org_id, parent_id: network.id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    create_tracked_event!(admin, los_olivos)
+
+    # `leader` manages both children only recursively, through `network` —
+    # this is the group-first entry (`/groups/:id/attendance`), reached e.g.
+    # from Miembros/Panel's "Tomar asistencia" link. Attach `los_robles` to
+    # the same meeting so it shows up in the switcher (which lists groups
+    # reporting to the *current event*, not every group the actor manages —
+    # see "the group switcher only lists attached groups the actor manages").
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(leader)
+      |> live(~p"/groups/#{los_olivos.id}/attendance")
+
+    view
+    |> form("form[phx-submit='attach_group']", %{"group_id" => los_robles.id})
+    |> render_submit()
+
+    assert has_element?(view, "p", "Los Olivos")
+
+    view
+    |> element("#group-switcher a", "Los Robles")
+    |> render_click()
+
+    assert has_element?(view, "p", "Los Robles")
+  end
+
   test "visiting a past week with no meeting shows an empty state instead of auto-creating one",
        %{conn: conn} do
     admin = admin_actor()
@@ -1121,5 +1173,97 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       |> live(~p"/")
 
     assert html =~ "No lideras ningún grupo"
+  end
+
+  # Regression guard for the N+1 fixed in `ActorManagesMembershipGroup`:
+  # loading the roster reads `Membership` from several independent places
+  # (the group's leader name, the sidebar/progress leader names, the
+  # six-week history report...), and each read is authorized by that check,
+  # which walks the actor's led group plus every descendant (one query per
+  # hierarchy level). Without memoizing that walk once and reusing it via
+  # `context:`, it re-runs from scratch on every one of those reads.
+  #
+  # `live/2` mounts this LiveView twice (a static render, then a connected
+  # one over the simulated socket — mirroring a real browser's initial GET
+  # followed by the JS websocket reconnect), and each is an independent
+  # process with nothing to share, so the walk legitimately runs once per
+  # mount — 2 total here — not once per mount. If the per-mount memoization
+  # regresses, each of the ~3 Membership read sites would re-run it within
+  # the *same* mount too, well above 2.
+  test "taking attendance walks the group hierarchy once per mount, not once per Membership read",
+       %{conn: conn} do
+    admin = admin_actor()
+    org = Ash.Seed.seed!(Organization, %{name: "Iglesia #{System.unique_integer()}"})
+
+    culto =
+      Group
+      |> Ash.Changeset.for_create(:create, %{name: "Culto", organization_id: org.id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    _red =
+      Group
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Red Norte", organization_id: org.id, parent_id: culto.id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    leader_user = Ash.Seed.seed!(User, %{email: "leader-#{System.unique_integer()}@example.com"})
+    leader_profile = Ash.Seed.seed!(Profile, %{name: "Lider", user_id: leader_user.id})
+
+    Membership
+    |> Ash.Changeset.for_create(
+      :create,
+      %{group_id: culto.id, profile_id: leader_profile.id, role: :leader},
+      actor: admin
+    )
+    |> Ash.create!()
+
+    create_member!(admin, culto)
+    event = create_tracked_event!(admin, culto)
+
+    :telemetry.detach(:attendance_live_test_hierarchy_walk)
+    {:ok, leader_profile_binary_id} = Ecto.UUID.dump(leader_profile.id)
+
+    :telemetry.attach(
+      :attendance_live_test_hierarchy_walk,
+      [:sg_admin, :repo, :query],
+      fn _event, _measurements, metadata, %{test: test_pid, profile_id: profile_id} ->
+        # Distinguishes `managed_group_ids/2`'s own seed query (selects
+        # `group_id` for every role the actor holds) from unrelated queries
+        # that also bind this profile's id, like the `can_take_attendance?`
+        # `on_mount` hook's `exists?` check — both match on `:source` and
+        # `profile_id` alone, but only ours omits `approval_status`.
+        if metadata[:source] == "memberships" and profile_id in (metadata[:params] || []) and
+             not String.contains?(metadata[:query] || "", "approval_status") do
+          send(test_pid, :hierarchy_walk_seed_query)
+        end
+      end,
+      %{test: self(), profile_id: leader_profile_binary_id}
+    )
+
+    on_exit(fn -> :telemetry.detach(:attendance_live_test_hierarchy_walk) end)
+
+    {:ok, _view, _html} =
+      conn
+      |> log_in_user(leader_user)
+      |> live(~p"/groups/#{culto.id}/attendance?event_id=#{event.id}")
+
+    seed_query_count =
+      Stream.repeatedly(fn ->
+        receive do
+          :hierarchy_walk_seed_query -> :hit
+        after
+          0 -> nil
+        end
+      end)
+      |> Enum.take_while(&(&1 == :hit))
+      |> length()
+
+    assert seed_query_count == 2,
+           "expected the group-hierarchy walk to run exactly once per mount (2 mounts), ran #{seed_query_count} times"
   end
 end

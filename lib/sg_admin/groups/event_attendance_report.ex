@@ -11,6 +11,7 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
 
   alias SgAdmin.Groups
   alias SgAdmin.Groups.AttendanceThresholds
+  alias SgAdmin.Groups.Checks.ActorManagesMembershipGroup
   alias SgAdminWeb.Helpers.EventScope
 
   @default_weeks 6
@@ -31,6 +32,10 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
       `Date.utc_today/0`. Lets a caller look at a window ending on some past
       week (e.g. "the 4 weeks up to and including March 5") instead of
       always the most recent meetings as of today.
+    * `:managed_group_ids` — a caller-precomputed
+      `ActorManagesMembershipGroup.managed_group_ids/2` result for `actor`,
+      attached to the `Membership` read below so it skips recomputing the
+      group-tree walk. Optional — omitted, that read just computes it itself.
 
       %{
         weeks: [%{date: ~D[...], coverage_percent: 90.0}, ...],
@@ -124,9 +129,16 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
       )
       |> Enum.sort_by(& &1.week_date, Date)
 
+    context =
+      case Keyword.get(opts, :managed_group_ids) do
+        nil -> %{}
+        ids -> %{ActorManagesMembershipGroup.context_key() => ids}
+      end
+
     memberships =
       Groups.list_group_memberships!(
         actor: actor,
+        context: context,
         query: [
           filter: [group_id: [in: EventScope.attendee_group_ids(event, actor)], active: true]
         ],

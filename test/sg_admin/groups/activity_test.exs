@@ -269,4 +269,22 @@ defmodule SgAdmin.Groups.ActivityTest do
       assert :ok = Ash.destroy(note, actor: admin)
     end
   end
+
+  describe "log_handoff" do
+    test "always forces kind: :handoff, regardless of what's passed" do
+      %{leader_user: leader_user, target_profile: target} = setup!()
+
+      assert {:ok, activity} =
+               Activity
+               |> Ash.Changeset.for_create(
+                 :log_handoff,
+                 %{body: "Responsable de seguimiento: sin asignar → Leader", profile_id: target.id},
+                 actor: leader_user
+               )
+               |> Ash.create()
+
+      assert activity.kind == :handoff
+      assert activity.status == :done
+    end
+  end
 end

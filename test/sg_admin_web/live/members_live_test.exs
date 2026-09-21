@@ -391,4 +391,72 @@ defmodule SgAdminWeb.MembersLiveTest do
     assert updated.approval_status == :rejected
     assert has_element?(view, "span.badge", "rechazado")
   end
+
+  test "a leader of more than one group sees the group switcher with a link to each", %{
+    conn: conn
+  } do
+    admin = admin_actor()
+    group_a = create_group!(admin, "Grupo A")
+    group_b = create_group!(admin, "Grupo B")
+    leader = leader_actor(group_a)
+
+    # Same leader also leads group_b directly.
+    leader_profile =
+      Membership
+      |> Ash.Query.filter(group_id == ^group_a.id and role == :leader)
+      |> Ash.Query.load(:profile)
+      |> Ash.read!(actor: admin)
+      |> List.first()
+      |> Map.get(:profile)
+
+    Membership
+    |> Ash.Changeset.for_create(
+      :create,
+      %{group_id: group_b.id, profile_id: leader_profile.id, role: :leader},
+      actor: admin
+    )
+    |> Ash.create!()
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(leader)
+      |> live(~p"/groups/#{group_a.id}/members")
+
+    assert has_element?(view, "#group-switcher a[href='/groups/#{group_b.id}/members']", "Grupo B")
+  end
+
+  test "an ancestor's leader sees the sub-group they're viewing (and its siblings) in the switcher, without leading it directly",
+       %{conn: conn} do
+    admin = admin_actor()
+    network = create_group!(admin, "Red Norte")
+    leader = leader_actor(network)
+
+    sub_group =
+      Group
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Los Olivos", organization_id: network.organization_id, parent_id: network.id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    sibling =
+      Group
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Los Robles", organization_id: network.organization_id, parent_id: network.id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    # `leader` manages `sub_group` only recursively, through `network` —
+    # not as a direct :leader/:sub_leader/:coordinator membership on it.
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(leader)
+      |> live(~p"/groups/#{sub_group.id}/members")
+
+    assert has_element?(view, "#group-switcher", "Los Olivos")
+    assert has_element?(view, "#group-switcher a[href='/groups/#{sibling.id}/members']", "Los Robles")
+  end
 end

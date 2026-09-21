@@ -71,6 +71,13 @@ defmodule SgAdmin.Groups.Activity do
       validate SgAdmin.Groups.Validations.AssignedToInScope
     end
 
+    create :log_handoff do
+      description "Autogenerada por Profile.assign_follow_up_owner (ETAPA_9.md §2) — kind forzado por código, nunca desde un formulario/parámetro de usuario."
+      accept [:body, :profile_id]
+      change set_attribute(:kind, :handoff)
+      change SgAdmin.Groups.Changes.StampActivityAuthor
+    end
+
     update :complete do
       accept []
       require_atomic? false
@@ -138,7 +145,7 @@ defmodule SgAdmin.Groups.Activity do
     uuid_primary_key :id
 
     attribute :kind, :atom do
-      constraints one_of: [:note, :call, :visit, :message, :task]
+      constraints one_of: [:note, :call, :visit, :message, :task, :handoff]
       allow_nil? false
       public? true
     end

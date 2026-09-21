@@ -125,6 +125,7 @@ defmodule SgAdmin.Groups do
       define :list_activities, action: :read
       define :log_activity, action: :log
       define :add_activity_task, action: :add_task
+      define :log_handoff, action: :log_handoff
       define :complete_activity, action: :complete
       define :reopen_activity, action: :reopen
       define :cancel_activity, action: :cancel

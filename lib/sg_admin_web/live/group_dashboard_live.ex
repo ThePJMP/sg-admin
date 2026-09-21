@@ -9,7 +9,16 @@ defmodule SgAdminWeb.GroupDashboardLive do
 
   alias SgAdmin.Groups
   alias SgAdmin.Groups.{AttendanceThresholds, EventAttendanceReport}
+  alias SgAdminWeb.Components.GroupSwitcher
   alias SgAdminWeb.Helpers.{EventScope, GroupTrackedEvents}
+
+  def handle_event("open_group_switcher", _params, socket) do
+    {:noreply, assign(socket, group_switcher_open: true)}
+  end
+
+  def handle_event("close_group_switcher", _params, socket) do
+    {:noreply, assign(socket, group_switcher_open: false)}
+  end
 
   def mount(%{"id" => group_id}, _session, socket) do
     actor = socket.assigns.current_user
@@ -56,8 +65,38 @@ defmodule SgAdminWeb.GroupDashboardLive do
        event_summaries: event_summaries,
        all_alerts: all_alerts,
        avg_across_events: avg_across_events,
+       switcher_rows: switcher_rows(actor, group.id),
+       group_switcher_open: false,
        page_title: "Panel — #{group.name}"
      )}
+  end
+
+  # Todo el subárbol que el actor gestiona (`GroupSwitcher`) — grupos que
+  # lidera directamente más sus descendientes, igual que
+  # `ActorManagesProfileGroups`/`FollowUpOwnerInScope` — no solo liderazgo
+  # directo, si no el grupo que se está viendo (gestionado como ancestro,
+  # p. ej. marcando en nombre de un sub-líder) desaparecería del switcher.
+  # Siempre incluye el grupo actual, aunque quede fuera del subárbol
+  # gestionado (p. ej. un admin entrando directo por URL).
+  # Sin estado de asistencia, que no aplica aquí; ver el módulo del componente.
+  defp switcher_rows(actor, current_group_id) do
+    profile_id = SgAdmin.Groups.Checks.ActorProfile.id(actor)
+
+    group_ids =
+      [current_group_id | SgAdmin.Groups.Checks.ActorManagesMembershipGroup.managed_group_ids(profile_id)]
+      |> Enum.uniq()
+
+    Groups.list_groups!(actor: actor, query: [filter: [id: [in: group_ids]]])
+    |> Enum.map(fn group ->
+      %{
+        group_id: group.id,
+        name: group.name,
+        leader_name: nil,
+        status: nil,
+        path: ~p"/groups/#{group.id}/dashboard"
+      }
+    end)
+    |> Enum.sort_by(& &1.name)
   end
 
   defp build_event_summary(event, group_rows, shared_event_ids, group) do
@@ -168,15 +207,24 @@ defmodule SgAdminWeb.GroupDashboardLive do
       page_title={@group.name}
       back={~p"/"}
     >
-      <div class="mb-6 flex flex-wrap items-center justify-between gap-2">
-        <p class="text-sm opacity-70">Panel del grupo · {@group.name}</p>
-        <div class="flex gap-3">
-          <.link navigate={~p"/groups/#{@group.id}/members"} class="link text-sm">Miembros</.link>
-          <.link navigate={~p"/groups/#{@group.id}/attendance"} class="link text-sm">
-            Tomar asistencia
-          </.link>
-        </div>
-      </div>
+      <div class="-m-4 flex min-h-[calc(100vh-3.5rem)] lg:-m-[22px]">
+        <GroupSwitcher.aside rows={@switcher_rows} current_group_id={@group.id} />
+
+        <div class="min-w-0 flex-1 overflow-y-auto p-4 lg:p-[22px]">
+          <div class="mb-6 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <GroupSwitcher.mobile_trigger rows={@switcher_rows} current_group_name={@group.name} />
+              <p class="text-sm opacity-70">Panel del grupo · {@group.name}</p>
+            </div>
+            <div class="flex gap-3">
+              <.link navigate={~p"/groups/#{@group.id}/members"} class="link text-sm">
+                Miembros
+              </.link>
+              <.link navigate={~p"/groups/#{@group.id}/attendance"} class="link text-sm">
+                Tomar asistencia
+              </.link>
+            </div>
+          </div>
 
       <%!-- KPIs cross-event --%>
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
@@ -281,25 +329,33 @@ defmodule SgAdminWeb.GroupDashboardLive do
         </div>
       </div>
 
-      <%!-- Alertas cross-event --%>
-      <div :if={@all_alerts != []} class="card bg-base-100 shadow-sm border border-base-300">
-        <div class="card-body">
-          <h2 class="card-title text-base">Alertas</h2>
-          <ul class="text-sm divide-y divide-base-200">
-            <li :for={alert <- @all_alerts} class="py-2 flex items-center gap-2">
-              <span class="inline-block w-2 h-2 rounded-full bg-error shrink-0"></span>
-              <span>
-                <span>{alert.membership.profile.name}</span>
-                <span class="opacity-70">
-                  — {alert.percent}% de asistencia (bajo el {trunc(
-                    AttendanceThresholds.low_attendance_threshold()
-                  )}%)
-                </span>
-              </span>
-            </li>
-          </ul>
+          <%!-- Alertas cross-event --%>
+          <div :if={@all_alerts != []} class="card bg-base-100 shadow-sm border border-base-300">
+            <div class="card-body">
+              <h2 class="card-title text-base">Alertas</h2>
+              <ul class="text-sm divide-y divide-base-200">
+                <li :for={alert <- @all_alerts} class="py-2 flex items-center gap-2">
+                  <span class="inline-block w-2 h-2 rounded-full bg-error shrink-0"></span>
+                  <span>
+                    <span>{alert.membership.profile.name}</span>
+                    <span class="opacity-70">
+                      — {alert.percent}% de asistencia (bajo el {trunc(
+                        AttendanceThresholds.low_attendance_threshold()
+                      )}%)
+                    </span>
+                  </span>
+                </li>
+              </ul>
+            </div>
+          </div>
         </div>
       </div>
+
+      <GroupSwitcher.sheet
+        open={@group_switcher_open}
+        rows={@switcher_rows}
+        current_group_id={@group.id}
+      />
     </Layouts.dashboard>
     """
   end

@@ -59,10 +59,13 @@ defmodule SgAdminWeb.PersonasLive do
 
   defp segments, do: @segments
 
+  # Border style/width carries the status too, not just background color
+  # (handoff_ux_sugerencias.md #7) — same treatment as attendance_live.ex's
+  # history_dot_class/1 and profile_live.ex's cell_class/1.
   defp cell_class(:present), do: "bg-secondary"
-  defp cell_class(:justified), do: "bg-[#ffe0d9]"
-  defp cell_class(:absent), do: "bg-primary"
-  defp cell_class(_), do: "bg-[#eae7e7]"
+  defp cell_class(:justified), do: "bg-[#ffe0d9] border border-dashed border-base-content/40"
+  defp cell_class(:absent), do: "bg-primary border-2 border-base-content/60"
+  defp cell_class(_), do: "bg-[#eae7e7] border border-dotted border-base-content/30"
 
   defp format_percent(nil), do: "—"
   defp format_percent(p), do: "#{p}%"

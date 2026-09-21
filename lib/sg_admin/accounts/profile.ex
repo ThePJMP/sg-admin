@@ -4,13 +4,39 @@ defmodule SgAdmin.Accounts.Profile do
     domain: SgAdmin.Accounts,
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer],
-    extensions: [AshArchival.Resource, AshPaperTrail.Resource]
+    extensions: [AshOban, AshArchival.Resource, AshPaperTrail.Resource]
 
   postgres do
     table "profiles"
     repo SgAdmin.Repo
 
     identity_wheres_to_sql unique_user: "user_id IS NOT NULL AND archived_at IS NULL"
+
+    references do
+      reference :follow_up_owner, on_delete: :nilify
+    end
+  end
+
+  # Digest diario de tareas :pending vencidas (design_handoff_asistencia
+  # ETAPA_9.md §5f): un trigger por Profile, no un worker plano, para
+  # reutilizar el mismo patrón que `Event.generate_meeting`. `where` solo
+  # filtra el opt-out (`wants_task_email?`) — la acción decide si hay algo
+  # que enviar. El trigger dispara una sola vez por cada corrida del cron
+  # diario, así que no hace falta un estado de "ya enviado hoy" en Profile.
+  oban do
+    domain SgAdmin.Accounts
+
+    triggers do
+      trigger :send_task_digest do
+        action :send_task_digest
+        where expr(wants_task_email? == true)
+        scheduler_cron "0 6 * * *"
+        worker_read_action :read
+        queue :default
+        worker_module_name SgAdmin.Accounts.Profile.AshOban.Worker.SendTaskDigest
+        scheduler_module_name SgAdmin.Accounts.Profile.AshOban.Scheduler.SendTaskDigest
+      end
+    end
   end
 
   # Soft-archive instead of destroy (design_handoff_admin/PLAN.md Etapa 2c).
@@ -64,13 +90,29 @@ defmodule SgAdmin.Accounts.Profile do
         :phone,
         :date_of_birth,
         :occupation,
-        :address
+        :address,
+        :wants_task_email?
       ]
 
       require_atomic? false
       validate present(:first_name), message: "es obligatorio"
       validate present(:paternal_last_name), message: "es obligatorio"
       change SgAdmin.Accounts.Changes.ComposeFullName
+    end
+
+    update :send_task_digest do
+      description "Trigger diario (design_handoff_asistencia ETAPA_9.md §5f): envía un email con las tareas :pending vencidas asignadas a este Profile, si tiene alguna y wants_task_email? es true. No cambia ningún atributo persistido."
+      accept []
+      require_atomic? false
+      change SgAdmin.Accounts.Changes.SendTaskDigestEmail
+    end
+
+    update :assign_follow_up_owner do
+      description "Asigna o quita el responsable de seguimiento de esta persona (design_handoff_asistencia ETAPA_9.md §2/§7). Autogenera Activity{kind: :handoff}."
+      accept [:follow_up_owner_id]
+      require_atomic? false
+      validate SgAdmin.Accounts.Validations.FollowUpOwnerInScope
+      change SgAdmin.Accounts.Changes.LogFollowUpOwnerChange
     end
 
     update :link_user do
@@ -149,7 +191,7 @@ defmodule SgAdmin.Accounts.Profile do
       authorize_if always()
     end
 
-    policy action([:get_for_detail, :update]) do
+    policy action([:get_for_detail, :update, :assign_follow_up_owner]) do
       authorize_if relates_to_actor_via(:user)
       authorize_if SgAdmin.Groups.Checks.ActorManagesProfileGroups
     end
@@ -164,6 +206,10 @@ defmodule SgAdmin.Accounts.Profile do
 
     policy action([:create, :destroy]) do
       authorize_if relates_to_actor_via(:user)
+    end
+
+    policy action(:send_task_digest) do
+      authorize_if always()
     end
   end
 
@@ -203,11 +249,24 @@ defmodule SgAdmin.Accounts.Profile do
       public? true
     end
 
+    # Opt-out del digest diario de tareas vencidas (ETAPA_9.md §5f).
+    attribute :wants_task_email?, :boolean do
+      allow_nil? false
+      default true
+      public? true
+    end
+
     timestamps()
   end
 
   relationships do
     belongs_to :user, SgAdmin.Accounts.User
+
+    # Seguimiento (ETAPA_9.md §2): quien lleva el caso de esta persona.
+    belongs_to :follow_up_owner, SgAdmin.Accounts.Profile do
+      allow_nil? true
+      public? true
+    end
 
     has_many :memberships, SgAdmin.Groups.Membership do
       destination_attribute :profile_id

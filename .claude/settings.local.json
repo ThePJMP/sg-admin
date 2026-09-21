@@ -2,7 +2,8 @@
   "permissions": {
     "allow": [
       "mcp__tidewave__project_eval",
-      "Bash(mix test *)"
+      "Bash(mix test *)",
+      "Bash(mix compile *)"
     ]
   }
 }

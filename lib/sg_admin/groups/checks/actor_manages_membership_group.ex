@@ -15,6 +15,7 @@ defmodule SgAdmin.Groups.Checks.ActorManagesMembershipGroup do
 
   @default_roles [:leader, :sub_leader, :coordinator]
   @max_hops 10
+  @context_key :actor_managed_group_ids
 
   @impl true
   def describe(opts) do
@@ -22,14 +23,38 @@ defmodule SgAdmin.Groups.Checks.ActorManagesMembershipGroup do
     "actor manages the membership's group (roles: #{inspect(roles)})"
   end
 
+  # Walking the group tree is the expensive part of `managed_group_ids/2`
+  # (one query per hop, see `descendant_ids/2`), and this check re-runs it
+  # from scratch on every independent policy-protected query — a single
+  # page like `AttendanceLive`'s roster issues half a dozen separate reads
+  # of `Membership`, each paying that cost again for the same actor and the
+  # same default `roles`. A caller that already knows it's about to make
+  # several such reads can compute the set once (`managed_group_ids/2`) and
+  # attach it to each query's context under `context_key/0` (e.g. via the
+  # `context:` option on a generated Ash code interface) to skip the
+  # recomputation here — this is only ever a cache *hit* short-circuit, the
+  # filter is still enforced identically either way, and a query with no
+  # such context (or a non-default `roles` opt) simply recomputes as before.
   @impl true
-  def filter(actor, _authorizer, opts) do
+  def filter(actor, authorizer, opts) do
     roles = Keyword.get(opts, :roles, @default_roles)
-    profile_id = SgAdmin.Groups.Checks.ActorProfile.id(actor)
-    group_ids = managed_group_ids(profile_id, roles)
+
+    group_ids =
+      with ^roles <- @default_roles,
+           %{@context_key => ids} <- query_context(authorizer) do
+        ids
+      else
+        _ -> managed_group_ids(SgAdmin.Groups.Checks.ActorProfile.id(actor), roles)
+      end
 
     expr(group_id in ^group_ids)
   end
+
+  defp query_context(%{subject: %{context: context}}), do: context
+  defp query_context(_authorizer), do: %{}
+
+  @doc "The context key a caller sets via `context:` to short-circuit `filter/3` — see the moduledoc note above `filter/3`."
+  def context_key, do: @context_key
 
   @doc """
   The set of group ids `profile_id` manages: groups they directly lead
