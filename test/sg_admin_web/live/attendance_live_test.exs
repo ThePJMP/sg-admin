@@ -100,7 +100,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
           is_recurring?: true,
           tracks_attendance?: true,
           reporting_group_type_id: dummy_type.id,
-          weekday: Date.utc_today() |> Date.day_of_week()
+          weekday: SgAdmin.LocalDate.today() |> Date.day_of_week()
         },
         Map.new(opts)
       )
@@ -619,6 +619,340 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     assert has_element?(view, "p", "Los Robles")
   end
 
+  test "a leader with groups of two different GroupTypes sees the other under 'Otros grupos que lideras' and can jump to it",
+       %{conn: conn} do
+    admin = admin_actor()
+
+    org =
+      Organization
+      |> Ash.Changeset.for_create(:create, %{name: "Iglesia #{System.unique_integer()}"},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    mentoria_type =
+      GroupType
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Mentoria", organization_id: org.id, allow_root?: true},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    grupo_pequeno =
+      Group
+      |> Ash.Changeset.for_create(:create, %{name: "HdC 94", organization_id: org.id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    mentoria =
+      Group
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Mentoria del Lider", organization_id: org.id, group_type_id: mentoria_type.id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    leader_user = Ash.Seed.seed!(User, %{email: "leader-#{System.unique_integer()}@example.com"})
+    leader_profile = Ash.Seed.seed!(Profile, %{name: "Lider", user_id: leader_user.id})
+
+    for group <- [grupo_pequeno, mentoria] do
+      Membership
+      |> Ash.Changeset.for_create(
+        :create,
+        %{group_id: group.id, profile_id: leader_profile.id, role: :leader},
+        actor: admin
+      )
+      |> Ash.create!()
+    end
+
+    # Two unrelated events (different `reporting_group_type_id`, no shared
+    # ancestor) — Mentoria's own event never attaches Grupo Pequeño's
+    # meeting, mirroring "Reunión de Grupos Pequeños" vs. "Celebración".
+    create_tracked_event!(admin, grupo_pequeno)
+    create_tracked_event!(admin, mentoria)
+
+    authed_conn = log_in_user(conn, leader_user)
+    {:ok, view, _html} = live(authed_conn, ~p"/groups/#{grupo_pequeno.id}/attendance")
+
+    assert has_element?(view, "#group-switcher", "Otros grupos que lideras")
+    assert has_element?(view, "#group-switcher a", mentoria.name)
+
+    # A cross-context row (different event/entry) always does a full
+    # `navigate`, not a `patch` — see `GroupSwitcher.row_kind/2`.
+    {:ok, mentoria_view, _html} =
+      view
+      |> element("#group-switcher a", mentoria.name)
+      |> render_click()
+      |> follow_redirect(authed_conn)
+
+    assert has_element?(mentoria_view, "p", "Mentoria del Lider")
+  end
+
+  test "jumping to another group from the event-first entry actually switches, instead of silently staying put",
+       %{conn: conn} do
+    admin = admin_actor()
+
+    org =
+      Organization
+      |> Ash.Changeset.for_create(:create, %{name: "Iglesia #{System.unique_integer()}"},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    mentoria_type =
+      GroupType
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Mentoria", organization_id: org.id, allow_root?: true},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    grupo_pequeno =
+      Group
+      |> Ash.Changeset.for_create(:create, %{name: "HdC 94", organization_id: org.id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    mentoria =
+      Group
+      |> Ash.Changeset.for_create(
+        :create,
+        %{
+          name: "Mentoria del Lider",
+          organization_id: org.id,
+          group_type_id: mentoria_type.id
+        },
+        actor: admin
+      )
+      |> Ash.create!()
+
+    leader_user = Ash.Seed.seed!(User, %{email: "leader-#{System.unique_integer()}@example.com"})
+    leader_profile = Ash.Seed.seed!(Profile, %{name: "Lider", user_id: leader_user.id})
+
+    for group <- [grupo_pequeno, mentoria] do
+      Membership
+      |> Ash.Changeset.for_create(
+        :create,
+        %{group_id: group.id, profile_id: leader_profile.id, role: :leader},
+        actor: admin
+      )
+      |> Ash.create!()
+    end
+
+    event = create_tracked_event!(admin, grupo_pequeno)
+    create_tracked_event!(admin, mentoria)
+
+    # Event-first entry (`/events/:event_id/attendance`), not group-first —
+    # `socket.assigns.entry` is `:event` here, so a `patch` to
+    # `/groups/:id/attendance` would leave it stuck reading
+    # `viewing_group_id` (absent from that URL) instead of `id`, silently
+    # re-rendering the same event's default group. `kind: :navigate` avoids
+    # that by remounting fresh for the target URL.
+    authed_conn = log_in_user(conn, leader_user)
+    {:ok, view, _html} = live(authed_conn, ~p"/events/#{event.id}/attendance")
+
+    assert has_element?(view, "#group-switcher a", mentoria.name)
+
+    {:ok, mentoria_view, _html} =
+      view
+      |> element("#group-switcher a", mentoria.name)
+      |> render_click()
+      |> follow_redirect(authed_conn)
+
+    assert has_element?(mentoria_view, "p", "Mentoria del Lider")
+  end
+
+  test "an umbrella group (Red/Zona) the leader manages with no attendance event of its own doesn't clutter 'Otros grupos que lideras'",
+       %{conn: conn} do
+    admin = admin_actor()
+
+    org =
+      Organization
+      |> Ash.Changeset.for_create(:create, %{name: "Iglesia #{System.unique_integer()}"},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    red_type =
+      GroupType
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Red", organization_id: org.id, allow_root?: true},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    # No `Event` anywhere reports to `red_type` — this umbrella never takes
+    # its own attendance, only its descendant small groups do.
+    red =
+      Group
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Red Neftalí", organization_id: org.id, group_type_id: red_type.id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    grupo_pequeno =
+      Group
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "HdC 94", organization_id: org.id, parent_id: red.id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    leader_user = Ash.Seed.seed!(User, %{email: "leader-#{System.unique_integer()}@example.com"})
+    leader_profile = Ash.Seed.seed!(Profile, %{name: "Lider", user_id: leader_user.id})
+
+    # The leader is a literal `leader` Membership on both the small group and
+    # the Red above it (common in this app's hierarchy — a network leader
+    # holds a direct leadership row at more than one level).
+    for group <- [grupo_pequeno, red] do
+      Membership
+      |> Ash.Changeset.for_create(
+        :create,
+        %{group_id: group.id, profile_id: leader_profile.id, role: :leader},
+        actor: admin
+      )
+      |> Ash.create!()
+    end
+
+    create_tracked_event!(admin, grupo_pequeno)
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(leader_user)
+      |> live(~p"/groups/#{grupo_pequeno.id}/attendance")
+
+    refute has_element?(view, "#group-switcher", "Otros grupos que lideras")
+    refute has_element?(view, "#group-switcher a", red.name)
+  end
+
+  test "a network coordinator sees the network's attendance-taking descendant groups grouped under its name",
+       %{conn: conn} do
+    admin = admin_actor()
+
+    org =
+      Organization
+      |> Ash.Changeset.for_create(:create, %{name: "Iglesia #{System.unique_integer()}"},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    mentoria_type =
+      GroupType
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Mentoria", organization_id: org.id, allow_root?: true},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    red_type =
+      GroupType
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Red", organization_id: org.id, allow_root?: true},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    mentoria =
+      Group
+      |> Ash.Changeset.for_create(
+        :create,
+        %{
+          name: "Mentoria de la Coordinadora",
+          organization_id: org.id,
+          group_type_id: mentoria_type.id
+        },
+        actor: admin
+      )
+      |> Ash.create!()
+
+    red =
+      Group
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Hogares de Companerismo", organization_id: org.id, group_type_id: red_type.id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    hdc_94 =
+      Group
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "HdC 94", organization_id: org.id, parent_id: red.id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    hdc_95 =
+      Group
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "HdC 95", organization_id: org.id, parent_id: red.id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    coordinator_user =
+      Ash.Seed.seed!(User, %{email: "coord-#{System.unique_integer()}@example.com"})
+
+    coordinator_profile =
+      Ash.Seed.seed!(Profile, %{name: "Coordinadora", user_id: coordinator_user.id})
+
+    # A `leader` Membership on her own mentoring group, plus a `coordinator`
+    # Membership on the Red above the small groups — she doesn't lead HdC 94
+    # or HdC 95 directly, only the network they belong to.
+    Membership
+    |> Ash.Changeset.for_create(
+      :create,
+      %{group_id: mentoria.id, profile_id: coordinator_profile.id, role: :leader},
+      actor: admin
+    )
+    |> Ash.create!()
+
+    Membership
+    |> Ash.Changeset.for_create(
+      :create,
+      %{group_id: red.id, profile_id: coordinator_profile.id, role: :coordinator},
+      actor: admin
+    )
+    |> Ash.create!()
+
+    create_tracked_event!(admin, mentoria)
+    create_tracked_event!(admin, hdc_94)
+    create_tracked_event!(admin, hdc_95)
+
+    authed_conn = log_in_user(conn, coordinator_user)
+    {:ok, view, _html} = live(authed_conn, ~p"/groups/#{mentoria.id}/attendance")
+
+    # The Red itself never takes attendance — it shows up only as the
+    # grouping label, not as a clickable row.
+    refute has_element?(view, "#group-switcher a", red.name)
+    assert has_element?(view, "#group-switcher", red.name)
+    assert has_element?(view, "#group-switcher a", hdc_94.name)
+    assert has_element?(view, "#group-switcher a", hdc_95.name)
+
+    # A cross-context row (different event/entry) always does a full
+    # `navigate`, not a `patch` — see `GroupSwitcher.row_kind/2`.
+    {:ok, hdc_94_view, _html} =
+      view
+      |> element("#group-switcher a", hdc_94.name)
+      |> render_click()
+      |> follow_redirect(authed_conn)
+
+    assert has_element?(hdc_94_view, "p", "HdC 94")
+  end
+
   test "visiting a past week with no meeting shows an empty state instead of auto-creating one",
        %{conn: conn} do
     admin = admin_actor()
@@ -627,7 +961,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     event = create_tracked_event!(admin, group)
 
     past_week =
-      Date.utc_today() |> Date.add(-30) |> Date.beginning_of_week() |> Date.to_iso8601()
+      SgAdmin.LocalDate.today() |> Date.add(-30) |> Date.beginning_of_week() |> Date.to_iso8601()
 
     {:ok, view, _html} =
       conn
@@ -649,7 +983,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     leader = leader_actor(group)
     event = create_tracked_event!(admin, group)
 
-    past_week = Date.utc_today() |> Date.add(-30) |> Date.beginning_of_week()
+    past_week = SgAdmin.LocalDate.today() |> Date.add(-30) |> Date.beginning_of_week()
     past_week_string = Date.to_iso8601(past_week)
 
     {:ok, view, _html} =
@@ -716,7 +1050,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       )
 
     past_week =
-      Date.utc_today() |> Date.add(-30) |> Date.beginning_of_week() |> Date.to_iso8601()
+      SgAdmin.LocalDate.today() |> Date.add(-30) |> Date.beginning_of_week() |> Date.to_iso8601()
 
     {:ok, view, _html} =
       conn
@@ -867,7 +1201,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
           is_recurring?: true,
           tracks_attendance?: true,
           reporting_group_type_id: mentoria_type.id,
-          weekday: Date.utc_today() |> Date.day_of_week()
+          weekday: SgAdmin.LocalDate.today() |> Date.day_of_week()
         },
         actor: admin
       )
@@ -944,14 +1278,14 @@ defmodule SgAdminWeb.AttendanceLiveTest do
           is_recurring?: true,
           tracks_attendance?: true,
           reporting_group_type_id: mentoria_type.id,
-          weekday: Date.utc_today() |> Date.day_of_week()
+          weekday: SgAdmin.LocalDate.today() |> Date.day_of_week()
         },
         actor: admin
       )
       |> Ash.create!()
 
     past_week =
-      Date.utc_today() |> Date.add(-30) |> Date.beginning_of_week() |> Date.to_iso8601()
+      SgAdmin.LocalDate.today() |> Date.add(-30) |> Date.beginning_of_week() |> Date.to_iso8601()
 
     {:ok, view, _html} =
       conn
@@ -1053,14 +1387,14 @@ defmodule SgAdminWeb.AttendanceLiveTest do
           is_recurring?: true,
           tracks_attendance?: true,
           reporting_group_type_id: small_group_type.id,
-          weekday: Date.utc_today() |> Date.day_of_week()
+          weekday: SgAdmin.LocalDate.today() |> Date.day_of_week()
         },
         actor: admin
       )
       |> Ash.create!()
 
     past_week =
-      Date.utc_today() |> Date.add(-30) |> Date.beginning_of_week() |> Date.to_iso8601()
+      SgAdmin.LocalDate.today() |> Date.add(-30) |> Date.beginning_of_week() |> Date.to_iso8601()
 
     {:ok, view, _html} =
       conn
@@ -1136,7 +1470,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
           is_recurring?: true,
           tracks_attendance?: true,
           reporting_group_type_id: mentoria_type.id,
-          weekday: Date.utc_today() |> Date.day_of_week()
+          weekday: SgAdmin.LocalDate.today() |> Date.day_of_week()
         },
         actor: admin
       )

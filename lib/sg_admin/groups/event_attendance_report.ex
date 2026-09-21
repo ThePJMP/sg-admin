@@ -115,7 +115,7 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
   """
   def by_member(event, actor, opts \\ []) do
     weeks = Keyword.get(opts, :weeks, @default_weeks)
-    anchor = Keyword.get(opts, :anchor, Date.utc_today())
+    anchor = Keyword.get(opts, :anchor, SgAdmin.LocalDate.today())
 
     meetings =
       Groups.list_group_meetings!(
@@ -191,7 +191,7 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
     cutoff =
       meetings
       |> Enum.map(& &1.week_date)
-      |> Enum.min(Date, fn -> Date.utc_today() end)
+      |> Enum.min(Date, fn -> SgAdmin.LocalDate.today() end)
 
     Groups.list_meeting_attendances!(
       actor: actor,

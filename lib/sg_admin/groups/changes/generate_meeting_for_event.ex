@@ -51,7 +51,9 @@ defmodule SgAdmin.Groups.Changes.GenerateMeetingForEvent do
     end
   end
 
-  defp default_week_date(%{is_recurring?: true}), do: Date.beginning_of_week(Date.utc_today())
+  defp default_week_date(%{is_recurring?: true}),
+    do: Date.beginning_of_week(SgAdmin.LocalDate.today())
+
   defp default_week_date(%{is_recurring?: false, date: date}), do: Date.beginning_of_week(date)
 
   defp get_or_create_meeting(%{group_id: group_id} = event, week_date)

@@ -25,6 +25,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
   alias SgAdmin.Groups
   alias SgAdmin.Groups.{AttendanceAlerts, AttendanceAlertSettings}
   alias SgAdmin.Groups.Queries.GroupSubtree
+  alias SgAdminWeb.ContactLinks
   alias SgAdminWeb.Helpers.EsDate
 
   @impl true
@@ -501,7 +502,9 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
               current_profile={@current_profile}
             />
             <.contact_actions
-              profile_id={alert.profile.id}
+              profile={alert.profile}
+              group_name={alert.membership.group.name}
+              leader_name={@current_profile.name}
               contact={@contacted[alert.profile.id]}
               contact_form_for={@contact_form_for}
               undoable={@undoable}
@@ -562,7 +565,9 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
               current_profile={@current_profile}
             />
             <.contact_actions
-              profile_id={f.profile.id}
+              profile={f.profile}
+              group_name={f.membership.group.name}
+              leader_name={@current_profile.name}
               contact={@contacted[f.profile.id]}
               contact_form_for={@contact_form_for}
               undoable={@undoable}
@@ -623,17 +628,49 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
       >
         Deshacer
       </button>
+      <a
+        :if={!@contact && @profile.phone}
+        href={
+          ContactLinks.whatsapp(@profile.phone, :first_contact, %{
+            nombre: @profile.first_name || @profile.name,
+            lider: @leader_name,
+            grupo: @group_name
+          })
+        }
+        target="_blank"
+        rel="noopener noreferrer"
+        id={"wa-#{@profile.id}"}
+        data-profile={@profile.id}
+        data-body={"WhatsApp · #{ContactLinks.template(:first_contact)}"}
+        phx-hook=".LogWhatsappContact"
+        class="whitespace-nowrap rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-1.5 text-xs font-semibold text-base-content/70 hover:bg-base-200"
+      >
+        WhatsApp
+      </a>
+      <script :type={Phoenix.LiveView.ColocatedHook} name=".LogWhatsappContact">
+        export default {
+          mounted() {
+            this.el.addEventListener("click", () => {
+              this.pushEvent("log-contact", {
+                profile: this.el.dataset.profile,
+                kind: "message",
+                body: this.el.dataset.body
+              })
+            })
+          }
+        }
+      </script>
       <button
-        :if={!@contact && @contact_form_for != @profile_id}
+        :if={!@contact && @contact_form_for != @profile.id}
         type="button"
         phx-click="open-contact-form"
-        phx-value-profile={@profile_id}
+        phx-value-profile={@profile.id}
         class="whitespace-nowrap rounded-[7px] border border-primary bg-primary px-2.5 py-1.5 text-xs font-semibold text-primary-content hover:bg-primary/90"
       >
         Registrar contacto
       </button>
       <.link
-        navigate={~p"/profiles/#{@profile_id}"}
+        navigate={~p"/profiles/#{@profile.id}"}
         class="whitespace-nowrap rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-1.5 text-xs font-semibold text-base-content/70 hover:bg-base-200"
       >
         Ver perfil
@@ -641,11 +678,11 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
     </div>
 
     <form
-      :if={!@contact && @contact_form_for == @profile_id}
+      :if={!@contact && @contact_form_for == @profile.id}
       phx-submit="log-contact"
       class="mt-1 flex w-full flex-wrap items-center gap-1.5 pl-5.5"
     >
-      <input type="hidden" name="profile" value={@profile_id} />
+      <input type="hidden" name="profile" value={@profile.id} />
       <select name="kind" class="select select-xs rounded-[7px]">
         <option value="call">Llamada</option>
         <option value="visit">Visita</option>

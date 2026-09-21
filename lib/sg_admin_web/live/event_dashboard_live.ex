@@ -40,12 +40,12 @@ defmodule SgAdminWeb.EventDashboardLive do
      )}
   end
 
-  defp parse_anchor(nil), do: Date.beginning_of_week(Date.utc_today())
+  defp parse_anchor(nil), do: Date.beginning_of_week(SgAdmin.LocalDate.today())
 
   defp parse_anchor(date_string) do
     case Date.from_iso8601(date_string) do
       {:ok, date} -> Date.beginning_of_week(date)
-      {:error, _} -> Date.beginning_of_week(Date.utc_today())
+      {:error, _} -> Date.beginning_of_week(SgAdmin.LocalDate.today())
     end
   end
 
@@ -221,7 +221,7 @@ defmodule SgAdminWeb.EventDashboardLive do
   # kept claiming a past week was the current one. This grounds the label
   # in the week actually on screen.
   defp week_context_label(display_week) do
-    if Date.compare(display_week, Date.beginning_of_week(Date.utc_today())) == :eq do
+    if Date.compare(display_week, Date.beginning_of_week(SgAdmin.LocalDate.today())) == :eq do
       "esta semana"
     else
       "semana del #{Calendar.strftime(display_week, "%d/%m")}"

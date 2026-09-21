@@ -99,7 +99,7 @@ defmodule SgAdminWeb.PersonasLiveTest do
       |> Ash.create!()
 
     # Ana: present then three absences -> disconnecting alert.
-    base = Date.beginning_of_week(Date.add(Date.utc_today(), -7))
+    base = Date.beginning_of_week(Date.add(SgAdmin.LocalDate.today(), -7))
 
     for {week, status} <-
           Enum.zip(

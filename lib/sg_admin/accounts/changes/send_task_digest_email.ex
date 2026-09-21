@@ -25,7 +25,7 @@ defmodule SgAdmin.Accounts.Changes.SendTaskDigestEmail do
     SgAdmin.Groups.Activity
     |> Ash.Query.filter(
       kind == :task and status == :pending and assigned_to_id == ^profile.id and
-        due_on <= ^Date.utc_today()
+        due_on <= ^SgAdmin.LocalDate.today()
     )
     |> Ash.Query.sort(due_on: :asc)
     |> Ash.read!(authorize?: false)

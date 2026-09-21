@@ -83,6 +83,14 @@ defmodule SgAdminWeb.Router do
     end
   end
 
+  scope "/", SgAdminWeb do
+    pipe_through :browser
+
+    # Alta pública sin login (ETAPA_9.md §5e) — fuera de todo
+    # `live_session` autenticado a propósito.
+    live "/registro/:token", SignupLive, :new
+  end
+
   scope "/api/json" do
     pipe_through [:api]
 

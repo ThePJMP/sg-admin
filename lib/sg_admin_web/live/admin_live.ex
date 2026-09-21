@@ -13,9 +13,9 @@ defmodule SgAdminWeb.AdminLive do
     actor = socket.assigns.current_user
 
     org_name =
-      case SgAdmin.Groups.list_organizations!(actor: actor) do
-        [%{name: name} | _] -> name
-        _ -> nil
+      case SgAdmin.Groups.current_organization!(actor: actor) do
+        %{name: name} -> name
+        nil -> nil
       end
 
     {:ok, assign(socket, page_title: "Salud del sistema", org_name: org_name)}

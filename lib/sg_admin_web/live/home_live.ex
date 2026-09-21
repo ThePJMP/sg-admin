@@ -92,7 +92,7 @@ defmodule SgAdminWeb.HomeLive do
     current = socket.assigns.panel.compliance_week
     week = Date.add(current, String.to_integer(by) * 7)
 
-    if Date.compare(week, Date.beginning_of_week(Date.utc_today())) == :gt do
+    if Date.compare(week, Date.beginning_of_week(SgAdmin.LocalDate.today())) == :gt do
       {:noreply, socket}
     else
       {:noreply, push_patch(socket, to: panel_path(socket, week: Date.to_iso8601(week)))}
@@ -154,7 +154,7 @@ defmodule SgAdminWeb.HomeLive do
       )
       |> Ash.Query.load([:profile, :group, :event, :created_by])
       |> Ash.read!(authorize?: false)
-      |> Enum.sort_by(&{&1.due_on == nil, &1.due_on || Date.utc_today()})
+      |> Enum.sort_by(&{&1.due_on == nil, &1.due_on || SgAdmin.LocalDate.today()})
 
     assign(socket, pending_tasks: tasks)
   end
@@ -168,14 +168,14 @@ defmodule SgAdminWeb.HomeLive do
 
   defp task_due_label(due_on) do
     cond do
-      Date.compare(due_on, Date.utc_today()) == :lt -> "Venció #{EsDate.short(due_on)}"
-      due_on == Date.utc_today() -> "Vence hoy"
+      Date.compare(due_on, SgAdmin.LocalDate.today()) == :lt -> "Venció #{EsDate.short(due_on)}"
+      due_on == SgAdmin.LocalDate.today() -> "Vence hoy"
       true -> "Vence #{EsDate.short(due_on)}"
     end
   end
 
   defp task_overdue?(nil), do: false
-  defp task_overdue?(due_on), do: Date.compare(due_on, Date.utc_today()) == :lt
+  defp task_overdue?(due_on), do: Date.compare(due_on, SgAdmin.LocalDate.today()) == :lt
 
   # --- formatting --------------------------------------------------------
 
@@ -217,15 +217,25 @@ defmodule SgAdminWeb.HomeLive do
 
   defp week_label(date), do: EsDate.week_of(date)
 
+  # `Meeting.week_date` is always the Monday that starts its ISO week, even
+  # for an event that actually meets on another weekday (e.g. a Sunday
+  # "Celebración") — shift it to the event's real weekday before showing it,
+  # so the panel says "20 sep" instead of the Monday "14 sep".
+  defp week_display_date(week_date, %{weekday: weekday}) when is_integer(weekday) do
+    Date.add(week_date, weekday - 1)
+  end
+
+  defp week_display_date(week_date, _event), do: week_date
+
   # The compliance table shows whatever meeting `week_report` resolved to;
   # when that isn't the selected week (no meeting that week), say so.
-  defp stale_week_note(nil, _selected), do: "Este evento no tiene reuniones registradas."
+  defp stale_week_note(nil, _selected, _event), do: "Este evento no tiene reuniones registradas."
 
-  defp stale_week_note(meeting_date, selected) do
+  defp stale_week_note(meeting_date, selected, event) do
     if Date.beginning_of_week(meeting_date) == Date.beginning_of_week(selected) do
       nil
     else
-      "No hubo reunión esa semana — se muestra la del #{EsDate.short(meeting_date)}."
+      "No hubo reunión esa semana — se muestra la del #{EsDate.short(week_display_date(meeting_date, event))}."
     end
   end
 
@@ -499,7 +509,7 @@ defmodule SgAdminWeb.HomeLive do
                     ‹
                   </button>
                   <div class="whitespace-nowrap px-3 text-xs font-semibold">
-                    {EsDate.short(@panel.compliance_week)}
+                    {EsDate.short(week_display_date(@panel.compliance_week, @panel.selected_event))}
                   </div>
                   <button
                     type="button"
@@ -507,7 +517,10 @@ defmodule SgAdminWeb.HomeLive do
                     phx-value-by="1"
                     class="h-[30px] w-[30px] border-l border-base-200 text-[13px] text-base-content/70 hover:bg-base-200 disabled:opacity-30"
                     disabled={
-                      Date.compare(@panel.compliance_week, Date.beginning_of_week(Date.utc_today())) !=
+                      Date.compare(
+                        @panel.compliance_week,
+                        Date.beginning_of_week(SgAdmin.LocalDate.today())
+                      ) !=
                         :lt
                     }
                   >
@@ -516,7 +529,12 @@ defmodule SgAdminWeb.HomeLive do
                 </div>
               </div>
 
-              <% stale = stale_week_note(@panel.compliance_meeting_date, @panel.compliance_week) %>
+              <% stale =
+                stale_week_note(
+                  @panel.compliance_meeting_date,
+                  @panel.compliance_week,
+                  @panel.selected_event
+                ) %>
               <div
                 :if={stale}
                 class="border-b border-base-200 bg-[#fff2ef] px-4 py-2 text-xs text-[#7c1405]"

@@ -5,21 +5,21 @@ defmodule SgAdminWeb.AdminGroupsLive do
   en el panel como sin datos, no como ausente (misma regla que
   `SystemHealth`'s `:groups_without_leader`).
 
-  La lista la maneja `Cinder.collection` (estado sincronizado en la URL vía
-  `Cinder.UrlSync`); el eje Activos/Todos lo lleva el segmento propio y el
-  param `?filtro=`. "Red" es el ancestro raíz del grupo
-  (el modelo no tiene una `Red` como recurso propio — ver README §11) y se
-  resuelve recorriendo `parent_id` sobre `@groups_by_id`.
-
   §13 (retiro de `AdminCatalogLive`): la única capacidad de esa vista que no
-  vivía ya en otro lado era navegar el árbol de subgrupos anidados. Se
-  conserva aquí, dentro de esta misma tabla, con sangría por nivel en la
-  columna "Grupo" y una columna "Dentro de" que nombra al padre directo
-  (distinto de "Red", que es el ancestro raíz) — ambas resueltas con el
-  mismo recorrido de `parent_id` sobre `@groups_by_id`.
+  vivía ya en otro lado era navegar el árbol de subgrupos anidados.
+
+  No usa `Cinder.collection`: se probó primero una tabla plana con sangría
+  por profundidad, pero como el orden de filas era alfabético (no
+  jerárquico), la sangría implicaba una adyacencia entre filas que no
+  siempre era real — confundía en vez de aclarar. Esta vista renderiza un
+  árbol de verdad (orden por jerarquía real, no alfabético global) armado en
+  memoria a partir de `parent_id`, lo cual es viable porque el total de
+  grupos de una organización es chico (decenas, no miles) — ver
+  `visible_rows/4`. Al buscar o filtrar, se muestran también los ancestros y
+  descendientes de cada coincidencia para no perder el hilo del árbol
+  (`ancestor_ids/2`, `descendant_ids/2`).
   """
   use SgAdminWeb, :live_view
-  use Cinder.UrlSync
 
   require Ash.Query
 
@@ -32,23 +32,23 @@ defmodule SgAdminWeb.AdminGroupsLive do
      assign(socket,
        page_title: "Grupos y líderes",
        segment: :activos,
-       groups_by_id: %{},
-       type_options: [],
-       url_state: false
+       search: "",
+       type_filter: nil,
+       sin_lider: false,
+       groups: [],
+       type_options: []
      )}
   end
 
   @impl true
-  def handle_params(params, uri, socket) do
-    socket = Cinder.UrlSync.handle_params(params, uri, socket)
+  def handle_params(params, _uri, socket) do
     segment = if params["filtro"] == "todos", do: :todos, else: :activos
     actor = socket.assigns.current_user
 
     {:noreply,
      assign(socket,
        segment: segment,
-       collection_query: groups_query(segment, actor),
-       groups_by_id: groups_by_id(actor),
+       groups: fetch_groups(segment, actor),
        type_options: type_options(actor)
      )}
   end
@@ -58,11 +58,15 @@ defmodule SgAdminWeb.AdminGroupsLive do
     |> Ash.Query.for_read(:read, %{}, actor: actor)
     |> Ash.Query.sort(:name)
     |> Ash.read!()
-    |> Enum.map(&{&1.name, &1.name})
+    |> Enum.map(& &1.name)
   end
 
-  # Custom filter (`<:filter fn>`): fires only when the checkbox is checked.
-  defp filter_no_leader(query, _config), do: Ash.Query.filter(query, leaders_count == 0)
+  defp fetch_groups(segment, actor) do
+    segment
+    |> groups_query(actor)
+    |> Ash.Query.load([:leaders, :active_members_count, :group_type])
+    |> Ash.read!(actor: actor)
+  end
 
   defp groups_query(:todos, actor),
     do: Ash.Query.for_read(Group, :all_including_archived, %{}, actor: actor)
@@ -70,17 +74,19 @@ defmodule SgAdminWeb.AdminGroupsLive do
   defp groups_query(:activos, actor),
     do: Ash.Query.for_read(Group, :read, %{}, actor: actor)
 
-  # Whole-tree lookup for resolving "Red" — small table, one query. Includes
-  # archived nodes so an active group under an archived ancestor still names
-  # its network.
-  defp groups_by_id(actor) do
-    Group
-    |> Ash.Query.for_read(:all_including_archived, %{}, actor: actor)
-    |> Ash.read!()
-    |> Map.new(&{&1.id, &1})
+  @impl true
+  def handle_event("search", %{"q" => query}, socket) do
+    {:noreply, assign(socket, search: query)}
   end
 
-  @impl true
+  def handle_event("filter_type", %{"tipo" => tipo}, socket) do
+    {:noreply, assign(socket, type_filter: if(tipo == "", do: nil, else: tipo))}
+  end
+
+  def handle_event("toggle_sin_lider", params, socket) do
+    {:noreply, assign(socket, sin_lider: Map.has_key?(params, "sin_lider"))}
+  end
+
   def handle_event("toggle_archive", %{"id" => id}, socket) do
     actor = socket.assigns.current_user
 
@@ -96,58 +102,104 @@ defmodule SgAdminWeb.AdminGroupsLive do
         Groups.destroy_group!(Groups.get_group!(id, actor: actor), actor: actor)
     end
 
-    {:noreply,
-     socket
-     |> assign(groups_by_id: groups_by_id(actor))
-     |> Cinder.Refresh.refresh_table("admin-groups")}
+    {:noreply, assign(socket, groups: fetch_groups(socket.assigns.segment, actor))}
   end
 
-  # Walk parent_id to the topmost ancestor. A root group has no "red" of its
-  # own — it *is* one.
-  defp red_name(%{parent_id: nil}, _by_id), do: nil
-  defp red_name(group, by_id), do: root(group, by_id, 0) |> then(&(&1 && &1.name))
+  # Flattens the forest into an ordered [{group, depth}] list: each group is
+  # followed immediately by its children (sorted by name), recursively — real
+  # tree order, not the alphabetical order a plain sortable table would give.
+  # With no active filter every group is visible; with one, a group is
+  # visible if it matches, or is an ancestor/descendant of one that does, so
+  # the tree around a match stays legible instead of collapsing to orphans.
+  defp visible_rows(groups, search, type_filter, sin_lider) do
+    by_id = Map.new(groups, &{&1.id, &1})
+    by_parent = Enum.group_by(groups, & &1.parent_id)
+    search = search |> to_string() |> String.trim() |> String.downcase()
+    active? = search != "" or type_filter not in [nil, ""] or sin_lider
 
-  defp root(%{parent_id: nil} = group, _by_id, _hops), do: group
-  defp root(group, _by_id, hops) when hops >= 10, do: group
+    visible_ids =
+      if active? do
+        matches = Enum.filter(groups, &group_matches?(&1, search, type_filter, sin_lider))
 
-  defp root(%{parent_id: parent_id}, by_id, hops) do
+        matches
+        |> Enum.flat_map(&ancestor_ids(&1, by_id))
+        |> Kernel.++(Enum.flat_map(matches, &descendant_ids(&1.id, by_parent)))
+        |> Kernel.++(Enum.map(matches, & &1.id))
+        |> MapSet.new()
+      else
+        MapSet.new(groups, & &1.id)
+      end
+
+    by_parent
+    |> Map.get(nil, [])
+    |> sort_siblings()
+    |> flatten(by_parent, visible_ids, 0)
+  end
+
+  defp group_matches?(group, search, type_filter, sin_lider) do
+    search_ok =
+      search == "" or String.contains?(String.downcase(group.name), search) or
+        Enum.any?(group.leaders, &String.contains?(String.downcase(&1.name), search))
+
+    type_ok = type_filter in [nil, ""] or type_name(group) == type_filter
+    lider_ok = !sin_lider or group.leaders == []
+
+    search_ok and type_ok and lider_ok
+  end
+
+  defp sort_siblings(groups), do: Enum.sort_by(groups, &String.downcase(&1.name))
+
+  defp flatten(groups, by_parent, visible_ids, depth) do
+    groups
+    |> Enum.filter(&MapSet.member?(visible_ids, &1.id))
+    |> Enum.flat_map(fn group ->
+      children = by_parent |> Map.get(group.id, []) |> sort_siblings()
+      [{group, depth} | flatten(children, by_parent, visible_ids, depth + 1)]
+    end)
+  end
+
+  @max_hops 10
+
+  defp ancestor_ids(group, by_id), do: ancestor_ids(group, by_id, 0, [])
+  defp ancestor_ids(%{parent_id: nil}, _by_id, _hops, acc), do: acc
+  defp ancestor_ids(_group, _by_id, hops, acc) when hops >= @max_hops, do: acc
+
+  defp ancestor_ids(%{parent_id: parent_id}, by_id, hops, acc) do
     case Map.get(by_id, parent_id) do
-      nil -> nil
-      parent -> root(parent, by_id, hops + 1)
+      nil -> acc
+      parent -> ancestor_ids(parent, by_id, hops + 1, [parent.id | acc])
     end
   end
 
-  # Direct parent's name — "Dentro de" (§13), distinct from "Red" (the root
-  # ancestor). `nil` for a root group.
-  defp parent_name(%{parent_id: nil}, _by_id), do: nil
+  defp descendant_ids(id, by_parent), do: descendant_ids([id], by_parent, @max_hops, [])
+  defp descendant_ids(_frontier, _by_parent, 0, acc), do: acc
+  defp descendant_ids([], _by_parent, _hops, acc), do: acc
 
-  defp parent_name(%{parent_id: parent_id}, by_id),
-    do: Map.get(by_id, parent_id) |> then(&(&1 && &1.name))
+  defp descendant_ids(frontier, by_parent, hops, acc) do
+    child_ids =
+      frontier
+      |> Enum.flat_map(&Map.get(by_parent, &1, []))
+      |> Enum.map(& &1.id)
 
-  # Nesting depth for the "Grupo" column's indentation, capped like `root/3`
-  # so a cyclic tree (shouldn't happen, but this reads other groups outside
-  # any transaction) can't loop forever.
-  defp depth(group, by_id), do: depth(group, by_id, 0)
-  defp depth(%{parent_id: nil}, _by_id, hops), do: hops
-  defp depth(_group, _by_id, hops) when hops >= 10, do: hops
-
-  defp depth(%{parent_id: parent_id}, by_id, hops) do
-    case Map.get(by_id, parent_id) do
-      nil -> hops
-      parent -> depth(parent, by_id, hops + 1)
-    end
+    descendant_ids(child_ids, by_parent, hops - 1, child_ids ++ acc)
   end
 
-  defp leader_names(%{leaders: leaders}) when is_list(leaders) and leaders != [],
-    do: Enum.map_join(leaders, ", ", & &1.name)
+  defp responsables_label(%{leaders: [first | rest]}) when rest != [],
+    do: "#{first.name} +#{length(rest)}"
 
-  defp leader_names(_), do: nil
+  defp responsables_label(%{leaders: [first]}), do: first.name
+  defp responsables_label(_), do: nil
+
+  defp personas_label(count), do: "#{count} #{if count == 1, do: "persona", else: "personas"}"
 
   defp type_name(%{group_type: %{name: name}}), do: name
   defp type_name(_), do: "—"
 
   @impl true
   def render(assigns) do
+    rows = visible_rows(assigns.groups, assigns.search, assigns.type_filter, assigns.sin_lider)
+    assigns = assign(assigns, rows: rows)
+
     ~H"""
     <Layouts.admin
       flash={@flash}
@@ -163,79 +215,122 @@ defmodule SgAdminWeb.AdminGroupsLive do
         </.link>
       </:primary_action>
 
-      <div class="mb-4">
-        <.admin_segment segment={@segment} base_path="/admin/grupos" url_state={@url_state} />
+      <div class="mb-4 flex flex-wrap items-center gap-3">
+        <div class="-mx-1 flex gap-0.5 overflow-x-auto rounded-[7px] border border-base-300 bg-base-200 p-0.5 lg:mx-0 lg:inline-flex">
+          <.link
+            :for={{key, label} <- [{:activos, "Activos"}, {:todos, "Todos"}]}
+            patch={if key == :todos, do: ~p"/admin/grupos?filtro=todos", else: ~p"/admin/grupos"}
+            class={[
+              "whitespace-nowrap rounded-[5px] px-3 py-1.5 text-xs transition-colors lg:px-2.5 lg:py-1",
+              (@segment == key && "bg-base-100 font-semibold shadow-sm") ||
+                "font-medium text-base-content/60"
+            ]}
+          >
+            {label}
+          </.link>
+        </div>
+
+        <form id="admin-groups-search" phx-change="search" class="flex-1">
+          <input
+            type="text"
+            name="q"
+            value={@search}
+            placeholder="Buscar grupo o líder"
+            autocomplete="off"
+            phx-debounce="200"
+            class="h-9 w-full max-w-xs rounded-[7px] border border-base-300 bg-base-100 px-2.5 text-sm"
+          />
+        </form>
+
+        <form id="admin-groups-filter-type" phx-change="filter_type">
+          <select name="tipo" class="select select-bordered select-sm">
+            <option value="" selected={is_nil(@type_filter)}>Todos los tipos</option>
+            <option :for={name <- @type_options} value={name} selected={@type_filter == name}>
+              {name}
+            </option>
+          </select>
+        </form>
+
+        <form
+          id="admin-groups-sin-lider"
+          phx-change="toggle_sin_lider"
+          class="flex items-center gap-1.5 text-sm"
+        >
+          <input type="checkbox" name="sin_lider" checked={@sin_lider} class="checkbox checkbox-sm" />
+          Solo sin líder
+        </form>
+
+        <span class="ml-auto text-sm text-base-content/60">
+          {length(@rows)} {if length(@rows) == 1, do: "grupo", else: "grupos"}
+        </span>
       </div>
 
-      <Cinder.collection
-        id="admin-groups"
-        query={@collection_query}
-        actor={@current_user}
-        url_state={@url_state}
-        page_size={[default: 25, options: [25, 50, 100]]}
-        query_opts={[load: [:leaders, :leaders_count, :active_members_count, :group_type]]}
-      >
-        <:col :let={group} field="name" label="Grupo" sort search class="font-semibold">
-          <span style={"padding-left: #{depth(group, @groups_by_id) * 16}px"} class="inline-block">
-            {group.name}
-          </span>
-        </:col>
-        <:col :let={group} label="Dentro de" class="text-base-content/70">
-          {parent_name(group, @groups_by_id) || "—"}
-        </:col>
-        <:col :let={group} field="leaders.name" label="Líder" search>
-          <.admin_pill kind={if leader_names(group), do: :plain, else: :alert}>
-            {leader_names(group) || "Sin líder"}
-          </.admin_pill>
-        </:col>
-        <:col
-          :let={group}
-          field="group_type.name"
-          label="Tipo"
-          class="text-base-content/70"
-          filter={[type: :select, prompt: "Todos los tipos", options: @type_options]}
-        >
-          {type_name(group)}
-        </:col>
-        <:col :let={group} label="Red" class="text-base-content/70">
-          {red_name(group, @groups_by_id) || "—"}
-        </:col>
-        <:col
-          :let={group}
-          field="active_members_count"
-          label="Personas"
-          sort
-          class="text-base-content/70"
-        >
-          {group.active_members_count}
-        </:col>
-        <:col :let={group} label="Estado">
-          <.admin_pill kind={(group.archived_at && :alert) || :plain}>
-            {(group.archived_at && "Archivado") || "Activo"}
-          </.admin_pill>
-        </:col>
-        <:col :let={group} label="">
-          <.admin_row_actions
-            id={group.id}
-            open_href={~p"/admin/grupos/#{group.id}"}
-            archived?={!!group.archived_at}
-            on_toggle_archive="toggle_archive"
-            confirm={
-              if group.archived_at,
-                do: "¿Restaurar #{group.name}?",
-                else: "¿Archivar #{group.name} y todo su subárbol?"
-            }
-          />
-        </:col>
-        <:filter field="sin_lider" type="checkbox" label="Solo sin líder" fn={&filter_no_leader/2} />
-        <:empty :let={ctx}>
-          <p class="py-8 text-center text-sm text-base-content/60">
-            {if ctx.filtered?,
-              do: "Nadie coincide con esta búsqueda.",
-              else: "Todavía no hay grupos."}
-          </p>
-        </:empty>
-      </Cinder.collection>
+      <div class="overflow-x-auto rounded-lg border border-base-300 bg-base-100">
+        <table class="w-full min-w-[720px] text-[13px]">
+          <thead>
+            <tr class="text-[11px] font-semibold text-base-content/60 [&>th]:border-b [&>th]:border-base-200 [&>th]:px-3 [&>th]:py-2.5 [&>th:first-child]:pl-4">
+              <th class="text-left">Grupo</th>
+              <th class="text-left">Responsables</th>
+              <th class="text-left">Tipo</th>
+              <th class="text-left">Personas</th>
+              <th class="text-left">Estado</th>
+              <th class="text-right pr-4">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              :for={{group, depth} <- @rows}
+              class={[
+                "align-top [&>td]:border-b [&>td]:border-base-200 [&>td]:px-3 [&>td]:py-3 [&>td:first-child]:pl-4 last:[&>td]:border-0",
+                depth == 0 && "bg-base-200/60"
+              ]}
+            >
+              <td class={depth == 0 && "font-semibold"}>
+                <span
+                  :if={depth > 0}
+                  class="inline-block border-l-2 border-base-300 pl-3"
+                  style={"margin-left: #{(depth - 1) * 20}px"}
+                >
+                  {group.name}
+                </span>
+                <span :if={depth == 0}>{group.name}</span>
+              </td>
+              <td>
+                <.admin_pill kind={if responsables_label(group), do: :plain, else: :alert}>
+                  {responsables_label(group) || "Sin líder"}
+                </.admin_pill>
+              </td>
+              <td class="text-base-content/70">{type_name(group)}</td>
+              <td class="text-base-content/70">{personas_label(group.active_members_count)}</td>
+              <td>
+                <.admin_pill kind={(group.archived_at && :alert) || :plain}>
+                  {(group.archived_at && "Archivado") || "Activo"}
+                </.admin_pill>
+              </td>
+              <td>
+                <.admin_row_actions
+                  id={group.id}
+                  open_href={~p"/admin/grupos/#{group.id}"}
+                  archived?={!!group.archived_at}
+                  on_toggle_archive="toggle_archive"
+                  confirm={
+                    if group.archived_at,
+                      do: "¿Restaurar #{group.name}?",
+                      else: "¿Archivar #{group.name} y todo su subárbol?"
+                  }
+                />
+              </td>
+            </tr>
+            <tr :if={@rows == []}>
+              <td colspan="6" class="py-8 text-center text-sm text-base-content/60">
+                {if (@search != "" or @type_filter) || @sin_lider,
+                  do: "Nadie coincide con esta búsqueda.",
+                  else: "Todavía no hay grupos."}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </Layouts.admin>
     """
   end

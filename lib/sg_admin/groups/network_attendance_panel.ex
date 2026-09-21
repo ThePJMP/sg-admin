@@ -60,7 +60,7 @@ defmodule SgAdmin.Groups.NetworkAttendancePanel do
     compliance_week =
       case opts[:compliance_week] do
         %Date{} = d -> Date.beginning_of_week(d)
-        _ -> Date.beginning_of_week(Date.utc_today())
+        _ -> Date.beginning_of_week(SgAdmin.LocalDate.today())
       end
 
     subtree_groups = subtree_groups(scope_groups)
@@ -247,7 +247,7 @@ defmodule SgAdmin.Groups.NetworkAttendancePanel do
         events: [],
         selected_event: nil,
         period: "6w",
-        compliance_week: Date.beginning_of_week(Date.utc_today()),
+        compliance_week: Date.beginning_of_week(SgAdmin.LocalDate.today()),
         alerts: %{alerts: [], no_data: [], settings: %SgAdmin.Groups.AttendanceAlertSettings{}}
       },
       empty_metrics()

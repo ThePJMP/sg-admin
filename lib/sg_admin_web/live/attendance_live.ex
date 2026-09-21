@@ -144,12 +144,13 @@ defmodule SgAdminWeb.AttendanceLive do
        group: group,
        event: nil,
        meeting: nil,
-       week_date: Date.beginning_of_week(Date.utc_today()),
+       week_date: Date.beginning_of_week(SgAdmin.LocalDate.today()),
        page_title: "Asistencia — #{group.name}",
        attendances: [],
        attendance_groups: [],
        attachable_groups: [],
        switchable_attendance_groups: [],
+       other_led_groups: [],
        sidebar_group_counts: %{},
        group_progress: [],
        total_visitor_count: 0,
@@ -184,7 +185,7 @@ defmodule SgAdminWeb.AttendanceLive do
     {week_date, meeting} =
       case params["week"] do
         nil ->
-          week_date = Date.beginning_of_week(Date.utc_today())
+          week_date = Date.beginning_of_week(SgAdmin.LocalDate.today())
           meeting = current_week_meeting(event, group, event_id, actor)
 
           {week_date, meeting}
@@ -218,6 +219,7 @@ defmodule SgAdminWeb.AttendanceLive do
             attendance_groups: [],
             attachable_groups: [],
             switchable_attendance_groups: [],
+            other_led_groups: [],
             group_leader_names: %{},
             sidebar_group_counts: %{},
             group_progress: [],
@@ -249,7 +251,7 @@ defmodule SgAdminWeb.AttendanceLive do
   defp current_week_meeting(event, group, event_id, actor) do
     case SgAdmin.Groups.Actions.GetOrCreateCurrentMeeting.find(
            group.id,
-           Date.beginning_of_week(Date.utc_today()),
+           Date.beginning_of_week(SgAdmin.LocalDate.today()),
            event_id,
            actor
          ) do
@@ -258,7 +260,7 @@ defmodule SgAdminWeb.AttendanceLive do
           {:ok, _event} ->
             SgAdmin.Groups.Actions.GetOrCreateCurrentMeeting.find(
               group.id,
-              Date.beginning_of_week(Date.utc_today()),
+              Date.beginning_of_week(SgAdmin.LocalDate.today()),
               event_id,
               actor
             )
@@ -751,6 +753,11 @@ defmodule SgAdminWeb.AttendanceLive do
     |> Map.new(&{&1.membership.profile_id, &1})
   end
 
+  # Bounds both the ancestor walk in `managed_attendance_groups/3` and the
+  # descendant walk in `collect_trackable_descendants/5` against a corrupt or
+  # unexpectedly deep `parent_id` chain.
+  @max_hops 10
+
   defp assign_attendance_groups(socket) do
     actor = socket.assigns.current_user
 
@@ -779,6 +786,12 @@ defmodule SgAdminWeb.AttendanceLive do
       attendance_groups: attendance_groups,
       attachable_groups: attachable_groups,
       switchable_attendance_groups: switchable_attendance_groups,
+      other_led_groups:
+        other_led_groups(
+          switchable_attendance_groups,
+          socket.assigns.group.organization_id,
+          actor
+        ),
       group_leader_names:
         leader_names_by_group_id(
           Enum.map(attendance_groups, & &1.group_id),
@@ -788,6 +801,109 @@ defmodule SgAdminWeb.AttendanceLive do
       sidebar_group_counts:
         sidebar_group_counts(socket.assigns.event, socket.assigns.week_date, actor)
     )
+  end
+
+  # Groups the actor leads directly that aren't already reachable from the
+  # current event's switcher — e.g. a mentor's own "Mentoría" group while
+  # viewing "Reunión de Grupos Pequeños". These belong to a different
+  # `GroupType`/`Event` entirely (see `GroupTrackedEvents`), so they'd never
+  # show up in `switchable_attendance_groups` no matter how long that list
+  # grows. Surfaced separately in the switcher under "Otros grupos que
+  # lideras" so a leader with groups of more than one type isn't stuck
+  # needing to already know the other group's URL.
+  #
+  # A directly-led group with no attendance event of its own (a coordinator's
+  # network — a Red, a Zona) is expanded into its descendant groups that DO
+  # take attendance instead of being listed itself (which would be a dead
+  # end — see `has_trackable_event?/2`), tagged with the network's name so
+  # the switcher can group them under it.
+  #
+  # Returns `{group, network_name}` pairs; `network_name` is `nil` for a
+  # directly-led group shown as itself.
+  defp other_led_groups(switchable_attendance_groups, organization_id, actor) do
+    profile_id = SgAdmin.Groups.Checks.ActorProfile.id(actor)
+
+    if is_nil(profile_id) do
+      []
+    else
+      already_shown = MapSet.new(switchable_attendance_groups, & &1.group_id)
+
+      led_groups =
+        Groups.list_groups_led_by!(
+          actor: actor,
+          query: [filter: [leaders: [id: profile_id]]],
+          load: [:group_type]
+        )
+        |> Enum.reject(&MapSet.member?(already_shown, &1.id))
+
+      children_by_parent_id =
+        Groups.list_groups!(
+          actor: actor,
+          authorize?: false,
+          query: [filter: [organization_id: organization_id]],
+          load: [:group_type]
+        )
+        |> Enum.group_by(& &1.parent_id)
+
+      led_groups
+      |> Enum.flat_map(&expand_led_group(&1, actor, children_by_parent_id))
+      |> Enum.reject(fn {group, _network_name} -> MapSet.member?(already_shown, group.id) end)
+      |> Enum.uniq_by(fn {group, _network_name} -> group.id end)
+      |> Enum.sort_by(fn {group, network_name} -> {network_name || "", group.name} end)
+    end
+  end
+
+  defp expand_led_group(group, actor, children_by_parent_id) do
+    if has_trackable_event?(group, actor) do
+      [{group, nil}]
+    else
+      children_by_parent_id
+      |> Map.get(group.id, [])
+      |> Enum.flat_map(
+        &collect_trackable_descendants(&1, actor, children_by_parent_id, group.name, @max_hops)
+      )
+    end
+  end
+
+  defp collect_trackable_descendants(_group, _actor, _children_by_parent_id, _network_name, 0),
+    do: []
+
+  defp collect_trackable_descendants(group, actor, children_by_parent_id, network_name, hops_left) do
+    if has_trackable_event?(group, actor) do
+      [{group, network_name}]
+    else
+      children_by_parent_id
+      |> Map.get(group.id, [])
+      |> Enum.flat_map(
+        &collect_trackable_descendants(
+          &1,
+          actor,
+          children_by_parent_id,
+          network_name,
+          hops_left - 1
+        )
+      )
+    end
+  end
+
+  # Whether a group has any attendance-taking `Event` to offer — its own, or
+  # one shared by an ancestor/org-wide event reporting to its `GroupType`
+  # (same lookup `GroupTrackedEvents.resolve/2` does), without that
+  # function's side effect of generating and attaching the current week's
+  # `Meeting`. Filters umbrella groups a leader manages higher up the
+  # hierarchy (a Red, a Zona) out of "Otros grupos que lideras" — those
+  # never take attendance themselves, so listing them would just be a dead
+  # end.
+  defp has_trackable_event?(group, actor) do
+    Groups.list_events!(
+      actor: actor,
+      query: [filter: [group_id: group.id, tracks_attendance?: true]]
+    ) != [] or
+      SgAdmin.Groups.Queries.AncestorSharedEventByType.find_with_org_fallback(
+        group.parent_id,
+        group.group_type_id,
+        group.organization_id
+      ) != []
   end
 
   # One group's leader name each, for every attached group at once — shared
@@ -838,8 +954,6 @@ defmodule SgAdminWeb.AttendanceLive do
   # led groups in a single query, then walk each attached group's `parent_id`
   # chain against an in-memory id -> parent_id map built from one org-wide
   # projection — no per-group queries either way.
-  @max_hops 10
-
   defp managed_attendance_groups(attendance_groups, organization_id, actor) do
     profile_id = SgAdmin.Groups.Checks.ActorProfile.id(actor)
 
@@ -1137,7 +1251,8 @@ defmodule SgAdminWeb.AttendanceLive do
         name: ag.group.name,
         leader_name: Map.get(leader_names, ag.group_id),
         status: sidebar_status(counts),
-        path: attendance_path(outer_assigns, group_id: ag.group_id)
+        path: attendance_path(outer_assigns, group_id: ag.group_id),
+        section: :network
       }
     end)
   end
@@ -1145,6 +1260,34 @@ defmodule SgAdminWeb.AttendanceLive do
   defp sidebar_status({total, unmarked}) when total == 0 or total == unmarked, do: :untouched
   defp sidebar_status({_total, 0}), do: :done
   defp sidebar_status(_), do: :partial
+
+  # Rows for groups the actor leads that belong to a different
+  # `GroupType`/`Event` than the one currently being viewed (see
+  # `other_led_groups/2`) — no attendance status to show (they don't
+  # contribute to this meeting), just a way to jump over. No `event_id`/`week`
+  # in the path: the target group picks its own default event on arrival
+  # (`resolve_event_and_group(:group, ...)`).
+  # Always `:navigate` (full remount), regardless of the switcher's own
+  # `kind` — these rows jump to a different event/entry context than
+  # whatever's currently mounted (see `GroupSwitcher.row_kind/2`), and a
+  # `patch` there leaves `entry` stuck on the old value, silently
+  # misreading the new URL's params instead of switching.
+  defp other_group_rows(other_led_groups) do
+    Enum.map(other_led_groups, fn {group, network_name} ->
+      %{
+        group_id: group.id,
+        name: group.name,
+        leader_name: nil,
+        status: nil,
+        path: ~p"/groups/#{group.id}/attendance",
+        section: :other_types,
+        kind: :navigate,
+        network_name: network_name,
+        type_name: group.group_type && group.group_type.name,
+        type_color: GroupSwitcher.type_badge_color(group.group_type_id)
+      }
+    end)
+  end
 
   # Group-first entry, group contributes to no tracked event yet.
   def render(%{entry: :group, event: nil} = assigns) do
@@ -1188,7 +1331,7 @@ defmodule SgAdminWeb.AttendanceLive do
           assigns.sidebar_group_counts,
           assigns.group_leader_names,
           assigns
-        )
+        ) ++ other_group_rows(assigns.other_led_groups)
       )
       |> assign(
         :reason_sheet_attendance,

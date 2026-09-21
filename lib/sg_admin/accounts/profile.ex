@@ -152,6 +152,26 @@ defmodule SgAdmin.Accounts.Profile do
       accept [:first_name, :paternal_last_name, :maternal_last_name, :phone]
       validate present(:first_name)
       change SgAdmin.Accounts.Changes.ComposeFullName
+      change SgAdmin.Accounts.Changes.NormalizePhone
+    end
+
+    create :create_public_signup do
+      description """
+      Alta pública sin login (`/registro/:token`, design_handoff_asistencia
+      ETAPA_9.md §4/§5e/§8). Superficie mínima a propósito: nada de `admin`,
+      `user_id` ni rol. `group_id` es un argumento, no un atributo aceptado
+      — el LiveView lo deriva del token en el server, nunca del form.
+      """
+
+      accept [:first_name, :paternal_last_name, :phone]
+      argument :group_id, :uuid, allow_nil?: false
+      argument :how_did_you_hear, :string, allow_nil?: true
+
+      validate present(:first_name), message: "es obligatorio"
+      validate present(:paternal_last_name), message: "es obligatorio"
+      change SgAdmin.Accounts.Changes.ComposeFullName
+      change SgAdmin.Accounts.Changes.NormalizePhone
+      change SgAdmin.Accounts.Changes.CreatePublicSignupMembership
     end
 
     read :get_for_detail do
@@ -198,6 +218,12 @@ defmodule SgAdmin.Accounts.Profile do
 
     policy action(:create_roster_member) do
       authorize_if actor_present()
+    end
+
+    # Sin actor por diseño (ETAPA_9.md §4): la superficie mínima ya está en
+    # el propio `accept`/`argument` de la acción, no en policy.
+    policy action(:create_public_signup) do
+      authorize_if always()
     end
 
     policy action([:link_user, :merge_into]) do

@@ -17,8 +17,7 @@ defmodule SgAdmin.Application do
          Application.fetch_env!(:sg_admin, Oban)
        )},
       {Phoenix.PubSub, name: SgAdmin.PubSub},
-      # Start a worker by calling: SgAdmin.Worker.start_link(arg)
-      # {SgAdmin.Worker, arg},
+      SgAdmin.RateLimiter,
       # Start to serve requests, typically the last entry
       SgAdminWeb.Endpoint,
       {AshAuthentication.Supervisor, [otp_app: :sg_admin]}

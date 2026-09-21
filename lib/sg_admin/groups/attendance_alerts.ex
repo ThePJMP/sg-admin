@@ -81,7 +81,7 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
   end
 
   def for_groups(group_ids, opts) do
-    anchor = Keyword.get(opts, :anchor, Date.utc_today())
+    anchor = Keyword.get(opts, :anchor, SgAdmin.LocalDate.today())
 
     memberships = load_memberships(group_ids)
     settings = Keyword.get_lazy(opts, :settings, fn -> resolve_settings(memberships) end)

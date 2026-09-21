@@ -27,7 +27,10 @@ defmodule SgAdminWeb.Helpers.EsDate do
 
   @doc ~s|"semana del 25 ago", or "esta semana" when `date` is the current week.|
   def week_of(%Date{} = date) do
-    if Date.compare(Date.beginning_of_week(date), Date.beginning_of_week(Date.utc_today())) == :eq do
+    if Date.compare(
+         Date.beginning_of_week(date),
+         Date.beginning_of_week(SgAdmin.LocalDate.today())
+       ) == :eq do
       "esta semana"
     else
       "semana del #{short(date)}"

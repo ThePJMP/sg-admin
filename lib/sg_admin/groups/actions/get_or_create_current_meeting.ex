@@ -28,7 +28,7 @@ defmodule SgAdmin.Groups.Actions.GetOrCreateCurrentMeeting do
 
     week_date =
       case Ash.ActionInput.get_argument(input, :week_date) do
-        nil -> Date.beginning_of_week(Date.utc_today())
+        nil -> Date.beginning_of_week(SgAdmin.LocalDate.today())
         date -> Date.beginning_of_week(date)
       end
 

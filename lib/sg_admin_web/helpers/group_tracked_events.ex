@@ -50,7 +50,7 @@ defmodule SgAdminWeb.Helpers.GroupTrackedEvents do
   end
 
   defp already_attached_events(group, actor) do
-    week_date = Date.beginning_of_week(Date.utc_today())
+    week_date = Date.beginning_of_week(SgAdmin.LocalDate.today())
 
     SgAdmin.Groups.MeetingAttendanceGroup
     |> Ash.Query.filter(group_id == ^group.id)

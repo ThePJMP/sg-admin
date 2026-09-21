@@ -86,7 +86,7 @@ defmodule SgAdmin.Groups.SystemHealth do
   defp week_note(n), do: "#{n} grupos sin marcar"
 
   defp meetings_this_week_group_ids do
-    monday = Date.beginning_of_week(Date.utc_today())
+    monday = Date.beginning_of_week(SgAdmin.LocalDate.today())
 
     Meeting
     |> Ash.Query.filter(week_date == ^monday and not is_nil(group_id))

@@ -25,7 +25,7 @@ defmodule SgAdmin.Groups.PersonAttendance do
   @weeks 6
 
   def by_event(profile_id, actor) do
-    cutoff = Date.beginning_of_week(Date.add(Date.utc_today(), -7 * (@weeks - 1)))
+    cutoff = Date.beginning_of_week(Date.add(SgAdmin.LocalDate.today(), -7 * (@weeks - 1)))
 
     memberships =
       Groups.list_group_memberships!(

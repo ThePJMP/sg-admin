@@ -72,7 +72,7 @@ defmodule SgAdminWeb.AdminDialog do
   end
 
   defp confirmable?(%{require: required}, typed) when is_binary(required),
-    do: String.trim(typed) == required
+    do: String.downcase(String.trim(typed)) == String.downcase(required)
 
   defp confirmable?(_dialog, _typed), do: true
 end

@@ -1,8 +1,9 @@
 defmodule SgAdminWeb.AdminGroupsLiveTest do
   @moduledoc """
   `/admin/grupos` (`design_handoff_admin` §3, PLAN.md Etapa 4): flags a
-  group with no leader, resolves "Red" to the topmost ancestor, and
-  archiving a network archives its whole subtree (Etapa 2a).
+  group with no leader, renders the hierarchy as a real tree (parent
+  followed by its children, in order), and archiving a network archives its
+  whole subtree (Etapa 2a).
   """
   use SgAdminWeb.ConnCase, async: true
 
@@ -87,38 +88,42 @@ defmodule SgAdminWeb.AdminGroupsLiveTest do
     assert html =~ "Sin líder"
   end
 
-  test "Red resolves to the topmost ancestor", %{conn: conn} do
+  test "renders the hierarchy in tree order, not alphabetical (§13)", %{conn: conn} do
     admin = admin_actor()
     org = org!(admin)
     network = group!(admin, org, "Red Norte")
-    zone = group!(admin, org, "Zona 1", parent_id: network.id)
-    cell = group!(admin, org, "Célula A", parent_id: zone.id)
+    _child = group!(admin, org, "Ala Norte", parent_id: network.id)
+    _unrelated_root = group!(admin, org, "Ala Solitaria")
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos")
+    {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos")
 
-    row = element(view, "tr", cell.name) |> render()
-    assert row =~ "Red Norte"
+    {parent_at, _} = :binary.match(html, "Red Norte")
+    {child_at, _} = :binary.match(html, "Ala Norte")
+
+    assert parent_at < child_at,
+           "expected the parent 'Red Norte' to render before its child 'Ala Norte', " <>
+             "even though 'Ala Norte' sorts first alphabetically"
   end
 
-  test "'Dentro de' names the direct parent and nested rows are indented (§13)", %{conn: conn} do
+  test "searching keeps a match's ancestors visible but hides unrelated branches", %{
+    conn: conn
+  } do
     admin = admin_actor()
     org = org!(admin)
     network = group!(admin, org, "Red Norte")
     zone = group!(admin, org, "Zona 1", parent_id: network.id)
     cell = group!(admin, org, "Célula A", parent_id: zone.id)
+    _unrelated = group!(admin, org, "Red Sur")
 
     {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos")
 
-    root_row = element(view, "tr[data-item-id='#{network.id}']") |> render()
-    assert root_row =~ "padding-left: 0px"
+    view |> form("form[phx-change='search']", %{"q" => "Célula A"}) |> render_change()
 
-    zone_row = element(view, "tr[data-item-id='#{zone.id}']") |> render()
-    assert zone_row =~ "Red Norte"
-    assert zone_row =~ "padding-left: 16px"
-
-    cell_row = element(view, "tr[data-item-id='#{cell.id}']") |> render()
-    assert cell_row =~ "Zona 1"
-    assert cell_row =~ "padding-left: 32px"
+    html = render(view)
+    assert html =~ cell.name
+    assert html =~ zone.name
+    assert html =~ network.name
+    refute html =~ "Red Sur"
   end
 
   test "archiving a network archives its whole subtree", %{conn: conn} do
@@ -168,9 +173,7 @@ defmodule SgAdminWeb.AdminGroupsLiveTest do
 
     {:ok, view, _} = conn |> log_in_user(admin) |> live(~p"/admin/grupos")
 
-    view
-    |> form("#admin-groups-filter-form", %{"filters" => %{"group_type.name" => "Zona"}})
-    |> render_change()
+    view |> form("form[phx-change='filter_type']", %{"tipo" => "Zona"}) |> render_change()
 
     html = render(view)
     assert html =~ "Sin Líder"
@@ -179,7 +182,7 @@ defmodule SgAdminWeb.AdminGroupsLiveTest do
     {:ok, view, _} = conn |> log_in_user(admin) |> live(~p"/admin/grupos")
 
     view
-    |> form("#admin-groups-filter-form", %{"filters" => %{"sin_lider" => "true"}})
+    |> form("form[phx-change='toggle_sin_lider']", %{"sin_lider" => "on"})
     |> render_change()
 
     html = render(view)

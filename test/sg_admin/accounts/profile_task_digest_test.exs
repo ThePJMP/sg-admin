@@ -48,7 +48,7 @@ defmodule SgAdmin.Accounts.ProfileTaskDigestTest do
     task =
       seed_task!(%{
         body: "Visitar a Juan",
-        due_on: Date.add(Date.utc_today(), -1),
+        due_on: Date.add(SgAdmin.LocalDate.today(), -1),
         assigned_to_id: profile.id
       })
 
@@ -64,7 +64,7 @@ defmodule SgAdmin.Accounts.ProfileTaskDigestTest do
 
     seed_task!(%{
       body: "No debería llegar",
-      due_on: Date.add(Date.utc_today(), -1),
+      due_on: Date.add(SgAdmin.LocalDate.today(), -1),
       assigned_to_id: profile.id
     })
 
@@ -79,13 +79,13 @@ defmodule SgAdmin.Accounts.ProfileTaskDigestTest do
     overdue =
       seed_task!(%{
         body: "Vencida",
-        due_on: Date.add(Date.utc_today(), -1),
+        due_on: Date.add(SgAdmin.LocalDate.today(), -1),
         assigned_to_id: profile.id
       })
 
     seed_task!(%{
       body: "Futura",
-      due_on: Date.add(Date.utc_today(), 5),
+      due_on: Date.add(SgAdmin.LocalDate.today(), 5),
       assigned_to_id: profile.id
     })
 
@@ -104,7 +104,7 @@ defmodule SgAdmin.Accounts.ProfileTaskDigestTest do
 
     seed_task!(%{
       body: "Sin destinatario de correo",
-      due_on: Date.add(Date.utc_today(), -1),
+      due_on: Date.add(SgAdmin.LocalDate.today(), -1),
       assigned_to_id: profile.id
     })
 
@@ -119,14 +119,14 @@ defmodule SgAdmin.Accounts.ProfileTaskDigestTest do
     seed_task!(%{
       body: "Ya hecha",
       status: :done,
-      due_on: Date.add(Date.utc_today(), -1),
+      due_on: Date.add(SgAdmin.LocalDate.today(), -1),
       assigned_to_id: profile.id
     })
 
     seed_task!(%{
       body: "Cancelada",
       status: :cancelled,
-      due_on: Date.add(Date.utc_today(), -1),
+      due_on: Date.add(SgAdmin.LocalDate.today(), -1),
       assigned_to_id: profile.id
     })
 

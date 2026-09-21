@@ -73,7 +73,10 @@ defmodule SgAdminWeb.PersonasLive do
   defp last_seen_label(nil), do: {"—", "bg-[#eae7e7] text-base-content/60"}
 
   defp last_seen_label(date) do
-    if Date.compare(Date.beginning_of_week(date), Date.beginning_of_week(Date.utc_today())) == :eq do
+    if Date.compare(
+         Date.beginning_of_week(date),
+         Date.beginning_of_week(SgAdmin.LocalDate.today())
+       ) == :eq do
       {EsDate.short(date), "bg-[#eae7e7] text-base-content/70"}
     else
       {EsDate.short(date), "bg-[#fff2ef] text-[#7c1405]"}

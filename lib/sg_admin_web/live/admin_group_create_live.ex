@@ -16,11 +16,7 @@ defmodule SgAdminWeb.AdminGroupCreateLive do
   def mount(_params, _session, socket) do
     actor = socket.assigns.current_user
 
-    organization =
-      case Groups.list_organizations!(actor: actor) do
-        [org | _] -> org
-        _ -> nil
-      end
+    organization = Groups.current_organization!(actor: actor)
 
     types =
       if organization do

@@ -27,6 +27,8 @@ defmodule SgAdmin.Groups.Group do
     table "groups"
     repo SgAdmin.Repo
 
+    identity_wheres_to_sql unique_signup_token: "public_signup_token IS NOT NULL"
+
     references do
       reference :parent, on_delete: :nilify
     end
@@ -84,6 +86,22 @@ defmodule SgAdmin.Groups.Group do
       atomic_upgrade_with :archived
     end
 
+    # Enlace de alta pública (`design_handoff_asistencia` ETAPA_9.md §5e):
+    # token opaco, revocable, sin PII. `rotate` genera uno nuevo (invalida el
+    # anterior); `clear` lo apaga. Sin `accept` — el valor nunca sale del
+    # actor, siempre generado en el server.
+    update :rotate_signup_token do
+      accept []
+      require_atomic? false
+      change set_attribute(:public_signup_token, &SgAdmin.Groups.Group.generate_signup_token/0)
+    end
+
+    update :clear_signup_token do
+      accept []
+      require_atomic? false
+      change set_attribute(:public_signup_token, nil)
+    end
+
     destroy :delete_permanently do
       description "Hard delete, bypassing archival."
     end
@@ -114,6 +132,13 @@ defmodule SgAdmin.Groups.Group do
 
     attribute :name, :string do
       allow_nil? false
+      public? true
+    end
+
+    # Alta pública (ETAPA_9.md §5e): nil = sin enlace activo. Opaco, sin PII
+    # — `/registro/:token` deriva el `group_id` de aquí en el server, nunca
+    # del form.
+    attribute :public_signup_token, :string do
       public? true
     end
 
@@ -171,4 +196,12 @@ defmodule SgAdmin.Groups.Group do
 
     count :leaders_count, :leader_memberships
   end
+
+  identities do
+    identity :unique_signup_token, [:public_signup_token],
+      where: expr(not is_nil(public_signup_token))
+  end
+
+  @doc false
+  def generate_signup_token, do: Base.url_encode64(:crypto.strong_rand_bytes(16), padding: false)
 end

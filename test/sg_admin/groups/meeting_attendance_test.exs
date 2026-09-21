@@ -143,7 +143,9 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
              Attendance
              |> Ash.Changeset.for_create(
                :create,
-               %{meeting_id: meeting.id, profile_id: membership.profile_id}, actor: actor)
+               %{meeting_id: meeting.id, profile_id: membership.profile_id},
+               actor: actor
+             )
              |> Ash.create()
   end
 
@@ -160,7 +162,7 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
              |> Ash.run_action()
 
     assert meeting.group_id == group.id
-    assert meeting.week_date == Date.beginning_of_week(Date.utc_today())
+    assert meeting.week_date == Date.beginning_of_week(SgAdmin.LocalDate.today())
 
     attendances = Ash.load!(meeting, [:attendances], actor: actor).attendances
     assert length(attendances) == 1
@@ -197,7 +199,7 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
   test "get_or_create_current with an explicit week_date creates a meeting for that week, not the current one" do
     actor = admin_actor()
     group = create_group!(actor)
-    other_week = Date.add(Date.beginning_of_week(Date.utc_today()), -14)
+    other_week = Date.add(Date.beginning_of_week(SgAdmin.LocalDate.today()), -14)
 
     assert {:ok, meeting} =
              Meeting
@@ -209,7 +211,7 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
              |> Ash.run_action()
 
     assert meeting.week_date == other_week
-    refute meeting.week_date == Date.beginning_of_week(Date.utc_today())
+    refute meeting.week_date == Date.beginning_of_week(SgAdmin.LocalDate.today())
   end
 
   test "get_or_create_current with an explicit week_date returns the existing meeting for that week, without duplicating it" do
@@ -296,9 +298,7 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
              )
 
     assert %Attendance{status: :present} =
-             SgAdmin.Groups.set_attendance_status!(attendance, %{status: :present},
-               actor: leader
-             )
+             SgAdmin.Groups.set_attendance_status!(attendance, %{status: :present}, actor: leader)
   end
 
   test "a status change with no actor (seeds, system) leaves the marker blank" do
@@ -427,7 +427,9 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
                MeetingAttendanceGroup
                |> Ash.Changeset.for_create(
                  :create,
-                 %{meeting_id: meeting.id, group_id: mentoria.id}, actor: actor)
+                 %{meeting_id: meeting.id, group_id: mentoria.id},
+                 actor: actor
+               )
                |> Ash.create()
     end
 
@@ -449,7 +451,9 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
                MeetingAttendanceGroup
                |> Ash.Changeset.for_create(
                  :create,
-                 %{meeting_id: meeting.id, group_id: mentoria.id}, actor: leader_user)
+                 %{meeting_id: meeting.id, group_id: mentoria.id},
+                 actor: leader_user
+               )
                |> Ash.create()
     end
 
@@ -471,7 +475,9 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
                MeetingAttendanceGroup
                |> Ash.Changeset.for_create(
                  :create,
-                 %{meeting_id: meeting.id, group_id: mentoria.id}, actor: mentor_user)
+                 %{meeting_id: meeting.id, group_id: mentoria.id},
+                 actor: mentor_user
+               )
                |> Ash.create()
     end
   end

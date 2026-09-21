@@ -166,7 +166,7 @@ defmodule SgAdminWeb.EventDashboardLiveTest do
           organization_id: org.id,
           is_recurring?: false,
           title: "Reunión de Redes",
-          date: Date.utc_today(),
+          date: SgAdmin.LocalDate.today(),
           tracks_attendance?: true,
           reporting_group_type_id: group_type.id
         },
@@ -230,7 +230,7 @@ defmodule SgAdminWeb.EventDashboardLiveTest do
           organization_id: org.id,
           is_recurring?: false,
           title: "Reunión de Redes",
-          date: Date.utc_today(),
+          date: SgAdmin.LocalDate.today(),
           tracks_attendance?: true,
           reporting_group_type_id: group_type.id
         },
@@ -312,7 +312,7 @@ defmodule SgAdminWeb.EventDashboardLiveTest do
         %{
           organization_id: org.id,
           is_recurring?: true,
-          weekday: Date.utc_today() |> Date.day_of_week(),
+          weekday: SgAdmin.LocalDate.today() |> Date.day_of_week(),
           tracks_attendance?: true,
           reporting_group_type_id: group_type.id
         },
@@ -320,8 +320,8 @@ defmodule SgAdminWeb.EventDashboardLiveTest do
       )
       |> Ash.create!()
 
-    week1 = Date.utc_today() |> Date.add(-14) |> Date.beginning_of_week()
-    week2 = Date.utc_today() |> Date.add(-7) |> Date.beginning_of_week()
+    week1 = SgAdmin.LocalDate.today() |> Date.add(-14) |> Date.beginning_of_week()
+    week2 = SgAdmin.LocalDate.today() |> Date.add(-7) |> Date.beginning_of_week()
 
     week2_mags =
       for week_date <- [week1, week2] do
@@ -482,7 +482,7 @@ defmodule SgAdminWeb.EventDashboardLiveTest do
           organization_id: org.id,
           is_recurring?: false,
           title: "Celebración",
-          date: Date.utc_today(),
+          date: SgAdmin.LocalDate.today(),
           tracks_attendance?: true,
           reporting_group_type_id: group_type.id
         },
@@ -591,7 +591,7 @@ defmodule SgAdminWeb.EventDashboardLiveTest do
           organization_id: org.id,
           is_recurring?: false,
           title: "Celebración",
-          date: Date.utc_today(),
+          date: SgAdmin.LocalDate.today(),
           tracks_attendance?: true,
           reporting_group_type_id: group_type.id
         },
@@ -695,7 +695,7 @@ defmodule SgAdminWeb.EventDashboardLiveTest do
           organization_id: org.id,
           is_recurring?: false,
           title: "Celebración",
-          date: Date.utc_today(),
+          date: SgAdmin.LocalDate.today(),
           tracks_attendance?: true,
           reporting_group_type_id: group_type.id
         },

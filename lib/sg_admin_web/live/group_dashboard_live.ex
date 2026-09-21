@@ -20,6 +20,27 @@ defmodule SgAdminWeb.GroupDashboardLive do
     {:noreply, assign(socket, group_switcher_open: false)}
   end
 
+  # Enlace de alta pública (ETAPA_9.md §5e) — mismo botón sirve para
+  # generar el primero y para regenerar uno existente (invalida el
+  # anterior).
+  def handle_event("rotate_signup_token", _params, socket) do
+    actor = socket.assigns.current_user
+
+    case Groups.rotate_group_signup_token(socket.assigns.group, actor: actor) do
+      {:ok, group} -> {:noreply, assign(socket, group: group)}
+      {:error, _} -> {:noreply, put_flash(socket, :error, "No se pudo generar el enlace.")}
+    end
+  end
+
+  def handle_event("clear_signup_token", _params, socket) do
+    actor = socket.assigns.current_user
+
+    case Groups.clear_group_signup_token(socket.assigns.group, actor: actor) do
+      {:ok, group} -> {:noreply, assign(socket, group: group)}
+      {:error, _} -> {:noreply, put_flash(socket, :error, "No se pudo desactivar el enlace.")}
+    end
+  end
+
   def mount(%{"id" => group_id}, _session, socket) do
     actor = socket.assigns.current_user
     group = Groups.get_group!(group_id, actor: actor)
@@ -225,6 +246,33 @@ defmodule SgAdminWeb.GroupDashboardLive do
               </.link>
             </div>
           </div>
+
+      <%!-- Enlace de alta pública (ETAPA_9.md §5e) --%>
+      <div class="card bg-base-100 shadow-sm border border-base-300 mb-6">
+        <div class="card-body p-4">
+          <h2 class="text-xs uppercase opacity-60">Enlace de alta pública</h2>
+          <p :if={!@group.public_signup_token} class="text-sm opacity-70">
+            Sin enlace activo — genera uno para que las visitas se registren solas.
+          </p>
+          <div :if={@group.public_signup_token} class="flex flex-wrap items-center gap-2">
+            <code class="rounded bg-base-200 px-2 py-1 text-xs break-all">
+              {url(~p"/registro/#{@group.public_signup_token}")}
+            </code>
+          </div>
+          <div class="mt-2 flex gap-2">
+            <button phx-click="rotate_signup_token" class="btn btn-xs">
+              {(@group.public_signup_token && "Regenerar") || "Generar enlace"}
+            </button>
+            <button
+              :if={@group.public_signup_token}
+              phx-click="clear_signup_token"
+              class="btn btn-xs btn-ghost"
+            >
+              Desactivar
+            </button>
+          </div>
+        </div>
+      </div>
 
       <%!-- KPIs cross-event --%>
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">

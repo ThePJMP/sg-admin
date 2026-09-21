@@ -8,7 +8,7 @@ defmodule SgAdmin.Groups.Changes.PostponeActivity do
 
   @impl true
   def change(changeset, _opts, _context) do
-    due_on = Ash.Changeset.get_data(changeset, :due_on) || Date.utc_today()
+    due_on = Ash.Changeset.get_data(changeset, :due_on) || SgAdmin.LocalDate.today()
     Ash.Changeset.force_change_attribute(changeset, :due_on, Date.add(due_on, 7))
   end
 end

@@ -78,7 +78,7 @@ defmodule SgAdmin.Groups.NetworkPeopleTest do
       )
       |> Ash.create!()
 
-    week = Date.beginning_of_week(Date.utc_today())
+    week = Date.beginning_of_week(SgAdmin.LocalDate.today())
 
     meeting =
       Meeting

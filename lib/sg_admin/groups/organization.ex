@@ -10,7 +10,7 @@ defmodule SgAdmin.Groups.Organization do
     table "organizations"
     repo SgAdmin.Repo
 
-    migration_defaults attendance_alert_settings: "nil"
+    migration_defaults attendance_alert_settings: "nil", default_country_code: "\"+52\""
   end
 
   # Audit trail for org config — chiefly who tuned the attendance-alert
@@ -28,7 +28,7 @@ defmodule SgAdmin.Groups.Organization do
   end
 
   actions do
-    defaults [:read, :destroy, update: [:name]]
+    defaults [:read, :destroy, update: [:name, :default_country_code]]
 
     create :create do
       accept [:name]
@@ -64,6 +64,15 @@ defmodule SgAdmin.Groups.Organization do
 
     attribute :name, :string do
       allow_nil? false
+      public? true
+    end
+
+    # Prefijo para normalizar teléfonos que llegan sin código de país
+    # (`Changes.NormalizePhone`, ETAPA_9.md §3/9b) — imprescindible para que
+    # los enlaces `wa.me` funcionen.
+    attribute :default_country_code, :string do
+      allow_nil? false
+      default "+52"
       public? true
     end
 

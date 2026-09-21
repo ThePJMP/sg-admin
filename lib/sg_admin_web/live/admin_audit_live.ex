@@ -21,7 +21,7 @@ defmodule SgAdminWeb.AdminAuditLive do
   defp when_label(%DateTime{} = at) do
     date = DateTime.to_date(at)
     time = Calendar.strftime(at, "%H:%M")
-    today = Date.utc_today()
+    today = SgAdmin.LocalDate.today()
 
     cond do
       date == today -> "hoy, #{time}"

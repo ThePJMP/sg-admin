@@ -14,6 +14,7 @@ defmodule SgAdminWeb.ProfileLive do
   alias SgAdmin.Accounts
   alias SgAdmin.Groups
   alias SgAdmin.Groups.PersonAttendance
+  alias SgAdminWeb.ContactLinks
   alias SgAdminWeb.Helpers.EsDate
 
   def mount(%{"id" => id}, _session, socket) do
@@ -142,8 +143,31 @@ defmodule SgAdminWeb.ProfileLive do
     end
   end
 
+  # WhatsApp click-to-chat (ETAPA_9.md §5d): mismo `log-contact` que
+  # `AttendanceAlertsLive`, disparado por el hook `.LogWhatsappContact`.
+  def handle_event("log-contact", %{"profile" => profile_id} = params, socket) do
+    kind = String.to_existing_atom(params["kind"] || "message")
+    body = params["body"]
+
+    case Groups.log_activity(%{kind: kind, profile_id: profile_id, body: body},
+           actor: socket.assigns.current_user
+         ) do
+      {:ok, _activity} ->
+        {:noreply,
+         socket
+         |> put_flash(:info, "Contacto registrado.")
+         |> assign_notes()}
+
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, "No se pudo registrar el contacto.")}
+    end
+  end
+
   defp blank_to_nil(""), do: nil
   defp blank_to_nil(value), do: value
+
+  defp first_group_name([]), do: nil
+  defp first_group_name([%{group: %{name: name}} | _]), do: name
 
   defp assign_memberships(socket) do
     actor = socket.assigns.current_user
@@ -486,6 +510,38 @@ defmodule SgAdminWeb.ProfileLive do
               <a :if={@profile.phone} href={"tel:#{@profile.phone}"} class="link link-hover">
                 {@profile.phone}
               </a>
+              <a
+                :if={@profile.phone}
+                href={
+                  ContactLinks.whatsapp(@profile.phone, :first_contact, %{
+                    nombre: @profile.first_name || @profile.name,
+                    lider: @current_profile.name,
+                    grupo: first_group_name(@memberships) || "tu grupo"
+                  })
+                }
+                target="_blank"
+                rel="noopener noreferrer"
+                id={"wa-#{@profile.id}"}
+                data-profile={@profile.id}
+                data-body={"WhatsApp · #{ContactLinks.template(:first_contact)}"}
+                phx-hook=".LogWhatsappContact"
+                class="link link-hover ml-2 text-primary"
+              >
+                WhatsApp
+              </a>
+              <script :type={Phoenix.LiveView.ColocatedHook} name=".LogWhatsappContact">
+                export default {
+                  mounted() {
+                    this.el.addEventListener("click", () => {
+                      this.pushEvent("log-contact", {
+                        profile: this.el.dataset.profile,
+                        kind: "message",
+                        body: this.el.dataset.body
+                      })
+                    })
+                  }
+                }
+              </script>
               <span :if={!@profile.phone} class="text-base-content/40">—</span>
             </.fact>
             <.fact label="Cumpleaños">

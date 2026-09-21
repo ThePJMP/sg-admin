@@ -125,7 +125,7 @@ defmodule SgAdmin.Groups.NetworkPeople do
   # --- pieces ----------------------------------------------------------
 
   defp week_dates do
-    monday = Date.beginning_of_week(Date.utc_today())
+    monday = Date.beginning_of_week(SgAdmin.LocalDate.today())
     for i <- (@weeks - 1)..0//-1, do: Date.add(monday, -7 * i)
   end
 

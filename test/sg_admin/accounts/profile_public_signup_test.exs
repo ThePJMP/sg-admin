@@ -1,0 +1,179 @@
+defmodule SgAdmin.Accounts.ProfilePublicSignupTest do
+  @moduledoc """
+  Alta pública sin login (`design_handoff_asistencia` ETAPA_9.md §4/§5e):
+  `Profile.create_public_signup` acepta solo nombre/apellido/teléfono, deriva
+  `group_id` de un argumento (nunca del form), crea una
+  `Membership{kind: :guest}` en ese grupo (desviación acordada del doc —
+  reusa guest tracking para que la persona sea descubrible) y asigna
+  `follow_up_owner_id` al único líder activo del grupo, si hay exactamente
+  uno.
+  """
+  use SgAdmin.DataCase, async: true
+  require Ash.Query
+
+  alias SgAdmin.Accounts
+  alias SgAdmin.Accounts.{Profile, User}
+  alias SgAdmin.Groups.{Activity, Group, GroupType, Membership, Organization}
+
+  defp admin_actor do
+    user =
+      Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com", admin: true})
+
+    Ash.Seed.seed!(Profile, %{name: "Admin", user_id: user.id})
+    user
+  end
+
+  defp actor_with_profile!(name) do
+    user = Ash.Seed.seed!(User, %{email: "#{name}-#{System.unique_integer()}@example.com"})
+    profile = Ash.Seed.seed!(Profile, %{name: name, user_id: user.id})
+    {user, profile}
+  end
+
+  defp setup_group!(opts \\ []) do
+    admin = admin_actor()
+
+    org =
+      Organization
+      |> Ash.Changeset.for_create(:create, %{name: "Test Org"}, actor: admin)
+      |> Ash.create!()
+
+    type =
+      GroupType
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Grupo", organization_id: org.id, allow_root?: true},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    group =
+      Group
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Los Olivos", organization_id: org.id, group_type_id: type.id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    for role <- Keyword.get(opts, :leader_roles, [:leader]) do
+      {_user, profile} = actor_with_profile!("Leader-#{role}-#{System.unique_integer()}")
+
+      Membership
+      |> Ash.Changeset.for_create(
+        :create,
+        %{group_id: group.id, profile_id: profile.id, role: role},
+        actor: admin
+      )
+      |> Ash.create!()
+    end
+
+    group
+  end
+
+  test "creates a Profile with the minimal accepted fields, group_id derived from the argument" do
+    group = setup_group!()
+
+    assert {:ok, profile} =
+             Accounts.create_public_signup(
+               %{
+                 first_name: "Visita",
+                 paternal_last_name: "Nueva",
+                 phone: "5512345678",
+                 group_id: group.id
+               },
+               actor: nil,
+               authorize?: false
+             )
+
+    assert profile.name == "Visita Nueva"
+    assert profile.phone == "+525512345678"
+  end
+
+  test "creates a guest Membership in the token's group" do
+    group = setup_group!()
+
+    {:ok, profile} =
+      Accounts.create_public_signup(
+        %{first_name: "Visita", paternal_last_name: "Nueva", group_id: group.id},
+        actor: nil,
+        authorize?: false
+      )
+
+    assert [membership] =
+             Membership
+             |> Ash.Query.filter(profile_id == ^profile.id)
+             |> Ash.read!(authorize?: false)
+
+    assert membership.group_id == group.id
+    assert membership.kind == :guest
+  end
+
+  test "assigns follow_up_owner_id when exactly one active leader manages the group" do
+    group = setup_group!(leader_roles: [:leader])
+
+    {:ok, profile} =
+      Accounts.create_public_signup(
+        %{first_name: "Visita", paternal_last_name: "Nueva", group_id: group.id},
+        actor: nil,
+        authorize?: false
+      )
+
+    profile = Ash.load!(profile, :follow_up_owner, authorize?: false)
+    assert profile.follow_up_owner != nil
+
+    assert [handoff] =
+             Activity
+             |> Ash.Query.filter(kind == :handoff and profile_id == ^profile.id)
+             |> Ash.read!(authorize?: false)
+
+    assert handoff.body =~ "sin asignar"
+  end
+
+  test "does not assign a follow-up owner when the group has more than one active leader" do
+    group = setup_group!(leader_roles: [:leader, :sub_leader])
+
+    {:ok, profile} =
+      Accounts.create_public_signup(
+        %{first_name: "Visita", paternal_last_name: "Nueva", group_id: group.id},
+        actor: nil,
+        authorize?: false
+      )
+
+    profile = Ash.load!(profile, :follow_up_owner, authorize?: false)
+    assert profile.follow_up_owner == nil
+  end
+
+  test "logs an Activity{kind: :note} when how_did_you_hear is given" do
+    group = setup_group!()
+
+    {:ok, profile} =
+      Accounts.create_public_signup(
+        %{
+          first_name: "Visita",
+          paternal_last_name: "Nueva",
+          group_id: group.id,
+          how_did_you_hear: "Por un amigo"
+        },
+        actor: nil,
+        authorize?: false
+      )
+
+    assert [note] =
+             Activity
+             |> Ash.Query.filter(kind == :note and profile_id == ^profile.id)
+             |> Ash.read!(authorize?: false)
+
+    assert note.body =~ "Por un amigo"
+  end
+
+  test "fails validation with missing required fields" do
+    group = setup_group!()
+
+    assert {:error, %Ash.Error.Invalid{}} =
+             Accounts.create_public_signup(
+               %{first_name: "", paternal_last_name: "Nueva", group_id: group.id},
+               actor: nil,
+               authorize?: false
+             )
+  end
+end

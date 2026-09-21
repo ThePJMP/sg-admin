@@ -191,7 +191,7 @@ defmodule SgAdminWeb.AdminGroupLive do
   end
 
   defp registro(group_id, memberships) do
-    anchor = Date.beginning_of_week(Date.utc_today())
+    anchor = Date.beginning_of_week(SgAdmin.LocalDate.today())
     cutoff = Date.add(anchor, -7 * 6)
 
     weeks_with_meeting =
@@ -520,7 +520,7 @@ defmodule SgAdminWeb.AdminGroupLive do
 
   defp since_label(%DateTime{} = inserted_at) do
     date = DateTime.to_date(inserted_at)
-    if date == Date.utc_today(), do: "hoy", else: EsDate.short(date)
+    if date == SgAdmin.LocalDate.today(), do: "hoy", else: EsDate.short(date)
   end
 
   defp access_label(%{profile: %{user: %{id: _}}} = m) do
@@ -548,7 +548,7 @@ defmodule SgAdminWeb.AdminGroupLive do
   defp at_risk_date?(nil), do: true
 
   defp at_risk_date?(%Date{} = date),
-    do: Date.diff(Date.utc_today(), date) > 21
+    do: Date.diff(SgAdmin.LocalDate.today(), date) > 21
 
   @impl true
   def render(assigns) do

@@ -235,7 +235,7 @@ defmodule SgAdminWeb.HomeLiveTest do
 
     assert_patched(
       view,
-      ~p"/?event_id=#{event.id}&rango=3m&week=#{Date.to_iso8601(Date.beginning_of_week(Date.utc_today()))}"
+      ~p"/?event_id=#{event.id}&rango=3m&week=#{Date.to_iso8601(Date.beginning_of_week(SgAdmin.LocalDate.today()))}"
     )
   end
 
@@ -267,7 +267,7 @@ defmodule SgAdminWeb.HomeLiveTest do
 
     assert_patched(
       view,
-      ~p"/?event_id=#{event.id}&rango=6w&week=#{Date.to_iso8601(Date.beginning_of_week(Date.utc_today()))}"
+      ~p"/?event_id=#{event.id}&rango=6w&week=#{Date.to_iso8601(Date.beginning_of_week(SgAdmin.LocalDate.today()))}"
     )
   end
 end

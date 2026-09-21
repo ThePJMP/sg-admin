@@ -103,7 +103,7 @@ defmodule SgAdmin.Groups.EventTest do
       reporting_group_type_id: Keyword.get(opts, :reporting_group_type_id),
       reporting_title_id: Keyword.get(opts, :reporting_title_id),
       reporting_title_scope_group_id: Keyword.get(opts, :reporting_title_scope_group_id),
-      weekday: Keyword.get(opts, :weekday, Date.utc_today() |> Date.day_of_week())
+      weekday: Keyword.get(opts, :weekday, SgAdmin.LocalDate.today() |> Date.day_of_week())
     }
 
     Event
@@ -985,7 +985,7 @@ defmodule SgAdmin.Groups.EventTest do
             is_recurring?: true,
             tracks_attendance?: true,
             reporting_group_type_id: pequeno_type.id,
-            weekday: Date.utc_today() |> Date.day_of_week()
+            weekday: SgAdmin.LocalDate.today() |> Date.day_of_week()
           },
           actor: admin
         )

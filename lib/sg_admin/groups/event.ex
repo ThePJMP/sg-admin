@@ -60,7 +60,7 @@ defmodule SgAdmin.Groups.Event do
 
         where expr(
                 is_recurring? == true and is_nil(archived_at) and tracks_attendance? == true and
-                  weekday == ^(Date.utc_today() |> Date.day_of_week())
+                  weekday == ^(SgAdmin.LocalDate.today() |> Date.day_of_week())
               )
 
         scheduler_cron "0 6 * * *"

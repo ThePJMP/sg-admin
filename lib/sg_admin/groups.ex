@@ -41,6 +41,8 @@ defmodule SgAdmin.Groups do
       define :destroy_group, action: :destroy
       define :unarchive_group, action: :unarchive
       define :delete_group_permanently, action: :delete_permanently
+      define :rotate_group_signup_token, action: :rotate_signup_token
+      define :clear_group_signup_token, action: :clear_signup_token
     end
 
     resource SgAdmin.Groups.GroupType do
@@ -142,5 +144,17 @@ defmodule SgAdmin.Groups do
       define :unarchive_absence_reason, action: :unarchive
       define :delete_absence_reason_permanently, action: :delete_permanently
     end
+  end
+
+  @doc """
+  The single organization this pilot runs under. Deterministic (oldest first)
+  so an unordered read can't accidentally surface a stray/empty org row.
+  """
+  def current_organization!(opts \\ []) do
+    SgAdmin.Groups.Organization
+    |> Ash.Query.sort(inserted_at: :asc)
+    |> Ash.Query.limit(1)
+    |> Ash.read!(opts)
+    |> List.first()
   end
 end

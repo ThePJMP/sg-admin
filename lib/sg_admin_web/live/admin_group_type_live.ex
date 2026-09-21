@@ -73,9 +73,9 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
     actor = socket.assigns.current_user
 
     organization_id =
-      case Groups.list_organizations!(actor: actor) do
-        [%{id: id} | _] -> id
-        _ -> nil
+      case Groups.current_organization!(actor: actor) do
+        %{id: id} -> id
+        nil -> nil
       end
 
     {:ok,

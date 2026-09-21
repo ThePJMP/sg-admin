@@ -101,7 +101,7 @@ defmodule SgAdminWeb.AdminUsersLive do
   defp last_access_label(%DateTime{} = at) do
     date = DateTime.to_date(at)
     time = Calendar.strftime(at, "%H:%M")
-    today = Date.utc_today()
+    today = SgAdmin.LocalDate.today()
 
     label =
       cond do

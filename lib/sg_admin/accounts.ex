@@ -29,6 +29,7 @@ defmodule SgAdmin.Accounts do
     resource SgAdmin.Accounts.Profile do
       define :create_profile, action: :create
       define :create_roster_member, action: :create_roster_member
+      define :create_public_signup, action: :create_public_signup
       define :list_profiles, action: :read
       define :get_profile, action: :read, get_by: :id
       define :get_profile_detail, action: :get_for_detail, args: [:id]

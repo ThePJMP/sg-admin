@@ -118,7 +118,7 @@ defmodule SgAdmin.Groups.AttendanceAlertsTest do
 
   # Four consecutive Sundays ending last week.
   defp weeks do
-    base = Date.beginning_of_week(Date.add(Date.utc_today(), -7))
+    base = Date.beginning_of_week(Date.add(SgAdmin.LocalDate.today(), -7))
     for i <- 3..0//-1, do: Date.add(base, -7 * i)
   end
 
