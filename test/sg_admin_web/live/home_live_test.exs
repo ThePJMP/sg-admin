@@ -304,4 +304,25 @@ defmodule SgAdminWeb.HomeLiveTest do
       refute has_element?(view, "#my-activities", "Visitada Sola")
     end
   end
+
+  describe "Primeros pasos (ETAPA_9.md §5g)" do
+    test "an admin whose organization has no groups sees the checklist", %{conn: conn} do
+      admin = admin_actor()
+      SgAdmin.Groups.OrganizationSeed.seed("Iglesia Nueva")
+
+      {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/")
+
+      assert has_element?(view, "#first-steps", "Crear grupos")
+      assert has_element?(view, "#first-steps", "Crear tipos de grupo")
+    end
+
+    test "the checklist gives way to the summary once groups exist", %{conn: conn} do
+      admin = admin_actor()
+      create_group!(admin)
+
+      {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/")
+
+      refute has_element?(view, "#first-steps")
+    end
+  end
 end

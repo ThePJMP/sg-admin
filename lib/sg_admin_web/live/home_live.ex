@@ -203,8 +203,31 @@ defmodule SgAdminWeb.HomeLive do
     %{
       organization_count: Groups.list_organizations!(actor: actor) |> length(),
       group_count: Groups.list_groups!(actor: actor) |> length(),
-      user_count: Accounts.list_profiles!(actor: actor) |> Enum.count(& &1.user_id)
+      user_count: Accounts.list_profiles!(actor: actor) |> Enum.count(& &1.user_id),
+      group_type_count: Groups.list_group_types!(actor: actor) |> length(),
+      event_count: Groups.list_events!(actor: actor) |> length(),
+      leader_count:
+        Groups.list_group_memberships!(
+          actor: actor,
+          query: [filter: [role: [in: [:leader, :sub_leader, :coordinator]], active: true]]
+        )
+        |> length()
     }
+  end
+
+  # "Primeros pasos" (ETAPA_9.md §5g/9e): the admin's setup checklist, in the
+  # order the work has to happen (groups need types, leaders need groups).
+  defp setup_steps(summary) do
+    [
+      {"Crear tipos de grupo", "Red, Zona, Grupo pequeño… lo que use tu iglesia.",
+       summary.group_type_count > 0, ~p"/admin/tipos"},
+      {"Crear grupos", "La estructura real: quién cuelga de quién.", summary.group_count > 0,
+       ~p"/admin/grupos"},
+      {"Crear un evento", "La reunión cuya asistencia quieres seguir.", summary.event_count > 0,
+       ~p"/admin/eventos"},
+      {"Asignar líderes", "Cada líder carga su propia lista y toma asistencia.",
+       summary.leader_count > 0, ~p"/admin/grupos"}
+    ]
   end
 
   defp format_percent(nil), do: "—"
@@ -313,7 +336,39 @@ defmodule SgAdminWeb.HomeLive do
         <.my_activities_card activities={@my_activities} me={@current_profile.id} />
       </div>
 
-      <div :if={@admin_summary} class="flex flex-col gap-4">
+      <div
+        :if={@admin_summary && @admin_summary.group_count == 0}
+        id="first-steps"
+        class="rounded-lg border border-base-300 bg-base-100"
+      >
+        <div class="border-b border-base-200 px-4 py-3">
+          <div class="text-sm font-semibold">Primeros pasos</div>
+          <p class="text-xs text-base-content/60">
+            Tu iglesia todavía no tiene grupos. Sigue estos pasos para empezar.
+          </p>
+        </div>
+        <.link
+          :for={{title, hint, done?, href} <- setup_steps(@admin_summary)}
+          navigate={href}
+          class="flex items-center gap-3 border-b border-base-200 px-4 py-3 last:border-b-0 hover:bg-base-200/50"
+        >
+          <span class={[
+            "flex size-5 flex-none items-center justify-center rounded-full border text-[11px] font-bold",
+            (done? && "border-secondary bg-secondary text-secondary-content") ||
+              "border-base-content/30"
+          ]}>
+            {if done?, do: "✓"}
+          </span>
+          <span class="min-w-0">
+            <span class={["block text-[13px] font-semibold", done? && "line-through opacity-60"]}>
+              {title}
+            </span>
+            <span class="block text-xs text-base-content/60">{hint}</span>
+          </span>
+        </.link>
+      </div>
+
+      <div :if={@admin_summary && @admin_summary.group_count > 0} class="flex flex-col gap-4">
         <p class="text-sm opacity-70">
           No lideras ningún grupo todavía, pero tienes acceso de administrador.
         </p>
