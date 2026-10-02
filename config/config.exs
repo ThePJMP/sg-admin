@@ -7,6 +7,8 @@
 # General application configuration
 import Config
 
+config :gettext, :default_locale, "es"
+
 config :cinder, default_theme: SgAdminWeb.CinderTheme
 config :ash_oban, pro?: false
 

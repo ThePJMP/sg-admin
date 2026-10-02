@@ -111,6 +111,7 @@ defmodule SgAdminWeb.Router do
 
     # Remove these if you'd like to use your own authentication views
     sign_in_route register_path: "/register",
+                  gettext_fn: {SgAdminWeb.AuthText, :translate},
                   reset_path: "/reset",
                   auth_routes_prefix: "/auth",
                   on_mount: [{SgAdminWeb.LiveUserAuth, :live_no_user}],
@@ -121,6 +122,7 @@ defmodule SgAdminWeb.Router do
 
     # Remove this if you do not want to use the reset password feature
     reset_route auth_routes_prefix: "/auth",
+                gettext_fn: {SgAdminWeb.AuthText, :translate},
                 overrides: [
                   SgAdminWeb.AuthOverrides,
                   Elixir.AshAuthentication.Phoenix.Overrides.Default
@@ -134,6 +136,7 @@ defmodule SgAdminWeb.Router do
     # Remove this if you do not use the magic link strategy.
     magic_sign_in_route(SgAdmin.Accounts.User, :magic_link,
       auth_routes_prefix: "/auth",
+      gettext_fn: {SgAdminWeb.AuthText, :translate},
       overrides: [SgAdminWeb.AuthOverrides, Elixir.AshAuthentication.Phoenix.Overrides.Default]
     )
   end
