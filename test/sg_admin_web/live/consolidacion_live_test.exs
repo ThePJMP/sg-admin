@@ -8,6 +8,8 @@ defmodule SgAdminWeb.ConsolidacionLiveTest do
   """
   use SgAdminWeb.ConnCase, async: true
 
+  @criterion_form "form[id^=new-criterion-]"
+
   import Phoenix.LiveViewTest
   import SgAdmin.FollowUpFixtures
   require Ash.Query
@@ -15,6 +17,9 @@ defmodule SgAdminWeb.ConsolidacionLiveTest do
   alias SgAdmin.Groups
   alias SgAdmin.Accounts.Profile
   alias SgAdmin.Groups.{Activity, FollowUpCase, Membership}
+
+  defp admin_tab(view, track, tab),
+    do: render_patch(view, ~p"/admin/consolidacion?ruta=#{track.id}&tab=#{tab}")
 
   defp person_in!(admin, group, name) do
     profile = Ash.Seed.seed!(Profile, %{name: name})
@@ -221,27 +226,34 @@ defmodule SgAdminWeb.ConsolidacionLiveTest do
     {:ok, view, _html} =
       conn |> log_in_user(admin) |> live(~p"/admin/consolidacion?ruta=#{track.id}")
 
-    view |> form("#new-source", %{name: "Tarjeta de visita"}) |> render_submit()
+    admin_tab(view, track, "fuentes")
+    view |> form("form[id^=new-source-]", %{name: "Tarjeta de visita"}) |> render_submit()
     assert has_element?(view, "#case-sources", "Tarjeta de visita")
 
+    admin_tab(view, track, "requisitos")
+    view |> element("button", "Nuevo requisito") |> render_click()
+
     view
-    |> form("#new-criterion", %{kind: "manual_check", label: "Fiesta de bienvenida"})
+    |> form(@criterion_form, %{kind: "manual_check", label: "Fiesta de bienvenida"})
     |> render_submit()
 
     assert has_element?(view, "#closure-criteria", "Fiesta de bienvenida")
 
-    view |> form("#new-criterion", %{kind: "manual_count"}) |> render_change()
+    # Submitting closes the form; reopen it for each new criterion.
+    view |> element("button", "Nuevo requisito") |> render_click()
+    view |> element("button[phx-value-kind=manual_count]") |> render_click()
 
     view
-    |> form("#new-criterion", %{kind: "manual_count", label: "Lecciones", target: "8"})
+    |> form(@criterion_form, %{kind: "manual_count", label: "Lecciones", target: "8"})
     |> render_submit()
 
     assert has_element?(view, "#closure-criteria", "Contador manual, meta 8")
 
-    view |> form("#new-criterion", %{kind: "attendance"}) |> render_change()
+    view |> element("button", "Nuevo requisito") |> render_click()
+    view |> element("button[phx-value-kind=attendance]") |> render_click()
 
     view
-    |> form("#new-criterion", %{kind: "attendance", label: "Celebración", count: "2", weeks: "6"})
+    |> form(@criterion_form, %{kind: "attendance", label: "Celebración", count: "2", weeks: "6"})
     |> render_submit()
 
     assert has_element?(view, "#closure-criteria", "Al menos 2 asistencias")
@@ -264,11 +276,13 @@ defmodule SgAdminWeb.ConsolidacionLiveTest do
     {:ok, view, _html} =
       conn |> log_in_user(admin) |> live(~p"/admin/consolidacion?ruta=#{track.id}")
 
-    view |> form("#new-criterion", %{kind: "time_elapsed"}) |> render_change()
+    admin_tab(view, track, "requisitos")
+    view |> element("button", "Nuevo requisito") |> render_click()
+    view |> element("button[phx-value-kind=time_elapsed]") |> render_click()
 
     html =
       view
-      |> form("#new-criterion", %{kind: "time_elapsed", label: "Tiempo", days: "0"})
+      |> form(@criterion_form, %{kind: "time_elapsed", label: "Tiempo", days: "0"})
       |> render_submit()
 
     assert html =~ "los días debe ser mayor que 0"
@@ -342,8 +356,7 @@ defmodule SgAdminWeb.ConsolidacionLiveTest do
     {:ok, view, _html} =
       conn |> log_in_user(admin) |> live(~p"/admin/consolidacion?ruta=#{track.id}")
 
-    view |> element("button", "Nueva etapa") |> render_click()
-    view |> form("#new-consolidation-stage", %{name: "Bautismo"}) |> render_submit()
+    view |> form("form[id^=new-stage-]", %{name: "Bautismo"}) |> render_submit()
 
     view
     |> element("#stage-#{second.id} button[phx-value-dir='up']")
@@ -352,14 +365,31 @@ defmodule SgAdminWeb.ConsolidacionLiveTest do
     assert ["Discipulado", "Primera visita", "Bautismo"] =
              Groups.list_track_stages!(track.id, actor: admin) |> Enum.map(& &1.name)
 
-    view |> form("#new-reason", %{name: "Volvió a su país", outcome: "lost"}) |> render_submit()
-    assert has_element?(view, "#closure-reasons", "Volvió a su país")
+    admin_tab(view, track, "motivos")
 
     view
-    |> form("#new-member", %{profile_id: team_candidate.id, role: "coordinator"})
+    |> form("form[id^=new-reason-]", %{name: "Volvió a su país", outcome: "lost"})
+    |> render_submit()
+
+    assert has_element?(view, "#closure-reasons", "Volvió a su país")
+
+    admin_tab(view, track, "equipo")
+
+    view
+    |> form("form[id^=new-member-]", %{person: team_candidate.name, role: "coordinator"})
     |> render_submit()
 
     assert has_element?(view, "#track-team", "Marta Equipo")
+
+    # The role is editable in place.
+    [member] =
+      Groups.list_track_team_members!(actor: admin, query: [filter: [track_id: track.id]])
+
+    view |> form("#role-#{member.id}", %{role: "capture"}) |> render_change()
+    assert %{role: :capture} = Ash.reload!(member, authorize?: false)
+
+    # Back to the list: the track card and "Nueva ruta".
+    view |> element("a", "‹ Rutas de seguimiento") |> render_click()
 
     view |> element("button", "Nueva ruta") |> render_click()
     view |> form("#new-track", %{name: "Visita"}) |> render_submit()
@@ -384,5 +414,101 @@ defmodule SgAdminWeb.ConsolidacionLiveTest do
 
     {:ok, _view, html} = conn |> log_in_user(leader) |> live(~p"/personas?filtro=consolidacion")
     assert html =~ "Ana Visita"
+  end
+
+  describe "admin track list and header" do
+    setup %{conn: conn} do
+      admin = admin_actor()
+      group = create_group!(admin, "Los Olivos")
+      %{track: track} = track!(admin, group.organization_id, name: "Ruta Alfa")
+      %{track: other} = track!(admin, group.organization_id, name: "Ruta Beta")
+
+      %{
+        conn: log_in_user(conn, admin),
+        admin: admin,
+        org: group.organization_id,
+        a: track,
+        b: other
+      }
+    end
+
+    test "search filters the list and 'Todas' includes archived tracks", ctx do
+      Groups.destroy_follow_up_track!(ctx.b, actor: ctx.admin)
+
+      {:ok, view, _html} = live(ctx.conn, ~p"/admin/consolidacion")
+      assert has_element?(view, "#track-#{ctx.a.id}")
+      refute has_element?(view, "#track-#{ctx.b.id}")
+
+      view |> element("a", "Todas") |> render_click()
+      assert has_element?(view, "#track-#{ctx.b.id}", "Archivada")
+
+      view |> form("#track-search", %{q: "alfa"}) |> render_change()
+      assert has_element?(view, "#track-#{ctx.a.id}")
+      refute has_element?(view, "#track-#{ctx.b.id}")
+
+      view |> form("#track-search", %{q: "zzz"}) |> render_change()
+      assert render(view) =~ "Ninguna ruta coincide."
+    end
+
+    test "an archived track can be restored from the list", ctx do
+      Groups.destroy_follow_up_track!(ctx.b, actor: ctx.admin)
+
+      {:ok, view, _html} = live(ctx.conn, ~p"/admin/consolidacion?ver=todas")
+      view |> element("#track-#{ctx.b.id} button", "Restaurar") |> render_click()
+
+      assert is_nil(Ash.reload!(ctx.b, actor: ctx.admin).archived_at)
+      refute has_element?(view, "#track-#{ctx.b.id}", "Archivada")
+    end
+
+    test "the public signup switch toggles the default track", ctx do
+      {:ok, view, _html} = live(ctx.conn, ~p"/admin/consolidacion?ruta=#{ctx.a.id}")
+
+      view |> element("button[phx-click=toggle_public_signup]") |> render_click()
+      assert Ash.reload!(ctx.a, actor: ctx.admin).public_signup_default?
+      assert render(view) =~ "entrarán a esta ruta"
+
+      view |> element("button[phx-click=toggle_public_signup]") |> render_click()
+      refute Ash.reload!(ctx.a, actor: ctx.admin).public_signup_default?
+    end
+
+    test "renaming a track saves it, and a duplicate name is rejected", ctx do
+      {:ok, view, _html} = live(ctx.conn, ~p"/admin/consolidacion?ruta=#{ctx.a.id}")
+
+      view |> form("#rename-track", %{name: "Ruta Gamma"}) |> render_change()
+      assert Ash.reload!(ctx.a, actor: ctx.admin).name == "Ruta Gamma"
+
+      html = view |> form("#rename-track", %{name: "Ruta Beta"}) |> render_change()
+      assert html =~ "Ese nombre ya existe o está vacío."
+      assert Ash.reload!(ctx.a, actor: ctx.admin).name == "Ruta Gamma"
+    end
+
+    test "archiving a track returns to the list", ctx do
+      {:ok, view, _html} = live(ctx.conn, ~p"/admin/consolidacion?ruta=#{ctx.a.id}")
+
+      view |> element("button", "Archivar ruta") |> render_click()
+      assert_patch(view, ~p"/admin/consolidacion")
+
+      assert %{archived_at: %DateTime{}} =
+               ctx.admin
+               |> then(&Groups.list_all_follow_up_tracks!(actor: &1))
+               |> Enum.find(&(&1.id == ctx.a.id))
+    end
+
+    test "adding a team member requires a name from the list", ctx do
+      {:ok, view, _html} = live(ctx.conn, ~p"/admin/consolidacion?ruta=#{ctx.a.id}&tab=equipo")
+
+      html =
+        view
+        |> form("form[id^=new-member-]", %{person: "Nadie Existe", role: "capture"})
+        |> render_submit()
+
+      assert html =~ "Elige a una persona de la lista."
+
+      assert [] =
+               Groups.list_track_team_members!(
+                 actor: ctx.admin,
+                 query: [filter: [track_id: ctx.a.id]]
+               )
+    end
   end
 end

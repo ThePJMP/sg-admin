@@ -571,6 +571,30 @@ el sistema. Eso es lo que justifica el reporte pre-llenado de 10d.
   (se archivan y recrean), ni validar en el admin que los `event_ids`
   sigan existiendo.
 
+### Admin rediseñado (§6d, 2 oct 2026)
+
+`AdminConsolidationStagesLive` pasó de un selector de ruta con secciones
+apiladas a dos vistas en la misma URL, navegables con `handle_params/3`:
+
+- **Listado** `/admin/consolidacion` (`?ver=todas` incluye archivadas):
+  una tarjeta por ruta con etapas y casos por etapa, casos abiertos y
+  tamaño del equipo; búsqueda por nombre en memoria; "Nueva ruta";
+  "Restaurar" para las archivadas.
+- **Detalle** `?ruta=ID&tab=etapas|requisitos|motivos|fuentes|equipo`: el
+  encabezado (renombrar, interruptor "Destino del alta pública", archivar)
+  es común y cada pestaña es un componente (`stages_panel`,
+  `criteria_panel`, …) con su contador. `tab`/`ver` inválidos caen en
+  `etapas`/`activas`.
+- **Cambios de comportamiento:** el rol del equipo se edita en el sitio
+  (`set_role`, `Groups.update_track_team_member!/3`); el alta de miembro
+  elige por **nombre exacto** en un `<datalist>` (antes por `profile_id`);
+  el tipo de requisito se elige con botones (`criterion_kind`, que cambia
+  el assign y el campo oculto `kind`); los formularios de alta cambian de
+  id con `form_key` para vaciarse tras guardar (los tests los buscan por
+  prefijo, `form[id^=new-source-]`).
+- **Sin cambios:** dominio, policies y router. Los eventos de escritura
+  son los de antes.
+
 ### Seeds de la ruta (post-10c)
 
 - **`Groups.FollowUpSeed.seed_track/2`** arma la ruta "Nuevo creyente" a
