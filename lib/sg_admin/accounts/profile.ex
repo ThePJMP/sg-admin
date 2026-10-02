@@ -15,6 +15,7 @@ defmodule SgAdmin.Accounts.Profile do
     references do
       reference :follow_up_owner, on_delete: :nilify
       reference :household, on_delete: :nilify
+      reference :consolidation_stage, on_delete: :nilify
     end
   end
 
@@ -114,6 +115,13 @@ defmodule SgAdmin.Accounts.Profile do
       require_atomic? false
       validate SgAdmin.Accounts.Validations.FollowUpOwnerInScope
       change SgAdmin.Accounts.Changes.LogFollowUpOwnerChange
+    end
+
+    update :set_consolidation_stage do
+      description "Mueve a esta persona a otra etapa del embudo de consolidación, o la saca (nil) (design_handoff_asistencia ETAPA_9.md §3/§7). Autogenera Activity{kind: :stage_change}."
+      accept [:consolidation_stage_id]
+      require_atomic? false
+      change SgAdmin.Accounts.Changes.LogConsolidationStageChange
     end
 
     update :set_photo_consent do
@@ -238,6 +246,7 @@ defmodule SgAdmin.Accounts.Profile do
              :get_for_detail,
              :update,
              :assign_follow_up_owner,
+             :set_consolidation_stage,
              :set_photo_consent,
              :join_household,
              :leave_household
@@ -335,6 +344,13 @@ defmodule SgAdmin.Accounts.Profile do
 
     # Seguimiento (ETAPA_9.md §2): quien lleva el caso de esta persona.
     belongs_to :follow_up_owner, SgAdmin.Accounts.Profile do
+      allow_nil? true
+      public? true
+    end
+
+    # Embudo de consolidación (ETAPA_9.md §3/9a) — nil = fuera del embudo.
+    # Editado vía `set_consolidation_stage`, no por `update` directo.
+    belongs_to :consolidation_stage, SgAdmin.Groups.ConsolidationStage do
       allow_nil? true
       public? true
     end

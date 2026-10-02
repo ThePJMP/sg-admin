@@ -21,7 +21,8 @@ defmodule SgAdmin.Groups.NetworkPeople do
   @doc """
   `opts`:
     * `:query`  — case-insensitive name substring
-    * `:filter` — `"todas"` (default) | `"riesgo"` | `"lideres"`
+    * `:filter` — `"todas"` (default) | `"riesgo"` | `"lideres"` |
+      `"sin_responsable"` | `"consolidacion"` (ETAPA_9.md §5b)
   """
   def list(scope_groups, actor, opts \\ [])
 
@@ -36,7 +37,7 @@ defmodule SgAdmin.Groups.NetworkPeople do
       Groups.list_group_memberships!(
         actor: actor,
         query: [filter: [group_id: [in: group_ids], active: true]],
-        load: [:profile, :group]
+        load: [:group, profile: [:follow_up_owner, :consolidation_stage]]
       )
 
     by_profile = Enum.group_by(memberships, & &1.profile_id)
@@ -120,6 +121,12 @@ defmodule SgAdmin.Groups.NetworkPeople do
   defp filter_segment(people, f) when f in [nil, "", "todas"], do: people
   defp filter_segment(people, "riesgo"), do: Enum.filter(people, & &1.at_risk?)
   defp filter_segment(people, "lideres"), do: Enum.filter(people, & &1.leader?)
+
+  defp filter_segment(people, "sin_responsable"),
+    do: Enum.filter(people, &is_nil(&1.profile.follow_up_owner_id))
+
+  defp filter_segment(people, "consolidacion"),
+    do: Enum.filter(people, &(not is_nil(&1.profile.consolidation_stage_id)))
   defp filter_segment(people, _), do: people
 
   # --- pieces ----------------------------------------------------------

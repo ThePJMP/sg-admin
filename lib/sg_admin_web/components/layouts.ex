@@ -103,7 +103,7 @@ defmodule SgAdminWeb.Layouts do
   attr :active, :atom,
     default: nil,
     doc:
-      "which nav item to mark active (:panel, :metricas, :attendance, :people, :alerts, :admin)"
+      "which nav item to mark active (:panel, :metricas, :attendance, :people, :consolidation, :alerts, :admin)"
 
   slot :inner_block, required: true
 
@@ -174,6 +174,11 @@ defmodule SgAdminWeb.Layouts do
               active={@active == :attendance}
             />
             <.nav_item label="Personas" href={~p"/personas"} active={@active == :people} />
+            <.nav_item
+              label="Consolidación"
+              href={~p"/consolidacion"}
+              active={@active == :consolidation}
+            />
 
             <%= if @current_profile.admin do %>
               <div class="mt-3 px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-base-content/50">
@@ -224,7 +229,7 @@ defmodule SgAdminWeb.Layouts do
         label="Gente"
         href={~p"/personas"}
         icon="hero-users"
-        active={@active == :people}
+        active={@active in [:people, :consolidation]}
       />
     </nav>
     """
@@ -254,7 +259,7 @@ defmodule SgAdminWeb.Layouts do
   attr :active, :atom,
     default: nil,
     doc:
-      "nav item to mark active: :health :structure :people :users :alerts_config :absence_reasons :audit"
+      "nav item to mark active: :health :structure :people :users :alerts_config :absence_reasons :consolidation_stages :audit"
 
   attr :back, :string, default: nil, doc: "path for the return link shown above the title"
 
@@ -383,7 +388,8 @@ defmodule SgAdminWeb.Layouts do
       {"Reglas",
        [
          {:alerts_config, "Configuración de alertas", ~p"/admin/alertas"},
-         {:absence_reasons, "Motivos de ausencia", ~p"/admin/motivos"}
+         {:absence_reasons, "Motivos de ausencia", ~p"/admin/motivos"},
+         {:consolidation_stages, "Etapas de consolidación", ~p"/admin/consolidacion"}
        ]},
       {"Sistema",
        [

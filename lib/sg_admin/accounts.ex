@@ -36,6 +36,7 @@ defmodule SgAdmin.Accounts do
       define :update_profile, action: :update
       define :link_profile_user, action: :link_user
       define :assign_follow_up_owner, action: :assign_follow_up_owner
+      define :set_consolidation_stage, action: :set_consolidation_stage
       define :set_photo_consent, action: :set_photo_consent
       define :join_household, action: :join_household
       define :leave_household, action: :leave_household

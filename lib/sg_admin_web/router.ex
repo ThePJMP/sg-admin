@@ -36,6 +36,7 @@ defmodule SgAdminWeb.Router do
       live "/alertas", AttendanceAlertsLive, :index
       live "/asistencia", AsistenciaLive, :index
       live "/personas", PersonasLive, :index
+      live "/consolidacion", ConsolidacionLive, :index
       live "/onboarding", OnboardingLive, :index
       live "/profiles/:id", ProfileLive, :show
       live "/events/:id/dashboard", EventDashboardLive, :show
@@ -79,6 +80,7 @@ defmodule SgAdminWeb.Router do
       end
 
       live "/admin/motivos", AdminAbsenceReasonsLive, :index
+      live "/admin/consolidacion", AdminConsolidationStagesLive, :index
       live "/admin/alertas", AdminAlertsConfigLive, :index
     end
   end

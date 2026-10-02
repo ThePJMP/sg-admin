@@ -22,7 +22,7 @@ defmodule SgAdminWeb.ProfileLive do
 
     profile =
       Accounts.get_profile_detail!(id, actor: actor)
-      |> Ash.load!([:user, :follow_up_owner, household: [:members]], authorize?: false)
+      |> Ash.load!([:user, :follow_up_owner, :consolidation_stage, household: [:members]], authorize?: false)
 
     {:ok,
      socket
@@ -37,6 +37,7 @@ defmodule SgAdminWeb.ProfileLive do
      )
      |> assign_memberships()
      |> assign_assignable_leaders()
+     |> assign(consolidation_stages: Groups.list_consolidation_stages!(actor: actor))
      |> assign_notes()}
   end
 
@@ -126,19 +127,37 @@ defmodule SgAdminWeb.ProfileLive do
      |> assign(editing: false, profile: profile, page_title: profile.name)}
   end
 
+  def handle_event("set_consolidation_stage", %{"stage_id" => stage_id}, socket) do
+    actor = socket.assigns.current_user
+
+    case Accounts.set_consolidation_stage(
+           socket.assigns.profile,
+           %{consolidation_stage_id: blank_to_nil(stage_id)},
+           actor: actor
+         ) do
+      {:ok, _profile} ->
+        {:noreply,
+         socket
+         |> put_flash(:info, "Etapa de consolidación actualizada.")
+         |> reload_profile()
+         |> assign_notes()}
+
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, "No se pudo cambiar la etapa.")}
+    end
+  end
+
   def handle_event("assign_follow_up_owner", %{"owner_id" => owner_id}, socket) do
     actor = socket.assigns.current_user
 
     case Accounts.assign_follow_up_owner(
            socket.assigns.profile,
            %{follow_up_owner_id: blank_to_nil(owner_id)}, actor: actor) do
-      {:ok, profile} ->
-        profile = Ash.load!(profile, [:user, :follow_up_owner], authorize?: false)
-
+      {:ok, _profile} ->
         {:noreply,
          socket
          |> put_flash(:info, "Responsable de seguimiento actualizado.")
-         |> assign(profile: profile)
+         |> reload_profile()
          |> assign_notes()}
 
       {:error, _} ->
@@ -236,6 +255,14 @@ defmodule SgAdminWeb.ProfileLive do
     end
   end
 
+  # An archived stage drops off the board but a person can still sit in it —
+  # keep it selectable so the select reflects reality.
+  defp stages_with_current(stages, %{consolidation_stage: %{id: id} = current}) do
+    if Enum.any?(stages, &(&1.id == id)), do: stages, else: stages ++ [current]
+  end
+
+  defp stages_with_current(stages, _profile), do: stages
+
   defp blank_to_nil(""), do: nil
   defp blank_to_nil(value), do: value
 
@@ -243,7 +270,7 @@ defmodule SgAdminWeb.ProfileLive do
     profile =
       socket.assigns.profile.id
       |> Accounts.get_profile_detail!(actor: socket.assigns.current_user)
-      |> Ash.load!([:user, :follow_up_owner, household: [:members]], authorize?: false)
+      |> Ash.load!([:user, :follow_up_owner, :consolidation_stage, household: [:members]], authorize?: false)
 
     assign(socket, profile: profile)
   end
@@ -372,6 +399,7 @@ defmodule SgAdminWeb.ProfileLive do
   defp activity_tag(%{kind: :visit}), do: "Visita"
   defp activity_tag(%{kind: :message}), do: "Mensaje"
   defp activity_tag(%{kind: :handoff}), do: "Responsable"
+  defp activity_tag(%{kind: :stage_change}), do: "Consolidación"
 
   defp activity_tag(%{kind: :task, status: :done}), do: "Tarea · hecha"
   defp activity_tag(%{kind: :task, status: :cancelled}), do: "Tarea · cancelada"
@@ -697,6 +725,20 @@ defmodule SgAdminWeb.ProfileLive do
                     selected={@profile.follow_up_owner_id == p.id}
                   >
                     {p.name}
+                  </option>
+                </select>
+              </form>
+            </.fact>
+            <.fact label="Consolidación">
+              <form id="consolidation-stage-form" phx-change="set_consolidation_stage">
+                <select name="stage_id" class="select select-xs w-full rounded-[7px]">
+                  <option value="">Fuera del embudo</option>
+                  <option
+                    :for={stage <- stages_with_current(@consolidation_stages, @profile)}
+                    value={stage.id}
+                    selected={@profile.consolidation_stage_id == stage.id}
+                  >
+                    {stage.name}
                   </option>
                 </select>
               </form>

@@ -128,6 +128,7 @@ defmodule SgAdmin.Groups do
       define :log_activity, action: :log
       define :add_activity_task, action: :add_task
       define :log_handoff, action: :log_handoff
+      define :log_stage_change, action: :log_stage_change
       define :complete_activity, action: :complete
       define :reopen_activity, action: :reopen
       define :cancel_activity, action: :cancel
@@ -139,6 +140,16 @@ defmodule SgAdmin.Groups do
 
     resource SgAdmin.Groups.ActivityParticipant do
       define :list_activity_participants, action: :read
+    end
+
+    resource SgAdmin.Groups.ConsolidationStage do
+      define :get_consolidation_stage, action: :read, get_by: :id
+      define :list_consolidation_stages, action: :ordered
+      define :list_all_consolidation_stages, action: :all_including_archived
+      define :create_consolidation_stage, action: :create
+      define :update_consolidation_stage, action: :update
+      define :destroy_consolidation_stage, action: :destroy
+      define :unarchive_consolidation_stage, action: :unarchive
     end
 
     resource SgAdmin.Groups.AbsenceReason do

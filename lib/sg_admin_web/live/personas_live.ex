@@ -5,8 +5,10 @@ defmodule SgAdminWeb.PersonasLive do
   six-week attendance pulse; the entry point to a profile, so the profile
   is never reached without a listing.
 
-  Search by name + a `Todas / En riesgo / Líderes` segment, both as query
-  params. "En riesgo" is the `AttendanceAlerts` streak set, not `< 65%`.
+  Search by name + a `Todas / En riesgo / Líderes / Sin responsable / En
+  consolidación` segment, both as query params. "En riesgo" is the
+  `AttendanceAlerts` streak set, not `< 65%`. The last two (ETAPA_9.md §5b)
+  read `follow_up_owner_id` / `consolidation_stage_id`.
   """
   use SgAdminWeb, :live_view
 
@@ -14,7 +16,14 @@ defmodule SgAdminWeb.PersonasLive do
   alias SgAdmin.Groups.NetworkPeople
   alias SgAdminWeb.Helpers.EsDate
 
-  @segments [{"todas", "Todas"}, {"riesgo", "En riesgo"}, {"lideres", "Líderes"}]
+  @segments [
+    {"todas", "Todas"},
+    {"riesgo", "En riesgo"},
+    {"lideres", "Líderes"},
+    {"sin_responsable", "Sin responsable"},
+    {"consolidacion", "En consolidación"}
+  ]
+  @segment_keys Enum.map(@segments, &elem(&1, 0))
 
   @impl true
   def mount(_params, _session, socket) do
@@ -30,7 +39,7 @@ defmodule SgAdminWeb.PersonasLive do
   @impl true
   def handle_params(params, _uri, socket) do
     query = params["q"] || ""
-    filter = if params["filtro"] in ~w(todas riesgo lideres), do: params["filtro"], else: "todas"
+    filter = if params["filtro"] in @segment_keys, do: params["filtro"], else: "todas"
 
     people =
       NetworkPeople.list(socket.assigns.scope_groups, socket.assigns.current_user,
@@ -99,8 +108,11 @@ defmodule SgAdminWeb.PersonasLive do
     >
       <div class="rounded-lg border border-base-300 bg-base-100">
         <div class="flex flex-col gap-3 border-b border-base-200 px-4 py-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
-          <div class="text-sm font-semibold">
+          <div class="flex items-center gap-3 text-sm font-semibold">
             {length(@people)} {(length(@people) == 1 && "persona") || "personas"} en tu red
+            <.link navigate={~p"/consolidacion"} class="text-xs font-semibold text-primary">
+              Tablero de consolidación →
+            </.link>
           </div>
           <div class="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center">
             <form id="personas-search" phx-change="search" phx-submit="search">
@@ -144,6 +156,9 @@ defmodule SgAdminWeb.PersonasLive do
               <div class="truncate text-xs text-base-content/60">
                 {person.group_name}
                 <span :if={person.at_risk?} class="text-[#7c1405]">· en riesgo</span>
+                <span :if={person.profile.consolidation_stage}>
+                  · {person.profile.consolidation_stage.name}
+                </span>
               </div>
             </div>
             <div class="flex flex-none items-center gap-2">
@@ -165,12 +180,13 @@ defmodule SgAdminWeb.PersonasLive do
         </div>
 
         <div class="hidden overflow-x-auto lg:block">
-          <table class="w-full min-w-[720px] text-[13px]">
+          <table class="w-full min-w-[820px] text-[13px]">
             <thead>
               <tr class="text-[11px] font-semibold text-base-content/60 [&>th]:border-b [&>th]:border-base-200 [&>th]:px-2.5 [&>th]:py-2.5 [&>th:first-child]:pl-4">
                 <th class="text-left">Persona</th>
                 <th class="text-left">Grupo</th>
                 <th class="text-left">Mentor</th>
+                <th class="text-left">Consolidación</th>
                 <th class="text-left">Últimas 6</th>
                 <th class="text-right">%</th>
                 <th class="text-left">Última vez</th>
@@ -196,6 +212,10 @@ defmodule SgAdminWeb.PersonasLive do
                 </td>
                 <td class="text-base-content/70">{person.group_name}</td>
                 <td class="text-base-content/70">{person.mentor_name || "—"}</td>
+                <td class="text-base-content/70">
+                  {(person.profile.consolidation_stage && person.profile.consolidation_stage.name) ||
+                    "—"}
+                </td>
                 <td>
                   <div class="flex gap-[3px]">
                     <span
@@ -221,7 +241,7 @@ defmodule SgAdminWeb.PersonasLive do
                 </td>
               </tr>
               <tr :if={@people == []}>
-                <td colspan="7" class="px-4 py-8 text-center text-sm text-base-content/60">
+                <td colspan="8" class="px-4 py-8 text-center text-sm text-base-content/60">
                   {(@scope_groups == [] && "No lideras ningún grupo todavía.") ||
                     "Nadie coincide con esta búsqueda."}
                 </td>

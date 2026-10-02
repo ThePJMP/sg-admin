@@ -28,6 +28,7 @@ defmodule SgAdmin.Accounts.Changes.CreatePublicSignupMembership do
         )
 
       assign_follow_up_owner(profile, group_id)
+      enter_consolidation_funnel(profile)
       log_how_did_you_hear(profile, Ash.Changeset.get_argument(changeset, :how_did_you_hear))
 
       {:ok, profile}
@@ -62,6 +63,21 @@ defmodule SgAdmin.Accounts.Changes.CreatePublicSignupMembership do
         ]
       ]
     )
+  end
+
+  # Entra en la primera etapa activa del embudo (ETAPA_9.md §2: "lo pone en
+  # la primera etapa activa"). Sin etapas configuradas, queda fuera.
+  defp enter_consolidation_funnel(profile) do
+    case Groups.list_consolidation_stages!(authorize?: false) do
+      [first | _] ->
+        SgAdmin.Accounts.set_consolidation_stage(profile, %{consolidation_stage_id: first.id},
+          actor: nil,
+          authorize?: false
+        )
+
+      [] ->
+        :ok
+    end
   end
 
   defp log_how_did_you_hear(_profile, nil), do: :ok

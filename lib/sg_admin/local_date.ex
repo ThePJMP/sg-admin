@@ -14,6 +14,12 @@ defmodule SgAdmin.LocalDate do
     now() |> DateTime.to_date()
   end
 
+  @doc "The local calendar day a UTC timestamp falls on."
+  @spec from_utc(DateTime.t()) :: Date.t()
+  def from_utc(%DateTime{} = datetime) do
+    datetime |> DateTime.add(@utc_offset_hours, :hour) |> DateTime.to_date()
+  end
+
   @spec now() :: DateTime.t()
   def now do
     DateTime.utc_now() |> DateTime.add(@utc_offset_hours, :hour)

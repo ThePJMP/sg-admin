@@ -91,6 +91,13 @@ defmodule SgAdmin.Groups.Activity do
       change SgAdmin.Groups.Changes.StampActivityAuthor
     end
 
+    create :log_stage_change do
+      description "Autogenerada por Profile.set_consolidation_stage (ETAPA_9.md §3) — kind forzado por código, nunca desde un formulario/parámetro de usuario."
+      accept [:body, :profile_id]
+      change set_attribute(:kind, :stage_change)
+      change SgAdmin.Groups.Changes.StampActivityAuthor
+    end
+
     update :complete do
       accept []
       require_atomic? false
@@ -174,7 +181,7 @@ defmodule SgAdmin.Groups.Activity do
     uuid_primary_key :id
 
     attribute :kind, :atom do
-      constraints one_of: [:note, :call, :visit, :message, :task, :handoff]
+      constraints one_of: [:note, :call, :visit, :message, :task, :handoff, :stage_change]
       allow_nil? false
       public? true
     end
