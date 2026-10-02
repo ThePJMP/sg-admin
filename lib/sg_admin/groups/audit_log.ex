@@ -96,10 +96,10 @@ defmodule SgAdmin.Groups.AuditLog do
         |> Enum.map(&{mod, type_label, &1})
       end)
 
-    names = resolve_names(tagged)
+    threaded = thread_previous_values(tagged)
+    names = resolve_names(threaded)
 
-    tagged
-    |> thread_previous_values()
+    threaded
     |> Enum.sort_by(fn {row, _prev} -> row.version.version_inserted_at end, {:desc, DateTime})
     |> Enum.take(limit)
     |> Enum.map(&build_row(&1, names))
@@ -111,7 +111,10 @@ defmodule SgAdmin.Groups.AuditLog do
   # --- previous-value threading --------------------------------------
 
   # For each object we walk its versions oldest-first, remembering the last
-  # value seen for every field, so an update row can say `from → to`.
+  # value seen for every field, so an update row can say `from → to`. `state`
+  # is everything known about the object as of that version: a destroy
+  # version carries no fields of its own, so a removed Membership would
+  # otherwise lose its person and group.
   defp thread_previous_values(tagged) do
     tagged
     |> Enum.group_by(fn {mod, _label, v} -> {mod, v.version_source_id} end)
@@ -121,7 +124,8 @@ defmodule SgAdmin.Groups.AuditLog do
       |> Enum.map_reduce(%{}, fn {mod, label, v}, seen ->
         changed = v.changes || %{}
         prev = Map.take(seen, Map.keys(changed))
-        {{%{mod: mod, type_label: label, version: v}, prev}, Map.merge(seen, changed)}
+        state = Map.merge(seen, changed)
+        {{%{mod: mod, type_label: label, version: v, state: state}, prev}, state}
       end)
       |> elem(0)
     end)
@@ -129,8 +133,8 @@ defmodule SgAdmin.Groups.AuditLog do
 
   # --- name resolution ----------------------------------------------
 
-  defp resolve_names(tagged) do
-    ids = collect_ids(tagged)
+  defp resolve_names(threaded) do
+    ids = collect_ids(threaded)
 
     %{
       groups: batch(Groups.Group, ids.groups, & &1.name, :all_including_archived),
@@ -150,10 +154,10 @@ defmodule SgAdmin.Groups.AuditLog do
     }
   end
 
-  defp collect_ids(tagged) do
-    Enum.reduce(tagged, blank_ids(), fn {mod, _label, v}, acc ->
+  defp collect_ids(threaded) do
+    Enum.reduce(threaded, blank_ids(), fn {%{mod: mod, version: v, state: state}, _prev}, acc ->
       acc = add_source_id(acc, mod, v.version_source_id)
-      merge_change_ids(acc, v.changes || %{})
+      merge_change_ids(acc, state)
     end)
   end
 
@@ -209,7 +213,7 @@ defmodule SgAdmin.Groups.AuditLog do
 
   # --- row building -----------------------------------------------
 
-  defp build_row({%{mod: mod, type_label: type_label, version: v}, prev}, names) do
+  defp build_row({%{mod: mod, type_label: type_label, version: v, state: state}, prev}, names) do
     action_name = to_string(v.version_action_name)
 
     %{
@@ -217,7 +221,7 @@ defmodule SgAdmin.Groups.AuditLog do
       who: who(v),
       verb: verb(v.version_action_type, action_name, type_label),
       object_type: type_label,
-      object_label: object_label(mod, v, names),
+      object_label: object_label(mod, v, state, names),
       changes: change_lines(v.version_action_type, action_name, v.changes || %{}, prev, names)
     }
   end
@@ -243,40 +247,38 @@ defmodule SgAdmin.Groups.AuditLog do
   defp verb(:update, "update_attendance_alert_settings", _type), do: "Ajustó"
   defp verb(:update, _name, _type), do: "Actualizó"
 
-  defp object_label(SgAdmin.Groups.Group.Version, v, names),
+  defp object_label(SgAdmin.Groups.Group.Version, v, _state, names),
     do: Map.get(names.groups, v.version_source_id, "grupo")
 
-  defp object_label(SgAdmin.Groups.GroupType.Version, v, names),
+  defp object_label(SgAdmin.Groups.GroupType.Version, v, _state, names),
     do: Map.get(names.group_types, v.version_source_id, "tipo de grupo")
 
-  defp object_label(SgAdmin.Groups.Title.Version, v, names),
+  defp object_label(SgAdmin.Groups.Title.Version, v, _state, names),
     do: Map.get(names.titles, v.version_source_id, "cargo")
 
-  defp object_label(SgAdmin.Groups.Event.Version, v, names),
+  defp object_label(SgAdmin.Groups.Event.Version, v, _state, names),
     do: Map.get(names.events, v.version_source_id, "evento")
 
-  defp object_label(SgAdmin.Groups.Organization.Version, v, names),
+  defp object_label(SgAdmin.Groups.Organization.Version, v, _state, names),
     do: Map.get(names.orgs, v.version_source_id, "organización")
 
-  defp object_label(SgAdmin.Accounts.Profile.Version, v, names),
+  defp object_label(SgAdmin.Accounts.Profile.Version, v, _state, names),
     do: Map.get(names.profiles, v.version_source_id, "persona")
 
-  defp object_label(SgAdmin.Groups.AbsenceReason.Version, v, names),
+  defp object_label(SgAdmin.Groups.AbsenceReason.Version, v, _state, names),
     do: Map.get(names.reasons, v.version_source_id, "motivo")
 
-  defp object_label(SgAdmin.Accounts.User.Version, v, names) do
+  defp object_label(SgAdmin.Accounts.User.Version, v, _state, names) do
     Map.get(names.users, v.version_source_id) || (v.changes || %{})["email"] || "una cuenta"
   end
 
-  defp object_label(SgAdmin.Groups.Membership.Version, v, names) do
-    changes = v.changes || %{}
+  defp object_label(SgAdmin.Groups.Membership.Version, _v, changes, names) do
     person = Map.get(names.profiles, changes["profile_id"], "alguien")
     group = Map.get(names.groups, changes["group_id"], "un grupo")
     "#{person} · #{group}"
   end
 
-  defp object_label(SgAdmin.Groups.ProfileTitle.Version, v, names) do
-    changes = v.changes || %{}
+  defp object_label(SgAdmin.Groups.ProfileTitle.Version, _v, changes, names) do
     person = Map.get(names.profiles, changes["profile_id"], "alguien")
     title = Map.get(names.titles, changes["title_id"], "un cargo")
     "#{title} · #{person}"
