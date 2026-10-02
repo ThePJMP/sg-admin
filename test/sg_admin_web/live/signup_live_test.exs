@@ -134,4 +134,51 @@ defmodule SgAdminWeb.SignupLiveTest do
              |> Ash.Query.filter(name == "Bot Spam")
              |> Ash.read!(authorize?: false)
   end
+
+  test "an empty token shows the neutral page", %{conn: conn} do
+    # `/registro/` with no segment doesn't route; a whitespace-only token is the closest
+    # thing a visitor can type, and must not match a group with no token.
+    {:ok, _view, html} = live(conn, ~p"/registro/%20")
+    assert html =~ "Este enlace ya no está activo"
+  end
+
+  test "a revoked token (rotated away) shows the neutral page", %{conn: conn} do
+    group = group_with_token!()
+    old_token = group.public_signup_token
+    {:ok, _} = Groups.rotate_group_signup_token(group, actor: admin_actor())
+
+    {:ok, _view, html} = live(conn, ~p"/registro/#{old_token}")
+    assert html =~ "Este enlace ya no está activo"
+  end
+
+  test "submitting on the neutral page creates nothing", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/registro/does-not-exist")
+
+    render_hook(view, "save", %{
+      "signup" => %{"first_name" => "Fantasma", "paternal_last_name" => "X"}
+    })
+
+    assert [] = Profile |> Ash.Query.filter(name == "Fantasma X") |> Ash.read!(authorize?: false)
+    assert render(view) =~ "Este enlace ya no está activo"
+  end
+
+  test "an invalid submission re-renders the form with the error and creates nothing", %{
+    conn: conn
+  } do
+    group = group_with_token!()
+    {:ok, view, _html} = live(conn, ~p"/registro/#{group.public_signup_token}")
+
+    html =
+      view
+      |> form("form", %{"signup" => %{"first_name" => "", "paternal_last_name" => "Sin Nombre"}})
+      |> render_submit()
+
+    refute html =~ "¡Gracias por registrarte!"
+    assert html =~ "text-error"
+
+    assert [] =
+             Profile
+             |> Ash.Query.filter(paternal_last_name == "Sin Nombre")
+             |> Ash.read!(authorize?: false)
+  end
 end
