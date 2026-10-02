@@ -110,7 +110,10 @@ defmodule SgAdminWeb.PersonasLive do
         <div class="flex flex-col gap-3 border-b border-base-200 px-4 py-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
           <div class="flex items-center gap-3 text-sm font-semibold">
             {length(@people)} {(length(@people) == 1 && "persona") || "personas"} en tu red
-            <.link navigate={~p"/consolidacion"} class="text-xs font-semibold text-primary">
+            <.link
+              navigate={~p"/consolidacion"}
+              class="inline-flex min-h-6 items-center text-xs font-semibold text-primary"
+            >
               Tablero de consolidación →
             </.link>
           </div>

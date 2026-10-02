@@ -106,7 +106,7 @@ defmodule SgAdminWeb.Layouts do
             <.link
               :if={@back}
               navigate={@back}
-              class="mb-0.5 -ml-1 flex w-fit items-center gap-0.5 text-[13px] font-bold text-primary lg:hidden"
+              class="mb-0.5 -ml-1 flex min-h-6 w-fit items-center gap-0.5 text-[13px] font-bold text-primary lg:hidden"
             >
               <.icon name="hero-chevron-left" class="size-4" /> Atrás
             </.link>
@@ -280,7 +280,7 @@ defmodule SgAdminWeb.Layouts do
             <.link
               :if={@back}
               navigate={@back}
-              class="mb-0.5 -ml-1 flex w-fit items-center gap-0.5 text-[13px] font-semibold text-primary"
+              class="mb-0.5 -ml-1 flex min-h-6 w-fit items-center gap-0.5 text-[13px] font-semibold text-primary"
             >
               <.icon name="hero-chevron-left" class="size-4" /> {@back_label || "Volver"}
             </.link>

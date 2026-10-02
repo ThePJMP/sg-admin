@@ -172,7 +172,7 @@ defmodule SgAdminWeb.AdminAbsenceReasonsLive do
             phx-click="toggle_streak"
             phx-value-id={reason.id}
             title="Cambiar"
-            class="cursor-pointer"
+            class="inline-flex min-h-6 cursor-pointer items-center"
           >
             <.admin_pill kind={if reason.breaks_streak?, do: :tag, else: :plain}>
               {if reason.breaks_streak?, do: "Corta la racha", else: "No corta la racha"}
