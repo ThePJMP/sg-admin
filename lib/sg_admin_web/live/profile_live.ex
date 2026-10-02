@@ -470,7 +470,7 @@ defmodule SgAdminWeb.ProfileLive do
     >
       <.link
         navigate={~p"/personas"}
-        class="text-xs font-semibold text-base-content/60 hover:text-primary"
+        class="text-xs font-semibold text-base-content/70 hover:text-primary"
       >
         ← Todas las personas
       </.link>
@@ -482,7 +482,7 @@ defmodule SgAdminWeb.ProfileLive do
             <% {ref_pct, ref_detail} = ref_percent_label(@attendance.reference) %>
             <div class="flex items-baseline gap-3.5">
               <div class="text-[42px] font-bold leading-none -tracking-[0.02em]">{ref_pct}</div>
-              <div class="text-[13px] leading-tight text-base-content/60">
+              <div class="text-[13px] leading-tight text-base-content/70">
                 asistencia · últimas 6 semanas<br />
                 <span class="text-[12px]">{ref_detail}</span>
               </div>
@@ -494,7 +494,7 @@ defmodule SgAdminWeb.ProfileLive do
                 class="flex flex-1 flex-col gap-1"
               >
                 <div class={["h-9 rounded-[3px]", cell_class(status)]}></div>
-                <div class="text-center text-[10px] text-base-content/50">{i + 1}</div>
+                <div class="text-center text-[10px] text-base-content/70">{i + 1}</div>
               </div>
             </div>
 
@@ -510,7 +510,7 @@ defmodule SgAdminWeb.ProfileLive do
             </div>
 
             <div :if={length(@attendance.events) > 1} class="mt-4 border-t border-base-200 pt-3">
-              <div class="mb-2 text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+              <div class="mb-2 text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
                 Por evento
               </div>
               <div class="flex flex-col gap-3">
@@ -522,7 +522,7 @@ defmodule SgAdminWeb.ProfileLive do
                     {event_title(entry.event)}
                     <span
                       :if={@attendance.reference && entry.event.id == @attendance.reference.event.id}
-                      class="ml-1 rounded-full bg-base-300 px-1.5 py-0.5 text-[10px] font-semibold text-base-content/60"
+                      class="ml-1 rounded-full bg-base-300 px-1.5 py-0.5 text-[10px] font-semibold text-base-content/70"
                     >
                       referencia
                     </span>
@@ -556,13 +556,13 @@ defmodule SgAdminWeb.ProfileLive do
                 class="rounded-[7px] border border-base-200 bg-base-200 px-3 py-2.5"
               >
                 <p class="text-[13px] leading-relaxed">{note.body}</p>
-                <p class="mt-1.5 text-[11px] text-base-content/60">
+                <p class="mt-1.5 text-[11px] text-base-content/70">
                   <span :if={note.tag} class="font-semibold text-[#7c1405]">{note.tag} · </span>
                   {note.author || "—"} · {EsDate.short(note.at)}
                 </p>
               </div>
 
-              <p :if={@notes == []} class="py-2 text-xs text-base-content/50">
+              <p :if={@notes == []} class="py-2 text-xs text-base-content/70">
                 Todavía no hay notas.
               </p>
 
@@ -596,7 +596,7 @@ defmodule SgAdminWeb.ProfileLive do
                   class="w-full rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-2 text-[13px]"
                 ></textarea>
                 <div :if={@note_kind in [:call, :visit, :message]} class="flex flex-col gap-1">
-                  <label class="text-[11px] text-base-content/60">¿Quién participó?</label>
+                  <label class="text-[11px] text-base-content/70">¿Quién participó?</label>
                   <select
                     name="participant_ids[]"
                     multiple
@@ -694,7 +694,7 @@ defmodule SgAdminWeb.ProfileLive do
                   }
                 }
               </script>
-              <span :if={!@profile.phone} class="text-base-content/40">—</span>
+              <span :if={!@profile.phone} class="text-base-content/70">—</span>
             </.fact>
             <.fact label="Cumpleaños">
               {(@profile.date_of_birth && EsDate.day_month(@profile.date_of_birth)) || "—"}
@@ -703,9 +703,9 @@ defmodule SgAdminWeb.ProfileLive do
             <.fact label="Ocupación">{@profile.occupation || "—"}</.fact>
             <.fact label="Domicilio">{@profile.address || "—"}</.fact>
             <.fact label="Grupos">
-              <span :if={@memberships == []} class="text-base-content/40">Sin grupos</span>
+              <span :if={@memberships == []} class="text-base-content/70">Sin grupos</span>
               <span :for={{m, i} <- Enum.with_index(@memberships)}>
-                <span :if={i > 0} class="text-base-content/40"> · </span>
+                <span :if={i > 0} class="text-base-content/70"> · </span>
                 <.link navigate={~p"/groups/#{m.group_id}/dashboard"} class="link link-hover">
                   {membership_label(m)}
                 </.link>
@@ -762,12 +762,12 @@ defmodule SgAdminWeb.ProfileLive do
                 class={[
                   "rounded-full px-2 py-0.5 text-[11px] font-semibold",
                   (@profile.photo_consent && "bg-secondary/20 text-secondary") ||
-                    "bg-base-300 text-base-content/60"
+                    "bg-base-300 text-base-content/70"
                 ]}
               >
                 {(@profile.photo_consent && "Sí") || "No"}
               </button>
-              <span :if={@profile.photo_consent_at} class="ml-2 text-[11px] text-base-content/50">
+              <span :if={@profile.photo_consent_at} class="ml-2 text-[11px] text-base-content/70">
                 desde {EsDate.short(DateTime.to_date(@profile.photo_consent_at))}
               </span>
             </.fact>
@@ -778,7 +778,7 @@ defmodule SgAdminWeb.ProfileLive do
                   <button
                     type="button"
                     phx-click="leave_household"
-                    class="text-[11px] text-base-content/50 hover:text-primary"
+                    class="text-[11px] text-base-content/70 hover:text-primary"
                     data-confirm="¿Quitar a esta persona del hogar?"
                   >
                     Salir del hogar
@@ -789,12 +789,12 @@ defmodule SgAdminWeb.ProfileLive do
                     :for={{m, i} <- Enum.with_index(@profile.household.members)}
                     :if={m.id != @profile.id}
                   >
-                    <span :if={i > 0} class="text-base-content/40"> · </span>
+                    <span :if={i > 0} class="text-base-content/70"> · </span>
                     <.link navigate={~p"/profiles/#{m.id}"} class="link link-hover">
                       {m.name}
                     </.link>
                   </span>
-                  <span :if={length(@profile.household.members) <= 1} class="text-base-content/40">
+                  <span :if={length(@profile.household.members) <= 1} class="text-base-content/70">
                     Sin más miembros todavía.
                   </span>
                 </div>
@@ -878,7 +878,7 @@ defmodule SgAdminWeb.ProfileLive do
   defp fact(assigns) do
     ~H"""
     <div class="border-b border-base-200 px-4 py-3 last:border-b-0">
-      <div class="text-[11px] text-base-content/60">{@label}</div>
+      <div class="text-[11px] text-base-content/70">{@label}</div>
       <div class="mt-0.5 text-[13px] leading-snug">{render_slot(@inner_block)}</div>
     </div>
     """

@@ -79,7 +79,7 @@ defmodule SgAdminWeb.PersonasLive do
   defp format_percent(nil), do: "—"
   defp format_percent(p), do: "#{p}%"
 
-  defp last_seen_label(nil), do: {"—", "bg-[#eae7e7] text-base-content/60"}
+  defp last_seen_label(nil), do: {"—", "bg-[#eae7e7] text-base-content/70"}
 
   defp last_seen_label(date) do
     if Date.compare(
@@ -135,7 +135,7 @@ defmodule SgAdminWeb.PersonasLive do
                 class={[
                   "whitespace-nowrap rounded-[5px] px-3 py-1.5 text-xs transition-colors lg:px-2.5 lg:py-1",
                   (@filter == key && "bg-base-100 font-semibold shadow-sm") ||
-                    "font-medium text-base-content/60"
+                    "font-medium text-base-content/70"
                 ]}
               >
                 {label}
@@ -153,7 +153,7 @@ defmodule SgAdminWeb.PersonasLive do
           >
             <div class="min-w-0 flex-1">
               <div class="truncate text-[15px] font-semibold">{person.profile.name}</div>
-              <div class="truncate text-xs text-base-content/60">
+              <div class="truncate text-xs text-base-content/70">
                 {person.group_name}
                 <span :if={person.at_risk?} class="text-[#7c1405]">· en riesgo</span>
                 <span :if={person.profile.consolidation_stage}>
@@ -173,7 +173,7 @@ defmodule SgAdminWeb.PersonasLive do
               </div>
             </div>
           </.link>
-          <p :if={@people == []} class="px-4 py-8 text-center text-sm text-base-content/60">
+          <p :if={@people == []} class="px-4 py-8 text-center text-sm text-base-content/70">
             {(@scope_groups == [] && "No lideras ningún grupo todavía.") ||
               "Nadie coincide con esta búsqueda."}
           </p>
@@ -182,7 +182,7 @@ defmodule SgAdminWeb.PersonasLive do
         <div class="hidden overflow-x-auto lg:block">
           <table class="w-full min-w-[820px] text-[13px]">
             <thead>
-              <tr class="text-[11px] font-semibold text-base-content/60 [&>th]:border-b [&>th]:border-base-200 [&>th]:px-2.5 [&>th]:py-2.5 [&>th:first-child]:pl-4">
+              <tr class="text-[11px] font-semibold text-base-content/70 [&>th]:border-b [&>th]:border-base-200 [&>th]:px-2.5 [&>th]:py-2.5 [&>th:first-child]:pl-4">
                 <th class="text-left">Persona</th>
                 <th class="text-left">Grupo</th>
                 <th class="text-left">Mentor</th>
@@ -205,7 +205,7 @@ defmodule SgAdminWeb.PersonasLive do
                   >
                     {person.profile.name}
                   </.link>
-                  <div class="text-xs text-base-content/60">
+                  <div class="text-xs text-base-content/70">
                     {role_label(person.leader?)}
                     <span :if={person.at_risk?} class="ml-1 text-[#7c1405]">· en riesgo</span>
                   </div>
@@ -241,7 +241,7 @@ defmodule SgAdminWeb.PersonasLive do
                 </td>
               </tr>
               <tr :if={@people == []}>
-                <td colspan="8" class="px-4 py-8 text-center text-sm text-base-content/60">
+                <td colspan="8" class="px-4 py-8 text-center text-sm text-base-content/70">
                   {(@scope_groups == [] && "No lideras ningún grupo todavía.") ||
                     "Nadie coincide con esta búsqueda."}
                 </td>

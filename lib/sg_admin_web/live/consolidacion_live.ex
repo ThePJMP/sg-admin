@@ -205,7 +205,7 @@ defmodule SgAdminWeb.ConsolidacionLive do
             class={[
               "whitespace-nowrap rounded-[5px] px-3 py-1.5 text-xs transition-colors lg:px-2.5 lg:py-1",
               (@filter == key && "bg-base-100 font-semibold shadow-sm") ||
-                "font-medium text-base-content/60"
+                "font-medium text-base-content/70"
             ]}
           >
             {label}
@@ -228,7 +228,7 @@ defmodule SgAdminWeb.ConsolidacionLive do
         class="mb-4 flex flex-wrap items-end gap-3 rounded-lg border border-base-300 bg-base-100 p-4"
       >
         <label class="flex min-w-48 flex-1 flex-col gap-1.5">
-          <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+          <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
             Nombre
           </span>
           <input
@@ -240,7 +240,7 @@ defmodule SgAdminWeb.ConsolidacionLive do
           />
         </label>
         <label class="flex flex-col gap-1.5">
-          <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+          <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
             Grupo
           </span>
           <select aria-label="Grupo" name="group_id" class="select select-sm rounded-[7px]">
@@ -249,14 +249,14 @@ defmodule SgAdminWeb.ConsolidacionLive do
         </label>
         <button type="submit" class="btn btn-primary btn-sm">Agregar</button>
         <button type="button" phx-click="toggle_add" class="btn btn-ghost btn-sm">Cancelar</button>
-        <p class="basis-full text-xs text-base-content/60">
+        <p class="basis-full text-xs text-base-content/70">
           Entra como invitado del grupo, en la etapa «{hd(@stages).name}».
         </p>
       </form>
 
       <div
         :if={@stages == []}
-        class="rounded-lg border border-base-300 bg-base-100 px-4 py-8 text-center text-sm text-base-content/60"
+        class="rounded-lg border border-base-300 bg-base-100 px-4 py-8 text-center text-sm text-base-content/70"
       >
         Todavía no hay etapas de consolidación.
         <span :if={@current_profile.admin}>
@@ -297,7 +297,7 @@ defmodule SgAdminWeb.ConsolidacionLive do
                   >
                     {person.profile.name}
                   </.link>
-                  <div class="truncate text-[11px] text-base-content/60">{person.group_name}</div>
+                  <div class="truncate text-[11px] text-base-content/70">{person.group_name}</div>
                 </div>
                 <span
                   :if={person.profile.follow_up_owner}
@@ -313,7 +313,7 @@ defmodule SgAdminWeb.ConsolidacionLive do
                   Sin responsable
                 </span>
               </div>
-              <div class="mt-1.5 text-[11px] text-base-content/60">
+              <div class="mt-1.5 text-[11px] text-base-content/70">
                 {last_activity_label(@last_activity[person.profile.id])}
               </div>
               <div class="mt-2 flex justify-between gap-2">
@@ -346,7 +346,7 @@ defmodule SgAdminWeb.ConsolidacionLive do
             </article>
             <p
               :if={Map.get(@by_stage, stage.id, []) == []}
-              class="px-1 py-4 text-center text-xs text-base-content/50"
+              class="px-1 py-4 text-center text-xs text-base-content/70"
             >
               Nadie en esta etapa.
             </p>

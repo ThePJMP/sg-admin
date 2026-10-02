@@ -331,7 +331,7 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
 
       <div
         :if={!@new? && @type.archived_at}
-        class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-error/40 bg-error/10 px-4 py-3 text-sm text-error"
+        class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-error/40 bg-error/5 px-4 py-3 text-sm text-error"
       >
         <span>Este tipo está archivado. Sus grupos salen de las listas activas.</span>
         <button phx-click="unarchive" class="btn btn-outline btn-xs">Restaurar</button>
@@ -348,7 +348,7 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
           class="min-w-0 space-y-8"
         >
           <label class="flex max-w-xs flex-col gap-1.5">
-            <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+            <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
               Nombre del tipo
             </span>
             <input
@@ -359,7 +359,7 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
           </label>
 
           <section>
-            <h3 class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+            <h3 class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
               Dónde vive
             </h3>
             <label class="mt-2 flex cursor-pointer items-start gap-3 border-t border-base-200 py-3">
@@ -374,23 +374,23 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
                 <span class="block text-sm font-semibold">
                   Puede existir directamente bajo la organización
                 </span>
-                <span class="mt-0.5 block text-xs text-base-content/60">
+                <span class="mt-0.5 block text-xs text-base-content/70">
                   Sin esto, un grupo de este tipo siempre necesita un grupo padre.
                 </span>
               </span>
             </label>
           </section>
 
-          <p :if={@new?} class="max-w-[58ch] text-xs text-base-content/60">
+          <p :if={@new?} class="max-w-[58ch] text-xs text-base-content/70">
             Guarda el tipo para configurar qué puede contener, quién entra en él y cómo se
             llaman sus roles.
           </p>
 
           <section :if={!@new?}>
-            <h3 class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+            <h3 class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
               Qué puede contener
             </h3>
-            <p class="mt-1 max-w-[58ch] text-xs text-base-content/60">
+            <p class="mt-1 max-w-[58ch] text-xs text-base-content/70">
               Los tipos que pueden colgar directamente de un grupo de este tipo. Es la misma
               relación que la matriz de anidamiento, leída desde aquí. Se guarda al instante.
             </p>
@@ -407,18 +407,18 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
                   class="checkbox checkbox-sm"
                 />
                 <span class="flex-1 text-sm font-semibold">{sib.name}</span>
-                <span :if={sib.id == @type.id} class="text-xs text-base-content/50">
+                <span :if={sib.id == @type.id} class="text-xs text-base-content/70">
                   se anida en sí mismo
                 </span>
               </label>
-              <p :if={@siblings == []} class="py-3 text-xs text-base-content/50">
+              <p :if={@siblings == []} class="py-3 text-xs text-base-content/70">
                 No hay otros tipos en esta organización todavía.
               </p>
             </div>
           </section>
 
           <section :if={!@new?}>
-            <h3 class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+            <h3 class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
               Quién entra en él
             </h3>
             <div class="mt-2 border-t border-base-200">
@@ -435,7 +435,7 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
                 />
                 <span class="min-w-0">
                   <span class="block text-sm font-semibold">{elem(@flag_copy[flag], 0)}</span>
-                  <span class="mt-0.5 block text-xs text-base-content/60">
+                  <span class="mt-0.5 block text-xs text-base-content/70">
                     {elem(@flag_copy[flag], 1)}
                   </span>
                 </span>
@@ -444,7 +444,7 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
 
             <div class="pt-5">
               <div class="text-sm font-semibold">Alta de miembros por el líder</div>
-              <p class="mt-1 max-w-[58ch] text-xs text-base-content/60">
+              <p class="mt-1 max-w-[58ch] text-xs text-base-content/70">
                 Quién puede meter personas nuevas al grupo, y si esas altas necesitan revisión.
               </p>
               <div class="mt-3 flex flex-wrap gap-0.5 rounded-[7px] border border-base-300 bg-base-200 p-0.5">
@@ -453,7 +453,7 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
                   class={[
                     "cursor-pointer rounded-[5px] px-3 py-1.5 text-xs transition-colors",
                     (@form.params["member_creation_mode"] == Atom.to_string(mode) &&
-                       "bg-base-100 font-semibold shadow-sm") || "font-medium text-base-content/60"
+                       "bg-base-100 font-semibold shadow-sm") || "font-medium text-base-content/70"
                   ]}
                 >
                   <input
@@ -470,10 +470,10 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
           </section>
 
           <section :if={!@new?}>
-            <h3 class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+            <h3 class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
               Cómo se llaman sus roles
             </h3>
-            <p class="mt-1 max-w-[58ch] text-xs text-base-content/60">
+            <p class="mt-1 max-w-[58ch] text-xs text-base-content/70">
               Sustituye el nombre genérico del rol en toda la aplicación para los grupos de este
               tipo. Déjalo vacío para usar el genérico.
             </p>
@@ -489,7 +489,7 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
                 }
                 class="flex flex-col gap-1.5"
               >
-                <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+                <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
                   {placeholder}
                 </span>
                 <input
@@ -505,7 +505,7 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
 
         <aside :if={!@new?} class="space-y-5">
           <div class="rounded-lg border border-base-300 bg-base-100 p-4">
-            <div class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+            <div class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
               Eventos que reporta
             </div>
             <div class="mt-3 flex flex-col gap-2">
@@ -516,7 +516,7 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
               >
                 {event.title || "Evento"}
               </.link>
-              <p :if={@reporting_events == []} class="text-xs text-base-content/50">
+              <p :if={@reporting_events == []} class="text-xs text-base-content/70">
                 Ningún evento reporta este tipo. Sus grupos no aparecen en ningún panel.
               </p>
             </div>
@@ -526,16 +526,16 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
           </div>
 
           <div class="rounded-lg border border-base-300 bg-base-100 p-4">
-            <div class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+            <div class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
               Alcance
             </div>
             <div class="mt-2 text-4xl font-extrabold tracking-tight tabular-nums">
               {@group_count}
             </div>
-            <div class="mt-0.5 text-xs text-base-content/60">
+            <div class="mt-0.5 text-xs text-base-content/70">
               {(@group_count == 1 && "grupo usa") || "grupos usan"} este tipo hoy
             </div>
-            <p class="mt-3 text-xs text-base-content/50">
+            <p class="mt-3 text-xs text-base-content/70">
               Cualquier cambio aquí se aplica a todos ellos de inmediato.
             </p>
           </div>

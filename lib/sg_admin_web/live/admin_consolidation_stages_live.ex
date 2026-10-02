@@ -152,7 +152,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
         class="mb-4 flex flex-wrap items-end gap-3 rounded-lg border border-base-300 bg-base-100 p-4"
       >
         <label class="flex flex-col gap-1.5">
-          <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+          <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
             Nombre de la etapa
           </span>
           <input
@@ -168,7 +168,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
       </form>
 
       <div class="mb-4 flex items-center justify-between">
-        <span class="text-sm text-base-content/60">
+        <span class="text-sm text-base-content/70">
           {length(Enum.reject(@stages, & &1.archived_at))} etapas activas
         </span>
         <label class="flex items-center gap-2 text-[13px]">
@@ -187,7 +187,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
           id={"stage-#{stage.id}"}
           class="flex items-center gap-3 border-b border-base-200 px-4 py-2.5 last:border-0"
         >
-          <span class="w-6 text-right text-xs font-semibold tabular-nums text-base-content/50">
+          <span class="w-6 text-right text-xs font-semibold tabular-nums text-base-content/70">
             {if stage.archived_at, do: "—", else: i + 1}
           </span>
           <form
@@ -205,7 +205,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
               class="h-8 w-full rounded-[7px] border border-transparent bg-transparent px-2 text-sm font-semibold hover:border-base-300 focus:border-[#bab6b6]"
             />
           </form>
-          <span class="whitespace-nowrap text-xs text-base-content/60">
+          <span class="whitespace-nowrap text-xs text-base-content/70">
             {stage.profiles_count} {(stage.profiles_count == 1 && "persona") || "personas"}
           </span>
           <.admin_pill :if={stage.archived_at} kind={:alert}>Archivada</.admin_pill>
@@ -243,13 +243,13 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
             }
             class={[
               "link link-hover text-sm",
-              (stage.archived_at && "text-primary") || "text-base-content/60"
+              (stage.archived_at && "text-primary") || "text-base-content/70"
             ]}
           >
             {(stage.archived_at && "Restaurar") || "Archivar"}
           </button>
         </div>
-        <p :if={@stages == []} class="py-8 text-center text-sm text-base-content/60">
+        <p :if={@stages == []} class="py-8 text-center text-sm text-base-content/70">
           Todavía no hay etapas. Crea la primera para empezar a usar el tablero de consolidación.
         </p>
       </div>

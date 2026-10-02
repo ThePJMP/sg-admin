@@ -52,7 +52,7 @@ defmodule SgAdminWeb.OnboardingLive do
         <.button variant="primary">Continuar</.button>
       </.form>
 
-      <p class="text-sm text-center mt-6 text-base-content/60">
+      <p class="text-sm text-center mt-6 text-base-content/70">
         ¿No eres tú?
         <.link href={~p"/sign-out"} method="delete" class="link link-hover">Cerrar sesión</.link>
       </p>

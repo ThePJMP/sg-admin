@@ -67,15 +67,15 @@ defmodule SgAdminWeb.Components.GroupSwitcher do
       id="group-switcher"
       class="hidden w-[284px] flex-none flex-col border-r border-base-300 bg-base-200 md:flex"
     >
-      <div class="px-4 py-3 text-[11px] font-semibold text-base-content/60">Grupos de la red</div>
-      <p :if={@rows == []} class="px-4 pb-3 text-xs leading-normal text-base-content/50">
+      <div class="px-4 py-3 text-[11px] font-semibold text-base-content/70">Grupos de la red</div>
+      <p :if={@rows == []} class="px-4 pb-3 text-xs leading-normal text-base-content/70">
         {@empty_text}
       </p>
       <div :if={@sections.network != []} class="flex flex-col gap-0.5 px-2 pb-2">
         <.rows rows={@sections.network} current_group_id={@current_group_id} kind={@kind} />
       </div>
       <div :if={@sections.other != []} class="flex flex-col gap-0.5 px-2 pb-2">
-        <div class="px-2.5 py-1.5 text-[11px] font-semibold text-base-content/60">
+        <div class="px-2.5 py-1.5 text-[11px] font-semibold text-base-content/70">
           Otros grupos que lideras
         </div>
         <.other_rows rows={@sections.other} current_group_id={@current_group_id} kind={@kind} />
@@ -96,7 +96,7 @@ defmodule SgAdminWeb.Components.GroupSwitcher do
       class="order-first flex h-8 items-center gap-1.5 rounded-[7px] border border-[#bab6b6] bg-base-100 px-2 text-[13px] font-semibold md:hidden"
     >
       {@current_group_name}
-      <span class="text-xs text-base-content/50">▾</span>
+      <span class="text-xs text-base-content/70">▾</span>
     </button>
     """
   end
@@ -118,13 +118,13 @@ defmodule SgAdminWeb.Components.GroupSwitcher do
         class="absolute inset-0 bg-black/45"
       ></button>
       <div class="absolute inset-x-0 bottom-0 max-h-[75vh] overflow-y-auto rounded-t-[7px] border-t border-base-300 bg-base-100 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-        <div class="mb-2 px-1 text-[11px] font-semibold text-base-content/60">Grupos de la red</div>
+        <div class="mb-2 px-1 text-[11px] font-semibold text-base-content/70">Grupos de la red</div>
         <div class="flex flex-col gap-0.5 rounded-[7px] bg-base-200 p-1">
           <.rows rows={@sections.network} current_group_id={@current_group_id} kind={@kind} />
         </div>
         <div
           :if={@sections.other != []}
-          class="mt-3 mb-2 px-1 text-[11px] font-semibold text-base-content/60"
+          class="mt-3 mb-2 px-1 text-[11px] font-semibold text-base-content/70"
         >
           Otros grupos que lideras
         </div>
@@ -164,7 +164,7 @@ defmodule SgAdminWeb.Components.GroupSwitcher do
     ~H"""
     <.rows :if={@flat != []} rows={@flat} current_group_id={@current_group_id} kind={@kind} />
     <div :for={{network_name, network_rows} <- @networks}>
-      <div class="px-2.5 pt-1.5 pb-0.5 text-[10px] font-semibold text-base-content/40">
+      <div class="px-2.5 pt-1.5 pb-0.5 text-[10px] font-semibold text-base-content/70">
         {network_name}
       </div>
       <.rows rows={network_rows} current_group_id={@current_group_id} kind={@kind} />
@@ -191,7 +191,7 @@ defmodule SgAdminWeb.Components.GroupSwitcher do
     >
       <span class="min-w-0 flex-1">
         <span class="block truncate text-[13px] font-semibold">{row.name}</span>
-        <span :if={row.leader_name} class="block truncate text-xs text-base-content/60">
+        <span :if={row.leader_name} class="block truncate text-xs text-base-content/70">
           {row.leader_name}
         </span>
       </span>

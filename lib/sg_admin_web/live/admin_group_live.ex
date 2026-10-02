@@ -569,7 +569,7 @@ defmodule SgAdminWeb.AdminGroupLive do
 
       <div
         :if={@group.archived_at}
-        class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-error/40 bg-error/10 px-4 py-3 text-sm text-error"
+        class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-error/40 bg-error/5 px-4 py-3 text-sm text-error"
       >
         <span>Este grupo está archivado. No aparece en listas activas ni cuenta en promedios.</span>
         <button phx-click="unarchive" class="btn btn-outline btn-xs">Restaurar</button>
@@ -579,7 +579,7 @@ defmodule SgAdminWeb.AdminGroupLive do
         <div class="min-w-0 space-y-8">
           <form id="group-form" phx-submit="save" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <label class="flex flex-col gap-1.5">
-              <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+              <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
                 Nombre del grupo
               </span>
               <input
@@ -589,7 +589,7 @@ defmodule SgAdminWeb.AdminGroupLive do
               />
             </label>
             <label class="flex flex-col gap-1.5">
-              <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+              <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
                 Tipo de grupo
               </span>
               <select
@@ -609,10 +609,10 @@ defmodule SgAdminWeb.AdminGroupLive do
           </form>
 
           <section>
-            <h3 class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+            <h3 class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
               Dentro de
             </h3>
-            <p class="mt-1 max-w-[56ch] text-xs text-base-content/60">
+            <p class="mt-1 max-w-[56ch] text-xs text-base-content/70">
               El grupo que lo contiene, no necesariamente una red: puede colgar de otro
               grupo si su tipo lo admite, o directamente de la organización.
             </p>
@@ -622,7 +622,7 @@ defmodule SgAdminWeb.AdminGroupLive do
                   <div class="text-sm font-semibold">
                     {(@group.parent && @group.parent.name) || "Directamente bajo la organización"}
                   </div>
-                  <div :if={@group.parent} class="mt-0.5 text-xs text-base-content/60">
+                  <div :if={@group.parent} class="mt-0.5 text-xs text-base-content/70">
                     {(@group.parent.group_type && @group.parent.group_type.name) || "Sin tipo"}
                   </div>
                 </div>
@@ -656,10 +656,10 @@ defmodule SgAdminWeb.AdminGroupLive do
           </section>
 
           <section>
-            <h3 class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+            <h3 class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
               Responsables
             </h3>
-            <p class="mt-1 max-w-[56ch] text-xs text-base-content/60">
+            <p class="mt-1 max-w-[56ch] text-xs text-base-content/70">
               Un grupo puede tener varios. Los nombres de los roles los define
               <%= if @group.group_type do %>
                 el tipo <strong class="text-base-content">{@group.group_type.name}</strong>
@@ -673,11 +673,11 @@ defmodule SgAdminWeb.AdminGroupLive do
                 :for={{role, people} <- @responsables}
                 class="flex gap-4 border-b border-base-200 px-4 py-3.5"
               >
-                <div class="w-[104px] flex-none pt-0.5 text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+                <div class="w-[104px] flex-none pt-0.5 text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
                   {role_label(@group_type_settings, role)}
                 </div>
                 <div class="min-w-0 flex-1 space-y-1">
-                  <p :if={people == []} class="text-sm text-base-content/40">Sin asignar</p>
+                  <p :if={people == []} class="text-sm text-base-content/70">Sin asignar</p>
                   <div :for={m <- people} class="flex flex-wrap items-center gap-2">
                     <span class="text-sm font-semibold">{m.profile.name}</span>
                     <% {kind, text} = responsable_status(m) %>
@@ -685,7 +685,7 @@ defmodule SgAdminWeb.AdminGroupLive do
                   </div>
                 </div>
               </div>
-              <p class="px-4 py-3 text-xs text-base-content/55">
+              <p class="px-4 py-3 text-xs text-base-content/70">
                 Lo que cada rol puede hacer en el sistema se decide en <.link
                   navigate={~p"/admin/users"}
                   class="link link-hover font-semibold"
@@ -699,10 +699,10 @@ defmodule SgAdminWeb.AdminGroupLive do
           <section>
             <div class="mb-3 flex flex-wrap items-end justify-between gap-3">
               <div>
-                <h3 class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+                <h3 class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
                   Personas del grupo
                 </h3>
-                <p class="mt-1 max-w-[56ch] text-xs text-base-content/60">
+                <p class="mt-1 max-w-[56ch] text-xs text-base-content/70">
                   Quiénes aparecen en la lista cuando este grupo toma asistencia. Sacar a alguien no
                   borra su historial: deja de contar desde la fecha del cambio.
                 </p>
@@ -715,7 +715,7 @@ defmodule SgAdminWeb.AdminGroupLive do
             <div class="overflow-x-auto rounded-lg border border-base-300 bg-base-100">
               <table class="w-full min-w-[600px] text-[13px]">
                 <thead>
-                  <tr class="text-[11px] font-semibold text-base-content/60 [&>th]:border-b [&>th]:border-base-200 [&>th]:px-3 [&>th]:py-2.5 [&>th:first-child]:pl-4">
+                  <tr class="text-[11px] font-semibold text-base-content/70 [&>th]:border-b [&>th]:border-base-200 [&>th]:px-3 [&>th]:py-2.5 [&>th:first-child]:pl-4">
                     <th class="text-left">Nombre</th>
                     <th class="text-left">Rol</th>
                     <th class="text-left">Acceso</th>
@@ -740,7 +740,7 @@ defmodule SgAdminWeb.AdminGroupLive do
                           Recién añadida
                         </span>
                       </div>
-                      <div class="mt-0.5 text-xs text-base-content/50">
+                      <div class="mt-0.5 text-xs text-base-content/70">
                         Desde {since_label(m.inserted_at)}
                       </div>
                     </td>
@@ -780,7 +780,7 @@ defmodule SgAdminWeb.AdminGroupLive do
                         <button
                           phx-click="ask_remove"
                           phx-value-id={m.id}
-                          class="link link-hover text-sm text-base-content/60"
+                          class="link link-hover text-sm text-base-content/70"
                         >
                           Sacar
                         </button>
@@ -798,7 +798,7 @@ defmodule SgAdminWeb.AdminGroupLive do
                     </td>
                   </tr>
                   <tr :if={@memberships == []}>
-                    <td colspan="5" class="px-4 py-8 text-center text-sm text-base-content/60">
+                    <td colspan="5" class="px-4 py-8 text-center text-sm text-base-content/70">
                       Nadie en el grupo todavía.
                     </td>
                   </tr>
@@ -810,10 +810,10 @@ defmodule SgAdminWeb.AdminGroupLive do
 
         <aside class="space-y-5">
           <div class="rounded-lg border border-base-300 bg-base-100 p-4">
-            <div class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+            <div class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
               Eventos que reporta
             </div>
-            <p class="mt-2 text-xs text-base-content/60">
+            <p class="mt-2 text-xs text-base-content/70">
               Lo decide el tipo <strong class="text-base-content">{(@group.group_type && @group.group_type.name) || "—"}</strong>, no el grupo. Para cambiarlo hay que editar el tipo.
             </p>
             <div class="mt-3 flex flex-col gap-2">
@@ -823,7 +823,7 @@ defmodule SgAdminWeb.AdminGroupLive do
               >
                 {name}
               </div>
-              <p :if={@reporting_events == []} class="text-xs text-base-content/50">
+              <p :if={@reporting_events == []} class="text-xs text-base-content/70">
                 Este tipo no reporta ningún evento.
               </p>
             </div>
@@ -837,23 +837,23 @@ defmodule SgAdminWeb.AdminGroupLive do
           </div>
 
           <div class="rounded-lg border border-base-300 bg-base-100 p-4">
-            <div class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+            <div class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
               Registro
             </div>
             <div class="mt-2 text-4xl font-extrabold tracking-tight tabular-nums">
               {@registro.weeks_with_meeting}/{@registro.window}
             </div>
-            <div class="mt-0.5 text-xs text-base-content/60">
+            <div class="mt-0.5 text-xs text-base-content/70">
               de las últimas {@registro.window} semanas con registro
             </div>
             <div class="my-4 h-px bg-base-200"></div>
             <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[13px]">
-              <dt class="text-base-content/60">Personas activas</dt>
+              <dt class="text-base-content/70">Personas activas</dt>
               <dd class="font-semibold">{@registro.active_people}</dd>
-              <dt class="text-base-content/60">En riesgo hoy</dt>
+              <dt class="text-base-content/70">En riesgo hoy</dt>
               <dd class="font-semibold">{@registro.at_risk}</dd>
             </dl>
-            <p class="mt-3 text-xs text-base-content/50">
+            <p class="mt-3 text-xs text-base-content/70">
               Los porcentajes de asistencia viven en el Panel de red, acotados a un evento.
             </p>
           </div>
@@ -935,7 +935,7 @@ defmodule SgAdminWeb.AdminGroupLive do
             <% results = add_results(assigns) %>
             <div
               :if={match?({:empty_query, _}, results)}
-              class="px-6 py-6 text-sm text-base-content/60"
+              class="px-6 py-6 text-sm text-base-content/70"
             >
               Escribe para buscar entre las {elem(results, 1)} personas de la iglesia.
             </div>
@@ -975,14 +975,14 @@ defmodule SgAdminWeb.AdminGroupLive do
                   </span>
                   <span class="min-w-0 flex-1">
                     <span class="block text-sm font-semibold">{r.name}</span>
-                    <span class="block text-xs text-base-content/60">{r.meta}</span>
+                    <span class="block text-xs text-base-content/70">{r.meta}</span>
                   </span>
                 </button>
                 <div :if={r.member?} class="flex items-center gap-3 px-6 py-2.5 opacity-45">
                   <span class="h-[19px] w-[19px] flex-none border border-base-content/40"></span>
                   <span class="min-w-0 flex-1">
                     <span class="block text-sm font-semibold">{r.name}</span>
-                    <span class="block text-xs text-base-content/60">Ya está en el grupo</span>
+                    <span class="block text-xs text-base-content/70">Ya está en el grupo</span>
                   </span>
                 </div>
               </div>

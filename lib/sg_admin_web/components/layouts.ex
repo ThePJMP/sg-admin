@@ -110,7 +110,7 @@ defmodule SgAdminWeb.Layouts do
             >
               <.icon name="hero-chevron-left" class="size-4" /> Atrás
             </.link>
-            <div :if={@crumb} class="truncate text-xs text-base-content/60">{@crumb}</div>
+            <div :if={@crumb} class="truncate text-xs text-base-content/70">{@crumb}</div>
             <h1 :if={@page_title} class="truncate text-xl font-bold tracking-tight">
               {@page_title}
             </h1>
@@ -146,7 +146,7 @@ defmodule SgAdminWeb.Layouts do
               </div>
               <div class="leading-tight">
                 <div class="text-sm font-bold">SG Admin</div>
-                <div class="text-[11px] text-base-content/60">Asistencia y seguimiento</div>
+                <div class="text-[11px] text-base-content/70">Asistencia y seguimiento</div>
               </div>
             </div>
           </div>
@@ -168,7 +168,7 @@ defmodule SgAdminWeb.Layouts do
             />
 
             <%= if @current_profile.admin do %>
-              <div class="mt-3 px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-base-content/50">
+              <div class="mt-3 px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
                 Administración
               </div>
               <.nav_item
@@ -181,7 +181,7 @@ defmodule SgAdminWeb.Layouts do
 
           <div class="mt-auto border-t border-base-300 px-3.5 py-3">
             <div class="text-[13px] font-semibold">{@current_profile.name}</div>
-            <div class="mb-2 text-[11px] leading-snug text-base-content/60">
+            <div class="mb-2 text-[11px] leading-snug text-base-content/70">
               {if @current_profile.admin, do: "Administrador", else: "Líder"}
             </div>
             <div class="flex gap-3 text-xs">
@@ -287,7 +287,7 @@ defmodule SgAdminWeb.Layouts do
             <h1 :if={@page_title} class="truncate text-xl font-bold tracking-tight">
               {@page_title}
             </h1>
-            <p :if={@subtitle} class="mt-0.5 max-w-[68ch] text-[13px] text-base-content/60">
+            <p :if={@subtitle} class="mt-0.5 max-w-[68ch] text-[13px] text-base-content/70">
               {@subtitle}
             </p>
           </div>
@@ -318,7 +318,7 @@ defmodule SgAdminWeb.Layouts do
               </div>
               <div class="leading-tight">
                 <div class="text-sm font-bold">Administración</div>
-                <div class="text-[11px] text-base-content/60">
+                <div class="text-[11px] text-base-content/70">
                   {@org_name || "Sistema"}
                 </div>
               </div>
@@ -343,7 +343,7 @@ defmodule SgAdminWeb.Layouts do
 
           <div class="border-t border-base-300 px-3.5 py-3">
             <div class="text-[13px] font-semibold">{@current_profile.name}</div>
-            <div class="mb-2 text-[11px] leading-snug text-base-content/60">
+            <div class="mb-2 text-[11px] leading-snug text-base-content/70">
               {if @current_profile.admin, do: "Administrador del sistema", else: "Líder"}
             </div>
             <div class="flex gap-3 text-xs">
@@ -407,7 +407,7 @@ defmodule SgAdminWeb.Layouts do
   defp admin_nav_group(assigns) do
     ~H"""
     <div class="mt-4 flex flex-col gap-0.5 first:mt-1">
-      <div class="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-base-content/50">
+      <div class="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
         {@group}
       </div>
       <.nav_item
@@ -461,7 +461,7 @@ defmodule SgAdminWeb.Layouts do
       aria-current={@active && "page"}
       class={[
         "flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-semibold",
-        (@active && "text-primary") || "text-base-content/60"
+        (@active && "text-primary") || "text-base-content/70"
       ]}
     >
       <.icon name={@icon} class="size-5" />
@@ -489,7 +489,7 @@ defmodule SgAdminWeb.Layouts do
       <ul class="menu dropdown-content z-50 mt-2 w-56 gap-0.5 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg">
         <li class="menu-title px-2 pb-1 text-[13px] font-semibold text-base-content">
           {@current_profile.name}
-          <span class="block text-[11px] font-normal text-base-content/60">
+          <span class="block text-[11px] font-normal text-base-content/70">
             {if @current_profile.admin, do: "Administrador", else: "Líder"}
           </span>
         </li>

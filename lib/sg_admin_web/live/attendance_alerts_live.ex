@@ -377,7 +377,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
     >
       <div class="flex flex-col gap-4">
         <%!-- rule read-out; configured in /admin/alertas --%>
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-base-300 bg-base-100 px-4 py-3 text-xs text-base-content/60">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-base-300 bg-base-100 px-4 py-3 text-xs text-base-content/70">
           <span class="font-semibold text-base-content">
             Alerta tras {@settings.consecutive_absences_threshold} ausencias seguidas
           </span>
@@ -395,7 +395,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
         <div :if={@newcomers != []} class="rounded-lg border border-base-300 bg-base-100">
           <div class="border-b border-base-200 px-4 py-3">
             <div class="text-sm font-semibold">Recién llegados · {people(length(@newcomers))}</div>
-            <div class="text-xs text-base-content/60">
+            <div class="text-xs text-base-content/70">
               Se integraron hace poco y ya faltaron dos veces
             </div>
           </div>
@@ -409,8 +409,8 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
             >
               {n.profile.name}
             </.link>
-            <span class="text-xs text-base-content/60">{n.membership.group.name}</span>
-            <span class="text-xs text-base-content/60">
+            <span class="text-xs text-base-content/70">{n.membership.group.name}</span>
+            <span class="text-xs text-base-content/70">
               · alta {EsDate.short(n.joined_at)} · {n.absences} ausencias
             </span>
           </div>
@@ -422,7 +422,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
             <div class="text-sm font-semibold">
               Grupos sin registrar · {length(@silent_groups)}
             </div>
-            <div class="text-xs text-base-content/60">
+            <div class="text-xs text-base-content/70">
               Nadie ha marcado asistencia en estos grupos en toda la ventana
             </div>
           </div>
@@ -431,7 +431,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
             class="flex flex-wrap items-center gap-x-3 border-b border-base-200 px-4 py-3 last:border-b-0"
           >
             <span class="text-[13px] font-semibold">{s.group.name}</span>
-            <span class="text-xs text-base-content/60">· {s.weeks}+ semanas sin registro</span>
+            <span class="text-xs text-base-content/70">· {s.weeks}+ semanas sin registro</span>
           </div>
         </div>
 
@@ -456,7 +456,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
             <div class="mt-1 text-[26px] font-bold leading-tight -tracking-[0.02em]">
               {Map.fetch!(@counts, level)}
             </div>
-            <div class="mt-1 text-[11px] leading-snug text-base-content/60">{hint}</div>
+            <div class="mt-1 text-[11px] leading-snug text-base-content/70">{hint}</div>
           </div>
         </div>
 
@@ -464,7 +464,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
         <div class="rounded-lg border border-base-300 bg-base-100">
           <div class="flex flex-wrap items-baseline justify-between gap-2.5 border-b border-base-200 px-4 py-3">
             <div class="text-sm font-semibold">{alert_title(length(@alerts))}</div>
-            <div class="text-xs text-base-content/60">Ordenadas por gravedad</div>
+            <div class="text-xs text-base-content/70">Ordenadas por gravedad</div>
           </div>
 
           <div
@@ -490,10 +490,10 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
                 ]}>
                   {signal_label(alert.level)}
                 </span>
-                <span class="text-xs text-base-content/60">{alert.membership.group.name}</span>
+                <span class="text-xs text-base-content/70">{alert.membership.group.name}</span>
               </div>
               <p class="mt-0.5 text-[13px] leading-normal">{alert_reason(alert)}</p>
-              <p class="mt-0.5 text-xs text-base-content/60">{action_line(alert.level)}</p>
+              <p class="mt-0.5 text-xs text-base-content/70">{action_line(alert.level)}</p>
             </div>
 
             <.follow_up_owner_picker
@@ -515,12 +515,12 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
             />
           </div>
 
-          <p :if={@alerts == []} class="px-4 py-8 text-center text-sm text-base-content/60">
+          <p :if={@alerts == []} class="px-4 py-8 text-center text-sm text-base-content/70">
             Nadie en alerta con el umbral actual.
           </p>
 
           <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-            <p class="min-w-0 flex-1 basis-72 text-xs leading-normal text-base-content/60">
+            <p class="min-w-0 flex-1 basis-72 text-xs leading-normal text-base-content/70">
               {no_data_line(@no_data)}
             </p>
             <.link
@@ -537,7 +537,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
         <div :if={@followups != []} class="rounded-lg border border-base-300 bg-base-100">
           <div class="flex flex-wrap items-baseline justify-between gap-2.5 border-b border-base-200 px-4 py-3">
             <div class="text-sm font-semibold">En seguimiento · {people(length(@followups))}</div>
-            <div class="text-xs text-base-content/60">
+            <div class="text-xs text-base-content/70">
               Ausencias largas que el líder ya está registrando
             </div>
           </div>
@@ -556,10 +556,10 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
                 >
                   {f.profile.name}
                 </.link>
-                <span class="text-xs text-base-content/60">{f.membership.group.name}</span>
+                <span class="text-xs text-base-content/70">{f.membership.group.name}</span>
               </div>
               <p class="mt-0.5 text-[13px] leading-normal">{followup_reason(f)}</p>
-              <p class="mt-0.5 text-xs text-base-content/60">{followup_action(f)}</p>
+              <p class="mt-0.5 text-xs text-base-content/70">{followup_action(f)}</p>
             </div>
 
             <.follow_up_owner_picker
@@ -629,7 +629,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
     <div class="flex w-full flex-wrap gap-1.5 pl-5.5 lg:w-auto lg:flex-none lg:pl-0">
       <span
         :if={@contact}
-        class="whitespace-nowrap rounded-[7px] border border-base-300 bg-base-200 px-2.5 py-1.5 text-xs font-semibold text-base-content/60"
+        class="whitespace-nowrap rounded-[7px] border border-base-300 bg-base-200 px-2.5 py-1.5 text-xs font-semibold text-base-content/70"
         title={@contact.created_by && "por #{@contact.created_by.name}"}
       >
         {@contact.body || "Contacto"} · {EsDate.short(DateTime.to_date(@contact.inserted_at))}

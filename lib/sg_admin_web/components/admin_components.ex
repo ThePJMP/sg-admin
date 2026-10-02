@@ -43,7 +43,7 @@ defmodule SgAdminWeb.AdminComponents do
         class={[
           "whitespace-nowrap rounded-[5px] px-3 py-1.5 text-xs transition-colors lg:px-2.5 lg:py-1",
           (@segment == key && "bg-base-100 font-semibold shadow-sm") ||
-            "font-medium text-base-content/60"
+            "font-medium text-base-content/70"
         ]}
       >
         {label}
@@ -88,7 +88,7 @@ defmodule SgAdminWeb.AdminComponents do
     </span>
     <span
       :if={@kind == :alert}
-      class="inline-block whitespace-nowrap rounded-full border border-error/40 bg-error/10 px-2 py-0.5 text-xs font-semibold text-error"
+      class="inline-block whitespace-nowrap rounded-full border border-error/40 bg-error/5 px-2 py-0.5 text-xs font-semibold text-error"
     >
       {render_slot(@inner_block)}
     </span>
@@ -120,7 +120,7 @@ defmodule SgAdminWeb.AdminComponents do
   def admin_row_actions(assigns) do
     ~H"""
     <div class="flex items-center justify-end gap-3 whitespace-nowrap">
-      <.link navigate={@open_href} class="link link-hover text-sm text-base-content/60">
+      <.link navigate={@open_href} class="link link-hover text-sm text-base-content/70">
         Abrir
       </.link>
       <button
@@ -130,7 +130,7 @@ defmodule SgAdminWeb.AdminComponents do
         data-confirm={@confirm}
         class={[
           "link link-hover text-sm",
-          (@archived? && "text-primary") || "text-base-content/60"
+          (@archived? && "text-primary") || "text-base-content/70"
         ]}
       >
         {(@archived? && "Restaurar") || "Archivar"}

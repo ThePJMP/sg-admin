@@ -33,12 +33,12 @@
   --color-base-200: oklch(25.26% 0.014 253.1);
   --color-base-300: oklch(20.15% 0.012 254.09);
   --color-base-content: oklch(97.807% 0.029 256.847);
-  --color-primary: oklch(58% 0.233 277.117);
-  --color-primary-content: oklch(96% 0.018 272.314);
-  --color-secondary: oklch(58% 0.233 277.117);
-  --color-secondary-content: oklch(96% 0.018 272.314);
-  --color-accent: oklch(60% 0.25 292.717);
-  --color-accent-content: oklch(96% 0.016 293.756);
+  --color-primary: oklch(72% 0.17 277);
+  --color-primary-content: oklch(20% 0.02 277);
+  --color-secondary: oklch(72% 0.17 277);
+  --color-secondary-content: oklch(20% 0.02 277);
+  --color-accent: oklch(74% 0.17 292);
+  --color-accent-content: oklch(20% 0.02 292);
   --color-neutral: oklch(37% 0.044 257.287);
   --color-neutral-content: oklch(98% 0.003 247.858);
   --color-info: oklch(58% 0.158 241.966);
@@ -47,8 +47,8 @@
   --color-success-content: oklch(98% 0.014 180.72);
   --color-warning: oklch(66% 0.179 58.318);
   --color-warning-content: oklch(98% 0.022 95.277);
-  --color-error: oklch(58% 0.253 17.585);
-  --color-error-content: oklch(96% 0.015 12.422);
+  --color-error: oklch(76% 0.17 17.5);
+  --color-error-content: oklch(20% 0.02 17.5);
   --radius-selector: 0.25rem;
   --radius-field: 0.25rem;
   --radius-box: 0.5rem;
@@ -72,11 +72,11 @@
   --color-base-200: #f8f4f4;
   --color-base-300: #d7d3d3;
   --color-base-content: #201e1d;
-  --color-primary: #ec3013;
+  --color-primary: #c62810; /* #ec3013 daba 4.2:1 con blanco; esto da 5.6:1 */
   --color-primary-content: #ffffff;
   --color-secondary: #605d5d;
   --color-secondary-content: #f8f4f4;
-  --color-accent: #ec3013;
+  --color-accent: #c62810;
   --color-accent-content: #ffffff;
   --color-neutral: #2d2b2b;
   --color-neutral-content: #f8f4f4;
@@ -86,7 +86,7 @@
   --color-success-content: #2d2b2b;
   --color-warning: #ffe0d9;
   --color-warning-content: #7c1405;
-  --color-error: #ec3013;
+  --color-error: #b02310;
   --color-error-content: #ffffff;
   --radius-selector: 0.4375rem;
   --radius-field: 0.4375rem;
@@ -96,6 +96,14 @@
   --border: 1px;
   --depth: 0;
   --noise: 0;
+}
+
+/* daisyUI pinta `.label` y los encabezados de tabla al 60% de base-content
+   (4.1:1 en el tema claro); al 75% pasan 4.5:1 (WCAG 1.4.3). */
+.label,
+.table thead,
+.table tfoot {
+  color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
 }
 
 /* Add variants based on LiveView classes */

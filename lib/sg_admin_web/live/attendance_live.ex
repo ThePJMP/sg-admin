@@ -1177,7 +1177,7 @@ defmodule SgAdminWeb.AttendanceLive do
     do: @roster_btn <> " border border-[#444141] bg-[#444141] text-[#f8f4f4]"
 
   defp roster_btn_class(_status, :present),
-    do: @roster_btn <> " border border-base-300 bg-base-100 text-base-content/60"
+    do: @roster_btn <> " border border-base-300 bg-base-100 text-base-content/70"
 
   defp roster_btn_class(:absent, :absent),
     do: @roster_btn <> " border border-primary bg-primary text-primary-content"
@@ -1186,7 +1186,7 @@ defmodule SgAdminWeb.AttendanceLive do
     do: @roster_btn <> " border border-[#ffc4b8] bg-[#fff2ef] text-[#7c1405]"
 
   defp roster_btn_class(_status, :absent),
-    do: @roster_btn <> " border border-base-300 bg-base-100 text-base-content/60"
+    do: @roster_btn <> " border border-base-300 bg-base-100 text-base-content/70"
 
   defp count_marked(attendances),
     do: Enum.count(attendances, &(&1.status in [:present, :absent, :justified]))
@@ -1303,14 +1303,14 @@ defmodule SgAdminWeb.AttendanceLive do
         <div class="card-body gap-4">
           <h1 class="text-xl font-bold">{@group.name}</h1>
           <div class="flex gap-3">
-            <.link navigate={~p"/groups/#{@group.id}/dashboard"} class="link text-sm opacity-60">
+            <.link navigate={~p"/groups/#{@group.id}/dashboard"} class="link text-sm opacity-70">
               Ver panel del grupo
             </.link>
-            <.link navigate={~p"/groups/#{@group.id}/members"} class="link text-sm opacity-60">
+            <.link navigate={~p"/groups/#{@group.id}/members"} class="link text-sm opacity-70">
               Miembros
             </.link>
           </div>
-          <p class="opacity-60 text-sm py-6 text-center">
+          <p class="opacity-70 text-sm py-6 text-center">
             Este grupo todavía no tiene ningún evento con seguimiento de asistencia.
           </p>
         </div>
@@ -1366,7 +1366,7 @@ defmodule SgAdminWeb.AttendanceLive do
           </div>
 
           <div class="flex flex-wrap items-center gap-2.5 border-b border-base-200 bg-base-200 px-4 py-2.5 lg:px-[22px]">
-            <span class="text-[11px] font-semibold text-base-content/60">Evento</span>
+            <span class="text-[11px] font-semibold text-base-content/70">Evento</span>
             <GroupSwitcher.mobile_trigger rows={@sidebar_groups} current_group_name={@group.name} />
             <form :if={@events != []} id="pick_event_form" phx-change="pick_event">
               <select
@@ -1383,7 +1383,7 @@ defmodule SgAdminWeb.AttendanceLive do
             <span :if={@events == []} class="text-[13px] font-semibold">
               {@event.title || @group.name}
             </span>
-            <span class="text-xs text-base-content/60">{event_when(@week_date, @event)}</span>
+            <span class="text-xs text-base-content/70">{event_when(@week_date, @event)}</span>
             <span
               :if={group_type_name(@group)}
               class="rounded-full bg-base-300 px-2 py-0.5 text-[10px] font-semibold text-base-content/70"
@@ -1402,7 +1402,7 @@ defmodule SgAdminWeb.AttendanceLive do
             <div class="flex min-w-0 flex-1 basis-56 flex-col gap-2">
               <div class="min-w-0">
                 <p class="text-[17px] font-bold">{group_label(@group)}</p>
-                <p class="mt-px text-xs text-base-content/60">
+                <p class="mt-px text-xs text-base-content/70">
                   <span :if={@meeting && @current_mag && not @current_mag.skipped?}>
                     {count_marked(@attendances)} de {length(@attendances)} marcados ·
                   </span>
@@ -1431,13 +1431,13 @@ defmodule SgAdminWeb.AttendanceLive do
                 </button>
                 <.link
                   navigate={~p"/groups/#{@group.id}/dashboard"}
-                  class="link text-xs text-base-content/60"
+                  class="link text-xs text-base-content/70"
                 >
                   Ver panel
                 </.link>
                 <.link
                   navigate={~p"/groups/#{@group.id}/members"}
-                  class="link text-xs text-base-content/60"
+                  class="link text-xs text-base-content/70"
                 >
                   Miembros
                 </.link>
@@ -1480,7 +1480,7 @@ defmodule SgAdminWeb.AttendanceLive do
 
           <div :if={@meeting && @current_mag && @current_mag.skipped?} class="p-10 text-center">
             <p class="text-sm font-semibold">No hubo reunión esta semana</p>
-            <p class="mt-1 text-xs text-base-content/60">
+            <p class="mt-1 text-xs text-base-content/70">
               No se cuenta como pendiente para nadie del grupo.
             </p>
             <button
@@ -1493,7 +1493,7 @@ defmodule SgAdminWeb.AttendanceLive do
           </div>
 
           <div :if={is_nil(@meeting) && @event.group_id} class="p-10 text-center">
-            <p class="mb-4 text-sm text-base-content/60">
+            <p class="mb-4 text-sm text-base-content/70">
               No hay una reunión para esta semana todavía.
             </p>
             <button type="button" phx-click="create_meeting_for_week" class="btn btn-primary btn-sm">
@@ -1503,7 +1503,7 @@ defmodule SgAdminWeb.AttendanceLive do
 
           <div
             :if={is_nil(@meeting) && is_nil(@event.group_id) && !@current_profile.admin}
-            class="p-10 text-center text-sm text-base-content/60"
+            class="p-10 text-center text-sm text-base-content/70"
           >
             Esta reunión combina varios grupos de la organización y se genera automáticamente cada
             semana. Si falta la de esta fecha, contacta a un administrador.
@@ -1513,7 +1513,7 @@ defmodule SgAdminWeb.AttendanceLive do
             :if={is_nil(@meeting) && is_nil(@event.group_id) && @current_profile.admin}
             class="p-10 text-center"
           >
-            <p class="mb-4 text-sm text-base-content/60">
+            <p class="mb-4 text-sm text-base-content/70">
               Esta reunión combina varios grupos y no se generó para esta fecha (por ejemplo, si el
               servidor no estaba activo esa semana).
             </p>
@@ -1532,7 +1532,7 @@ defmodule SgAdminWeb.AttendanceLive do
             <%= for group_attendances <- grouped_attendances(@attendances) do %>
               <div
                 :if={length(grouped_attendances(@attendances)) > 1}
-                class="border-b border-base-200 bg-base-200/60 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-base-content/60"
+                class="border-b border-base-200 bg-base-200/60 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-base-content/70"
               >
                 {source_label(hd(group_attendances))}
               </div>
@@ -1547,7 +1547,7 @@ defmodule SgAdminWeb.AttendanceLive do
                     </span>
                     <div
                       :if={member_meta(attendance, @member_history)}
-                      class="mt-0.5 text-xs leading-snug text-base-content/60"
+                      class="mt-0.5 text-xs leading-snug text-base-content/70"
                     >
                       {member_meta(attendance, @member_history)}
                     </div>
@@ -1594,7 +1594,7 @@ defmodule SgAdminWeb.AttendanceLive do
                 </button>
               </div>
             <% end %>
-            <p :if={@attendances == []} class="p-8 text-center text-sm text-base-content/60">
+            <p :if={@attendances == []} class="p-8 text-center text-sm text-base-content/70">
               Esta reunión todavía no tiene miembros en la lista.
             </p>
           </div>
@@ -1606,7 +1606,7 @@ defmodule SgAdminWeb.AttendanceLive do
           >
             <table class="w-full min-w-[680px] text-[13px]">
               <thead>
-                <tr class="text-[11px] font-semibold text-base-content/60 [&>th]:border-b [&>th]:border-base-200 [&>th]:px-2.5 [&>th]:py-2.5 [&>th:first-child]:pl-4 lg:[&>th:first-child]:pl-[22px]">
+                <tr class="text-[11px] font-semibold text-base-content/70 [&>th]:border-b [&>th]:border-base-200 [&>th]:px-2.5 [&>th]:py-2.5 [&>th:first-child]:pl-4 lg:[&>th:first-child]:pl-[22px]">
                   <th class="text-left">Miembro</th>
                   <th class="text-left">Últimas 6</th>
                   <th class="text-right">%</th>
@@ -1619,7 +1619,7 @@ defmodule SgAdminWeb.AttendanceLive do
                   <tr :if={length(grouped_attendances(@attendances)) > 1}>
                     <td
                       colspan="5"
-                      class="border-b border-base-200 bg-base-200/60 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-base-content/60 lg:px-[22px]"
+                      class="border-b border-base-200 bg-base-200/60 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-base-content/70 lg:px-[22px]"
                     >
                       {source_label(hd(group_attendances))}
                     </td>
@@ -1632,7 +1632,7 @@ defmodule SgAdminWeb.AttendanceLive do
                       <span class="font-semibold">{attendance.profile.name}</span>
                       <div
                         :if={member_meta(attendance, @member_history)}
-                        class="text-xs text-base-content/60"
+                        class="text-xs text-base-content/70"
                       >
                         {member_meta(attendance, @member_history)}
                       </div>
@@ -1706,7 +1706,7 @@ defmodule SgAdminWeb.AttendanceLive do
                       </form>
                       <span
                         :if={attendance.status not in [:absent, :justified]}
-                        class="text-xs text-base-content/40"
+                        class="text-xs text-base-content/70"
                       >
                         —
                       </span>
@@ -1715,7 +1715,7 @@ defmodule SgAdminWeb.AttendanceLive do
                 <% end %>
               </tbody>
             </table>
-            <p :if={@attendances == []} class="p-8 text-center text-sm text-base-content/60">
+            <p :if={@attendances == []} class="p-8 text-center text-sm text-base-content/70">
               Esta reunión todavía no tiene miembros en la lista.
             </p>
           </div>
@@ -1727,7 +1727,7 @@ defmodule SgAdminWeb.AttendanceLive do
             <div :if={@current_mag && @event.allow_visitors?} class="flex items-center gap-3.5">
               <div>
                 <div class="text-[13px] font-semibold">Visitas</div>
-                <div class="text-xs text-base-content/60">No están en la lista</div>
+                <div class="text-xs text-base-content/70">No están en la lista</div>
               </div>
               <div class="flex items-center overflow-hidden rounded-[7px] border border-[#bab6b6] bg-base-100">
                 <button
@@ -1771,7 +1771,7 @@ defmodule SgAdminWeb.AttendanceLive do
               class="h-8 min-w-0 flex-1 basis-64 rounded-[7px] border border-base-300 bg-base-100 px-2 text-[13px]"
             />
 
-            <p class="basis-full text-xs leading-normal text-base-content/60 md:max-w-md md:basis-auto md:text-right">
+            <p class="basis-full text-xs leading-normal text-base-content/70 md:max-w-md md:basis-auto md:text-right">
               {save_hint(@attendances)}
             </p>
           </div>
@@ -1790,7 +1790,7 @@ defmodule SgAdminWeb.AttendanceLive do
           >
             <span>
               {attendance_group.group.name}
-              <span :if={attendance_group.group_id == @group.id} class="opacity-60 text-xs">
+              <span :if={attendance_group.group_id == @group.id} class="opacity-70 text-xs">
                 (este grupo)
               </span>
             </span>
@@ -1872,7 +1872,7 @@ defmodule SgAdminWeb.AttendanceLive do
             >
               No sé por qué
             </button>
-            <span class="text-xs text-base-content/60">Se guarda como ausente</span>
+            <span class="text-xs text-base-content/70">Se guarda como ausente</span>
           </div>
         </div>
       </div>

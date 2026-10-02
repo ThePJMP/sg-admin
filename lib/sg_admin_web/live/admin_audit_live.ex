@@ -47,7 +47,7 @@ defmodule SgAdminWeb.AdminAuditLive do
     >
       <div
         :if={@entries == []}
-        class="rounded-lg border border-base-300 bg-base-100 p-6 text-sm text-base-content/60"
+        class="rounded-lg border border-base-300 bg-base-100 p-6 text-sm text-base-content/70"
       >
         Todavía no hay nada registrado. Cada alta, edición o archivado desde el panel aparecerá aquí.
       </div>
@@ -58,7 +58,7 @@ defmodule SgAdminWeb.AdminAuditLive do
       >
         <table class="w-full min-w-[720px] text-[13px]">
           <thead>
-            <tr class="text-[11px] font-semibold text-base-content/60 [&>th]:border-b [&>th]:border-base-200 [&>th]:px-3 [&>th]:py-2.5 [&>th:first-child]:pl-4">
+            <tr class="text-[11px] font-semibold text-base-content/70 [&>th]:border-b [&>th]:border-base-200 [&>th]:px-3 [&>th]:py-2.5 [&>th:first-child]:pl-4">
               <th class="w-[150px] text-left">Cuándo</th>
               <th class="w-[180px] text-left">Quién</th>
               <th class="text-left">Qué</th>
@@ -76,7 +76,7 @@ defmodule SgAdminWeb.AdminAuditLive do
               <td>
                 <div>
                   <span class="font-bold">{entry.verb}</span>
-                  <span class="text-base-content/60">
+                  <span class="text-base-content/70">
                     · {entry.object_type} · {entry.object_label}
                   </span>
                 </div>
@@ -92,7 +92,7 @@ defmodule SgAdminWeb.AdminAuditLive do
         </table>
       </div>
 
-      <p :if={@entries != []} class="mt-3 text-xs text-base-content/50">
+      <p :if={@entries != []} class="mt-3 text-xs text-base-content/70">
         Se muestran los últimos {AuditLog.limit()} cambios. El registro completo vive en las tablas de
         versiones y no se purga desde aquí.
       </p>

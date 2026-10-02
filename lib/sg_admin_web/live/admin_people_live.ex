@@ -339,7 +339,7 @@ defmodule SgAdminWeb.AdminPeopleLive do
           </div>
         </:col>
         <:empty :let={ctx}>
-          <p class="py-8 text-center text-sm text-base-content/60">
+          <p class="py-8 text-center text-sm text-base-content/70">
             {if ctx.filtered?,
               do: "Nadie coincide con esta búsqueda.",
               else: "Todavía no hay fichas."}
@@ -347,7 +347,7 @@ defmodule SgAdminWeb.AdminPeopleLive do
         </:empty>
       </Cinder.collection>
 
-      <p class="mt-3 text-xs text-base-content/50">
+      <p class="mt-3 text-xs text-base-content/70">
         Dos fichas con el mismo teléfono se marcan
         <span class="font-semibold text-error">Duplicado</span>
         y esperan revisión antes de fusionar. Archivar conserva el historial de asistencia; borrar lo elimina.
@@ -380,7 +380,7 @@ defmodule SgAdminWeb.AdminPeopleLive do
 
           <div class="mt-4 min-h-[120px] flex-1 overflow-y-auto border-y border-base-300">
             <% results = new_results(@new_catalog, @new_query) %>
-            <p :if={@new_query == ""} class="px-6 py-6 text-sm text-base-content/60">
+            <p :if={@new_query == ""} class="px-6 py-6 text-sm text-base-content/70">
               Escribe para buscar entre las {length(@new_catalog)} fichas de la iglesia.
             </p>
             <div :if={@new_query != "" && results == []} class="px-6 py-6">
@@ -401,7 +401,7 @@ defmodule SgAdminWeb.AdminPeopleLive do
               class="block border-b border-base-200 px-6 py-2.5 last:border-0 hover:bg-base-200"
             >
               <span class="block text-sm font-semibold">{r.name}</span>
-              <span class="block text-xs text-base-content/60">{r.meta}</span>
+              <span class="block text-xs text-base-content/70">{r.meta}</span>
             </.link>
           </div>
 

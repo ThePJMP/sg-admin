@@ -554,10 +554,10 @@ defmodule SgAdminWeb.MembersLive do
               </div>
 
               <section>
-                <h3 class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+                <h3 class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
                   Responsables
                 </h3>
-                <p class="mt-1 max-w-[56ch] text-xs text-base-content/60">
+                <p class="mt-1 max-w-[56ch] text-xs text-base-content/70">
                   Un grupo puede tener varios. Los nombres de los roles los define
                   <%= if @group.group_type do %>
                     el tipo <strong class="text-base-content">{@group.group_type.name}</strong>.
@@ -571,11 +571,11 @@ defmodule SgAdminWeb.MembersLive do
                     :for={{role, people} <- @responsables}
                     class="flex gap-4 border-b border-base-200 px-4 py-3.5 last:border-0"
                   >
-                    <div class="w-[104px] flex-none pt-0.5 text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+                    <div class="w-[104px] flex-none pt-0.5 text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
                       {SgAdminWeb.RoleLabels.role_label(@group_type_settings, role)}
                     </div>
                     <div class="min-w-0 flex-1 space-y-1">
-                      <p :if={people == []} class="text-sm text-base-content/40">Sin asignar</p>
+                      <p :if={people == []} class="text-sm text-base-content/70">Sin asignar</p>
                       <div :for={m <- people} class="flex flex-wrap items-center gap-2">
                         <span class="text-sm font-semibold">{m.profile.name}</span>
                         <% {kind, text} = responsable_status(m) %>
@@ -590,10 +590,10 @@ defmodule SgAdminWeb.MembersLive do
 
               <section>
                 <div class="mb-3">
-                  <h3 class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+                  <h3 class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
                     Personas del grupo
                   </h3>
-                  <p class="mt-1 max-w-[56ch] text-xs text-base-content/60">
+                  <p class="mt-1 max-w-[56ch] text-xs text-base-content/70">
                     Quiénes aparecen en la lista cuando este grupo toma asistencia. Sacar a alguien no
                     borra su historial: deja de contar desde la fecha del cambio.
                   </p>
@@ -602,7 +602,7 @@ defmodule SgAdminWeb.MembersLive do
                 <div class="overflow-x-auto rounded-lg border border-base-300 bg-base-100">
                   <table class="w-full min-w-[640px] text-[13px]">
                     <thead>
-                      <tr class="text-[11px] font-semibold text-base-content/60 [&>th]:border-b [&>th]:border-base-200 [&>th]:px-3 [&>th]:py-2.5 [&>th:first-child]:pl-4">
+                      <tr class="text-[11px] font-semibold text-base-content/70 [&>th]:border-b [&>th]:border-base-200 [&>th]:px-3 [&>th]:py-2.5 [&>th:first-child]:pl-4">
                         <th class="text-left">Nombre</th>
                         <th class="text-left">Rol</th>
                         <th class="text-left">Acceso</th>
@@ -645,7 +645,7 @@ defmodule SgAdminWeb.MembersLive do
                               Recién añadida
                             </span>
                           </div>
-                          <div class="mt-0.5 text-xs text-base-content/50">
+                          <div class="mt-0.5 text-xs text-base-content/70">
                             Desde {since_label(m.inserted_at)}
                           </div>
                         </td>
@@ -724,7 +724,7 @@ defmodule SgAdminWeb.MembersLive do
                             <button
                               phx-click="ask_remove"
                               phx-value-id={m.id}
-                              class="link link-hover text-sm text-base-content/60"
+                              class="link link-hover text-sm text-base-content/70"
                             >
                               Sacar
                             </button>
@@ -759,7 +759,7 @@ defmodule SgAdminWeb.MembersLive do
                         </td>
                       </tr>
                       <tr :if={@memberships == []}>
-                        <td colspan="5" class="px-4 py-8 text-center text-sm text-base-content/60">
+                        <td colspan="5" class="px-4 py-8 text-center text-sm text-base-content/70">
                           Nadie en el grupo todavía.
                         </td>
                       </tr>
@@ -771,10 +771,10 @@ defmodule SgAdminWeb.MembersLive do
 
             <aside class="space-y-5">
               <div class="rounded-lg border border-base-300 bg-base-100 p-4">
-                <div class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+                <div class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
                   Eventos que reporta
                 </div>
-                <p :if={@reporting_events == []} class="mt-2 text-sm text-base-content/50">
+                <p :if={@reporting_events == []} class="mt-2 text-sm text-base-content/70">
                   Ninguno todavía.
                 </p>
                 <ul :if={@reporting_events != []} class="mt-2 space-y-1">
@@ -783,20 +783,20 @@ defmodule SgAdminWeb.MembersLive do
               </div>
 
               <div class="rounded-lg border border-base-300 bg-base-100 p-4">
-                <div class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+                <div class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
                   Registro
                 </div>
                 <dl class="mt-2 space-y-2 text-sm">
                   <div class="flex items-center justify-between">
-                    <dt class="text-base-content/60">Reuniones · últimas {@registro.window} sem.</dt>
+                    <dt class="text-base-content/70">Reuniones · últimas {@registro.window} sem.</dt>
                     <dd class="font-semibold">{@registro.weeks_with_meeting}/{@registro.window}</dd>
                   </div>
                   <div class="flex items-center justify-between">
-                    <dt class="text-base-content/60">Personas activas</dt>
+                    <dt class="text-base-content/70">Personas activas</dt>
                     <dd class="font-semibold">{@registro.active_people}</dd>
                   </div>
                   <div class="flex items-center justify-between">
-                    <dt class="text-base-content/60">En alerta</dt>
+                    <dt class="text-base-content/70">En alerta</dt>
                     <dd class="font-semibold">{@registro.at_risk}</dd>
                   </div>
                 </dl>
@@ -829,7 +829,7 @@ defmodule SgAdminWeb.MembersLive do
             </p>
 
             <div class="mt-4 flex items-center gap-2">
-              <span class="text-xs font-semibold text-base-content/60">Añadir como</span>
+              <span class="text-xs font-semibold text-base-content/70">Añadir como</span>
               <button
                 type="button"
                 phx-click="set_add_kind"
@@ -889,7 +889,7 @@ defmodule SgAdminWeb.MembersLive do
             <% results = add_results(assigns) %>
             <div
               :if={match?({:empty_query, _}, results)}
-              class="px-6 py-6 text-sm text-base-content/60"
+              class="px-6 py-6 text-sm text-base-content/70"
             >
               Escribe para buscar entre las {elem(results, 1)} personas de la iglesia.
             </div>
@@ -922,14 +922,14 @@ defmodule SgAdminWeb.MembersLive do
                   </span>
                   <span class="min-w-0 flex-1">
                     <span class="block text-sm font-semibold">{r.name}</span>
-                    <span class="block text-xs text-base-content/60">{r.meta}</span>
+                    <span class="block text-xs text-base-content/70">{r.meta}</span>
                   </span>
                 </button>
                 <div :if={r.member?} class="flex items-center gap-3 px-6 py-2.5 opacity-45">
                   <span class="h-[19px] w-[19px] flex-none border border-base-content/40"></span>
                   <span class="min-w-0 flex-1">
                     <span class="block text-sm font-semibold">{r.name}</span>
-                    <span class="block text-xs text-base-content/60">Ya está en el grupo</span>
+                    <span class="block text-xs text-base-content/70">Ya está en el grupo</span>
                   </span>
                 </div>
               </div>

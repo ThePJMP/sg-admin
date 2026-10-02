@@ -248,7 +248,7 @@ defmodule SgAdminWeb.EventDashboardLive do
       <div class="flex items-center justify-between mb-6">
         <p class="text-sm opacity-70">
           Panel de asistencia — {@event.title || @scope_name}
-          <span class="opacity-60">· {@scope_name}</span>
+          <span>· {@scope_name}</span>
           <span :if={@event.defines_presence?} class="badge badge-sm badge-primary ml-1">
             define presencia
           </span>
@@ -264,7 +264,7 @@ defmodule SgAdminWeb.EventDashboardLive do
       </div>
 
       <div class="flex items-center justify-end gap-2 mb-4 text-sm">
-        <span class="opacity-60">Semana:</span>
+        <span class="opacity-70">Semana:</span>
         <.link patch={anchor_path(@event, Date.add(@display_week, -7))} class="btn btn-ghost btn-xs">‹</.link>
         <span class="font-semibold tabular-nums">{Calendar.strftime(@display_week, "%d %b %Y")}</span>
         <.link patch={anchor_path(@event, Date.add(@display_week, 7))} class="btn btn-ghost btn-xs">›</.link>
@@ -281,8 +281,8 @@ defmodule SgAdminWeb.EventDashboardLive do
               tip={"Promedio del % de asistencia de cada miembro por separado en las últimas #{length(@report.weeks)} semanas (no presentes÷marcados del total)."}
             />
             <p class="text-2xl font-bold">{format_percent(@report.average_percent)}</p>
-            <p class="text-xs opacity-60 flex items-center gap-1">
-              últimas {length(@report.weeks)} semanas <% delta_info =
+            <p class="text-xs flex items-center gap-1">
+              <span class="opacity-70">últimas {length(@report.weeks)} semanas</span> <% delta_info =
                 format_delta(@report.period_delta) %>
               <span :if={delta_info} class={"font-medium #{elem(delta_info, 1)}"}>
                 {elem(delta_info, 0)}
@@ -293,18 +293,18 @@ defmodule SgAdminWeb.EventDashboardLive do
 
         <div class="card bg-base-100 shadow-sm border border-base-300">
           <div class="card-body p-4">
-            <p class="text-xs uppercase opacity-60">Miembros en alerta</p>
+            <p class="text-xs uppercase opacity-70">Miembros en alerta</p>
             <p class="text-2xl font-bold">{length(@report.alerts)}</p>
-            <p class="text-xs opacity-60">atención requerida</p>
+            <p class="text-xs opacity-70">atención requerida</p>
           </div>
         </div>
 
         <div class="card bg-base-100 shadow-sm border border-base-300">
           <div class="card-body p-4">
             <% {week_date, week_percent, present, marked} = @current_week %>
-            <p class="text-xs uppercase opacity-60">Asistencia de la semana</p>
+            <p class="text-xs uppercase opacity-70">Asistencia de la semana</p>
             <p class="text-2xl font-bold">{format_percent(week_percent)}</p>
-            <p class="text-xs opacity-60">
+            <p class="text-xs opacity-70">
               <%= if marked > 0 do %>
                 {present}/{marked} presentes
               <% else %>
@@ -324,23 +324,23 @@ defmodule SgAdminWeb.EventDashboardLive do
               tip="% de membresías con un estado marcado (presente, ausente o justificado) en cada reunión. Mide si se tomó lista, no si asistieron."
             />
             <p class="text-2xl font-bold">{format_percent(average_coverage(@report.weeks))}</p>
-            <p class="text-xs opacity-60">asistencias marcadas</p>
+            <p class="text-xs opacity-70">asistencias marcadas</p>
           </div>
         </div>
 
         <div class="card bg-base-100 shadow-sm border border-base-300">
           <div class="card-body p-4">
-            <p class="text-xs uppercase opacity-60">Miembros</p>
+            <p class="text-xs uppercase opacity-70">Miembros</p>
             <p class="text-2xl font-bold">{active_member_count(@report)}</p>
-            <p class="text-xs opacity-60">activos</p>
+            <p class="text-xs opacity-70">activos</p>
           </div>
         </div>
 
         <div :if={@event.allow_visitors?} class="card bg-base-100 shadow-sm border border-base-300">
           <div class="card-body p-4">
-            <p class="text-xs uppercase opacity-60">Invitados</p>
+            <p class="text-xs uppercase opacity-70">Invitados</p>
             <p class="text-2xl font-bold">{@report.current_week_visitor_count}</p>
-            <p class="text-xs opacity-60">{week_context_label(@display_week)}</p>
+            <p class="text-xs opacity-70">{week_context_label(@display_week)}</p>
           </div>
         </div>
       </div>
@@ -449,7 +449,7 @@ defmodule SgAdminWeb.EventDashboardLive do
   # grid sidesteps the problem instead of fighting it.
   defp metric_label(assigns) do
     ~H"""
-    <p class="text-xs uppercase opacity-60 flex items-center gap-1">
+    <p class="text-xs uppercase opacity-70 flex items-center gap-1">
       {@text}
       <span :if={@tip} class={["tooltip", @tip_position, "normal-case font-normal"]} data-tip={@tip}>
         <svg
@@ -503,7 +503,7 @@ defmodule SgAdminWeb.EventDashboardLive do
       <div class="card-body pb-2">
         <h2 class="card-title text-base">
           {@node.group.name}
-          <span :if={@node.leader_name} class="text-sm font-normal opacity-60">· {@node.leader_name}</span>
+          <span :if={@node.leader_name} class="text-sm font-normal opacity-70">· {@node.leader_name}</span>
         </h2>
       </div>
       <.member_table rows={@node.rows} weeks={@weeks} />
@@ -540,7 +540,7 @@ defmodule SgAdminWeb.EventDashboardLive do
             </td>
             <td>
               <span :if={row.meeting_count > 0}>{row.present_count} / {row.meeting_count}</span>
-              <span :if={row.meeting_count == 0} class="opacity-60">Sin registrar</span>
+              <span :if={row.meeting_count == 0} class="opacity-70">Sin registrar</span>
             </td>
             <td>
               <span class={"badge badge-sm #{status_badge_class(row.last_status)}"}>
@@ -570,7 +570,7 @@ defmodule SgAdminWeb.EventDashboardLive do
                   {if trend_delta(row.statuses) > 0, do: "+"}{trunc(trend_delta(row.statuses))} pts
                 </span>
               </div>
-              <span :if={!trend_points(row.statuses)} class="opacity-60 text-xs">Sin datos</span>
+              <span :if={!trend_points(row.statuses)} class="opacity-70 text-xs">Sin datos</span>
             </td>
             <td>
               <span
@@ -587,7 +587,7 @@ defmodule SgAdminWeb.EventDashboardLive do
               >
                 {row.cross_event_streak} sem.
               </span>
-              <span :if={row.cross_event_streak < 2} class="opacity-30 text-xs">—</span>
+              <span :if={row.cross_event_streak < 2} class="opacity-70 text-xs">—</span>
             </td>
             <td>
               <% {label, class} = health_label(row.percent) %>
@@ -641,7 +641,7 @@ defmodule SgAdminWeb.EventDashboardLive do
           <div class="relative h-24 w-8 shrink-0 text-right">
             <span
               :for={{label, pct} <- @axis_marks}
-              class="absolute right-0 -translate-y-1/2 text-[9px] tabular-nums opacity-40"
+              class="absolute right-0 -translate-y-1/2 text-[9px] tabular-nums opacity-70"
               style={"bottom: #{dot_bottom(pct)}%"}
             >
               {label}
@@ -693,12 +693,12 @@ defmodule SgAdminWeb.EventDashboardLive do
         <div class="flex gap-1 mt-1 pl-10">
           <span
             :for={{date, _pct, _present, _marked} <- @weekly_percents}
-            class="flex-1 text-center text-[10px] opacity-50 tabular-nums"
+            class="flex-1 text-center text-[10px] opacity-70 tabular-nums"
           >
             {Calendar.strftime(date, "%d/%m")}
           </span>
         </div>
-        <div class="flex items-center gap-4 mt-2 text-xs opacity-60">
+        <div class="flex items-center gap-4 mt-2 text-xs opacity-70">
           <span class="flex items-center gap-1">
             <span class="inline-block w-2.5 h-2.5 rounded-full bg-success opacity-80" /> ≥ 80%
           </span>

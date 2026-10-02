@@ -161,7 +161,7 @@ defmodule SgAdminWeb.AdminAlertsConfigLive do
 
       <div
         :if={!@organization}
-        class="rounded-lg border border-base-300 bg-base-100 p-6 text-sm text-base-content/60"
+        class="rounded-lg border border-base-300 bg-base-100 p-6 text-sm text-base-content/70"
       >
         Todavía no hay ninguna organización configurada.
       </div>
@@ -169,10 +169,10 @@ defmodule SgAdminWeb.AdminAlertsConfigLive do
       <div :if={@organization} class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div class="min-w-0 space-y-8">
           <section>
-            <h3 class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+            <h3 class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
               Ausencias seguidas para marcar riesgo
             </h3>
-            <p class="mt-1 max-w-[58ch] text-xs text-base-content/60">
+            <p class="mt-1 max-w-[58ch] text-xs text-base-content/70">
               Cuántas veces seguidas puede faltar alguien a un evento antes de aparecer en rojo.
             </p>
             <div
@@ -187,7 +187,7 @@ defmodule SgAdminWeb.AdminAlertsConfigLive do
                 class={[
                   "rounded-[5px] px-3 py-1.5 text-xs transition-colors",
                   (@pending.consecutive_absences_threshold == n &&
-                     "bg-base-100 font-semibold shadow-sm") || "font-medium text-base-content/60"
+                     "bg-base-100 font-semibold shadow-sm") || "font-medium text-base-content/70"
                 ]}
               >
                 {n}
@@ -196,10 +196,10 @@ defmodule SgAdminWeb.AdminAlertsConfigLive do
           </section>
 
           <section>
-            <h3 class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+            <h3 class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
               Ventana del motor
             </h3>
-            <p class="mt-1 max-w-[58ch] text-xs text-base-content/60">
+            <p class="mt-1 max-w-[58ch] text-xs text-base-content/70">
               Cuántas semanas hacia atrás mira el motor para la racha y para saber si la persona
               alguna vez asistió.
             </p>
@@ -214,7 +214,7 @@ defmodule SgAdminWeb.AdminAlertsConfigLive do
                 phx-debounce="400"
                 class="h-9 w-20 rounded-[7px] border border-[#bab6b6] bg-base-100 px-2 text-sm"
               />
-              <span class="text-xs text-base-content/60">semanas</span>
+              <span class="text-xs text-base-content/70">semanas</span>
             </form>
           </section>
 
@@ -233,18 +233,18 @@ defmodule SgAdminWeb.AdminAlertsConfigLive do
             />
           </section>
 
-          <p :if={@dirty?} class="text-xs text-base-content/60">
+          <p :if={@dirty?} class="text-xs text-base-content/70">
             Hay cambios sin guardar.
             <button phx-click="reset" class="link link-hover font-semibold">Descartar</button>
           </p>
         </div>
 
         <aside class="rounded-lg border border-base-300 bg-base-100 p-4">
-          <div class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+          <div class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
             En riesgo hoy
           </div>
           <div class="mt-1 text-4xl font-extrabold tabular-nums tracking-tight">{@at_risk}</div>
-          <p class="mt-2 text-xs text-base-content/60">
+          <p class="mt-2 text-xs text-base-content/70">
             Personas que saldrían en alerta ahora mismo con
             <span class="font-semibold text-base-content">
               {@pending.consecutive_absences_threshold} ausencias seguidas
@@ -252,7 +252,7 @@ defmodule SgAdminWeb.AdminAlertsConfigLive do
             en toda la iglesia. El número cambia al mover el umbral, antes de guardar.
           </p>
 
-          <dl class="mt-4 space-y-1 border-t border-base-300 pt-3 text-xs text-base-content/60">
+          <dl class="mt-4 space-y-1 border-t border-base-300 pt-3 text-xs text-base-content/70">
             <div :if={@pending.watch_newcomers?} class="flex justify-between gap-2">
               <dt>Recién llegados</dt>
               <dd class="font-semibold tabular-nums text-base-content">{@newcomer_count}</dd>
@@ -292,7 +292,7 @@ defmodule SgAdminWeb.AdminAlertsConfigLive do
       </span>
       <span class="min-w-0">
         <span class="block text-sm font-semibold">{@label}</span>
-        <span class="mt-0.5 block text-xs text-base-content/60">{@hint}</span>
+        <span class="mt-0.5 block text-xs text-base-content/70">{@hint}</span>
       </span>
     </button>
     """

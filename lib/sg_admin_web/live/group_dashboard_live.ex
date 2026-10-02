@@ -250,7 +250,7 @@ defmodule SgAdminWeb.GroupDashboardLive do
       <%!-- Enlace de alta pública (ETAPA_9.md §5e) --%>
       <div class="card bg-base-100 shadow-sm border border-base-300 mb-6">
         <div class="card-body p-4">
-          <h2 class="text-xs uppercase opacity-60">Enlace de alta pública</h2>
+          <h2 class="text-xs uppercase opacity-70">Enlace de alta pública</h2>
           <p :if={!@group.public_signup_token} class="text-sm opacity-70">
             Sin enlace activo — genera uno para que las visitas se registren solas.
           </p>
@@ -278,39 +278,39 @@ defmodule SgAdminWeb.GroupDashboardLive do
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <div class="card bg-base-100 shadow-sm border border-base-300">
           <div class="card-body p-4">
-            <p class="text-xs uppercase opacity-60">Asistencia promedio</p>
+            <p class="text-xs uppercase opacity-70">Asistencia promedio</p>
             <p class="text-2xl font-bold">{format_percent(@avg_across_events)}</p>
-            <p class="text-xs opacity-60">entre todos los eventos</p>
+            <p class="text-xs opacity-70">entre todos los eventos</p>
           </div>
         </div>
 
         <div class="card bg-base-100 shadow-sm border border-base-300">
           <div class="card-body p-4">
-            <p class="text-xs uppercase opacity-60">Miembros activos</p>
+            <p class="text-xs uppercase opacity-70">Miembros activos</p>
             <p class="text-2xl font-bold">{@member_count}</p>
-            <p class="text-xs opacity-60">en este grupo</p>
+            <p class="text-xs opacity-70">en este grupo</p>
           </div>
         </div>
 
         <div class="card bg-base-100 shadow-sm border border-base-300">
           <div class="card-body p-4">
-            <p class="text-xs uppercase opacity-60">Miembros en alerta</p>
+            <p class="text-xs uppercase opacity-70">Miembros en alerta</p>
             <p class="text-2xl font-bold">{length(@all_alerts)}</p>
-            <p class="text-xs opacity-60">atención requerida</p>
+            <p class="text-xs opacity-70">atención requerida</p>
           </div>
         </div>
 
         <div class="card bg-base-100 shadow-sm border border-base-300">
           <div class="card-body p-4">
-            <p class="text-xs uppercase opacity-60">Eventos seguidos</p>
+            <p class="text-xs uppercase opacity-70">Eventos seguidos</p>
             <p class="text-2xl font-bold">{length(@event_summaries)}</p>
-            <p class="text-xs opacity-60">con registro de asistencia</p>
+            <p class="text-xs opacity-70">con registro de asistencia</p>
           </div>
         </div>
       </div>
 
       <%!-- Sin eventos --%>
-      <p :if={@event_summaries == []} class="text-sm opacity-60 text-center py-8">
+      <p :if={@event_summaries == []} class="text-sm opacity-70 text-center py-8">
         Este grupo todavía no tiene eventos con seguimiento de asistencia.
       </p>
 
@@ -324,7 +324,7 @@ defmodule SgAdminWeb.GroupDashboardLive do
             <div class="flex items-start justify-between gap-4">
               <div class="min-w-0">
                 <h2 class="font-semibold">{summary.event.title || summary.scope_name}</h2>
-                <p :if={summary.event.title} class="text-xs opacity-60">{summary.scope_name}</p>
+                <p :if={summary.event.title} class="text-xs opacity-70">{summary.scope_name}</p>
               </div>
               <div class="flex items-center gap-3 shrink-0">
                 <svg
@@ -354,17 +354,17 @@ defmodule SgAdminWeb.GroupDashboardLive do
             <div class="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
               <div>
                 <span class="font-semibold text-success">{summary.last_present}</span>
-                <span class="opacity-60"> presentes</span>
+                <span class="opacity-70"> presentes</span>
               </div>
               <div>
                 <span class="font-semibold text-error">{summary.last_absent}</span>
-                <span class="opacity-60"> ausentes</span>
+                <span class="opacity-70"> ausentes</span>
               </div>
               <div :if={summary.last_unmarked > 0}>
                 <span class="font-semibold">{summary.last_unmarked}</span>
-                <span class="opacity-60"> sin registrar</span>
+                <span class="opacity-70"> sin registrar</span>
               </div>
-              <p class="text-xs opacity-50">última reunión</p>
+              <p class="text-xs opacity-70">última reunión</p>
             </div>
 
             <div class="flex gap-3 mt-3">

@@ -143,7 +143,7 @@ defmodule SgAdminWeb.AdminTitlesLive do
           />
         </:col>
         <:empty :let={ctx}>
-          <p class="py-8 text-center text-sm text-base-content/60">
+          <p class="py-8 text-center text-sm text-base-content/70">
             {if ctx.filtered?,
               do: "Nadie coincide con esta búsqueda.",
               else: "Todavía no hay cargos."}

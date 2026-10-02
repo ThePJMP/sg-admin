@@ -239,7 +239,7 @@ defmodule SgAdminWeb.AdminTitleLive do
 
       <div
         :if={!@new? && @title.archived_at}
-        class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-error/40 bg-error/10 px-4 py-3 text-sm text-error"
+        class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-error/40 bg-error/5 px-4 py-3 text-sm text-error"
       >
         <span>Este cargo está archivado.</span>
         <button phx-click="unarchive" class="btn btn-outline btn-xs">Restaurar</button>
@@ -248,7 +248,7 @@ defmodule SgAdminWeb.AdminTitleLive do
       <div :if={@new?} class="max-w-md">
         <form id="title-form" phx-submit="save" class="flex flex-col gap-2">
           <label class="flex flex-col gap-1.5">
-            <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+            <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
               Nombre del cargo
             </span>
             <input
@@ -283,7 +283,7 @@ defmodule SgAdminWeb.AdminTitleLive do
           </div>
 
           <div class="rounded-lg border border-base-300 bg-base-100 p-4">
-            <h2 class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+            <h2 class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
               Otorgar cargo
             </h2>
 
@@ -305,11 +305,11 @@ defmodule SgAdminWeb.AdminTitleLive do
           </div>
 
           <div class="rounded-lg border border-base-300 bg-base-100 p-4">
-            <h2 class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+            <h2 class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
               Personas con este cargo
             </h2>
 
-            <p :if={@grants == []} class="mt-3 text-sm text-base-content/60">
+            <p :if={@grants == []} class="mt-3 text-sm text-base-content/70">
               Nadie tiene este cargo todavía
             </p>
 
@@ -317,7 +317,7 @@ defmodule SgAdminWeb.AdminTitleLive do
               <li :for={grant <- @grants} class="py-2 flex items-center justify-between gap-4">
                 <span>
                   <span class="font-medium">{grant.profile.name}</span>
-                  <span class="opacity-60 text-sm">
+                  <span class="opacity-70 text-sm">
                     · {(grant.scope_group && grant.scope_group.name) || "toda la organización"}
                   </span>
                 </span>
@@ -325,7 +325,7 @@ defmodule SgAdminWeb.AdminTitleLive do
                   phx-click="revoke"
                   phx-value-id={grant.id}
                   data-confirm="¿Revocar este cargo?"
-                  class="link link-hover text-sm text-base-content/60"
+                  class="link link-hover text-sm text-base-content/70"
                 >
                   Revocar
                 </button>

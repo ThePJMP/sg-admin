@@ -7,7 +7,7 @@
 # General application configuration
 import Config
 
-config :cinder, default_theme: "daisy_ui"
+config :cinder, default_theme: SgAdminWeb.CinderTheme
 config :ash_oban, pro?: false
 
 config :sg_admin, Oban,

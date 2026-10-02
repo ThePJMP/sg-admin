@@ -132,7 +132,7 @@ defmodule SgAdminWeb.AdminAbsenceReasonsLive do
         class="mb-4 flex flex-wrap items-end gap-3 rounded-lg border border-base-300 bg-base-100 p-4"
       >
         <label class="flex flex-col gap-1.5">
-          <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+          <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
             Nombre del motivo
           </span>
           <input
@@ -207,7 +207,7 @@ defmodule SgAdminWeb.AdminAbsenceReasonsLive do
               }
               class={[
                 "link link-hover text-sm",
-                (reason.archived_at && "text-primary") || "text-base-content/60"
+                (reason.archived_at && "text-primary") || "text-base-content/70"
               ]}
             >
               {(reason.archived_at && "Restaurar") || "Archivar"}
@@ -215,7 +215,7 @@ defmodule SgAdminWeb.AdminAbsenceReasonsLive do
           </div>
         </:col>
         <:empty :let={ctx}>
-          <p class="py-8 text-center text-sm text-base-content/60">
+          <p class="py-8 text-center text-sm text-base-content/70">
             {if ctx.filtered?,
               do: "Ningún motivo coincide.",
               else: "Todavía no hay motivos de ausencia."}
@@ -223,7 +223,7 @@ defmodule SgAdminWeb.AdminAbsenceReasonsLive do
         </:empty>
       </Cinder.collection>
 
-      <p class="mt-3 text-xs text-base-content/50">
+      <p class="mt-3 text-xs text-base-content/70">
         Un motivo que <span class="font-semibold">no corta la racha</span>
         deja la falta como justificada pero sigue sumando a las alertas de ausencias seguidas.
       </p>

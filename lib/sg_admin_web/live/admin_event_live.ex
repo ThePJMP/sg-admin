@@ -273,7 +273,7 @@ defmodule SgAdminWeb.AdminEventLive do
         class="min-w-0 max-w-lg space-y-6"
       >
         <label class="flex flex-col gap-1.5">
-          <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+          <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
             Nombre del evento
           </span>
           <input
@@ -283,7 +283,7 @@ defmodule SgAdminWeb.AdminEventLive do
         </label>
 
         <label class="flex flex-col gap-1.5">
-          <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+          <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
             Cadencia
           </span>
           <select
@@ -296,7 +296,7 @@ defmodule SgAdminWeb.AdminEventLive do
           </select>
         </label>
 
-        <p class="max-w-[58ch] text-xs text-base-content/60">
+        <p class="max-w-[58ch] text-xs text-base-content/70">
           Guarda el evento para definir si registra asistencia, qué tipo de grupo lo reporta y si
           define presencia.
         </p>
@@ -304,7 +304,7 @@ defmodule SgAdminWeb.AdminEventLive do
 
       <div
         :if={!@new? && @event.archived_at}
-        class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-error/40 bg-error/10 px-4 py-3 text-sm text-error"
+        class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-error/40 bg-error/5 px-4 py-3 text-sm text-error"
       >
         <span>Este evento está archivado. No se ofrece al tomar asistencia ni sale en el selector del Panel de red.</span>
         <button phx-click="unarchive" class="btn btn-outline btn-xs">Restaurar</button>
@@ -314,7 +314,7 @@ defmodule SgAdminWeb.AdminEventLive do
         <form id="event-form" phx-change="form_change" phx-submit="save" class="min-w-0 space-y-6">
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <label class="flex flex-col gap-1.5">
-              <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+              <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
                 Nombre del evento
               </span>
               <input
@@ -325,7 +325,7 @@ defmodule SgAdminWeb.AdminEventLive do
             </label>
 
             <label class="flex flex-col gap-1.5">
-              <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+              <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
                 Cadencia
               </span>
               <select
@@ -360,7 +360,7 @@ defmodule SgAdminWeb.AdminEventLive do
             />
             <span>
               <span class="text-sm font-semibold">Este evento define presencia</span>
-              <span class="mt-1 block text-[13px] text-base-content/60">
+              <span class="mt-1 block text-[13px] text-base-content/70">
                 La asistencia a este evento cuenta para los porcentajes del Panel de red y para las
                 rachas de ausencia que disparan alertas. Desactívalo para eventos que se registran
                 pero no miden compromiso, como un retiro anual.
@@ -369,10 +369,10 @@ defmodule SgAdminWeb.AdminEventLive do
           </label>
 
           <div>
-            <h3 class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+            <h3 class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
               Tipos de grupo que lo reportan
             </h3>
-            <p class="mt-1 max-w-[60ch] text-xs text-base-content/60">
+            <p class="mt-1 max-w-[60ch] text-xs text-base-content/70">
               Solo los grupos de estos tipos aparecen en el Panel de red cuando el evento está
               seleccionado.
             </p>
@@ -389,7 +389,7 @@ defmodule SgAdminWeb.AdminEventLive do
                   class="radio radio-sm"
                 />
                 <span class="flex-1 text-sm font-semibold">{type.name}</span>
-                <span class="text-xs text-base-content/50">
+                <span class="text-xs text-base-content/70">
                   {Map.get(@group_counts, type.id, 0)} grupos
                 </span>
               </label>
@@ -399,15 +399,15 @@ defmodule SgAdminWeb.AdminEventLive do
 
         <aside class="space-y-5">
           <div class="rounded-lg border border-base-300 bg-base-100 p-4">
-            <div class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+            <div class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
               Alcance resultante
             </div>
             <div class="mt-2 text-4xl font-extrabold tracking-tight tabular-nums">
               {alcance(@reporting_group_type_id, @group_counts)}
             </div>
-            <div class="mt-0.5 text-xs text-base-content/60">grupos reportarán este evento</div>
+            <div class="mt-0.5 text-xs text-base-content/70">grupos reportarán este evento</div>
             <div class="my-4 h-px bg-base-200"></div>
-            <p class="text-[13px] leading-relaxed text-base-content/60">
+            <p class="text-[13px] leading-relaxed text-base-content/70">
               {alcance_nota(@defines_presence?)}
             </p>
           </div>

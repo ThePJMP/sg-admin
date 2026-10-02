@@ -180,7 +180,7 @@ defmodule SgAdminWeb.AdminEventsLive do
           />
         </:col>
         <:empty :let={ctx}>
-          <p class="py-8 text-center text-sm text-base-content/60">
+          <p class="py-8 text-center text-sm text-base-content/70">
             {if ctx.filtered?,
               do: "Nadie coincide con esta búsqueda.",
               else: "Todavía no hay eventos."}
@@ -188,7 +188,7 @@ defmodule SgAdminWeb.AdminEventsLive do
         </:empty>
       </Cinder.collection>
 
-      <p class="mt-3 text-xs text-base-content/50">
+      <p class="mt-3 text-xs text-base-content/70">
         Un evento que no define presencia se registra igual, pero no entra en promedios ni dispara alertas.
       </p>
     </Layouts.admin>

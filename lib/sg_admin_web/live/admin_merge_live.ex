@@ -211,7 +211,7 @@ defmodule SgAdminWeb.AdminMergeLive do
 
       <div
         :if={@blocked?}
-        class="mt-4 rounded-lg border border-error/40 bg-error/10 px-4 py-3 text-sm text-error"
+        class="mt-4 rounded-lg border border-error/40 bg-error/5 px-4 py-3 text-sm text-error"
       >
         Una de las dos fichas tiene un usuario vinculado. Resolver qué credencial sobrevive es un paso
         que todavía no está diseñado, así que esta fusión está bloqueada.
@@ -260,17 +260,17 @@ defmodule SgAdminWeb.AdminMergeLive do
       </div>
 
       <dl class="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[13px]">
-        <dt class="text-base-content/60">Grupo</dt>
+        <dt class="text-base-content/70">Grupo</dt>
         <dd class="font-semibold">{@card.group}</dd>
-        <dt class="text-base-content/60">Teléfono</dt>
+        <dt class="text-base-content/70">Teléfono</dt>
         <dd class="font-semibold">{@card.phone}</dd>
-        <dt class="text-base-content/60">Alta</dt>
+        <dt class="text-base-content/70">Alta</dt>
         <dd class="font-semibold">{@card.since}</dd>
-        <dt class="text-base-content/60">Registros</dt>
+        <dt class="text-base-content/70">Registros</dt>
         <dd class="font-semibold">{@card.records} asistencias</dd>
-        <dt class="text-base-content/60">Última asistencia</dt>
+        <dt class="text-base-content/70">Última asistencia</dt>
         <dd class="font-semibold">{@card.last_attendance}</dd>
-        <dt class="text-base-content/60">Acceso</dt>
+        <dt class="text-base-content/70">Acceso</dt>
         <dd class="font-semibold">{@card.access}</dd>
       </dl>
 

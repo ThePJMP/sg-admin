@@ -107,7 +107,7 @@ defmodule SgAdminWeb.AdminGroupCreateLive do
 
       <div
         :if={!@organization}
-        class="rounded-lg border border-base-300 bg-base-100 p-6 text-sm text-base-content/60"
+        class="rounded-lg border border-base-300 bg-base-100 p-6 text-sm text-base-content/70"
       >
         Todavía no hay ninguna organización configurada.
       </div>
@@ -120,7 +120,7 @@ defmodule SgAdminWeb.AdminGroupCreateLive do
         class="max-w-md space-y-5"
       >
         <label class="flex flex-col gap-1.5">
-          <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+          <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
             Nombre del grupo
           </span>
           <input
@@ -132,7 +132,7 @@ defmodule SgAdminWeb.AdminGroupCreateLive do
         </label>
 
         <label class="flex flex-col gap-1.5">
-          <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+          <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
             Tipo de grupo
           </span>
           <select
@@ -148,7 +148,7 @@ defmodule SgAdminWeb.AdminGroupCreateLive do
               {type.name}
             </option>
           </select>
-          <span :if={@types == []} class="text-xs text-base-content/50">
+          <span :if={@types == []} class="text-xs text-base-content/70">
             No hay tipos todavía. Créalos en <.link
               navigate={~p"/admin/tipos"}
               class="link link-hover font-semibold"
@@ -157,7 +157,7 @@ defmodule SgAdminWeb.AdminGroupCreateLive do
         </label>
 
         <label class="flex flex-col gap-1.5">
-          <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+          <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
             Dentro de
           </span>
           <select
@@ -173,7 +173,7 @@ defmodule SgAdminWeb.AdminGroupCreateLive do
               {p.label}
             </option>
           </select>
-          <span class="text-xs text-base-content/50">
+          <span class="text-xs text-base-content/70">
             El tipo elegido tiene que poder anidarse bajo el del grupo padre.
           </span>
         </label>

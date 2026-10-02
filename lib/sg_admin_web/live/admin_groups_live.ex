@@ -223,7 +223,7 @@ defmodule SgAdminWeb.AdminGroupsLive do
             class={[
               "whitespace-nowrap rounded-[5px] px-3 py-1.5 text-xs transition-colors lg:px-2.5 lg:py-1",
               (@segment == key && "bg-base-100 font-semibold shadow-sm") ||
-                "font-medium text-base-content/60"
+                "font-medium text-base-content/70"
             ]}
           >
             {label}
@@ -269,7 +269,7 @@ defmodule SgAdminWeb.AdminGroupsLive do
           /> Solo sin líder
         </form>
 
-        <span class="ml-auto text-sm text-base-content/60">
+        <span class="ml-auto text-sm text-base-content/70">
           {length(@rows)} {if length(@rows) == 1, do: "grupo", else: "grupos"}
         </span>
       </div>
@@ -277,7 +277,7 @@ defmodule SgAdminWeb.AdminGroupsLive do
       <div class="overflow-x-auto rounded-lg border border-base-300 bg-base-100">
         <table class="w-full min-w-[720px] text-[13px]">
           <thead>
-            <tr class="text-[11px] font-semibold text-base-content/60 [&>th]:border-b [&>th]:border-base-200 [&>th]:px-3 [&>th]:py-2.5 [&>th:first-child]:pl-4">
+            <tr class="text-[11px] font-semibold text-base-content/70 [&>th]:border-b [&>th]:border-base-200 [&>th]:px-3 [&>th]:py-2.5 [&>th:first-child]:pl-4">
               <th class="text-left">Grupo</th>
               <th class="text-left">Responsables</th>
               <th class="text-left">Tipo</th>
@@ -331,7 +331,7 @@ defmodule SgAdminWeb.AdminGroupsLive do
               </td>
             </tr>
             <tr :if={@rows == []}>
-              <td colspan="6" class="py-8 text-center text-sm text-base-content/60">
+              <td colspan="6" class="py-8 text-center text-sm text-base-content/70">
                 {if (@search != "" or @type_filter) || @sin_lider,
                   do: "Nadie coincide con esta búsqueda.",
                   else: "Todavía no hay grupos."}

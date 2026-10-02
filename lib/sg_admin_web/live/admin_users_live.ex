@@ -291,7 +291,7 @@ defmodule SgAdminWeb.AdminUsersLive do
           fn={&filter_no_profile/2}
         />
         <:empty :let={ctx}>
-          <p class="py-8 text-center text-sm text-base-content/60">
+          <p class="py-8 text-center text-sm text-base-content/70">
             {if ctx.filtered?,
               do: "Nadie coincide con esta búsqueda.",
               else: "Todavía no hay usuarios."}
@@ -299,7 +299,7 @@ defmodule SgAdminWeb.AdminUsersLive do
         </:empty>
       </Cinder.collection>
 
-      <p class="mt-3 text-xs text-base-content/50">
+      <p class="mt-3 text-xs text-base-content/70">
         Un usuario sin ficha vinculada puede administrar, pero no aparece en ninguna lista de
         asistencia ni recibe alertas sobre sí mismo. Es correcto para un administrador técnico que no
         congrega; es un error para un líder de grupo.
@@ -346,7 +346,7 @@ defmodule SgAdminWeb.AdminUsersLive do
           </p>
 
           <label class="mt-4 flex flex-col gap-1.5">
-            <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+            <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
               Correo
             </span>
             <input
@@ -362,7 +362,7 @@ defmodule SgAdminWeb.AdminUsersLive do
         </div>
 
         <div class="mt-5 border-t border-base-200 p-6">
-          <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
+          <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
             Ficha de persona
           </span>
 
@@ -418,12 +418,12 @@ defmodule SgAdminWeb.AdminUsersLive do
           />
 
           <div class="mt-2 max-h-[200px] overflow-y-auto rounded-[7px] border border-base-200">
-            <p :if={@person_q == ""} class="px-3 py-4 text-xs text-base-content/60">
+            <p :if={@person_q == ""} class="px-3 py-4 text-xs text-base-content/70">
               Escribe para buscar entre las {@linkable_count} fichas sin usuario.
             </p>
             <p
               :if={@person_q != "" && @results == []}
-              class="px-3 py-4 text-xs text-base-content/60"
+              class="px-3 py-4 text-xs text-base-content/70"
             >
               Ninguna ficha sin usuario coincide. Usa «Crear una ficha nueva» si es alguien nuevo.
             </p>
@@ -460,7 +460,7 @@ defmodule SgAdminWeb.AdminUsersLive do
           <button type="button" phx-click="close_invite" class="btn btn-outline btn-sm">
             Cancelar
           </button>
-          <span :if={@link == :unset} class="text-xs text-base-content/50">
+          <span :if={@link == :unset} class="text-xs text-base-content/70">
             Elige qué hacer con la ficha para continuar.
           </span>
         </div>

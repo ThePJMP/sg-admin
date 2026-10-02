@@ -284,11 +284,11 @@ defmodule SgAdminWeb.HomeLive do
 
   # {text, classes} — the design uses a chip, not a hue: neutral ink for
   # "bien", accent tint for "regular", solid accent for "bajo".
-  defp health_chip(nil), do: {"Sin datos", "bg-base-300 text-base-content/60"}
+  defp health_chip(nil), do: {"Sin datos", "bg-base-300 text-base-content/70"}
 
   defp health_chip(percent) do
     case AttendanceThresholds.status(percent) do
-      :pending -> {"Sin datos", "bg-base-300 text-base-content/60"}
+      :pending -> {"Sin datos", "bg-base-300 text-base-content/70"}
       :good -> {"#{percent}% · Bien", "bg-[#eae7e7] text-base-content/80"}
       :regular -> {"#{percent}% · Regular", "bg-[#fff2ef] text-[#7c1405]"}
       :low -> {"#{percent}% · Bajo", "bg-primary text-primary-content"}
@@ -343,7 +343,7 @@ defmodule SgAdminWeb.HomeLive do
       >
         <div class="border-b border-base-200 px-4 py-3">
           <div class="text-sm font-semibold">Primeros pasos</div>
-          <p class="text-xs text-base-content/60">
+          <p class="text-xs text-base-content/70">
             Tu iglesia todavía no tiene grupos. Sigue estos pasos para empezar.
           </p>
         </div>
@@ -360,10 +360,10 @@ defmodule SgAdminWeb.HomeLive do
             {if done?, do: "✓"}
           </span>
           <span class="min-w-0">
-            <span class={["block text-[13px] font-semibold", done? && "line-through opacity-60"]}>
+            <span class={["block text-[13px] font-semibold", done? && "line-through opacity-70"]}>
               {title}
             </span>
-            <span class="block text-xs text-base-content/60">{hint}</span>
+            <span class="block text-xs text-base-content/70">{hint}</span>
           </span>
         </.link>
       </div>
@@ -377,7 +377,7 @@ defmodule SgAdminWeb.HomeLive do
             navigate={~p"/admin"}
             class="card border border-base-300 bg-base-100 p-4 shadow-sm transition-all hover:border-primary/50"
           >
-            <p class="text-xs uppercase opacity-60">Organizaciones</p>
+            <p class="text-xs uppercase opacity-70">Organizaciones</p>
             <p class="text-2xl font-bold">{@admin_summary.organization_count}</p>
             <p class="text-sm link">Ver panel</p>
           </.link>
@@ -385,7 +385,7 @@ defmodule SgAdminWeb.HomeLive do
             navigate={~p"/admin/grupos"}
             class="card border border-base-300 bg-base-100 p-4 shadow-sm transition-all hover:border-primary/50"
           >
-            <p class="text-xs uppercase opacity-60">Grupos</p>
+            <p class="text-xs uppercase opacity-70">Grupos</p>
             <p class="text-2xl font-bold">{@admin_summary.group_count}</p>
             <p class="text-sm link">Ver grupos</p>
           </.link>
@@ -393,7 +393,7 @@ defmodule SgAdminWeb.HomeLive do
             navigate={~p"/admin/users"}
             class="card border border-base-300 bg-base-100 p-4 shadow-sm transition-all hover:border-primary/50"
           >
-            <p class="text-xs uppercase opacity-60">Usuarios</p>
+            <p class="text-xs uppercase opacity-70">Usuarios</p>
             <p class="text-2xl font-bold">{@admin_summary.user_count}</p>
             <p class="text-sm link">Ver usuarios</p>
           </.link>
@@ -421,7 +421,7 @@ defmodule SgAdminWeb.HomeLive do
     >
       <:controls>
         <div :if={@panel.events != []} class="flex flex-1 items-center gap-2 lg:flex-none">
-          <span class="text-[11px] font-semibold text-base-content/60">Evento</span>
+          <span class="text-[11px] font-semibold text-base-content/70">Evento</span>
           <form id="panel-event-form" class="min-w-0 flex-1 lg:flex-none" phx-change="pick-event">
             <select
               aria-label="Evento"
@@ -443,7 +443,7 @@ defmodule SgAdminWeb.HomeLive do
           :if={@panel.selected_event}
           class={["flex items-center gap-2", @view != :metricas && "max-lg:hidden"]}
         >
-          <span class="text-[11px] font-semibold text-base-content/60">Periodo</span>
+          <span class="text-[11px] font-semibold text-base-content/70">Periodo</span>
           <div class="flex gap-0.5 rounded-[7px] border border-base-300 bg-base-200 p-0.5">
             <button
               :for={key <- ~w(6w 3m 12m)}
@@ -453,7 +453,7 @@ defmodule SgAdminWeb.HomeLive do
               class={[
                 "rounded-[5px] px-2.5 py-1 text-xs font-medium transition-colors",
                 @panel.period == key && "bg-base-100 font-semibold shadow-sm",
-                @panel.period != key && "text-base-content/60"
+                @panel.period != key && "text-base-content/70"
               ]}
             >
               {period_label(key)}
@@ -495,7 +495,7 @@ defmodule SgAdminWeb.HomeLive do
           class={[
             "flex-1 rounded-[5px] px-2.5 py-1.5 text-center text-[13px] transition-colors",
             (to_string(@view) == key && "bg-base-100 font-semibold shadow-sm") ||
-              "font-medium text-base-content/60"
+              "font-medium text-base-content/70"
           ]}
         >
           {label}
@@ -522,37 +522,37 @@ defmodule SgAdminWeb.HomeLive do
           style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"
         >
           <div class="rounded-lg border border-base-300 bg-base-100 px-3.5 pb-3.5 pt-3.5">
-            <div class="min-h-[26px] text-[11px] leading-tight text-base-content/60">
+            <div class="min-h-[26px] text-[11px] leading-tight text-base-content/70">
               Asistencia a {event_title(@panel.selected_event)} · {period_label(@panel.period)}
             </div>
             <div class="text-[27px] font-bold leading-none -tracking-[0.02em]">
               {format_percent(@panel.kpis.event_attendance)}
             </div>
-            <div class="mt-1 text-[11px] text-base-content/60">
+            <div class="mt-1 text-[11px] text-base-content/70">
               {delta_line(@panel.kpis.event_attendance_delta, @panel.period)}
             </div>
           </div>
 
           <div class="rounded-lg border border-base-300 bg-base-100 px-3.5 pb-3.5 pt-3.5">
-            <div class="min-h-[26px] text-[11px] leading-tight text-base-content/60">
+            <div class="min-h-[26px] text-[11px] leading-tight text-base-content/70">
               Grupos que reportaron
             </div>
             <div class="text-[27px] font-bold leading-none -tracking-[0.02em] text-[#ae1800]">
-              {reported}<span class="text-base-content/40">/{total_groups}</span>
+              {reported}<span class="text-base-content/70">/{total_groups}</span>
             </div>
-            <div class="mt-1 text-[11px] text-base-content/60">
+            <div class="mt-1 text-[11px] text-base-content/70">
               {week_label(@panel.compliance_week)}
             </div>
           </div>
 
           <div class="rounded-lg border border-base-300 bg-base-100 px-3.5 pb-3.5 pt-3.5">
-            <div class="min-h-[26px] text-[11px] leading-tight text-base-content/60">
+            <div class="min-h-[26px] text-[11px] leading-tight text-base-content/70">
               Personas en alerta
             </div>
             <div class="text-[27px] font-bold leading-none -tracking-[0.02em] text-[#ae1800]">
               {@panel.kpis.people_in_alert}
             </div>
-            <div class="mt-1 text-[11px] text-base-content/60">
+            <div class="mt-1 text-[11px] text-base-content/70">
               {disc} se {(disc == 1 && "desconecta") || "desconectan"} · {dropped} {(dropped == 1 &&
                                                                                        "dejó") ||
                 "dejaron"} un evento
@@ -573,7 +573,7 @@ defmodule SgAdminWeb.HomeLive do
                   <div class="text-sm font-semibold">
                     Cumplimiento de registro · {event_title(@panel.selected_event)}
                   </div>
-                  <div class="mt-px text-xs text-base-content/60">
+                  <div class="mt-px text-xs text-base-content/70">
                     {elem(@panel.kpis.groups_reported, 0)} de {elem(@panel.kpis.groups_reported, 1)} grupos que reportan este evento ya marcaron · semanal, no depende del periodo
                   </div>
                 </div>
@@ -631,7 +631,7 @@ defmodule SgAdminWeb.HomeLive do
                 >
                   <div class="min-w-0 flex-1">
                     <div class="truncate text-[15px] font-semibold">{row.group.name}</div>
-                    <div class="truncate text-xs text-base-content/60">
+                    <div class="truncate text-xs text-base-content/70">
                       {row.leader_name || "—"}{row.type_name && " · #{row.type_name}"}
                     </div>
                   </div>
@@ -645,14 +645,14 @@ defmodule SgAdminWeb.HomeLive do
                       {(row.reported? && "#{row.present + row.absent + row.justified} marcados") ||
                         (row.present + row.absent + row.justified > 0 && "Incompleto") || "Sin marcar"}
                     </span>
-                    <div class="mt-0.5 text-xs tabular-nums text-base-content/60">
+                    <div class="mt-0.5 text-xs tabular-nums text-base-content/70">
                       {format_percent(row.average_percent)} promedio
                     </div>
                   </div>
                 </.link>
                 <p
                   :if={@panel.compliance == []}
-                  class="px-4 py-6 text-center text-sm text-base-content/60"
+                  class="px-4 py-6 text-center text-sm text-base-content/70"
                 >
                   Ningún grupo reporta este evento.
                 </p>
@@ -661,7 +661,7 @@ defmodule SgAdminWeb.HomeLive do
               <div class="hidden overflow-x-auto lg:block">
                 <table class="w-full min-w-[600px] text-[13px]">
                   <thead>
-                    <tr class="text-[11px] font-semibold text-base-content/60 [&>th]:border-b [&>th]:border-base-200 [&>th]:px-2.5 [&>th]:py-2.5 [&>th:first-child]:pl-4">
+                    <tr class="text-[11px] font-semibold text-base-content/70 [&>th]:border-b [&>th]:border-base-200 [&>th]:px-2.5 [&>th]:py-2.5 [&>th:first-child]:pl-4">
                       <th class="text-left">Grupo</th>
                       <th class="text-left">Líder</th>
                       <th class="text-left">Tipo</th>
@@ -692,7 +692,7 @@ defmodule SgAdminWeb.HomeLive do
                       <td class="text-right tabular-nums">{row.justified}</td>
                       <td class={[
                         "text-right tabular-nums",
-                        (row.unmarked > 0 && "font-semibold text-[#ae1800]") || "text-base-content/40"
+                        (row.unmarked > 0 && "font-semibold text-[#ae1800]") || "text-base-content/70"
                       ]}>
                         {(row.unmarked == 0 && "—") || row.unmarked}
                       </td>
@@ -712,7 +712,7 @@ defmodule SgAdminWeb.HomeLive do
                       </td>
                     </tr>
                     <tr :if={@panel.compliance == []}>
-                      <td colspan="9" class="px-4 py-6 text-center text-sm text-base-content/60">
+                      <td colspan="9" class="px-4 py-6 text-center text-sm text-base-content/70">
                         Ningún grupo reporta este evento.
                       </td>
                     </tr>
@@ -759,7 +759,7 @@ defmodule SgAdminWeb.HomeLive do
               <div class="flex flex-wrap items-baseline justify-between gap-2.5">
                 <div class="text-sm font-semibold">Personas en alerta</div>
               </div>
-              <div class="mb-3 mt-0.5 text-xs leading-snug text-base-content/60">
+              <div class="mb-3 mt-0.5 text-xs leading-snug text-base-content/70">
                 {alert_summary_line(@panel.alerts)}
               </div>
               <div class="flex flex-col gap-1.5">
@@ -771,7 +771,7 @@ defmodule SgAdminWeb.HomeLive do
                 >
                   <span class="min-w-0">
                     <span class="block text-[13px] font-semibold">{alert.profile.name}</span>
-                    <span class="block truncate text-xs text-base-content/60">
+                    <span class="block truncate text-xs text-base-content/70">
                       {alert_context_line(alert)}
                     </span>
                   </span>
@@ -784,7 +784,7 @@ defmodule SgAdminWeb.HomeLive do
                 </button>
                 <p
                   :if={@panel.alerts.alerts == []}
-                  class="py-3 text-center text-xs text-base-content/50"
+                  class="py-3 text-center text-xs text-base-content/70"
                 >
                   Nadie en alerta con el umbral actual.
                 </p>
@@ -815,13 +815,13 @@ defmodule SgAdminWeb.HomeLive do
                   </div>
                   <div class="w-5 flex-none text-right font-semibold tabular-nums">{count}</div>
                 </div>
-                <p :if={reasons == []} class="text-xs text-base-content/50">
+                <p :if={reasons == []} class="text-xs text-base-content/70">
                   Ninguna ausencia con motivo registrado en el periodo.
                 </p>
               </div>
               <div
                 :if={total_absences > 0}
-                class="mt-3 border-t border-base-200 pt-2.5 text-xs leading-normal text-base-content/60"
+                class="mt-3 border-t border-base-200 pt-2.5 text-xs leading-normal text-base-content/70"
               >
                 {with_reason} de {total_absences} ausencias tienen motivo. Las que no, son las que hay que llamar.
               </div>
@@ -869,7 +869,7 @@ defmodule SgAdminWeb.HomeLive do
       <div class="border-b border-base-200 px-4 py-3">
         <div class="text-sm font-semibold">Pendientes · {length(@tasks)}</div>
       </div>
-      <p :if={@tasks == []} class="px-4 py-6 text-center text-sm text-base-content/60">
+      <p :if={@tasks == []} class="px-4 py-6 text-center text-sm text-base-content/70">
         Sin pendientes. Estás al día.
       </p>
       <div
@@ -890,7 +890,7 @@ defmodule SgAdminWeb.HomeLive do
               {task_due_label(task.due_on)}
             </span>
           </div>
-          <p :if={task_target_line(task)} class="mt-0.5 text-xs text-base-content/60">
+          <p :if={task_target_line(task)} class="mt-0.5 text-xs text-base-content/70">
             {task_target_line(task)}
           </p>
         </div>
@@ -937,7 +937,7 @@ defmodule SgAdminWeb.HomeLive do
       <div class="border-b border-base-200 px-4 py-3">
         <div class="text-sm font-semibold">Mis actividades</div>
       </div>
-      <p :if={@activities == []} class="px-4 py-6 text-center text-sm text-base-content/60">
+      <p :if={@activities == []} class="px-4 py-6 text-center text-sm text-base-content/70">
         Todavía no hay actividades tuyas.
       </p>
       <div
@@ -954,14 +954,14 @@ defmodule SgAdminWeb.HomeLive do
           >
             {activity.profile.name}
           </.link>
-          <span :if={with_line(activity, @me)} class="text-base-content/60">
+          <span :if={with_line(activity, @me)} class="text-base-content/70">
             · {with_line(activity, @me)}
           </span>
-          <span class="text-xs text-base-content/50">
+          <span class="text-xs text-base-content/70">
             · {SgAdminWeb.Helpers.EsDate.short(SgAdmin.LocalDate.from_utc(activity.inserted_at))}
           </span>
         </div>
-        <p :if={activity.body} class="mt-0.5 truncate text-xs text-base-content/60">
+        <p :if={activity.body} class="mt-0.5 truncate text-xs text-base-content/70">
           {activity.body}
         </p>
       </div>

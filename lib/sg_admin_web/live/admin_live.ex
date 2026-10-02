@@ -38,24 +38,24 @@ defmodule SgAdminWeb.AdminLive do
           :for={stat <- @admin_health.stats}
           class="card border border-base-300 bg-base-100 p-4 shadow-sm"
         >
-          <p class="text-xs uppercase tracking-wide text-base-content/60">{stat.label}</p>
+          <p class="text-xs uppercase tracking-wide text-base-content/70">{stat.label}</p>
           <p class={[
             "mt-1 text-2xl font-bold tabular-nums",
             Map.get(stat, :emphasis) && "text-primary"
           ]}>
             {stat.value}
           </p>
-          <p class="mt-0.5 text-xs text-base-content/50">{stat.note}</p>
+          <p class="mt-0.5 text-xs text-base-content/70">{stat.note}</p>
         </div>
       </div>
 
-      <h2 class="mb-2 mt-8 text-xs font-semibold uppercase tracking-wide text-base-content/50">
+      <h2 class="mb-2 mt-8 text-xs font-semibold uppercase tracking-wide text-base-content/70">
         Cosas que arreglar
       </h2>
 
       <div
         :if={@admin_health.issues == []}
-        class="card border border-base-300 bg-base-100 p-6 text-sm text-base-content/60 shadow-sm"
+        class="card border border-base-300 bg-base-100 p-6 text-sm text-base-content/70 shadow-sm"
       >
         Nada roto ahora mismo. Cada grupo tiene líder, cada tipo reporta un evento y no hay fichas
         sueltas ni duplicadas.
@@ -75,7 +75,7 @@ defmodule SgAdminWeb.AdminLive do
           ]} />
           <div class="min-w-0 flex-1">
             <p class="text-sm font-semibold">{issue.title}</p>
-            <p class="mt-0.5 text-[13px] text-base-content/60">{issue.detail}</p>
+            <p class="mt-0.5 text-[13px] text-base-content/70">{issue.detail}</p>
           </div>
           <.link
             navigate={issue.to}
