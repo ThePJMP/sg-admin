@@ -264,7 +264,7 @@ defmodule SgAdminWeb.AdminTitleLive do
         <div class="min-w-0 space-y-6">
           <div class="max-w-md">
             <div :if={!@editing} class="flex items-center justify-between">
-              <h1 class="text-2xl font-bold">{@title.name}</h1>
+              <h2 class="text-2xl font-bold">{@title.name}</h2>
               <button phx-click="edit" class="link text-sm">Editar</button>
             </div>
 
@@ -288,11 +288,15 @@ defmodule SgAdminWeb.AdminTitleLive do
             </h2>
 
             <form phx-submit="grant" class="mt-3 flex flex-wrap gap-2 items-center">
-              <select name="profile_id" class="select select-sm flex-1">
+              <select aria-label="Persona" name="profile_id" class="select select-sm flex-1">
                 <option value="">Selecciona una persona</option>
                 <option :for={profile <- @profiles} value={profile.id}>{profile.name}</option>
               </select>
-              <select name="scope_group_id" class="select select-sm flex-1">
+              <select
+                aria-label="Grupo del cargo"
+                name="scope_group_id"
+                class="select select-sm flex-1"
+              >
                 <option value="">Toda la organización</option>
                 <option :for={group <- @groups} value={group.id}>{group.name}</option>
               </select>

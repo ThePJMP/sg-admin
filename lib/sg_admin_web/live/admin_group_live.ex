@@ -747,6 +747,7 @@ defmodule SgAdminWeb.AdminGroupLive do
                     <td>
                       <form id={"role-#{m.id}"} phx-change="set_role" phx-value-id={m.id}>
                         <select
+                          aria-label="Rol"
                           name="role"
                           class="h-8 rounded-[7px] border border-base-300 bg-base-100 px-2 text-[13px]"
                         >

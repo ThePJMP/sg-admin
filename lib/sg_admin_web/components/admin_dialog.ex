@@ -32,7 +32,7 @@ defmodule SgAdminWeb.AdminDialog do
           <h2 class="text-lg font-extrabold tracking-tight">{@dialog.title}</h2>
           <p class="mt-2 text-sm leading-normal text-base-content/80">{@dialog.body}</p>
 
-          <form :if={@dialog[:require]} phx-change="dialog_type" class="mt-4">
+          <form :if={@dialog[:require]} id="admin-dialog-type" phx-change="dialog_type" class="mt-4">
             <label class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
               Escribe «{@dialog.require}» para confirmar
             </label>

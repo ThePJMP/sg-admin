@@ -424,6 +424,7 @@ defmodule SgAdminWeb.HomeLive do
           <span class="text-[11px] font-semibold text-base-content/60">Evento</span>
           <form id="panel-event-form" class="min-w-0 flex-1 lg:flex-none" phx-change="pick-event">
             <select
+              aria-label="Evento"
               name="event_id"
               class="h-8 w-full rounded-[7px] border border-[#bab6b6] bg-base-100 px-2 text-[13px] font-semibold lg:w-auto"
             >

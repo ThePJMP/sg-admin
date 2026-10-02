@@ -243,7 +243,11 @@ defmodule SgAdminWeb.AdminGroupsLive do
         </form>
 
         <form id="admin-groups-filter-type" phx-change="filter_type">
-          <select name="tipo" class="select select-bordered select-sm">
+          <select
+            aria-label="Filtrar por tipo de grupo"
+            name="tipo"
+            class="select select-bordered select-sm"
+          >
             <option value="" selected={is_nil(@type_filter)}>Todos los tipos</option>
             <option :for={name <- @type_options} value={name} selected={@type_filter == name}>
               {name}
@@ -256,8 +260,13 @@ defmodule SgAdminWeb.AdminGroupsLive do
           phx-change="toggle_sin_lider"
           class="flex items-center gap-1.5 text-sm"
         >
-          <input type="checkbox" name="sin_lider" checked={@sin_lider} class="checkbox checkbox-sm" />
-          Solo sin líder
+          <input
+            type="checkbox"
+            name="sin_lider"
+            checked={@sin_lider}
+            class="checkbox checkbox-sm"
+            aria-label="Solo sin líder"
+          /> Solo sin líder
         </form>
 
         <span class="ml-auto text-sm text-base-content/60">

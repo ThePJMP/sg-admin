@@ -207,6 +207,7 @@ defmodule SgAdminWeb.AdminAlertsConfigLive do
               <input
                 type="number"
                 name="window_weeks"
+                aria-label="Ventana en semanas"
                 value={@pending.window_weeks}
                 min="3"
                 max="26"

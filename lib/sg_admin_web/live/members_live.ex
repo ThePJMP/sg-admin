@@ -525,7 +525,7 @@ defmodule SgAdminWeb.MembersLive do
                         Miembros
                       </p>
                     </div>
-                    <h1 class="text-xl font-bold">{@group.name}</h1>
+                    <h2 class="text-xl font-bold">{@group.name}</h2>
                   </div>
                   <button
                     type="button"
@@ -652,6 +652,7 @@ defmodule SgAdminWeb.MembersLive do
                         <td>
                           <form id={"role-#{m.id}"} phx-change="set_role" phx-value-id={m.id}>
                             <select
+                              aria-label="Rol"
                               name="role"
                               class="h-8 rounded-[7px] border border-base-300 bg-base-100 px-2 text-[13px]"
                             >

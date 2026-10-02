@@ -1370,6 +1370,7 @@ defmodule SgAdminWeb.AttendanceLive do
             <GroupSwitcher.mobile_trigger rows={@sidebar_groups} current_group_name={@group.name} />
             <form :if={@events != []} id="pick_event_form" phx-change="pick_event">
               <select
+                aria-label="Evento"
                 name="event_id"
                 class="h-8 rounded-[7px] border border-[#bab6b6] bg-base-100 px-2 text-[13px] font-semibold disabled:opacity-100"
                 disabled={length(@events) <= 1}
@@ -1678,6 +1679,7 @@ defmodule SgAdminWeb.AttendanceLive do
                       >
                         <input type="hidden" name="attendance_id" value={attendance.id} />
                         <select
+                          aria-label="Motivo de ausencia"
                           name="reason"
                           class="h-8 max-w-[186px] rounded-[7px] border border-[#bab6b6] bg-base-100 px-2 text-[13px]"
                         >
@@ -1810,7 +1812,12 @@ defmodule SgAdminWeb.AttendanceLive do
           phx-submit="attach_group"
           class="flex gap-2 items-center mt-3"
         >
-          <select name="group_id" phx-change="select_attachable_group" class="select select-sm flex-1">
+          <select
+            aria-label="Grupo"
+            name="group_id"
+            phx-change="select_attachable_group"
+            class="select select-sm flex-1"
+          >
             <option value="">Selecciona un grupo…</option>
             <option :for={candidate <- @attachable_groups} value={candidate.id}>
               {candidate.name}

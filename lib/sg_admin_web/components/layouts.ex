@@ -37,28 +37,13 @@ defmodule SgAdminWeb.Layouts do
     ~H"""
     <header class="navbar px-4 sm:px-6 lg:px-8">
       <div class="flex-1">
-        <a href="/" class="flex-1 flex w-fit items-center gap-2">
-          <img src={~p"/images/logo.svg"} width="36" />
-          <span class="text-sm font-semibold">v{Application.spec(:phoenix, :vsn)}</span>
+        <a href="/" class="flex w-fit items-center gap-2">
+          <img src={~p"/images/logo.svg"} width="36" alt="" />
+          <span class="text-sm font-semibold">SG Admin</span>
         </a>
       </div>
       <div class="flex-none">
-        <ul class="flex flex-column px-1 space-x-4 items-center">
-          <li>
-            <a href="https://phoenixframework.org/" class="btn btn-ghost">Website</a>
-          </li>
-          <li>
-            <a href="https://github.com/phoenixframework/phoenix" class="btn btn-ghost">GitHub</a>
-          </li>
-          <li>
-            <.theme_toggle />
-          </li>
-          <li>
-            <a href="https://phoenix.hexdocs.pm/overview.html" class="btn btn-primary">
-              Get Started <span aria-hidden="true">&rarr;</span>
-            </a>
-          </li>
-        </ul>
+        <.theme_toggle />
       </div>
     </header>
 
@@ -149,7 +134,9 @@ defmodule SgAdminWeb.Layouts do
       </div>
 
       <div class="drawer-side z-50">
-        <label for="sidebar-drawer" aria-label="Cerrar menú" class="drawer-overlay"></label>
+        <label for="sidebar-drawer" class="drawer-overlay">
+          <span class="sr-only">Cerrar menú</span>
+        </label>
 
         <div class="flex min-h-full w-[228px] flex-col border-r border-base-300 bg-base-200">
           <div class="px-[18px] pb-4 pt-[18px]">
@@ -319,7 +306,9 @@ defmodule SgAdminWeb.Layouts do
       </div>
 
       <div class="drawer-side z-50">
-        <label for="sidebar-drawer" aria-label="Cerrar menú" class="drawer-overlay"></label>
+        <label for="sidebar-drawer" class="drawer-overlay">
+          <span class="sr-only">Cerrar menú</span>
+        </label>
 
         <div class="flex min-h-full w-[228px] flex-col border-r border-base-300 bg-base-200">
           <div class="px-[18px] pb-4 pt-[18px]">
@@ -606,6 +595,8 @@ defmodule SgAdminWeb.Layouts do
         class="flex p-2 cursor-pointer w-1/3"
         phx-click={JS.dispatch("phx:set-theme")}
         data-phx-theme="system"
+        aria-label="Tema del sistema"
+        title="Tema del sistema"
       >
         <.icon name="hero-computer-desktop-micro" class="size-4 opacity-75 hover:opacity-100" />
       </button>
@@ -614,6 +605,8 @@ defmodule SgAdminWeb.Layouts do
         class="flex p-2 cursor-pointer w-1/3"
         phx-click={JS.dispatch("phx:set-theme")}
         data-phx-theme="light"
+        aria-label="Tema claro"
+        title="Tema claro"
       >
         <.icon name="hero-sun-micro" class="size-4 opacity-75 hover:opacity-100" />
       </button>
@@ -622,6 +615,8 @@ defmodule SgAdminWeb.Layouts do
         class="flex p-2 cursor-pointer w-1/3"
         phx-click={JS.dispatch("phx:set-theme")}
         data-phx-theme="dark"
+        aria-label="Tema oscuro"
+        title="Tema oscuro"
       >
         <.icon name="hero-moon-micro" class="size-4 opacity-75 hover:opacity-100" />
       </button>

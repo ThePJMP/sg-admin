@@ -573,7 +573,11 @@ defmodule SgAdminWeb.ProfileLive do
                 phx-submit="add_note"
                 class="flex flex-col gap-2"
               >
-                <select name="kind" class="select select-sm w-fit rounded-[7px]">
+                <select
+                  aria-label="Tipo de membresía"
+                  name="kind"
+                  class="select select-sm w-fit rounded-[7px]"
+                >
                   <option value="note" selected={@note_kind == :note}>Nota</option>
                   <option value="call" selected={@note_kind == :call}>Llamada</option>
                   <option value="visit" selected={@note_kind == :visit}>Visita</option>
@@ -709,8 +713,12 @@ defmodule SgAdminWeb.ProfileLive do
             </.fact>
             <.fact :if={@profile.user} label="Correo">{@profile.user.email}</.fact>
             <.fact label="Responsable de seguimiento">
-              <form phx-change="assign_follow_up_owner">
-                <select name="owner_id" class="select select-xs w-full rounded-[7px]">
+              <form id="follow-up-owner-form" phx-change="assign_follow_up_owner">
+                <select
+                  name="owner_id"
+                  aria-label="Responsable de seguimiento"
+                  class="select select-xs w-full rounded-[7px]"
+                >
                   <option value="">Sin asignar</option>
                   <option
                     value={@current_profile.id}
@@ -731,7 +739,11 @@ defmodule SgAdminWeb.ProfileLive do
             </.fact>
             <.fact label="Consolidación">
               <form id="consolidation-stage-form" phx-change="set_consolidation_stage">
-                <select name="stage_id" class="select select-xs w-full rounded-[7px]">
+                <select
+                  aria-label="Etapa de consolidación"
+                  name="stage_id"
+                  class="select select-xs w-full rounded-[7px]"
+                >
                   <option value="">Fuera del embudo</option>
                   <option
                     :for={stage <- stages_with_current(@consolidation_stages, @profile)}
@@ -786,7 +798,7 @@ defmodule SgAdminWeb.ProfileLive do
                     Sin más miembros todavía.
                   </span>
                 </div>
-                <form phx-change="set_household_role" class="mt-1.5">
+                <form id="household-role-form" phx-change="set_household_role" class="mt-1.5">
                   <select name="household_role" class="select select-xs rounded-[7px]">
                     <option value="" selected={is_nil(@profile.household_role)}>
                       Rol en el hogar

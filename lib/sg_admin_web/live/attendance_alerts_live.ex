@@ -497,6 +497,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
             </div>
 
             <.follow_up_owner_picker
+              form_id={"alert-owner-#{alert.profile.id}"}
               profile_id={alert.profile.id}
               owner={@follow_up_owners[alert.profile.id]}
               assignable_leaders={@assignable_leaders}
@@ -562,6 +563,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
             </div>
 
             <.follow_up_owner_picker
+              form_id={"followup-owner-#{f.profile.id}"}
               profile_id={f.profile.id}
               owner={@follow_up_owners[f.profile.id]}
               assignable_leaders={@assignable_leaders}
@@ -589,9 +591,17 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
   # acción/validación que el bloque "Seguimiento" en ProfileLive.
   defp follow_up_owner_picker(assigns) do
     ~H"""
-    <form phx-change="assign-follow-up-owner" class="w-full lg:w-auto lg:flex-none">
+    <form
+      id={@form_id}
+      phx-change="assign-follow-up-owner"
+      class="w-full lg:w-auto lg:flex-none"
+    >
       <input type="hidden" name="profile" value={@profile_id} />
-      <select name="owner_id" class="select select-xs w-full rounded-[7px] lg:w-40">
+      <select
+        name="owner_id"
+        aria-label="Responsable de seguimiento"
+        class="select select-xs w-full rounded-[7px] lg:w-40"
+      >
         <option value="">Sin responsable</option>
         <option value={@current_profile.id} selected={@owner && @owner.id == @current_profile.id}>
           Yo mismo
@@ -688,7 +698,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
       class="mt-1 flex w-full flex-wrap items-center gap-1.5 pl-5.5"
     >
       <input type="hidden" name="profile" value={@profile.id} />
-      <select name="kind" class="select select-xs rounded-[7px]">
+      <select aria-label="Tipo de membresía" name="kind" class="select select-xs rounded-[7px]">
         <option value="call">Llamada</option>
         <option value="visit">Visita</option>
         <option value="message">Mensaje</option>

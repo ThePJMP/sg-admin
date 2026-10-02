@@ -243,7 +243,7 @@ defmodule SgAdminWeb.ConsolidacionLive do
           <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
             Grupo
           </span>
-          <select name="group_id" class="select select-sm rounded-[7px]">
+          <select aria-label="Grupo" name="group_id" class="select select-sm rounded-[7px]">
             <option :for={group <- @network_groups} value={group.id}>{group.name}</option>
           </select>
         </label>
