@@ -18,8 +18,12 @@ defmodule SgAdminWeb.SignupLive do
   def mount(%{"token" => token}, _session, socket) do
     group =
       case token do
-        "" -> nil
-        token -> Groups.list_groups!(authorize?: false, query: [filter: [public_signup_token: token]]) |> List.first()
+        "" ->
+          nil
+
+        token ->
+          Groups.list_groups!(authorize?: false, query: [filter: [public_signup_token: token]])
+          |> List.first()
       end
 
     {:ok,
@@ -52,7 +56,8 @@ defmodule SgAdminWeb.SignupLive do
         paternal_last_name: params["paternal_last_name"],
         phone: params["phone"],
         group_id: group.id,
-        how_did_you_hear: params["how_did_you_hear"]
+        how_did_you_hear: params["how_did_you_hear"],
+        photo_consent: params["photo_consent"] == "true"
       }
 
       case Accounts.create_public_signup(attrs, actor: nil, authorize?: false) do
@@ -71,7 +76,11 @@ defmodule SgAdminWeb.SignupLive do
   def handle_event("save", _params, socket), do: {:noreply, socket}
 
   defp rate_limited?(socket) do
-    not SgAdmin.RateLimiter.check({socket.assigns.client_ip, :public_signup}, @rate_limit, @rate_window)
+    not SgAdmin.RateLimiter.check(
+      {socket.assigns.client_ip, :public_signup},
+      @rate_limit,
+      @rate_window
+    )
   end
 
   defp field_error(errors, field) do
@@ -146,13 +155,23 @@ defmodule SgAdminWeb.SignupLive do
           </label>
 
           <label class="flex flex-col gap-1 text-sm">
-            Teléfono
-            <input type="tel" name="signup[phone]" class="input input-bordered w-full" />
+            Teléfono <input type="tel" name="signup[phone]" class="input input-bordered w-full" />
           </label>
 
           <label class="flex flex-col gap-1 text-sm">
             ¿Cómo nos conociste?
             <input type="text" name="signup[how_did_you_hear]" class="input input-bordered w-full" />
+          </label>
+
+          <label class="flex items-start gap-2 text-sm">
+            <input type="hidden" name="signup[photo_consent]" value="false" />
+            <input
+              type="checkbox"
+              name="signup[photo_consent]"
+              value="true"
+              class="checkbox checkbox-sm mt-0.5"
+            />
+            <span>Acepto que la iglesia use mis fotos y datos de contacto para darme seguimiento.</span>
           </label>
 
           <button type="submit" class="btn btn-primary mt-2">Enviar</button>

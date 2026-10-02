@@ -132,7 +132,13 @@ defmodule SgAdmin.Groups do
       define :reopen_activity, action: :reopen
       define :cancel_activity, action: :cancel
       define :postpone_activity, action: :postpone
+      define :add_activity_participant, action: :add_participant, args: [:profile_id]
+      define :remove_activity_participant, action: :remove_participant, args: [:profile_id]
       define :destroy_activity, action: :destroy
+    end
+
+    resource SgAdmin.Groups.ActivityParticipant do
+      define :list_activity_participants, action: :read
     end
 
     resource SgAdmin.Groups.AbsenceReason do

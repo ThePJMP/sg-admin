@@ -93,9 +93,10 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
   def handle_event("log-contact", %{"profile" => profile_id} = params, socket) do
     kind = String.to_existing_atom(params["kind"] || "call")
     body = params["body"] |> to_string() |> String.trim()
+    participant_ids = params["participant_ids"] || []
 
     attrs =
-      %{kind: kind, profile_id: profile_id}
+      %{kind: kind, profile_id: profile_id, participant_ids: participant_ids}
       |> then(&if body == "", do: &1, else: Map.put(&1, :body, body))
 
     case Groups.log_activity(attrs, actor: socket.assigns.current_user) do
@@ -505,6 +506,8 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
               profile={alert.profile}
               group_name={alert.membership.group.name}
               leader_name={@current_profile.name}
+              current_profile={@current_profile}
+              assignable_leaders={@assignable_leaders}
               contact={@contacted[alert.profile.id]}
               contact_form_for={@contact_form_for}
               undoable={@undoable}
@@ -568,6 +571,8 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
               profile={f.profile}
               group_name={f.membership.group.name}
               leader_name={@current_profile.name}
+              current_profile={@current_profile}
+              assignable_leaders={@assignable_leaders}
               contact={@contacted[f.profile.id]}
               contact_form_for={@contact_form_for}
               undoable={@undoable}
@@ -694,6 +699,17 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
         placeholder="Nota (opcional)"
         class="min-w-40 flex-1 rounded-[7px] border border-base-300 bg-base-100 px-2 py-1 text-xs"
       />
+      <select
+        name="participant_ids[]"
+        multiple
+        title="¿Quién participó?"
+        class="select select-xs min-w-32 rounded-[7px]"
+      >
+        <option value={@current_profile.id} selected>Yo mismo</option>
+        <option :for={p <- @assignable_leaders} :if={p.id != @current_profile.id} value={p.id}>
+          {p.name}
+        </option>
+      </select>
       <button type="submit" class="btn btn-xs btn-primary rounded-[7px]">Guardar</button>
       <button type="button" phx-click="cancel-contact-form" class="btn btn-xs btn-ghost rounded-[7px]">
         Cancelar

@@ -84,6 +84,32 @@ defmodule SgAdminWeb.SignupLiveTest do
              |> Ash.read!(authorize?: false)
 
     assert profile.phone == "+525551234567"
+    refute profile.photo_consent
+    assert profile.photo_consent_at == nil
+  end
+
+  test "checking the consent box stamps photo_consent_at (ETAPA_9.md §9c)", %{conn: conn} do
+    group = group_with_token!()
+
+    {:ok, view, _html} = live(conn, ~p"/registro/#{group.public_signup_token}")
+
+    view
+    |> form("form", %{
+      "signup" => %{
+        "first_name" => "Con",
+        "paternal_last_name" => "Permiso",
+        "photo_consent" => "true"
+      }
+    })
+    |> render_submit()
+
+    assert [profile] =
+             Profile
+             |> Ash.Query.filter(name == "Con Permiso")
+             |> Ash.read!(authorize?: false)
+
+    assert profile.photo_consent
+    assert profile.photo_consent_at != nil
   end
 
   test "the honeypot field silently no-ops instead of creating a Profile", %{conn: conn} do

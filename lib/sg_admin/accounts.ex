@@ -36,10 +36,21 @@ defmodule SgAdmin.Accounts do
       define :update_profile, action: :update
       define :link_profile_user, action: :link_user
       define :assign_follow_up_owner, action: :assign_follow_up_owner
+      define :set_photo_consent, action: :set_photo_consent
+      define :join_household, action: :join_household
+      define :leave_household, action: :leave_household
       define :merge_profile_into, action: :merge_into, args: [:target_id]
       define :archive_profile, action: :destroy
       define :unarchive_profile, action: :unarchive
       define :delete_profile_permanently, action: :delete_permanently
+    end
+
+    resource SgAdmin.Accounts.Household do
+      define :create_household, action: :create, args: [:profile_id]
+      define :list_households, action: :read
+      define :get_household, action: :read, get_by: :id
+      define :update_household, action: :update
+      define :destroy_household, action: :destroy
     end
   end
 

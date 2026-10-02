@@ -221,4 +221,75 @@ defmodule SgAdminWeb.ProfileLiveTest do
       |> live(~p"/profiles/#{profile.id}")
     end
   end
+
+  describe "photo consent + household (ETAPA_9.md §9c)" do
+    test "toggling photo consent flips the badge and stamps a date", %{conn: conn} do
+      admin = admin_actor()
+      group = create_group!(admin, "Grupo A")
+      {_user, profile} = create_person!("Ana Pérez")
+      add_member!(admin, group, profile)
+
+      {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/profiles/#{profile.id}")
+
+      assert has_element?(view, "button", "No")
+
+      view |> element("button", "No") |> render_click()
+
+      assert has_element?(view, "button", "Sí")
+      assert has_element?(view, "*", "desde ")
+
+      reloaded = Ash.get!(Profile, profile.id, authorize?: false)
+      assert reloaded.photo_consent == true
+      assert reloaded.photo_consent_at != nil
+    end
+
+    test "a leader can create a household from the profile and see the founding member", %{
+      conn: conn
+    } do
+      admin = admin_actor()
+      group = create_group!(admin, "Grupo A")
+      leader = leader_actor(admin, group)
+      {_user, profile} = create_person!("Ana Pérez")
+      add_member!(admin, group, profile)
+
+      {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/profiles/#{profile.id}")
+
+      view |> element("button", "+ Agregar a un hogar") |> render_click()
+
+      view
+      |> form("form[phx-submit='create_household']", %{name: "Familia Pérez"})
+      |> render_submit()
+
+      assert has_element?(view, "*", "Familia Pérez")
+      assert has_element?(view, "button", "Salir del hogar")
+
+      reloaded = Ash.get!(Profile, profile.id, authorize?: false)
+      assert reloaded.household_id != nil
+    end
+
+    test "leaving a household clears it from the profile", %{conn: conn} do
+      admin = admin_actor()
+      group = create_group!(admin, "Grupo A")
+      leader = leader_actor(admin, group)
+      {_user, profile} = create_person!("Ana Pérez")
+      add_member!(admin, group, profile)
+
+      SgAdmin.Accounts.Household
+      |> Ash.Changeset.for_create(:create, %{name: "Familia Pérez", profile_id: profile.id},
+        actor: leader
+      )
+      |> Ash.create!()
+
+      {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/profiles/#{profile.id}")
+
+      assert has_element?(view, "*", "Familia Pérez")
+
+      view |> element("button", "Salir del hogar") |> render_click()
+
+      assert has_element?(view, "button", "+ Agregar a un hogar")
+
+      reloaded = Ash.get!(Profile, profile.id, authorize?: false)
+      assert reloaded.household_id == nil
+    end
+  end
 end

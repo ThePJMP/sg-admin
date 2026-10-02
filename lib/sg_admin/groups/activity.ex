@@ -24,6 +24,13 @@ defmodule SgAdmin.Groups.Activity do
   `:message` activities on a profile within the alert window to suppress an
   alert the same way `AttendanceContact` used to — that suppression lives
   in the LiveView layer, not here.
+
+  `created_by_id` (who *registered* the activity) is distinct from
+  `participants` (who was actually there — a leader visiting with their
+  sub-leader, say). `log`/`add_task` take an optional `participant_ids`
+  argument (`Changes.AttachActivityParticipants`, default: just the actor)
+  edited later via `add_participant`/`remove_participant`
+  (`design_handoff_seguimiento_pastoral/README.md` Parte 1).
   """
   use Ash.Resource,
     otp_app: :sg_admin,
@@ -50,8 +57,11 @@ defmodule SgAdmin.Groups.Activity do
     create :log do
       description "note/call/visit/message — a record of something that already happened."
       accept [:kind, :body, :profile_id, :group_id, :event_id]
+      argument :participant_ids, {:array, :uuid}
       validate one_of(:kind, [:note, :call, :visit, :message])
+      validate {SgAdmin.Groups.Validations.ParticipantsInScope, argument: :participant_ids}
       change SgAdmin.Groups.Changes.StampActivityAuthor
+      change SgAdmin.Groups.Changes.AttachActivityParticipants
     end
 
     create :add_task do
@@ -65,10 +75,13 @@ defmodule SgAdmin.Groups.Activity do
         :assigned_to_id
       ]
 
+      argument :participant_ids, {:array, :uuid}
       change set_attribute(:kind, :task)
       change set_attribute(:status, :pending)
       change SgAdmin.Groups.Changes.StampActivityAuthor
+      change SgAdmin.Groups.Changes.AttachActivityParticipants
       validate SgAdmin.Groups.Validations.AssignedToInScope
+      validate {SgAdmin.Groups.Validations.ParticipantsInScope, argument: :participant_ids}
     end
 
     create :log_handoff do
@@ -103,6 +116,22 @@ defmodule SgAdmin.Groups.Activity do
     update :cancel do
       accept []
       change set_attribute(:status, :cancelled)
+    end
+
+    update :add_participant do
+      description "\"Se me olvidó agregar a Luis\" — adds one profile to an already-logged activity."
+      accept []
+      require_atomic? false
+      argument :profile_id, :uuid, allow_nil?: false
+      validate {SgAdmin.Groups.Validations.ParticipantsInScope, argument: :profile_id}
+      change SgAdmin.Groups.Changes.AddActivityParticipant
+    end
+
+    update :remove_participant do
+      accept []
+      require_atomic? false
+      argument :profile_id, :uuid, allow_nil?: false
+      change SgAdmin.Groups.Changes.RemoveActivityParticipant
     end
 
     update :reassign_to do
@@ -202,6 +231,18 @@ defmodule SgAdmin.Groups.Activity do
 
     belongs_to :assigned_to, SgAdmin.Accounts.Profile do
       allow_nil? true
+      public? true
+    end
+
+    has_many :activity_participants, SgAdmin.Groups.ActivityParticipant do
+      source_attribute :id
+      destination_attribute :activity_id
+    end
+
+    many_to_many :participants, SgAdmin.Accounts.Profile do
+      source_attribute_on_join_resource :activity_id
+      destination_attribute_on_join_resource :profile_id
+      join_relationship :activity_participants
       public? true
     end
   end

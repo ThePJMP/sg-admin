@@ -22,13 +22,14 @@ defmodule SgAdminWeb.ProfileLive do
 
     profile =
       Accounts.get_profile_detail!(id, actor: actor)
-      |> Ash.load!([:user, :follow_up_owner], authorize?: false)
+      |> Ash.load!([:user, :follow_up_owner, household: [:members]], authorize?: false)
 
     {:ok,
      socket
      |> assign(
        editing: false,
        adding_note?: false,
+       adding_household?: false,
        note_kind: :note,
        profile: profile,
        attendance: PersonAttendance.by_event(profile.id, actor),
@@ -60,7 +61,8 @@ defmodule SgAdminWeb.ProfileLive do
           body: trimmed,
           profile_id: socket.assigns.profile.id,
           due_on: blank_to_nil(params["due_on"]),
-          assigned_to_id: blank_to_nil(params["assigned_to_id"])
+          assigned_to_id: blank_to_nil(params["assigned_to_id"]),
+          participant_ids: params["participant_ids"] || []
         }
 
         case Groups.add_activity_task(attrs, actor: socket.assigns.current_user) do
@@ -77,7 +79,7 @@ defmodule SgAdminWeb.ProfileLive do
     end
   end
 
-  def handle_event("add_note", %{"kind" => kind, "body" => body}, socket) do
+  def handle_event("add_note", %{"kind" => kind, "body" => body} = params, socket) do
     case String.trim(body) do
       "" ->
         {:noreply, socket}
@@ -86,7 +88,8 @@ defmodule SgAdminWeb.ProfileLive do
         attrs = %{
           kind: String.to_existing_atom(kind),
           body: trimmed,
-          profile_id: socket.assigns.profile.id
+          profile_id: socket.assigns.profile.id,
+          participant_ids: params["participant_ids"] || []
         }
 
         Groups.log_activity!(attrs, actor: socket.assigns.current_user)
@@ -126,9 +129,9 @@ defmodule SgAdminWeb.ProfileLive do
   def handle_event("assign_follow_up_owner", %{"owner_id" => owner_id}, socket) do
     actor = socket.assigns.current_user
 
-    case Accounts.assign_follow_up_owner(socket.assigns.profile, %{follow_up_owner_id: blank_to_nil(owner_id)},
-           actor: actor
-         ) do
+    case Accounts.assign_follow_up_owner(
+           socket.assigns.profile,
+           %{follow_up_owner_id: blank_to_nil(owner_id)}, actor: actor) do
       {:ok, profile} ->
         profile = Ash.load!(profile, [:user, :follow_up_owner], authorize?: false)
 
@@ -140,6 +143,76 @@ defmodule SgAdminWeb.ProfileLive do
 
       {:error, _} ->
         {:noreply, put_flash(socket, :error, "No se pudo asignar el responsable.")}
+    end
+  end
+
+  def handle_event("toggle_photo_consent", _params, socket) do
+    profile = socket.assigns.profile
+    actor = socket.assigns.current_user
+
+    updated =
+      Accounts.set_photo_consent!(profile, %{photo_consent: !profile.photo_consent}, actor: actor)
+
+    {:noreply,
+     assign(socket,
+       profile: %{
+         profile
+         | photo_consent: updated.photo_consent,
+           photo_consent_at: updated.photo_consent_at
+       }
+     )}
+  end
+
+  def handle_event("toggle_household_form", _params, socket) do
+    {:noreply, assign(socket, adding_household?: !socket.assigns.adding_household?)}
+  end
+
+  def handle_event("create_household", %{"name" => name}, socket) do
+    case String.trim(name) do
+      "" ->
+        {:noreply, socket}
+
+      trimmed ->
+        actor = socket.assigns.current_user
+        profile = socket.assigns.profile
+
+        case Accounts.create_household(profile.id, %{name: trimmed}, actor: actor) do
+          {:ok, _household} ->
+            {:noreply,
+             socket
+             |> assign(adding_household?: false)
+             |> put_flash(:info, "Hogar creado.")
+             |> reload_profile()}
+
+          {:error, _} ->
+            {:noreply, put_flash(socket, :error, "No se pudo crear el hogar.")}
+        end
+    end
+  end
+
+  def handle_event("leave_household", _params, socket) do
+    actor = socket.assigns.current_user
+
+    case Accounts.leave_household(socket.assigns.profile, %{}, actor: actor) do
+      {:ok, _profile} ->
+        {:noreply,
+         socket
+         |> put_flash(:info, "Se quitó del hogar.")
+         |> reload_profile()}
+
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, "No se pudo quitar del hogar.")}
+    end
+  end
+
+  def handle_event("set_household_role", %{"household_role" => role}, socket) do
+    actor = socket.assigns.current_user
+
+    case Accounts.join_household(socket.assigns.profile, %{household_role: blank_to_nil(role)},
+           actor: actor
+         ) do
+      {:ok, _profile} -> {:noreply, reload_profile(socket)}
+      {:error, _} -> {:noreply, put_flash(socket, :error, "No se pudo actualizar el rol.")}
     end
   end
 
@@ -165,6 +238,15 @@ defmodule SgAdminWeb.ProfileLive do
 
   defp blank_to_nil(""), do: nil
   defp blank_to_nil(value), do: value
+
+  defp reload_profile(socket) do
+    profile =
+      socket.assigns.profile.id
+      |> Accounts.get_profile_detail!(actor: socket.assigns.current_user)
+      |> Ash.load!([:user, :follow_up_owner, household: [:members]], authorize?: false)
+
+    assign(socket, profile: profile)
+  end
 
   defp first_group_name([]), do: nil
   defp first_group_name([%{group: %{name: name}} | _]), do: name
@@ -228,12 +310,17 @@ defmodule SgAdminWeb.ProfileLive do
     authored =
       Groups.list_activities!(
         authorize?: false,
-        query: [filter: [profile_id: profile_id], load: [:created_by, :assigned_to]]
+        query: [
+          filter: [profile_id: profile_id],
+          load: [:created_by, :assigned_to, :participants]
+        ]
       )
       |> Enum.map(fn activity ->
         %{
           at: DateTime.to_date(activity.inserted_at),
-          author: activity.created_by && activity.created_by.name,
+          author:
+            participant_names(activity.participants) ||
+              (activity.created_by && activity.created_by.name),
           body: activity.body,
           tag: activity_tag(activity)
         }
@@ -263,6 +350,22 @@ defmodule SgAdminWeb.ProfileLive do
 
   defp blank?(nil), do: true
   defp blank?(str), do: String.trim(str) == ""
+
+  # "Ana y Luis" / "Ana, Luis y Pedro" — who was actually there, distinct
+  # from the author (`design_handoff_seguimiento_pastoral/README.md`
+  # Parte 1). `nil` for rows with no participants (e.g. `:handoff` entries).
+  defp participant_names([]), do: nil
+  defp participant_names(nil), do: nil
+
+  defp participant_names(participants) do
+    names = participants |> Enum.map(& &1.name) |> Enum.sort()
+    {last, init} = List.pop_at(names, -1)
+
+    case init do
+      [] -> last
+      _ -> Enum.join(init, ", ") <> " y " <> last
+    end
+  end
 
   defp activity_tag(%{kind: :note}), do: nil
   defp activity_tag(%{kind: :call}), do: "Llamada"
@@ -460,6 +563,23 @@ defmodule SgAdminWeb.ProfileLive do
                   }
                   class="w-full rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-2 text-[13px]"
                 ></textarea>
+                <div :if={@note_kind in [:call, :visit, :message]} class="flex flex-col gap-1">
+                  <label class="text-[11px] text-base-content/60">¿Quién participó?</label>
+                  <select
+                    name="participant_ids[]"
+                    multiple
+                    class="select select-sm min-h-16 w-fit min-w-40 rounded-[7px]"
+                  >
+                    <option value={@current_profile.id} selected>Yo mismo</option>
+                    <option
+                      :for={p <- @assignable_leaders}
+                      :if={p.id != @current_profile.id}
+                      value={p.id}
+                    >
+                      {p.name}
+                    </option>
+                  </select>
+                </div>
                 <div :if={@note_kind == :task} class="flex flex-wrap gap-2">
                   <input
                     type="date"
@@ -564,7 +684,10 @@ defmodule SgAdminWeb.ProfileLive do
               <form phx-change="assign_follow_up_owner">
                 <select name="owner_id" class="select select-xs w-full rounded-[7px]">
                   <option value="">Sin asignar</option>
-                  <option value={@current_profile.id} selected={@profile.follow_up_owner_id == @current_profile.id}>
+                  <option
+                    value={@current_profile.id}
+                    selected={@profile.follow_up_owner_id == @current_profile.id}
+                  >
                     Yo mismo
                   </option>
                   <option
@@ -577,6 +700,88 @@ defmodule SgAdminWeb.ProfileLive do
                   </option>
                 </select>
               </form>
+            </.fact>
+            <.fact label="Consentimiento de foto">
+              <button
+                type="button"
+                phx-click="toggle_photo_consent"
+                class={[
+                  "rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                  (@profile.photo_consent && "bg-secondary/20 text-secondary") ||
+                    "bg-base-300 text-base-content/60"
+                ]}
+              >
+                {(@profile.photo_consent && "Sí") || "No"}
+              </button>
+              <span :if={@profile.photo_consent_at} class="ml-2 text-[11px] text-base-content/50">
+                desde {EsDate.short(DateTime.to_date(@profile.photo_consent_at))}
+              </span>
+            </.fact>
+            <.fact label="Hogar">
+              <div :if={@profile.household}>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-semibold">{@profile.household.name}</span>
+                  <button
+                    type="button"
+                    phx-click="leave_household"
+                    class="text-[11px] text-base-content/50 hover:text-primary"
+                    data-confirm="¿Quitar a esta persona del hogar?"
+                  >
+                    Salir del hogar
+                  </button>
+                </div>
+                <div class="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-[12px]">
+                  <span
+                    :for={{m, i} <- Enum.with_index(@profile.household.members)}
+                    :if={m.id != @profile.id}
+                  >
+                    <span :if={i > 0} class="text-base-content/40"> · </span>
+                    <.link navigate={~p"/profiles/#{m.id}"} class="link link-hover">
+                      {m.name}
+                    </.link>
+                  </span>
+                  <span :if={length(@profile.household.members) <= 1} class="text-base-content/40">
+                    Sin más miembros todavía.
+                  </span>
+                </div>
+                <form phx-change="set_household_role" class="mt-1.5">
+                  <select name="household_role" class="select select-xs rounded-[7px]">
+                    <option value="" selected={is_nil(@profile.household_role)}>
+                      Rol en el hogar
+                    </option>
+                    <option value="head" selected={@profile.household_role == :head}>Jefe(a)</option>
+                    <option value="spouse" selected={@profile.household_role == :spouse}>
+                      Cónyuge
+                    </option>
+                    <option value="child" selected={@profile.household_role == :child}>
+                      Hijo(a)
+                    </option>
+                    <option value="other" selected={@profile.household_role == :other}>Otro</option>
+                  </select>
+                </form>
+              </div>
+
+              <div :if={!@profile.household}>
+                <button
+                  :if={!@adding_household?}
+                  type="button"
+                  phx-click="toggle_household_form"
+                  class="text-[12px] font-semibold text-primary hover:underline"
+                >
+                  + Agregar a un hogar
+                </button>
+                <form :if={@adding_household?} phx-submit="create_household" class="flex gap-1.5">
+                  <input
+                    type="text"
+                    name="name"
+                    placeholder="Ej: Familia Pérez"
+                    required
+                    autofocus
+                    class="min-w-0 flex-1 rounded-[7px] border border-base-300 bg-base-100 px-2 py-1 text-[12px]"
+                  />
+                  <button type="submit" class="btn btn-xs btn-primary rounded-[7px]">Crear</button>
+                </form>
+              </div>
             </.fact>
           </div>
 

@@ -14,6 +14,7 @@ defmodule SgAdmin.Accounts.Profile do
 
     references do
       reference :follow_up_owner, on_delete: :nilify
+      reference :household, on_delete: :nilify
     end
   end
 
@@ -115,6 +116,27 @@ defmodule SgAdmin.Accounts.Profile do
       change SgAdmin.Accounts.Changes.LogFollowUpOwnerChange
     end
 
+    update :set_photo_consent do
+      description "Marca o retira el consentimiento de foto/datos (design_handoff_asistencia ETAPA_9.md §9c). Estampa photo_consent_at."
+      accept [:photo_consent]
+      require_atomic? false
+      change SgAdmin.Accounts.Changes.StampPhotoConsent
+    end
+
+    update :join_household do
+      description "Agrega esta persona a un hogar existente, con un rol opcional (jefe/cónyuge/hijo/otro)."
+      accept [:household_id, :household_role]
+      require_atomic? false
+    end
+
+    update :leave_household do
+      description "Quita esta persona de su hogar actual."
+      accept []
+      require_atomic? false
+      change set_attribute(:household_id, nil)
+      change set_attribute(:household_role, nil)
+    end
+
     update :link_user do
       description """
       Hangs an existing login `User` off this ficha (`design_handoff_admin`
@@ -163,7 +185,7 @@ defmodule SgAdmin.Accounts.Profile do
       — el LiveView lo deriva del token en el server, nunca del form.
       """
 
-      accept [:first_name, :paternal_last_name, :phone]
+      accept [:first_name, :paternal_last_name, :phone, :photo_consent]
       argument :group_id, :uuid, allow_nil?: false
       argument :how_did_you_hear, :string, allow_nil?: true
 
@@ -171,6 +193,7 @@ defmodule SgAdmin.Accounts.Profile do
       validate present(:paternal_last_name), message: "es obligatorio"
       change SgAdmin.Accounts.Changes.ComposeFullName
       change SgAdmin.Accounts.Changes.NormalizePhone
+      change SgAdmin.Accounts.Changes.StampPhotoConsent
       change SgAdmin.Accounts.Changes.CreatePublicSignupMembership
     end
 
@@ -211,7 +234,14 @@ defmodule SgAdmin.Accounts.Profile do
       authorize_if always()
     end
 
-    policy action([:get_for_detail, :update, :assign_follow_up_owner]) do
+    policy action([
+             :get_for_detail,
+             :update,
+             :assign_follow_up_owner,
+             :set_photo_consent,
+             :join_household,
+             :leave_household
+           ]) do
       authorize_if relates_to_actor_via(:user)
       authorize_if SgAdmin.Groups.Checks.ActorManagesProfileGroups
     end
@@ -282,6 +312,21 @@ defmodule SgAdmin.Accounts.Profile do
       public? true
     end
 
+    # Consentimiento de foto/datos (ETAPA_9.md §9c) — estampado por
+    # `Changes.StampPhotoConsent` en `set_photo_consent`, nunca a mano.
+    attribute :photo_consent, :boolean do
+      allow_nil? false
+      default false
+      public? true
+    end
+
+    attribute :photo_consent_at, :utc_datetime_usec, public?: true
+
+    attribute :household_role, :atom do
+      constraints one_of: [:head, :spouse, :child, :other]
+      public? true
+    end
+
     timestamps()
   end
 
@@ -290,6 +335,13 @@ defmodule SgAdmin.Accounts.Profile do
 
     # Seguimiento (ETAPA_9.md §2): quien lleva el caso de esta persona.
     belongs_to :follow_up_owner, SgAdmin.Accounts.Profile do
+      allow_nil? true
+      public? true
+    end
+
+    # Hogar (ETAPA_9.md §9c) — editado vía `join_household`/`leave_household`,
+    # no por `update` directo.
+    belongs_to :household, SgAdmin.Accounts.Household do
       allow_nil? true
       public? true
     end

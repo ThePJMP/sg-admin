@@ -2,9 +2,9 @@ defmodule SgAdmin.Groups.Changes.GenerateNextRecurrence do
   @moduledoc """
   Backs `Activity.complete` (`design_handoff_asistencia/ETAPA_8.md` §6, 8b):
   when a recurring task (`kind: :task`, `recurrence != :none`) is completed,
-  creates the next occurrence — same target/body/assignment, `due_on`
-  shifted by the recurrence interval, `status: :pending` — instead of
-  scheduling anything. No-ops for a one-off task (`recurrence: :none`) or
+  creates the next occurrence — same target/body/assignment/participants,
+  `due_on` shifted by the recurrence interval, `status: :pending` — instead
+  of scheduling anything. No-ops for a one-off task (`recurrence: :none`) or
   one with no `due_on` to shift from.
   """
   use Ash.Resource.Change
@@ -19,6 +19,12 @@ defmodule SgAdmin.Groups.Changes.GenerateNextRecurrence do
 
   defp maybe_generate_next(%{kind: :task, recurrence: recurrence, due_on: due_on} = activity)
        when recurrence != :none and not is_nil(due_on) do
+    participant_ids =
+      activity
+      |> Ash.load!(:participants, authorize?: false)
+      |> Map.fetch!(:participants)
+      |> Enum.map(& &1.id)
+
     SgAdmin.Groups.Activity
     |> Ash.Changeset.for_create(
       :add_task,
@@ -29,7 +35,8 @@ defmodule SgAdmin.Groups.Changes.GenerateNextRecurrence do
         profile_id: activity.profile_id,
         group_id: activity.group_id,
         event_id: activity.event_id,
-        assigned_to_id: activity.assigned_to_id
+        assigned_to_id: activity.assigned_to_id,
+        participant_ids: participant_ids
       },
       actor: nil,
       authorize?: false

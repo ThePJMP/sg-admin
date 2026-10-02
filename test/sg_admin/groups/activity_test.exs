@@ -270,6 +270,142 @@ defmodule SgAdmin.Groups.ActivityTest do
     end
   end
 
+  describe "participants" do
+    test "log with no participant_ids defaults to just the actor" do
+      %{leader_user: leader_user, leader_profile: leader_profile, target_profile: target} =
+        setup!()
+
+      note =
+        Activity
+        |> Ash.Changeset.for_create(:log, %{kind: :note, body: "Nota", profile_id: target.id},
+          actor: leader_user
+        )
+        |> Ash.create!()
+        |> Ash.load!(:participants, authorize?: false)
+
+      assert [%{id: id}] = note.participants
+      assert id == leader_profile.id
+    end
+
+    test "a leader can log a visit with a sub-leader as a co-participant" do
+      %{
+        leader_user: leader_user,
+        leader_profile: leader_profile,
+        sub_leader_profile: sub_leader,
+        target_profile: target
+      } = setup!()
+
+      visit =
+        Activity
+        |> Ash.Changeset.for_create(
+          :log,
+          %{
+            kind: :visit,
+            body: "Visita",
+            profile_id: target.id,
+            participant_ids: [leader_profile.id, sub_leader.id]
+          },
+          actor: leader_user
+        )
+        |> Ash.create!()
+        |> Ash.load!(:participants, authorize?: false)
+
+      participant_ids = Enum.map(visit.participants, & &1.id) |> Enum.sort()
+      assert participant_ids == Enum.sort([leader_profile.id, sub_leader.id])
+    end
+
+    test "cannot add someone outside the actor's scope as a participant" do
+      %{leader_user: leader_user, outsider_profile: outsider, target_profile: target} = setup!()
+
+      assert {:error, %Ash.Error.Invalid{}} =
+               Activity
+               |> Ash.Changeset.for_create(
+                 :log,
+                 %{
+                   kind: :visit,
+                   body: "Visita",
+                   profile_id: target.id,
+                   participant_ids: [outsider.id]
+                 },
+                 actor: leader_user
+               )
+               |> Ash.create()
+    end
+
+    test "add_participant / remove_participant edit the roster after creation" do
+      %{
+        leader_user: leader_user,
+        leader_profile: leader_profile,
+        sub_leader_profile: sub_leader,
+        target_profile: target
+      } = setup!()
+
+      note =
+        Activity
+        |> Ash.Changeset.for_create(:log, %{kind: :note, body: "Nota", profile_id: target.id},
+          actor: leader_user
+        )
+        |> Ash.create!()
+
+      note
+      |> Ash.Changeset.for_update(:add_participant, %{profile_id: sub_leader.id},
+        actor: leader_user
+      )
+      |> Ash.update!()
+
+      with_sub_leader = note |> Ash.load!(:participants, authorize?: false)
+      participant_ids = Enum.map(with_sub_leader.participants, & &1.id) |> Enum.sort()
+      assert participant_ids == Enum.sort([leader_profile.id, sub_leader.id])
+
+      note
+      |> Ash.Changeset.for_update(:remove_participant, %{profile_id: leader_profile.id},
+        actor: leader_user
+      )
+      |> Ash.update!()
+
+      after_removal = note |> Ash.load!(:participants, authorize?: false)
+      assert [%{id: id}] = after_removal.participants
+      assert id == sub_leader.id
+    end
+
+    test "recurrence regenerates the next task with the same participants" do
+      %{
+        leader_user: leader_user,
+        leader_profile: leader_profile,
+        sub_leader_profile: sub_leader,
+        target_profile: target
+      } = setup!()
+
+      task =
+        Activity
+        |> Ash.Changeset.for_create(
+          :add_task,
+          %{
+            body: "Visitar",
+            due_on: ~D[2026-09-16],
+            recurrence: :weekly,
+            profile_id: target.id,
+            participant_ids: [leader_profile.id, sub_leader.id]
+          },
+          actor: leader_user
+        )
+        |> Ash.create!()
+
+      task
+      |> Ash.Changeset.for_update(:complete, %{}, actor: leader_user)
+      |> Ash.update!()
+
+      [next] =
+        Activity
+        |> Ash.Query.filter(profile_id == ^target.id and status == :pending)
+        |> Ash.read!(authorize?: false)
+        |> Ash.load!(:participants, authorize?: false)
+
+      participant_ids = Enum.map(next.participants, & &1.id) |> Enum.sort()
+      assert participant_ids == Enum.sort([leader_profile.id, sub_leader.id])
+    end
+  end
+
   describe "log_handoff" do
     test "always forces kind: :handoff, regardless of what's passed" do
       %{leader_user: leader_user, target_profile: target} = setup!()
