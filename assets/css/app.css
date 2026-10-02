@@ -98,14 +98,6 @@
   --noise: 0;
 }
 
-/* daisyUI pinta `.label` y los encabezados de tabla al 60% de base-content
-   (4.1:1 en el tema claro); al 75% pasan 4.5:1 (WCAG 1.4.3). */
-.label,
-.table thead,
-.table tfoot {
-  color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
-}
-
 /* Objetivos táctiles mínimos de 24x24px (WCAG 2.5.8): los controles `-sm`
    de daisyUI miden 18px y los enlaces `link-hover` de las tablas, 20px. */
 .checkbox-sm,
@@ -117,6 +109,14 @@
   display: inline-flex;
   align-items: center;
   min-height: 1.5rem;
+}
+
+/* daisyUI pinta `.label` y los encabezados de tabla al 60% de base-content
+   (4.1:1 en el tema claro); al 75% pasan 4.5:1 (WCAG 1.4.3). */
+.label,
+.table thead,
+.table tfoot {
+  color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
 }
 
 /* Add variants based on LiveView classes */
