@@ -113,12 +113,18 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
     end
   end
 
-  def handle_event("assign-follow-up-owner", %{"profile" => profile_id, "owner_id" => owner_id}, socket) do
+  def handle_event(
+        "assign-follow-up-owner",
+        %{"profile" => profile_id, "owner_id" => owner_id},
+        socket
+      ) do
     actor = socket.assigns.current_user
 
     with {:ok, profile} <- Ash.get(SgAdmin.Accounts.Profile, profile_id, actor: actor),
          {:ok, _profile} <-
-           SgAdmin.Accounts.assign_follow_up_owner(profile, %{follow_up_owner_id: blank_to_nil(owner_id)},
+           SgAdmin.Accounts.assign_follow_up_owner(
+             profile,
+             %{follow_up_owner_id: blank_to_nil(owner_id)},
              actor: actor
            ) do
       {:noreply,

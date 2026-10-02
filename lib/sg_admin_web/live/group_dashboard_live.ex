@@ -104,7 +104,10 @@ defmodule SgAdminWeb.GroupDashboardLive do
     profile_id = SgAdmin.Groups.Checks.ActorProfile.id(actor)
 
     group_ids =
-      [current_group_id | SgAdmin.Groups.Checks.ActorManagesMembershipGroup.managed_group_ids(profile_id)]
+      [
+        current_group_id
+        | SgAdmin.Groups.Checks.ActorManagesMembershipGroup.managed_group_ids(profile_id)
+      ]
       |> Enum.uniq()
 
     Groups.list_groups!(actor: actor, query: [filter: [id: [in: group_ids]]])
@@ -247,135 +250,135 @@ defmodule SgAdminWeb.GroupDashboardLive do
             </div>
           </div>
 
-      <%!-- Enlace de alta pública (ETAPA_9.md §5e) --%>
-      <div class="card bg-base-100 shadow-sm border border-base-300 mb-6">
-        <div class="card-body p-4">
-          <h2 class="text-xs uppercase opacity-70">Enlace de alta pública</h2>
-          <p :if={!@group.public_signup_token} class="text-sm opacity-70">
-            Sin enlace activo — genera uno para que las visitas se registren solas.
-          </p>
-          <div :if={@group.public_signup_token} class="flex flex-wrap items-center gap-2">
-            <code class="rounded bg-base-200 px-2 py-1 text-xs break-all">
-              {url(~p"/registro/#{@group.public_signup_token}")}
-            </code>
-          </div>
-          <div class="mt-2 flex gap-2">
-            <button phx-click="rotate_signup_token" class="btn btn-xs">
-              {(@group.public_signup_token && "Regenerar") || "Generar enlace"}
-            </button>
-            <button
-              :if={@group.public_signup_token}
-              phx-click="clear_signup_token"
-              class="btn btn-xs btn-ghost"
-            >
-              Desactivar
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <%!-- KPIs cross-event --%>
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <div class="card bg-base-100 shadow-sm border border-base-300">
-          <div class="card-body p-4">
-            <p class="text-xs uppercase opacity-70">Asistencia promedio</p>
-            <p class="text-2xl font-bold">{format_percent(@avg_across_events)}</p>
-            <p class="text-xs opacity-70">entre todos los eventos</p>
-          </div>
-        </div>
-
-        <div class="card bg-base-100 shadow-sm border border-base-300">
-          <div class="card-body p-4">
-            <p class="text-xs uppercase opacity-70">Miembros activos</p>
-            <p class="text-2xl font-bold">{@member_count}</p>
-            <p class="text-xs opacity-70">en este grupo</p>
-          </div>
-        </div>
-
-        <div class="card bg-base-100 shadow-sm border border-base-300">
-          <div class="card-body p-4">
-            <p class="text-xs uppercase opacity-70">Miembros en alerta</p>
-            <p class="text-2xl font-bold">{length(@all_alerts)}</p>
-            <p class="text-xs opacity-70">atención requerida</p>
-          </div>
-        </div>
-
-        <div class="card bg-base-100 shadow-sm border border-base-300">
-          <div class="card-body p-4">
-            <p class="text-xs uppercase opacity-70">Eventos seguidos</p>
-            <p class="text-2xl font-bold">{length(@event_summaries)}</p>
-            <p class="text-xs opacity-70">con registro de asistencia</p>
-          </div>
-        </div>
-      </div>
-
-      <%!-- Sin eventos --%>
-      <p :if={@event_summaries == []} class="text-sm opacity-70 text-center py-8">
-        Este grupo todavía no tiene eventos con seguimiento de asistencia.
-      </p>
-
-      <%!-- Tarjetas por evento --%>
-      <div :if={@event_summaries != []} class="grid gap-4 mb-6">
-        <div
-          :for={summary <- @event_summaries}
-          class="card bg-base-100 shadow-sm border border-base-300"
-        >
-          <div class="card-body p-4">
-            <div class="flex items-start justify-between gap-4">
-              <div class="min-w-0">
-                <h2 class="font-semibold">{summary.event.title || summary.scope_name}</h2>
-                <p :if={summary.event.title} class="text-xs opacity-70">{summary.scope_name}</p>
+          <%!-- Enlace de alta pública (ETAPA_9.md §5e) --%>
+          <div class="card bg-base-100 shadow-sm border border-base-300 mb-6">
+            <div class="card-body p-4">
+              <h2 class="text-xs uppercase opacity-70">Enlace de alta pública</h2>
+              <p :if={!@group.public_signup_token} class="text-sm opacity-70">
+                Sin enlace activo — genera uno para que las visitas se registren solas.
+              </p>
+              <div :if={@group.public_signup_token} class="flex flex-wrap items-center gap-2">
+                <code class="rounded bg-base-200 px-2 py-1 text-xs break-all">
+                  {url(~p"/registro/#{@group.public_signup_token}")}
+                </code>
               </div>
-              <div class="flex items-center gap-3 shrink-0">
-                <svg
-                  :if={sparkline_points(summary.weekly_percents)}
-                  viewBox="0 0 80 24"
-                  width="80"
-                  height="24"
-                  class="opacity-70"
+              <div class="mt-2 flex gap-2">
+                <button phx-click="rotate_signup_token" class="btn btn-xs">
+                  {(@group.public_signup_token && "Regenerar") || "Generar enlace"}
+                </button>
+                <button
+                  :if={@group.public_signup_token}
+                  phx-click="clear_signup_token"
+                  class="btn btn-xs btn-ghost"
                 >
-                  <polyline
-                    points={sparkline_points(summary.weekly_percents)}
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    class={
-                      if sparkline_trend(summary.weekly_percents) == :up,
-                        do: "text-success",
-                        else: "text-error"
-                    }
-                  />
-                </svg>
-                <% {label, class} = health_label(summary.average_percent) %>
-                <span class={"badge badge-sm #{class}"}>{label}</span>
+                  Desactivar
+                </button>
               </div>
-            </div>
-
-            <div class="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
-              <div>
-                <span class="font-semibold text-success">{summary.last_present}</span>
-                <span class="opacity-70"> presentes</span>
-              </div>
-              <div>
-                <span class="font-semibold text-error">{summary.last_absent}</span>
-                <span class="opacity-70"> ausentes</span>
-              </div>
-              <div :if={summary.last_unmarked > 0}>
-                <span class="font-semibold">{summary.last_unmarked}</span>
-                <span class="opacity-70"> sin registrar</span>
-              </div>
-              <p class="text-xs opacity-70">última reunión</p>
-            </div>
-
-            <div class="flex gap-3 mt-3">
-              <.link navigate={summary.dashboard_path} class="link text-sm">Ver panel completo</.link>
-              <.link navigate={summary.attendance_path} class="link text-sm opacity-70">
-                Tomar asistencia
-              </.link>
             </div>
           </div>
-        </div>
-      </div>
+
+          <%!-- KPIs cross-event --%>
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            <div class="card bg-base-100 shadow-sm border border-base-300">
+              <div class="card-body p-4">
+                <p class="text-xs uppercase opacity-70">Asistencia promedio</p>
+                <p class="text-2xl font-bold">{format_percent(@avg_across_events)}</p>
+                <p class="text-xs opacity-70">entre todos los eventos</p>
+              </div>
+            </div>
+
+            <div class="card bg-base-100 shadow-sm border border-base-300">
+              <div class="card-body p-4">
+                <p class="text-xs uppercase opacity-70">Miembros activos</p>
+                <p class="text-2xl font-bold">{@member_count}</p>
+                <p class="text-xs opacity-70">en este grupo</p>
+              </div>
+            </div>
+
+            <div class="card bg-base-100 shadow-sm border border-base-300">
+              <div class="card-body p-4">
+                <p class="text-xs uppercase opacity-70">Miembros en alerta</p>
+                <p class="text-2xl font-bold">{length(@all_alerts)}</p>
+                <p class="text-xs opacity-70">atención requerida</p>
+              </div>
+            </div>
+
+            <div class="card bg-base-100 shadow-sm border border-base-300">
+              <div class="card-body p-4">
+                <p class="text-xs uppercase opacity-70">Eventos seguidos</p>
+                <p class="text-2xl font-bold">{length(@event_summaries)}</p>
+                <p class="text-xs opacity-70">con registro de asistencia</p>
+              </div>
+            </div>
+          </div>
+
+          <%!-- Sin eventos --%>
+          <p :if={@event_summaries == []} class="text-sm opacity-70 text-center py-8">
+            Este grupo todavía no tiene eventos con seguimiento de asistencia.
+          </p>
+
+          <%!-- Tarjetas por evento --%>
+          <div :if={@event_summaries != []} class="grid gap-4 mb-6">
+            <div
+              :for={summary <- @event_summaries}
+              class="card bg-base-100 shadow-sm border border-base-300"
+            >
+              <div class="card-body p-4">
+                <div class="flex items-start justify-between gap-4">
+                  <div class="min-w-0">
+                    <h2 class="font-semibold">{summary.event.title || summary.scope_name}</h2>
+                    <p :if={summary.event.title} class="text-xs opacity-70">{summary.scope_name}</p>
+                  </div>
+                  <div class="flex items-center gap-3 shrink-0">
+                    <svg
+                      :if={sparkline_points(summary.weekly_percents)}
+                      viewBox="0 0 80 24"
+                      width="80"
+                      height="24"
+                      class="opacity-70"
+                    >
+                      <polyline
+                        points={sparkline_points(summary.weekly_percents)}
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        class={
+                          if sparkline_trend(summary.weekly_percents) == :up,
+                            do: "text-success",
+                            else: "text-error"
+                        }
+                      />
+                    </svg>
+                    <% {label, class} = health_label(summary.average_percent) %>
+                    <span class={"badge badge-sm #{class}"}>{label}</span>
+                  </div>
+                </div>
+
+                <div class="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
+                  <div>
+                    <span class="font-semibold text-success">{summary.last_present}</span>
+                    <span class="opacity-70"> presentes</span>
+                  </div>
+                  <div>
+                    <span class="font-semibold text-error">{summary.last_absent}</span>
+                    <span class="opacity-70"> ausentes</span>
+                  </div>
+                  <div :if={summary.last_unmarked > 0}>
+                    <span class="font-semibold">{summary.last_unmarked}</span>
+                    <span class="opacity-70"> sin registrar</span>
+                  </div>
+                  <p class="text-xs opacity-70">última reunión</p>
+                </div>
+
+                <div class="flex gap-3 mt-3">
+                  <.link navigate={summary.dashboard_path} class="link text-sm">Ver panel completo</.link>
+                  <.link navigate={summary.attendance_path} class="link text-sm opacity-70">
+                    Tomar asistencia
+                  </.link>
+                </div>
+              </div>
+            </div>
+          </div>
 
           <%!-- Alertas cross-event --%>
           <div :if={@all_alerts != []} class="card bg-base-100 shadow-sm border border-base-300">

@@ -282,7 +282,8 @@ defmodule SgAdminWeb.EventDashboardLive do
             />
             <p class="text-2xl font-bold">{format_percent(@report.average_percent)}</p>
             <p class="text-xs flex items-center gap-1">
-              <span class="opacity-70">últimas {length(@report.weeks)} semanas</span> <% delta_info =
+              <span class="opacity-70">últimas {length(@report.weeks)} semanas</span>
+              <% delta_info =
                 format_delta(@report.period_delta) %>
               <span :if={delta_info} class={"font-medium #{elem(delta_info, 1)}"}>
                 {elem(delta_info, 0)}
