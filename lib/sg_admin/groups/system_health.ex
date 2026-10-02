@@ -112,7 +112,7 @@ defmodule SgAdmin.Groups.SystemHealth do
 
     List.flatten([
       groups_without_leader(groups),
-      types_without_events(group_types, reporting_type_ids),
+      types_without_events(group_types, groups, reporting_type_ids),
       duplicate_profiles(profiles),
       users_without_profile(users, linked_user_ids),
       profiles_without_group(profiles, grouped_profile_ids)
@@ -139,8 +139,18 @@ defmodule SgAdmin.Groups.SystemHealth do
     end
   end
 
-  defp types_without_events(group_types, reporting_type_ids) do
-    case Enum.reject(group_types, &MapSet.member?(reporting_type_ids, &1.id)) do
+  # Container types (`allow_direct_members?: false`, e.g. Red, Zona) only group
+  # other groups, and types with no groups yet have nothing to report: neither
+  # is flagged.
+  defp types_without_events(group_types, groups, reporting_type_ids) do
+    type_ids_with_groups = MapSet.new(groups, & &1.group_type_id)
+
+    unreported = fn type ->
+      not container?(type) and MapSet.member?(type_ids_with_groups, type.id) and
+        not MapSet.member?(reporting_type_ids, type.id)
+    end
+
+    case Enum.filter(group_types, unreported) do
       [] ->
         []
 
@@ -157,6 +167,9 @@ defmodule SgAdmin.Groups.SystemHealth do
         }
     end
   end
+
+  defp container?(%{settings: %{allow_direct_members?: false}}), do: true
+  defp container?(_group_type), do: false
 
   defp duplicate_profiles(profiles) do
     profiles

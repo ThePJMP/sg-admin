@@ -85,8 +85,9 @@ defmodule SgAdmin.Groups.SystemHealthTest do
     actor = admin_actor()
     org = org!(actor)
     reporting = type!(actor, org, "Célula")
-    _orphan = type!(actor, org, "Liderazgo")
+    orphan = type!(actor, org, "Liderazgo")
     group = group!(actor, org, "Célula A", reporting)
+    group!(actor, org, "Equipo", orphan)
 
     Event
     |> Ash.Changeset.for_create(
@@ -109,6 +110,32 @@ defmodule SgAdmin.Groups.SystemHealthTest do
     assert issue
     assert issue.title =~ "Liderazgo"
     refute issue.title =~ "Célula"
+  end
+
+  test "does not flag container types or types with no groups" do
+    actor = admin_actor()
+    org = org!(actor)
+
+    zona =
+      GroupType
+      |> Ash.Changeset.for_create(
+        :create,
+        %{
+          name: "Zona",
+          organization_id: org.id,
+          allow_root?: true,
+          settings: %{allow_direct_members?: false}
+        },
+        actor: actor
+      )
+      |> Ash.create!()
+
+    _empty = type!(actor, org, "Sin grupos")
+    group!(actor, org, "Zona Norte", zona)
+
+    report = SystemHealth.report(actor)
+
+    refute :types_without_events in keys(report)
   end
 
   test "flags two profiles that share a phone number" do
