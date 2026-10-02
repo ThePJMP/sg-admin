@@ -2,7 +2,8 @@ defmodule SgAdmin.Accounts.Changes.MergeProfileInto do
   @moduledoc """
   Moves every trace of the source `Profile` onto the target during a
   duplicate merge (`design_handoff_admin` §6, PLAN.md Etapa 11): attendances,
-  memberships, church-office grants, and activities (notes/contacts/tasks).
+  memberships, church-office grants, activities (notes/contacts/tasks) and
+  follow-up cases (`ETAPA_10.md` §9).
   Collisions —
   both fichas marked at the same `Meeting`, both in the same `Group`, both
   holding the same `Title` at the same scope — are resolved by dropping the
@@ -16,7 +17,7 @@ defmodule SgAdmin.Accounts.Changes.MergeProfileInto do
 
   require Ash.Query
 
-  alias SgAdmin.Groups.{Activity, Attendance, Membership, ProfileTitle}
+  alias SgAdmin.Groups.{Activity, Attendance, FollowUpCase, Membership, ProfileTitle}
 
   @impl true
   def change(changeset, _opts, _context) do
@@ -28,8 +29,43 @@ defmodule SgAdmin.Accounts.Changes.MergeProfileInto do
       merge_with_collision(Membership, source_id, target_id, & &1.group_id)
       merge_with_collision(ProfileTitle, source_id, target_id, &{&1.title_id, &1.scope_group_id})
       reassign_all(Activity, source_id, target_id)
+      merge_cases(source_id, target_id)
 
       changeset
+    end)
+  end
+
+  # A person has at most one *open* case per track. When both fichas have
+  # one in the same track the source's is dropped (the target's wins, same
+  # rule as the other collisions); everything else follows the target, and
+  # cases the source *owned* pass to the target too.
+  defp merge_cases(source_id, target_id) do
+    open_tracks =
+      FollowUpCase
+      |> Ash.Query.filter(profile_id == ^target_id and status != :closed)
+      |> Ash.read!(authorize?: false)
+      |> MapSet.new(& &1.track_id)
+
+    FollowUpCase
+    |> Ash.Query.filter(profile_id == ^source_id)
+    |> Ash.read!(authorize?: false)
+    |> Enum.each(fn follow_up ->
+      if follow_up.status != :closed and MapSet.member?(open_tracks, follow_up.track_id) do
+        Ash.destroy!(follow_up, authorize?: false)
+      else
+        follow_up
+        |> Ash.Changeset.for_update(:reassign_to, %{profile_id: target_id}, authorize?: false)
+        |> Ash.update!()
+      end
+    end)
+
+    FollowUpCase
+    |> Ash.Query.filter(owner_id == ^source_id)
+    |> Ash.read!(authorize?: false)
+    |> Enum.each(fn follow_up ->
+      follow_up
+      |> Ash.Changeset.for_update(:reassign_owner_to, %{owner_id: target_id}, authorize?: false)
+      |> Ash.update!()
     end)
   end
 

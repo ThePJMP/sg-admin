@@ -378,7 +378,7 @@ defmodule SgAdminWeb.Layouts do
        [
          {:alerts_config, "Configuración de alertas", ~p"/admin/alertas"},
          {:absence_reasons, "Motivos de ausencia", ~p"/admin/motivos"},
-         {:consolidation_stages, "Etapas de consolidación", ~p"/admin/consolidacion"}
+         {:consolidation_stages, "Rutas de seguimiento", ~p"/admin/consolidacion"}
        ]},
       {"Sistema",
        [

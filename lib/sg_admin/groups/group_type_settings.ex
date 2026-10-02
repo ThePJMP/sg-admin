@@ -37,6 +37,14 @@ defmodule SgAdmin.Groups.GroupTypeSettings do
     since most types (e.g. "Ministerio") allow it. See
     `SgAdmin.Groups.Validations.EnforceExclusiveMembership`.
 
+  - `follow_up_assignable?` — when true (default), a leader of a group of this
+    type can be made the owner (`responsable`) of a `FollowUpCase`
+    (`ETAPA_10.md` §4). Turn it off for types whose leaders don't do
+    follow-up — a "Mentoreo" type, or pure containers like Red/Zona. Only
+    gates *new* assignments: someone who already owns a case keeps it. A
+    person who leads groups of several types counts as long as one of them
+    has this on. See `SgAdmin.Groups.EligibleOwners`.
+
   - `member_label` / `sub_leader_label` / `leader_label` / `coordinator_label`
     — optional per-`GroupType` display names for each `Membership.role`
     (e.g. "Discípulo" instead of "Miembro" for a "Mentoría" type). Purely
@@ -71,6 +79,11 @@ defmodule SgAdmin.Groups.GroupTypeSettings do
 
     attribute :exclusive_membership?, :boolean do
       default false
+      public? true
+    end
+
+    attribute :follow_up_assignable?, :boolean do
+      default true
       public? true
     end
 

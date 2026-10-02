@@ -10,11 +10,24 @@ defmodule SgAdmin.Groups.OrganizationSeedTest do
   alias SgAdmin.Groups.Group
 
   test "seeds an organization where a real group hierarchy can be built" do
-    %{organization: org, group_types: types, stages: stages, event: event} =
+    %{organization: org, group_types: types, track: track, stages: stages, event: event} =
       Groups.OrganizationSeed.seed("Iglesia Prueba")
 
+    assert track.organization_id == org.id
+
+    # Only the small groups give follow-up; Red and Zona are containers.
+    assert types["Grupo pequeño"].settings.follow_up_assignable? != false
+    refute types["Red"].settings.follow_up_assignable?
+    refute types["Zona"].settings.follow_up_assignable?
+    assert Enum.all?(stages, &(&1.track_id == track.id))
+
+    assert Enum.any?(
+             Groups.list_closure_reasons!(track.id, authorize?: false),
+             &(&1.outcome == :success)
+           )
+
     assert org.name == "Iglesia Prueba"
-    assert length(stages) >= 4
+    assert length(stages) == 3
     assert event.defines_presence?
     assert event.tracks_attendance?
 
@@ -58,5 +71,54 @@ defmodule SgAdmin.Groups.OrganizationSeedTest do
 
   test "rejects a blank name" do
     assert_raise ArgumentError, fn -> Groups.OrganizationSeed.seed("  ") end
+  end
+
+  describe "follow-up track (ETAPA_10.md §12)" do
+    test "comes with sources, reasons and the closure requirements, wired to the seeded events" do
+      %{
+        track: track,
+        sources: sources,
+        criteria: criteria,
+        event: group_meeting,
+        celebration: celebration
+      } = Groups.OrganizationSeed.seed("Iglesia Seguimiento")
+
+      assert ["Celebración", "Tarjeta de visita", "Restauración"] = Enum.map(sources, & &1.name)
+      assert Enum.all?(sources, &(&1.track_id == track.id))
+
+      assert [
+               {:attendance, true},
+               {:attendance, true},
+               {:manual_check, true},
+               {:activity_count, true},
+               {:manual_count, true},
+               {:manual_check, false}
+             ] = Enum.map(criteria, &{&1.kind, &1.required?})
+
+      [celebration_criterion, group_criterion | _] = criteria
+      assert celebration_criterion.params["event_ids"] == [celebration.id]
+      assert group_criterion.params["event_ids"] == [group_meeting.id]
+      assert celebration.title == "Celebración"
+      assert group_meeting.defines_presence?
+    end
+
+    test "a case opened on the seeded track can be evaluated and starts in the first stage" do
+      %{organization: org, track: track, stages: [first | _], criteria: criteria} =
+        Groups.OrganizationSeed.seed("Iglesia Caso")
+
+      person = Ash.Seed.seed!(SgAdmin.Accounts.Profile, %{name: "Ana Nueva"})
+
+      follow_up =
+        Groups.open_follow_up_case!(%{profile_id: person.id, track_id: track.id},
+          authorize?: false
+        )
+
+      assert follow_up.stage_id == first.id
+      assert org.id == track.organization_id
+
+      results = Groups.CaseCriteria.evaluate(follow_up)
+      assert length(results) == length(criteria)
+      assert {0, 5} = Groups.CaseCriteria.required_progress(results)
+    end
   end
 end

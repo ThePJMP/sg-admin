@@ -1,126 +1,55 @@
 defmodule SgAdmin.Groups.ConsolidationStageTest do
   @moduledoc """
-  Embudo de consolidación (`design_handoff_asistencia` ETAPA_9.md §3/9a):
-  etapas admin-only que se agregan al final, y `Profile.set_consolidation_stage`
-  gated por quien gestiona a la persona, con `Activity{kind: :stage_change}`
-  autogenerada solo cuando la etapa cambia de verdad.
+  Etapas de una ruta de seguimiento (`design_handoff_asistencia` ETAPA_9.md
+  §3, ETAPA_10.md §3): admin-only, se agregan al final del embudo **de su
+  ruta** y el nombre es único por ruta, no por organización.
   """
   use SgAdmin.DataCase, async: true
-  require Ash.Query
 
-  alias SgAdmin.{Accounts, Groups}
-  alias SgAdmin.Accounts.{Profile, User}
-  alias SgAdmin.Groups.{Activity, Group, Membership, Organization}
+  import SgAdmin.FollowUpFixtures
 
-  defp admin_actor do
-    user =
-      Ash.Seed.seed!(User, %{email: "admin-#{System.unique_integer()}@example.com", admin: true})
+  alias SgAdmin.Groups
 
-    Ash.Seed.seed!(Profile, %{name: "Admin", user_id: user.id})
-    user
-  end
-
-  defp create_group!(actor, name) do
-    org =
-      Organization
-      |> Ash.Changeset.for_create(:create, %{name: "Test Organization"}, actor: actor)
-      |> Ash.create!()
-
-    Group
-    |> Ash.Changeset.for_create(:create, %{name: name, organization_id: org.id}, actor: actor)
-    |> Ash.create!()
-  end
-
-  defp add_member!(actor, group, profile, role \\ :member) do
-    Membership
-    |> Ash.Changeset.for_create(
-      :create,
-      %{profile_id: profile.id, group_id: group.id, role: role},
-      actor: actor
-    )
-    |> Ash.create!()
-  end
-
-  defp leader_of!(admin, group) do
-    user = Ash.Seed.seed!(User, %{email: "leader-#{System.unique_integer()}@example.com"})
-    profile = Ash.Seed.seed!(Profile, %{name: "Lider", user_id: user.id})
-    add_member!(admin, group, profile, :leader)
-    user
-  end
-
-  defp stage!(admin, group, name) do
-    Groups.create_consolidation_stage!(%{name: name, organization_id: group.organization_id},
-      actor: admin
-    )
-  end
-
-  test "new stages go to the end of the funnel" do
+  test "new stages go to the end of their track's funnel" do
     admin = admin_actor()
     group = create_group!(admin, "Grupo")
+    %{track: track} = track!(admin, group.organization_id, stages: [])
 
-    first = stage!(admin, group, "Primera visita")
-    second = stage!(admin, group, "Segunda visita")
+    first =
+      Groups.create_consolidation_stage!(%{name: "Primera", track_id: track.id}, actor: admin)
 
-    assert first.position == 0
-    assert second.position == 1
+    second =
+      Groups.create_consolidation_stage!(%{name: "Segunda", track_id: track.id}, actor: admin)
 
-    assert ["Primera visita", "Segunda visita"] =
-             Groups.list_consolidation_stages!(actor: admin) |> Enum.map(& &1.name)
+    assert {first.position, second.position} == {0, 1}
+
+    assert ["Primera", "Segunda"] =
+             Groups.list_track_stages!(track.id, actor: admin) |> Enum.map(& &1.name)
+  end
+
+  test "positions and names are scoped to the track" do
+    admin = admin_actor()
+    group = create_group!(admin, "Grupo")
+    %{track: a} = track!(admin, group.organization_id, stages: ["Visita"])
+    %{track: b} = track!(admin, group.organization_id, stages: [])
+
+    other = Groups.create_consolidation_stage!(%{name: "Visita", track_id: b.id}, actor: admin)
+
+    assert other.position == 0
+    assert [%{name: "Visita"}] = Groups.list_track_stages!(a.id, actor: admin)
+
+    assert {:error, %Ash.Error.Invalid{}} =
+             Groups.create_consolidation_stage(%{name: "Visita", track_id: a.id}, actor: admin)
   end
 
   test "only admins manage stages" do
     admin = admin_actor()
     group = create_group!(admin, "Grupo")
-    leader = leader_of!(admin, group)
+    %{track: track} = track!(admin, group.organization_id)
+    {leader, _} = leader_of!(admin, group)
 
     assert {:error, %Ash.Error.Forbidden{}} =
-             Groups.create_consolidation_stage(
-               %{name: "Etapa", organization_id: group.organization_id},
-               actor: leader
-             )
-  end
-
-  test "a leader moves someone they manage and the move lands in the timeline" do
-    admin = admin_actor()
-    group = create_group!(admin, "Grupo")
-    leader = leader_of!(admin, group)
-    profile = Ash.Seed.seed!(Profile, %{name: "Visita"})
-    add_member!(admin, group, profile)
-    stage = stage!(admin, group, "Primera visita")
-
-    {:ok, moved} =
-      Accounts.set_consolidation_stage(profile, %{consolidation_stage_id: stage.id},
-        actor: leader
-      )
-
-    assert moved.consolidation_stage_id == stage.id
-
-    assert [%{body: "Consolidación: fuera del embudo → Primera visita"}] =
-             Activity
-             |> Ash.Query.filter(profile_id == ^profile.id and kind == :stage_change)
-             |> Ash.read!(authorize?: false)
-
-    # Same stage again: no new timeline row.
-    {:ok, _} =
-      Accounts.set_consolidation_stage(moved, %{consolidation_stage_id: stage.id}, actor: leader)
-
-    assert 1 ==
-             Activity
-             |> Ash.Query.filter(profile_id == ^profile.id and kind == :stage_change)
-             |> Ash.count!(authorize?: false)
-  end
-
-  test "a leader cannot move someone outside their network" do
-    admin = admin_actor()
-    group = create_group!(admin, "Grupo")
-    other = create_group!(admin, "Otro")
-    leader = leader_of!(admin, group)
-    profile = Ash.Seed.seed!(Profile, %{name: "Ajena"})
-    add_member!(admin, other, profile)
-    stage = stage!(admin, group, "Primera visita")
-
-    assert {:error, %Ash.Error.Forbidden{}} =
-             Accounts.set_consolidation_stage(profile, %{consolidation_stage_id: stage.id},
+             Groups.create_consolidation_stage(%{name: "Etapa", track_id: track.id},
                actor: leader
              )
   end

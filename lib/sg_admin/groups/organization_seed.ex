@@ -2,8 +2,9 @@ defmodule SgAdmin.Groups.OrganizationSeed do
   @moduledoc """
   Arranque de una iglesia nueva (`design_handoff_asistencia` ETAPA_9.md
   §5g/9e): una `Organization` con un set razonable de `GroupType` y sus
-  reglas de nesting, las etapas del embudo de consolidación y un `Event`
-  semanal de ejemplo que define presencia. `AttendanceAlertSettings` no
+  reglas de nesting, la ruta de seguimiento de `FollowUpSeed` (etapas,
+  motivos de cierre, fuentes y requisitos) y dos eventos semanales: la
+  reunión de grupos, que define presencia, y la celebración dominical. `AttendanceAlertSettings` no
   necesita fila: son atributos embebidos con defaults en la organización, y
   `Organization.create` ya siembra los motivos de ausencia estándar.
 
@@ -17,21 +18,30 @@ defmodule SgAdmin.Groups.OrganizationSeed do
   """
 
   alias SgAdmin.Groups
-  alias SgAdmin.Groups.{Event, GroupType, GroupTypeNesting}
+  alias SgAdmin.Groups.{Event, FollowUpSeed, GroupType, GroupTypeNesting}
 
   @group_types [
-    {"Red", %{shows_nested_members?: true, allow_direct_members?: false}, true},
-    {"Zona", %{shows_nested_members?: true, allow_direct_members?: false}, false},
+    {"Red",
+     %{
+       shows_nested_members?: true,
+       allow_direct_members?: false,
+       follow_up_assignable?: false
+     }, true},
+    {"Zona",
+     %{
+       shows_nested_members?: true,
+       allow_direct_members?: false,
+       follow_up_assignable?: false
+     }, false},
     {"Grupo pequeño", %{shows_nested_members?: false, allow_direct_members?: true}, false}
   ]
 
   @nesting [{"Red", "Zona"}, {"Zona", "Grupo pequeño"}]
 
-  @stages ["Primer contacto", "Visita", "Seguimiento", "Discipulado", "Integrado a un grupo"]
-
   @doc """
   Crea la organización y todo lo anterior. Devuelve
-  `%{organization: org, group_types: %{name => type}, stages: [stage], event: event}`.
+  `%{organization:, group_types: %{name => type}, track:, stages:, closure_reasons:, sources:, criteria:, event:, celebration:}`
+  (`event` es la reunión de grupos).
   """
   def seed(name) when is_binary(name) do
     name = String.trim(name)
@@ -42,11 +52,23 @@ defmodule SgAdmin.Groups.OrganizationSeed do
     types = create_group_types(org)
     create_nesting(types)
 
+    small_groups = Map.fetch!(types, "Grupo pequeño")
+    group_meeting = create_event(org, small_groups)
+    celebration = create_celebration(org, small_groups)
+
+    follow_up =
+      FollowUpSeed.seed_track(org, celebration: celebration, group_meeting: group_meeting)
+
     %{
       organization: org,
       group_types: types,
-      stages: create_stages(org),
-      event: create_event(org, Map.fetch!(types, "Grupo pequeño"))
+      track: follow_up.track,
+      stages: follow_up.stages,
+      closure_reasons: follow_up.closure_reasons,
+      sources: follow_up.sources,
+      criteria: follow_up.criteria,
+      event: group_meeting,
+      celebration: celebration
     }
   end
 
@@ -77,14 +99,6 @@ defmodule SgAdmin.Groups.OrganizationSeed do
     end)
   end
 
-  defp create_stages(org) do
-    Enum.map(@stages, fn stage_name ->
-      Groups.create_consolidation_stage!(%{name: stage_name, organization_id: org.id},
-        authorize?: false
-      )
-    end)
-  end
-
   defp create_event(org, small_group_type) do
     Event
     |> Ash.Changeset.for_create(
@@ -96,6 +110,25 @@ defmodule SgAdmin.Groups.OrganizationSeed do
         weekday: 3,
         tracks_attendance?: true,
         defines_presence?: true,
+        reporting_group_type_id: small_group_type.id
+      },
+      authorize?: false
+    )
+    |> Ash.create!()
+  end
+
+  # La celebración dominical: de ahí sale la asistencia que el criterio de
+  # "asistió a la celebración" lee. No define presencia (eso es del grupo).
+  defp create_celebration(org, small_group_type) do
+    Event
+    |> Ash.Changeset.for_create(
+      :create,
+      %{
+        organization_id: org.id,
+        title: "Celebración",
+        is_recurring?: true,
+        weekday: 7,
+        tracks_attendance?: true,
         reporting_group_type_id: small_group_type.id
       },
       authorize?: false

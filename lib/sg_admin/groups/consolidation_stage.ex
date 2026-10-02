@@ -5,10 +5,10 @@ defmodule SgAdmin.Groups.ConsolidationStage do
   etapa hardcodeados. Las columnas de `ConsolidacionLive` son las etapas no
   archivadas, ordenadas por `position`.
 
-  Un `Profile` está en el embudo cuando tiene `consolidation_stage_id`; nil
-  = fuera del embudo (opt-in por persona). Archivar una etapa la saca del
-  tablero; las personas que estaban en ella conservan el vínculo y siguen
-  mostrándolo en su perfil hasta que alguien las mueva.
+  Desde la Etapa 10 las etapas cuelgan de una `FollowUpTrack` y quien está
+  en una etapa es un `FollowUpCase` abierto (ya no el `Profile`). Archivar
+  una etapa la saca del tablero; los casos que estaban en ella conservan el
+  vínculo y la siguen mostrando hasta que alguien los mueva.
 
   `position` no lleva identity única: reordenar intercambia posiciones de a
   dos filas y una restricción única obligaría a un valor temporal. El orden
@@ -25,7 +25,7 @@ defmodule SgAdmin.Groups.ConsolidationStage do
     table "consolidation_stages"
     repo SgAdmin.Repo
 
-    identity_wheres_to_sql unique_name_per_organization: "archived_at IS NULL"
+    identity_wheres_to_sql unique_name_per_track: "archived_at IS NULL"
   end
 
   # Soft-archive instead of destroy (design_handoff_admin/PLAN.md Etapa 2).
@@ -47,13 +47,20 @@ defmodule SgAdmin.Groups.ConsolidationStage do
     defaults [:read, :destroy, update: [:name, :position]]
 
     read :ordered do
-      description "Active stages in funnel order — the board's columns."
+      description "Active stages of every track in funnel order."
+      prepare build(sort: [position: :asc, inserted_at: :asc])
+    end
+
+    read :for_track do
+      description "Active stages of one track in funnel order — the board's columns."
+      argument :track_id, :uuid, allow_nil?: false
+      filter expr(track_id == ^arg(:track_id))
       prepare build(sort: [position: :asc, inserted_at: :asc])
     end
 
     create :create do
-      description "Agrega la etapa al final del embudo (position = última + 1)."
-      accept [:name, :organization_id]
+      description "Agrega la etapa al final del embudo de su ruta (position = última + 1)."
+      accept [:name, :track_id]
       change SgAdmin.Groups.Changes.AppendConsolidationStagePosition
     end
 
@@ -108,22 +115,23 @@ defmodule SgAdmin.Groups.ConsolidationStage do
   end
 
   relationships do
-    belongs_to :organization, SgAdmin.Groups.Organization do
+    belongs_to :track, SgAdmin.Groups.FollowUpTrack do
       allow_nil? false
     end
 
-    has_many :profiles, SgAdmin.Accounts.Profile do
-      destination_attribute :consolidation_stage_id
+    has_many :cases, SgAdmin.Groups.FollowUpCase do
+      destination_attribute :stage_id
     end
   end
 
   aggregates do
-    # "Personas" en /admin/consolidacion: cuántas están hoy en esta etapa.
-    count :profiles_count, :profiles
+    # "Personas" en /admin/consolidacion: cuántos casos abiertos están hoy en esta etapa.
+    count :profiles_count, :cases do
+      filter expr(status != :closed)
+    end
   end
 
   identities do
-    identity :unique_name_per_organization, [:organization_id, :name],
-      where: expr(is_nil(archived_at))
+    identity :unique_name_per_track, [:track_id, :name], where: expr(is_nil(archived_at))
   end
 end

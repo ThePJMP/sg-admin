@@ -37,6 +37,8 @@ defmodule SgAdminWeb.Router do
       live "/asistencia", AsistenciaLive, :index
       live "/personas", PersonasLive, :index
       live "/consolidacion", ConsolidacionLive, :index
+      live "/consolidacion/casos/:id", CasoLive, :show
+      live "/consolidacion/captura", CapturaLive, :new
       live "/onboarding", OnboardingLive, :index
       live "/profiles/:id", ProfileLive, :show
       live "/events/:id/dashboard", EventDashboardLive, :show

@@ -93,6 +93,50 @@ defmodule SgAdmin.Accounts.ProfileMergeTest do
     assert keep_groups == Enum.sort([g1.id, g2.id])
   end
 
+  describe "follow-up cases (ETAPA_10.md §9)" do
+    import SgAdmin.FollowUpFixtures,
+      only: [track!: 3, open_case!: 3, add_member!: 4, create_group!: 3]
+
+    setup do
+      admin = admin()
+      org = org!(admin)
+      group = create_group!(admin, "Célula", org.id)
+      %{admin: admin, org: org, group: group}
+    end
+
+    test "the source's cases follow the target; a colliding open case is dropped", ctx do
+      %{track: a} = track!(ctx.admin, ctx.org.id, name: "A")
+      %{track: b} = track!(ctx.admin, ctx.org.id, name: "B")
+      keep = Ash.Seed.seed!(Profile, %{name: "Sofía Martínez"})
+      dup = Ash.Seed.seed!(Profile, %{name: "Sofia Martinez R."})
+
+      keep_in_a = open_case!(ctx.admin, a, keep)
+      open_case!(ctx.admin, a, dup)
+      dup_in_b = open_case!(ctx.admin, b, dup)
+
+      assert {:ok, _} = Accounts.merge_profile_into(dup, keep.id, actor: ctx.admin)
+
+      cases = SgAdmin.Groups.list_follow_up_cases_for_profile!(keep.id, authorize?: false)
+      assert Enum.sort(Enum.map(cases, & &1.id)) == Enum.sort([keep_in_a.id, dup_in_b.id])
+      assert [] = SgAdmin.Groups.list_follow_up_cases_for_profile!(dup.id, authorize?: false)
+    end
+
+    test "cases the source owned pass to the target", ctx do
+      %{track: track} = track!(ctx.admin, ctx.org.id, [])
+      owner = Ash.Seed.seed!(Profile, %{name: "Lider Duplicado"})
+      add_member!(ctx.admin, ctx.group, owner, :leader)
+      keep = Ash.Seed.seed!(Profile, %{name: "Lider Real"})
+      person = Ash.Seed.seed!(Profile, %{name: "Ana"})
+      follow_up = open_case!(ctx.admin, track, person)
+      SgAdmin.Groups.assign_case_owner!(follow_up, %{owner_id: owner.id}, actor: ctx.admin)
+
+      assert {:ok, _} = Accounts.merge_profile_into(owner, keep.id, actor: ctx.admin)
+
+      assert Ash.get!(SgAdmin.Groups.FollowUpCase, follow_up.id, authorize?: false).owner_id ==
+               keep.id
+    end
+  end
+
   test "blocks the merge when either ficha has a linked user" do
     admin = admin()
     user = Ash.Seed.seed!(User, %{email: "sofia-#{System.unique_integer()}@example.com"})

@@ -41,11 +41,25 @@ org =
 type_names = ["Red", "Zona", "Grupo pequeño", "Mentoría"]
 root_allowed_names = ["Red"]
 
+# `follow_up_assignable?` = sus líderes pueden ser responsables de un caso de
+# seguimiento: solo los grupos pequeños dan seguimiento (Etapa 10).
 type_settings = %{
-  "Red" => %{shows_nested_members?: true, allow_direct_members?: false},
-  "Zona" => %{shows_nested_members?: true, allow_direct_members?: false},
+  "Red" => %{
+    shows_nested_members?: true,
+    allow_direct_members?: false,
+    follow_up_assignable?: false
+  },
+  "Zona" => %{
+    shows_nested_members?: true,
+    allow_direct_members?: false,
+    follow_up_assignable?: false
+  },
   "Grupo pequeño" => %{shows_nested_members?: false, allow_direct_members?: true},
-  "Mentoría" => %{shows_nested_members?: false, allow_direct_members?: true}
+  "Mentoría" => %{
+    shows_nested_members?: false,
+    allow_direct_members?: true,
+    follow_up_assignable?: false
+  }
 }
 
 types =
@@ -501,6 +515,76 @@ Activity
 )
 |> Ash.create!()
 
+# --- Seguimiento de nuevos creyentes (Etapa 10): la ruta de arranque de
+# `SgAdmin.Groups.FollowUpSeed` y cuatro casos para ver el tablero, los
+# requisitos y la bandeja "Sin asignar". Carlos y Miguel traen asistencia al
+# grupo del historial de arriba, así que su requisito de asistencia sale
+# cumplido solo; los demás avances manuales los marcamos aquí.
+follow_up =
+  SgAdmin.Groups.FollowUpSeed.seed_track(org,
+    celebration: celebracion,
+    group_meeting: grupos_pequenos
+  )
+
+[_captured, following, in_classes] = follow_up.stages
+source_named = fn name -> Enum.find(follow_up.sources, &(&1.name == name)) end
+criterion_labeled = fn label -> Enum.find(follow_up.criteria, &(&1.label == label)) end
+ago = fn days -> DateTime.add(DateTime.utc_now(), -days * 86_400, :second) end
+
+open_follow_up = fn name, days_ago, source, attrs ->
+  person = profile_by_name.(name)
+
+  SgAdmin.Groups.open_follow_up_case!(
+    Map.merge(
+      %{
+        profile_id: person.id,
+        track_id: follow_up.track.id,
+        source_id: source_named.(source).id,
+        opened_at: ago.(days_ago)
+      },
+      attrs
+    ),
+    authorize?: false
+  )
+end
+
+juan_perez = profile_by_name.("Juan Pérez")
+pedro_sanchez = profile_by_name.("Pedro Sánchez")
+
+# Sin responsable todavía: cae en "Sin asignar" de la coordinación.
+open_follow_up.("Ana Torres", 2, "Tarjeta de visita", %{suggested_owner_id: juan_perez.id})
+
+carlos_case = open_follow_up.("Carlos Ramírez", 35, "Celebración", %{owner_id: juan_perez.id})
+SgAdmin.Groups.set_case_stage!(carlos_case, %{stage_id: following.id}, authorize?: false)
+
+miguel_case = open_follow_up.("Miguel Ortiz", 35, "Celebración", %{owner_id: pedro_sanchez.id})
+SgAdmin.Groups.set_case_stage!(miguel_case, %{stage_id: following.id}, authorize?: false)
+
+# En clases: casi todo al día, para ver el contador y el cierre cerca.
+isabel_case = open_follow_up.("Isabel Reyes", 56, "Restauración", %{owner_id: pedro_sanchez.id})
+SgAdmin.Groups.set_case_stage!(isabel_case, %{stage_id: in_classes.id}, authorize?: false)
+
+for label <- ["Asistió a su fiesta de bienvenida", "Asistió a su primera clase"] do
+  SgAdmin.Groups.mark_case_check!(
+    %{follow_up_case_id: isabel_case.id, criterion_id: criterion_labeled.(label).id},
+    authorize?: false
+  )
+end
+
+SgAdmin.Groups.mark_case_check!(
+  %{
+    follow_up_case_id: isabel_case.id,
+    criterion_id: criterion_labeled.("Lecciones del Manual de Fundamentos").id,
+    value: 5
+  },
+  authorize?: false
+)
+
+SgAdmin.Groups.log_activity!(
+  %{kind: :visit, body: "Visita en su casa.", profile_id: profile_by_name.("Isabel Reyes").id},
+  authorize?: false
+)
+
 IO.puts("""
 Seeded:
   Organization: #{org.name}
@@ -528,6 +612,14 @@ Seeded:
   Recurring event: #{tabernaculo_de_oracion.title} (organization-scoped, every Sunday 5am)
     Attendance reported at Mentoría level
     Visitor count disabled (counted globally, not per group)
+
+  Seguimiento de nuevos creyentes (Etapa 10): ruta «#{follow_up.track.name}»
+    Etapas: #{Enum.map_join(follow_up.stages, " → ", & &1.name)}
+    Requisitos: #{Enum.map_join(follow_up.criteria, "; ", & &1.label)}
+    Casos: Ana Torres (Sin asignar, sugerido Juan Pérez), Carlos Ramírez (Juan
+    Pérez) y Miguel Ortiz (Pedro Sánchez) en seguimiento, Isabel Reyes (Pedro
+    Sánchez) en clases. Ningún usuario es coordinación todavía: agrega a alguien
+    al equipo en /admin/consolidacion (el admin ya puede asignar y cerrar).
 
   Etapa 8a test data (log in as juan.perez@example.com, leads Grupo Los Olivos
   and Grupo Las Higueras, /alertas):

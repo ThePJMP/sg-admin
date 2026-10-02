@@ -46,6 +46,7 @@ defmodule SgAdmin.Groups.Activity do
       reference :profile, on_delete: :delete
       reference :group, on_delete: :delete
       reference :event, on_delete: :delete
+      reference :follow_up_case, on_delete: :nilify
       reference :created_by, on_delete: :nilify
       reference :assigned_to, on_delete: :nilify
     end
@@ -85,16 +86,23 @@ defmodule SgAdmin.Groups.Activity do
     end
 
     create :log_handoff do
-      description "Autogenerada por Profile.assign_follow_up_owner (ETAPA_9.md §2) — kind forzado por código, nunca desde un formulario/parámetro de usuario."
-      accept [:body, :profile_id]
+      description "Autogenerada por Profile.assign_follow_up_owner / FollowUpCase.assign_owner (ETAPA_9.md §2, ETAPA_10.md §4) — kind forzado por código, nunca desde un formulario/parámetro de usuario."
+      accept [:body, :profile_id, :follow_up_case_id]
       change set_attribute(:kind, :handoff)
       change SgAdmin.Groups.Changes.StampActivityAuthor
     end
 
     create :log_stage_change do
-      description "Autogenerada por Profile.set_consolidation_stage (ETAPA_9.md §3) — kind forzado por código, nunca desde un formulario/parámetro de usuario."
-      accept [:body, :profile_id]
+      description "Autogenerada por FollowUpCase.set_stage (ETAPA_10.md §4) — kind forzado por código, nunca desde un formulario/parámetro de usuario."
+      accept [:body, :profile_id, :follow_up_case_id]
       change set_attribute(:kind, :stage_change)
+      change SgAdmin.Groups.Changes.StampActivityAuthor
+    end
+
+    create :log_case_event do
+      description "Autogenerada por las transiciones de FollowUpCase (ETAPA_10.md §4): abierto, cerrado u otro cambio de estado. Solo se invoca desde código."
+      accept [:kind, :body, :profile_id, :follow_up_case_id]
+      validate one_of(:kind, [:case_opened, :case_closed, :case_update])
       change SgAdmin.Groups.Changes.StampActivityAuthor
     end
 
@@ -191,7 +199,19 @@ defmodule SgAdmin.Groups.Activity do
     uuid_primary_key :id
 
     attribute :kind, :atom do
-      constraints one_of: [:note, :call, :visit, :message, :task, :handoff, :stage_change]
+      constraints one_of: [
+                    :note,
+                    :call,
+                    :visit,
+                    :message,
+                    :task,
+                    :handoff,
+                    :stage_change,
+                    :case_opened,
+                    :case_closed,
+                    :case_update
+                  ]
+
       allow_nil? false
       public? true
     end
@@ -237,6 +257,12 @@ defmodule SgAdmin.Groups.Activity do
     end
 
     belongs_to :event, SgAdmin.Groups.Event do
+      allow_nil? true
+      public? true
+    end
+
+    # Anotación, no objetivo: `SingleTarget` no la cuenta (ETAPA_10.md §3.2).
+    belongs_to :follow_up_case, SgAdmin.Groups.FollowUpCase do
       allow_nil? true
       public? true
     end

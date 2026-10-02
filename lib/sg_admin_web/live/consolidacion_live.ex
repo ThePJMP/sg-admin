@@ -1,33 +1,39 @@
 defmodule SgAdminWeb.ConsolidacionLive do
   @moduledoc """
   Tablero de consolidación (`/consolidacion`) — `design_handoff_asistencia`
-  ETAPA_9.md §5a, 9a. Columnas = `ConsolidationStage` activas por
-  `position`; tarjetas = personas del subárbol del actor con
-  `consolidation_stage_id` en esa etapa. El alcance es el mismo que
-  `PersonasLive` (`NetworkPeople.list/3` con el segmento `"consolidacion"`),
-  así que el tablero nunca muestra a alguien que Personas no mostraría.
+  ETAPA_9.md §5a y ETAPA_10.md §6b. Un selector de **ruta**
+  (`FollowUpTrack`); las columnas son las etapas de esa ruta y las tarjetas
+  son los `FollowUpCase` no cerrados. Qué casos ve cada quien lo decide la
+  policy del caso (`ActorCanSeeCase`): su equipo de ruta, su subárbol o los
+  que le tocan como responsable — el tablero no filtra alcance por su cuenta.
 
-  Avanzar/retroceder usa `Profile.set_consolidation_stage`, que deja la fila
-  `:stage_change` en el timeline. Sin drag en 9a.
+  Avanzar/retroceder usa `FollowUpCase.set_stage`, que deja la fila
+  `:stage_change` en el timeline. Sin drag. Cerrar, devolver, reasignar y
+  demás transiciones viven en `CasoLive`.
 
   "+ persona" crea un `Profile` roster-only como invitado (`kind: :guest`)
-  en un grupo de la red y lo pone en la primera etapa — mismo criterio que
-  el alta pública: sin `Membership` la persona no aparecería en ningún lado.
+  en un grupo de la red y abre un caso en la primera etapa de la ruta —
+  sin `Membership` la persona no aparecería en ningún lado.
   """
   use SgAdminWeb, :live_view
 
   require Ash.Query
 
   alias SgAdmin.{Accounts, Groups}
-  alias SgAdmin.Groups.NetworkPeople
+  alias SgAdmin.Groups.EligibleOwners
   alias SgAdmin.Groups.Queries.GroupSubtree
   alias SgAdminWeb.Helpers.EsDate
 
-  @filters [{"todas", "Todas"}, {"mios", "Míos"}, {"sin_responsable", "Sin responsable"}]
+  @filters [
+    {"todas", "Todas"},
+    {"mios", "Míos"},
+    {"sin_responsable", "Sin responsable"},
+    {"cierre", "Cierre solicitado"}
+  ]
   @filter_keys Enum.map(@filters, &elem(&1, 0))
 
   # Filas de sistema: no cuentan como "última actividad" con la persona.
-  @system_kinds [:handoff, :stage_change]
+  @system_kinds [:handoff, :stage_change, :case_opened, :case_closed, :case_update]
 
   @impl true
   def mount(_params, _session, socket) do
@@ -42,7 +48,9 @@ defmodule SgAdminWeb.ConsolidacionLive do
        page_title: "Consolidación",
        scope_groups: scope_groups,
        network_groups: scope_groups |> GroupSubtree.groups() |> Enum.sort_by(& &1.name),
-       stages: Groups.list_consolidation_stages!(actor: actor),
+       tracks: Groups.list_follow_up_tracks!(actor: actor),
+       can_capture?: can_capture?(actor, profile),
+       selected: MapSet.new(),
        adding?: false
      )}
   end
@@ -50,27 +58,79 @@ defmodule SgAdminWeb.ConsolidacionLive do
   @impl true
   def handle_params(params, _uri, socket) do
     filter = if params["filtro"] in @filter_keys, do: params["filtro"], else: "todas"
-    {:noreply, socket |> assign(filter: filter) |> load_board()}
+
+    track =
+      Enum.find(socket.assigns.tracks, &(&1.id == params["ruta"])) ||
+        default_track(socket.assigns.tracks, socket.assigns.current_user)
+
+    stages =
+      if track,
+        do: Groups.list_track_stages!(track.id, actor: socket.assigns.current_user),
+        else: []
+
+    {:noreply, socket |> assign(filter: filter, track: track, stages: stages) |> load_board()}
   end
 
   @impl true
   def handle_event("filter", %{"filtro" => filtro}, socket) do
-    path = if filtro == "todas", do: ~p"/consolidacion", else: ~p"/consolidacion?filtro=#{filtro}"
-    {:noreply, push_patch(socket, to: path)}
+    {:noreply, push_patch(socket, to: board_path(socket.assigns.track, filtro))}
   end
 
-  def handle_event("move", %{"id" => profile_id, "to" => stage_id}, socket) do
+  def handle_event("select_track", %{"ruta" => track_id}, socket) do
+    {:noreply, push_patch(socket, to: board_path(%{id: track_id}, socket.assigns.filter))}
+  end
+
+  def handle_event("move", %{"id" => case_id, "to" => stage_id}, socket) do
     actor = socket.assigns.current_user
 
-    with %{profile: profile} <- Enum.find(socket.assigns.people, &(&1.profile.id == profile_id)),
-         {:ok, _profile} <-
-           Accounts.set_consolidation_stage(profile, %{consolidation_stage_id: stage_id},
-             actor: actor
-           ) do
+    with %{} = follow_up <- Enum.find(socket.assigns.cases, &(&1.id == case_id)),
+         {:ok, _case} <- Groups.set_case_stage(follow_up, %{stage_id: stage_id}, actor: actor) do
       {:noreply, load_board(socket)}
     else
-      _ -> {:noreply, put_flash(socket, :error, "No se pudo mover a esta persona.")}
+      _ -> {:noreply, put_flash(socket, :error, "No se pudo mover este caso.")}
     end
+  end
+
+  def handle_event("assign", %{"case_id" => case_id, "owner_id" => owner_id}, socket)
+      when owner_id != "" do
+    case assign_owner(socket, case_id, owner_id) do
+      :ok -> {:noreply, load_board(socket)}
+      :error -> {:noreply, put_flash(socket, :error, "No se pudo asignar el responsable.")}
+    end
+  end
+
+  def handle_event("assign", _params, socket), do: {:noreply, socket}
+
+  def handle_event("toggle_select", %{"id" => case_id}, socket) do
+    selected = socket.assigns.selected
+
+    selected =
+      if MapSet.member?(selected, case_id),
+        do: MapSet.delete(selected, case_id),
+        else: MapSet.put(selected, case_id)
+
+    {:noreply, assign(socket, selected: selected)}
+  end
+
+  def handle_event("bulk_assign", %{"owner_id" => owner_id}, socket) when owner_id != "" do
+    results = Enum.map(socket.assigns.selected, &assign_owner(socket, &1, owner_id))
+    done = Enum.count(results, &(&1 == :ok))
+    failed = length(results) - done
+
+    socket =
+      socket
+      |> assign(selected: MapSet.new())
+      |> put_flash(
+        (failed == 0 && :info) || :error,
+        "#{done} #{(done == 1 && "caso asignado") || "casos asignados"}" <>
+          ((failed > 0 && ", #{failed} con error") || "") <> "."
+      )
+
+    {:noreply, load_board(socket)}
+  end
+
+  def handle_event("bulk_assign", _params, socket) do
+    {:noreply, put_flash(socket, :error, "Elige a quién asignar.")}
   end
 
   def handle_event("toggle_add", _params, socket) do
@@ -86,7 +146,7 @@ defmodule SgAdminWeb.ConsolidacionLive do
         {:noreply, put_flash(socket, :error, "Todavía no hay etapas de consolidación.")}
 
       {trimmed, [first_stage | _]} ->
-        case add_person(trimmed, group_id, first_stage, socket.assigns.current_user) do
+        case add_person(trimmed, group_id, socket.assigns.track, socket.assigns.current_user) do
           {:ok, _profile} ->
             {:noreply,
              socket
@@ -100,54 +160,150 @@ defmodule SgAdminWeb.ConsolidacionLive do
     end
   end
 
-  defp add_person(name, group_id, stage, actor) do
+  defp add_person(name, group_id, track, actor) do
     {first_name, last_name} =
       case String.split(name, " ", parts: 2) do
         [first] -> {first, nil}
         [first, rest] -> {first, rest}
       end
 
-    Ash.transact([SgAdmin.Accounts.Profile, SgAdmin.Groups.Membership], fn ->
-      with {:ok, profile} <-
-             Accounts.create_roster_member(
-               %{first_name: first_name, paternal_last_name: last_name},
-               actor: actor
-             ),
-           {:ok, _membership} <-
-             Groups.create_membership(
-               %{profile_id: profile.id, group_id: group_id, kind: :guest},
-               actor: actor
-             ),
-           {:ok, profile} <-
-             Accounts.set_consolidation_stage(profile, %{consolidation_stage_id: stage.id},
-               actor: actor
-             ) do
-        profile
+    Ash.transact(
+      [SgAdmin.Accounts.Profile, SgAdmin.Groups.Membership, SgAdmin.Groups.FollowUpCase],
+      fn ->
+        with {:ok, profile} <-
+               Accounts.create_roster_member(
+                 %{first_name: first_name, paternal_last_name: last_name},
+                 actor: actor
+               ),
+             {:ok, _membership} <-
+               Groups.create_membership(
+                 %{profile_id: profile.id, group_id: group_id, kind: :guest},
+                 actor: actor
+               ),
+             {:ok, _case} <-
+               Groups.open_follow_up_case(%{profile_id: profile.id, track_id: track.id},
+                 actor: actor
+               ) do
+          profile
+        end
       end
-    end)
+    )
   end
+
+  defp assign_owner(socket, case_id, owner_id) do
+    with %{} = follow_up <- Enum.find(socket.assigns.cases, &(&1.id == case_id)),
+         {:ok, _case} <-
+           Groups.assign_case_owner(follow_up, %{owner_id: owner_id},
+             actor: socket.assigns.current_user
+           ) do
+      :ok
+    else
+      _ -> :error
+    end
+  end
+
+  defp can_capture?(%{admin: true}, _profile), do: true
+
+  defp can_capture?(_actor, profile) do
+    Groups.TrackTeamMember
+    |> Ash.Query.filter(profile_id == ^profile.id)
+    |> Ash.exists?(authorize?: false)
+  end
+
+  defp coordinator?(%{admin: true}, _profile, _track), do: true
+  defp coordinator?(_actor, _profile, nil), do: false
+
+  defp coordinator?(_actor, profile, track) do
+    Groups.TrackTeamMember
+    |> Ash.Query.filter(
+      track_id == ^track.id and profile_id == ^profile.id and role == :coordinator
+    )
+    |> Ash.exists?(authorize?: false)
+  end
+
+  defp load_board(%{assigns: %{track: nil}} = socket),
+    do:
+      assign(socket,
+        cases: [],
+        by_stage: %{},
+        progress: %{},
+        last_activity: %{},
+        coordinator?: false,
+        leaders: []
+      )
 
   defp load_board(socket) do
     actor = socket.assigns.current_user
     me = socket.assigns.current_profile.id
+    track_id = socket.assigns.track.id
 
-    people =
-      socket.assigns.scope_groups
-      |> NetworkPeople.list(actor, filter: "consolidacion")
-      |> Enum.filter(&owner_matches?(&1.profile, socket.assigns.filter, me))
+    cases =
+      Groups.list_open_follow_up_cases!(
+        actor: actor,
+        query: [filter: [track_id: track_id]],
+        load: [:owner, :suggested_owner, profile: [memberships: [:group]]]
+      )
+      |> Enum.filter(&matches_filter?(&1, socket.assigns.filter, me))
+      |> Enum.sort_by(& &1.opened_at, {:asc, DateTime})
 
-    last_activity = last_activity_by_profile(Enum.map(people, & &1.profile.id))
+    coordinator? = coordinator?(actor, socket.assigns.current_profile, socket.assigns.track)
 
     assign(socket,
-      people: people,
-      by_stage: Enum.group_by(people, & &1.profile.consolidation_stage_id),
-      last_activity: last_activity
+      cases: cases,
+      coordinator?: coordinator?,
+      leaders: if(coordinator?, do: EligibleOwners.list(), else: []),
+      selected: MapSet.intersection(socket.assigns.selected, MapSet.new(cases, & &1.id)),
+      by_stage: Enum.group_by(cases, & &1.stage_id),
+      progress: requirements_progress(cases),
+      last_activity: last_activity_by_profile(Enum.map(cases, & &1.profile_id))
     )
   end
 
-  defp owner_matches?(_profile, "todas", _me), do: true
-  defp owner_matches?(profile, "mios", me), do: profile.follow_up_owner_id == me
-  defp owner_matches?(profile, "sin_responsable", _me), do: is_nil(profile.follow_up_owner_id)
+  # Sin `?ruta=`, abre la primera ruta donde el actor tiene casos a la vista
+  # (su trabajo); si no hay ninguno, la primera que ya tenga etapas.
+  defp default_track(tracks, actor) do
+    with_cases =
+      [actor: actor]
+      |> Groups.list_open_follow_up_cases!()
+      |> MapSet.new(& &1.track_id)
+
+    Enum.find(tracks, &MapSet.member?(with_cases, &1.id)) ||
+      Enum.find(tracks, &(Groups.list_track_stages!(&1.id, actor: actor) != [])) ||
+      List.first(tracks)
+  end
+
+  # `case_id => {met, total}` over the required criteria; cases of a track
+  # with no criteria get no entry (no chip). One batched evaluation.
+  defp requirements_progress(cases) do
+    cases
+    |> SgAdmin.Groups.CaseCriteria.evaluate_many()
+    |> Enum.map(fn {id, results} ->
+      {id, SgAdmin.Groups.CaseCriteria.required_progress(results)}
+    end)
+    |> Enum.reject(fn {_id, {_met, total}} -> total == 0 end)
+    |> Map.new()
+  end
+
+  defp board_path(track, "todas"), do: ~p"/consolidacion?#{track_params(track)}"
+
+  defp board_path(track, filtro),
+    do: ~p"/consolidacion?#{track_params(track) ++ [filtro: filtro]}"
+
+  defp track_params(nil), do: []
+  defp track_params(track), do: [ruta: track.id]
+
+  defp matches_filter?(_case, "todas", _me), do: true
+  defp matches_filter?(follow_up, "mios", me), do: follow_up.owner_id == me
+  defp matches_filter?(follow_up, "sin_responsable", _me), do: is_nil(follow_up.owner_id)
+  defp matches_filter?(follow_up, "cierre", _me), do: follow_up.status == :closure_requested
+
+  defp group_name(%{profile: %{memberships: memberships}}) do
+    memberships
+    |> Enum.filter(&(&1.active and &1.approval_status == :approved))
+    |> Enum.map(& &1.group.name)
+    |> Enum.sort()
+    |> List.first()
+  end
 
   defp last_activity_by_profile([]), do: %{}
 
@@ -191,11 +347,18 @@ defmodule SgAdminWeb.ConsolidacionLive do
       current_profile={@current_profile}
       can_take_attendance?={@can_take_attendance?}
       page_title="Consolidación"
-      crumb={"#{length(@people)} #{(length(@people) == 1 && "persona") || "personas"} en el embudo"}
+      crumb={"#{length(@cases)} #{(length(@cases) == 1 && "caso abierto") || "casos abiertos"}"}
       active={:consolidation}
       back={~p"/personas"}
     >
       <:controls>
+        <form :if={length(@tracks) > 1} phx-change="select_track" id="track-form">
+          <select aria-label="Ruta" name="ruta" class="select select-sm rounded-[7px]">
+            <option :for={t <- @tracks} value={t.id} selected={@track && @track.id == t.id}>
+              {t.name}
+            </option>
+          </select>
+        </form>
         <div class="flex gap-0.5 overflow-x-auto rounded-[7px] border border-base-300 bg-base-200 p-0.5">
           <button
             :for={{key, label} <- filters()}
@@ -211,8 +374,15 @@ defmodule SgAdminWeb.ConsolidacionLive do
             {label}
           </button>
         </div>
+        <.link
+          :if={@can_capture?}
+          navigate={~p"/consolidacion/captura"}
+          class="btn btn-outline btn-sm"
+        >
+          Capturar decisión
+        </.link>
         <button
-          :if={@stages != [] and @network_groups != []}
+          :if={@stages != [] and @network_groups != [] and @track}
           type="button"
           phx-click="toggle_add"
           class="btn btn-primary btn-sm"
@@ -258,7 +428,9 @@ defmodule SgAdminWeb.ConsolidacionLive do
         :if={@stages == []}
         class="rounded-lg border border-base-300 bg-base-100 px-4 py-8 text-center text-sm text-base-content/70"
       >
-        Todavía no hay etapas de consolidación.
+        {if @track,
+          do: "Esta ruta todavía no tiene etapas.",
+          else: "Todavía no hay rutas de seguimiento."}
         <span :if={@current_profile.admin}>
           <.link navigate={~p"/admin/consolidacion"} class="link link-primary">
             Configúralas en administración.
@@ -266,6 +438,22 @@ defmodule SgAdminWeb.ConsolidacionLive do
         </span>
         <span :if={!@current_profile.admin}>Pídele a un administrador que las configure.</span>
       </div>
+
+      <form
+        :if={@coordinator? and MapSet.size(@selected) > 0}
+        id="bulk-assign"
+        phx-submit="bulk_assign"
+        class="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-primary/40 bg-primary/5 p-3"
+      >
+        <span class="text-sm font-semibold">
+          {MapSet.size(@selected)} {(MapSet.size(@selected) == 1 && "seleccionado") || "seleccionados"}
+        </span>
+        <select aria-label="Asignar a" name="owner_id" class="select select-sm rounded-[7px]">
+          <option value="">Asignar a…</option>
+          <option :for={l <- @leaders} value={l.id}>{l.label}</option>
+        </select>
+        <button type="submit" class="btn btn-primary btn-sm">Asignar</button>
+      </form>
 
       <div
         :if={@stages != []}
@@ -285,36 +473,80 @@ defmodule SgAdminWeb.ConsolidacionLive do
 
           <div class="flex flex-col gap-2 p-2">
             <article
-              :for={person <- Map.get(@by_stage, stage.id, [])}
-              id={"card-#{person.profile.id}"}
+              :for={follow_up <- Map.get(@by_stage, stage.id, [])}
+              id={"card-#{follow_up.id}"}
               class="rounded-[7px] border border-base-200 bg-base-100 p-2.5 shadow-sm"
             >
               <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
+                <input
+                  :if={@coordinator? and is_nil(follow_up.owner_id)}
+                  type="checkbox"
+                  aria-label={"Seleccionar a #{follow_up.profile.name}"}
+                  checked={MapSet.member?(@selected, follow_up.id)}
+                  phx-click="toggle_select"
+                  phx-value-id={follow_up.id}
+                  class="checkbox checkbox-xs mt-0.5"
+                />
+                <div class="min-w-0 flex-1">
                   <.link
-                    navigate={~p"/profiles/#{person.profile.id}"}
+                    navigate={~p"/consolidacion/casos/#{follow_up.id}"}
                     class="block truncate text-[13px] font-semibold hover:text-primary"
                   >
-                    {person.profile.name}
+                    {follow_up.profile.name}
                   </.link>
-                  <div class="truncate text-[11px] text-base-content/70">{person.group_name}</div>
+                  <div class="truncate text-[11px] text-base-content/70">{group_name(follow_up)}</div>
                 </div>
                 <span
-                  :if={person.profile.follow_up_owner}
-                  title={"Responsable: #{person.profile.follow_up_owner.name}"}
+                  :if={follow_up.owner}
+                  title={"Responsable: #{follow_up.owner.name}"}
                   class="flex size-6 flex-none items-center justify-center rounded-full bg-secondary/20 text-[10px] font-bold text-secondary"
                 >
-                  {initials(person.profile.follow_up_owner.name)}
+                  {initials(follow_up.owner.name)}
                 </span>
                 <span
-                  :if={!person.profile.follow_up_owner}
+                  :if={!follow_up.owner}
                   class="flex-none rounded-full bg-[#fff2ef] px-1.5 py-0.5 text-[10px] font-semibold text-[#7c1405]"
                 >
                   Sin responsable
                 </span>
               </div>
               <div class="mt-1.5 text-[11px] text-base-content/70">
-                {last_activity_label(@last_activity[person.profile.id])}
+                {last_activity_label(@last_activity[follow_up.profile_id])}
+              </div>
+              <div
+                :if={@progress[follow_up.id]}
+                id={"progress-#{follow_up.id}"}
+                class="mt-1 text-[11px] text-base-content/70"
+              >
+                Requisitos: {elem(@progress[follow_up.id], 0)}/{elem(@progress[follow_up.id], 1)}
+              </div>
+              <div
+                :if={follow_up.suggested_owner && is_nil(follow_up.owner_id)}
+                class="mt-1 text-[11px] text-base-content/70"
+              >
+                Sugerido: {follow_up.suggested_owner.name}
+              </div>
+              <form
+                :if={@coordinator? and is_nil(follow_up.owner_id)}
+                id={"assign-#{follow_up.id}"}
+                phx-change="assign"
+                class="mt-2"
+              >
+                <input type="hidden" name="case_id" value={follow_up.id} />
+                <select
+                  name="owner_id"
+                  aria-label={"Asignar a #{follow_up.profile.name}"}
+                  class="select select-xs w-full rounded-[7px]"
+                >
+                  <option value="">Asignar a…</option>
+                  <option :for={l <- @leaders} value={l.id}>{l.label}</option>
+                </select>
+              </form>
+              <div
+                :if={follow_up.status == :closure_requested}
+                class="mt-1 inline-block rounded-full bg-warning/20 px-1.5 py-0.5 text-[10px] font-semibold"
+              >
+                Cierre solicitado
               </div>
               <div class="mt-2 flex justify-between gap-2">
                 <% prev = neighbor(@stages, stage.id, -1) %>
@@ -323,7 +555,7 @@ defmodule SgAdminWeb.ConsolidacionLive do
                   :if={prev}
                   type="button"
                   phx-click="move"
-                  phx-value-id={person.profile.id}
+                  phx-value-id={follow_up.id}
                   phx-value-to={prev.id}
                   title={"Regresar a «#{prev.name}»"}
                   class="btn btn-ghost btn-xs"
@@ -335,7 +567,7 @@ defmodule SgAdminWeb.ConsolidacionLive do
                   :if={next}
                   type="button"
                   phx-click="move"
-                  phx-value-id={person.profile.id}
+                  phx-value-id={follow_up.id}
                   phx-value-to={next.id}
                   title={"Avanzar a «#{next.name}»"}
                   class="btn btn-ghost btn-xs"

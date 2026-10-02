@@ -94,6 +94,35 @@ defmodule SgAdminWeb.AdminGroupTypeLiveTest do
     refute reloaded.settings.allow_leader_subgroups?
   end
 
+  test "the follow-up flag is on by default, shown checked and switchable", %{conn: conn} do
+    admin = admin_actor()
+    org = org!(admin)
+    type = type!(admin, org, "Mentoreo")
+
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/tipos/#{type.id}")
+
+    assert has_element?(view, "input[name='follow_up_assignable?'][type=checkbox][checked]")
+
+    # Saving without touching it keeps it on…
+    view |> form("#group-type-form", %{"name" => "Mentoreo"}) |> render_submit()
+    assert Ash.get!(GroupType, type.id, actor: admin).settings.follow_up_assignable? == true
+
+    # A type that has it off shows it unchecked and stays off after saving.
+    off = type!(admin, org, "Zona", %{settings: %{follow_up_assignable?: false}})
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/tipos/#{off.id}")
+
+    refute has_element?(view, "input[name='follow_up_assignable?'][type=checkbox][checked]")
+    view |> form("#group-type-form", %{"name" => "Zona"}) |> render_submit()
+    refute Ash.get!(GroupType, off.id, actor: admin).settings.follow_up_assignable?
+
+    # Checking it turns it on.
+    view
+    |> form("#group-type-form", %{"name" => "Zona", "follow_up_assignable?" => "true"})
+    |> render_submit()
+
+    assert Ash.get!(GroupType, off.id, actor: admin).settings.follow_up_assignable?
+  end
+
   test "toggling a child type creates and destroys the nesting rule", %{conn: conn} do
     admin = admin_actor()
     org = org!(admin)

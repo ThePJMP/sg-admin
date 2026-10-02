@@ -129,6 +129,80 @@ defmodule SgAdmin.Accounts.ProfilePublicSignupTest do
     assert handoff.body =~ "sin asignar"
   end
 
+  test "opens a follow-up case in the public-signup track, owned by the sole leader" do
+    group = setup_group!(leader_roles: [:leader])
+    admin = admin_actor()
+
+    %{track: _other} = SgAdmin.FollowUpFixtures.track!(admin, group.organization_id, name: "Otra")
+
+    %{track: chosen, stages: [first | _]} =
+      SgAdmin.FollowUpFixtures.track!(admin, group.organization_id, name: "Visitas")
+
+    SgAdmin.Groups.set_public_signup_default!(chosen, actor: admin)
+
+    {:ok, profile} =
+      Accounts.create_public_signup(
+        %{first_name: "Visita", paternal_last_name: "Nueva", group_id: group.id},
+        actor: nil,
+        authorize?: false
+      )
+
+    assert [follow_up] =
+             SgAdmin.Groups.list_follow_up_cases_for_profile!(profile.id, authorize?: false)
+
+    assert follow_up.track_id == chosen.id
+    assert follow_up.stage_id == first.id
+    assert follow_up.owner_id
+
+    assert Ash.get!(Profile, profile.id, authorize?: false).follow_up_owner_id ==
+             follow_up.owner_id
+  end
+
+  test "a sole leader of a type not enabled for follow-up is not made the owner, and the signup still succeeds" do
+    group = setup_group!(leader_roles: [:leader])
+    admin = admin_actor()
+
+    group.group_type_id
+    |> then(&Ash.get!(GroupType, &1, authorize?: false))
+    |> Ash.Changeset.for_update(:update, %{settings: %{follow_up_assignable?: false}},
+      authorize?: false
+    )
+    |> Ash.update!()
+
+    %{track: track} = SgAdmin.FollowUpFixtures.track!(admin, group.organization_id)
+
+    assert {:ok, profile} =
+             Accounts.create_public_signup(
+               %{first_name: "Visita", paternal_last_name: "Nueva", group_id: group.id},
+               actor: nil,
+               authorize?: false
+             )
+
+    assert [follow_up] =
+             SgAdmin.Groups.list_follow_up_cases_for_profile!(profile.id, authorize?: false)
+
+    assert follow_up.track_id == track.id
+    assert is_nil(follow_up.owner_id)
+  end
+
+  test "a track without stages is skipped, leaving the owner on the profile" do
+    group = setup_group!(leader_roles: [:leader])
+    admin = admin_actor()
+
+    %{track: empty} = SgAdmin.FollowUpFixtures.track!(admin, group.organization_id, stages: [])
+    SgAdmin.Groups.set_public_signup_default!(empty, actor: admin)
+
+    {:ok, profile} =
+      Accounts.create_public_signup(
+        %{first_name: "Visita", paternal_last_name: "Nueva", group_id: group.id},
+        actor: nil,
+        authorize?: false
+      )
+
+    assert [] = SgAdmin.Groups.list_follow_up_cases_for_profile!(profile.id, authorize?: false)
+    assert Ash.get!(Profile, profile.id, authorize?: false).follow_up_owner_id
+  end
+
   test "does not assign a follow-up owner when the group has more than one active leader" do
     group = setup_group!(leader_roles: [:leader, :sub_leader])
 

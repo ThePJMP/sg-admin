@@ -30,7 +30,8 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
     :allow_direct_members?,
     :shows_nested_members?,
     :allow_leader_subgroups?,
-    :exclusive_membership?
+    :exclusive_membership?,
+    :follow_up_assignable?
   ]
 
   @role_labels [:member_label, :sub_leader_label, :leader_label, :coordinator_label]
@@ -51,6 +52,10 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
     exclusive_membership?: {
       "Pertenencia exclusiva",
       "Una persona solo puede estar en un grupo de este tipo a la vez."
+    },
+    follow_up_assignable?: {
+      "Sus líderes pueden dar seguimiento",
+      "Aparecen como responsables posibles de los casos de seguimiento (nuevos creyentes). Quítalo en tipos como Mentoreo o en los que solo agrupan a otros grupos."
     }
   }
 

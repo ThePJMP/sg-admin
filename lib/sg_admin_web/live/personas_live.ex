@@ -8,7 +8,7 @@ defmodule SgAdminWeb.PersonasLive do
   Search by name + a `Todas / En riesgo / Líderes / Sin responsable / En
   consolidación` segment, both as query params. "En riesgo" is the
   `AttendanceAlerts` streak set, not `< 65%`. The last two (ETAPA_9.md §5b)
-  read `follow_up_owner_id` / `consolidation_stage_id`.
+  read `follow_up_owner_id` / el caso de seguimiento abierto (`FollowUpCase`).
   """
   use SgAdminWeb, :live_view
 
@@ -159,8 +159,8 @@ defmodule SgAdminWeb.PersonasLive do
               <div class="truncate text-xs text-base-content/70">
                 {person.group_name}
                 <span :if={person.at_risk?} class="text-[#7c1405]">· en riesgo</span>
-                <span :if={person.profile.consolidation_stage}>
-                  · {person.profile.consolidation_stage.name}
+                <span :if={person.profile.open_follow_up_case}>
+                  · {person.profile.open_follow_up_case.stage.name}
                 </span>
               </div>
             </div>
@@ -216,7 +216,8 @@ defmodule SgAdminWeb.PersonasLive do
                 <td class="text-base-content/70">{person.group_name}</td>
                 <td class="text-base-content/70">{person.mentor_name || "—"}</td>
                 <td class="text-base-content/70">
-                  {(person.profile.consolidation_stage && person.profile.consolidation_stage.name) ||
+                  {(person.profile.open_follow_up_case &&
+                      person.profile.open_follow_up_case.stage.name) ||
                     "—"}
                 </td>
                 <td>

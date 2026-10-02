@@ -113,15 +113,15 @@ defmodule SgAdmin.Accounts.Profile do
       description "Asigna o quita el responsable de seguimiento de esta persona (design_handoff_asistencia ETAPA_9.md §2/§7). Autogenera Activity{kind: :handoff}."
       accept [:follow_up_owner_id]
       require_atomic? false
+      validate SgAdmin.Accounts.Validations.NoOpenFollowUpCase
       validate SgAdmin.Accounts.Validations.FollowUpOwnerInScope
       change SgAdmin.Accounts.Changes.LogFollowUpOwnerChange
     end
 
-    update :set_consolidation_stage do
-      description "Mueve a esta persona a otra etapa del embudo de consolidación, o la saca (nil) (design_handoff_asistencia ETAPA_9.md §3/§7). Autogenera Activity{kind: :stage_change}."
-      accept [:consolidation_stage_id]
+    update :sync_follow_up_owner do
+      description "Interna (ETAPA_10.md §2): refleja en el perfil el responsable del caso abierto. Sin policy a propósito — solo se llama desde `Groups.CaseEvents` con authorize?: false."
+      accept [:follow_up_owner_id]
       require_atomic? false
-      change SgAdmin.Accounts.Changes.LogConsolidationStageChange
     end
 
     update :set_photo_consent do
@@ -246,7 +246,6 @@ defmodule SgAdmin.Accounts.Profile do
              :get_for_detail,
              :update,
              :assign_follow_up_owner,
-             :set_consolidation_stage,
              :set_photo_consent,
              :join_household,
              :leave_household
@@ -348,11 +347,11 @@ defmodule SgAdmin.Accounts.Profile do
       public? true
     end
 
-    # Embudo de consolidación (ETAPA_9.md §3/9a) — nil = fuera del embudo.
-    # Editado vía `set_consolidation_stage`, no por `update` directo.
+    # DEPRECADO (ETAPA_10.md §7): el embudo ahora es `FollowUpCase`. La
+    # columna se conserva un ciclo de despliegue tras el backfill y se
+    # elimina en una migración posterior; nada la escribe ni la lee.
     belongs_to :consolidation_stage, SgAdmin.Groups.ConsolidationStage do
       allow_nil? true
-      public? true
     end
 
     # Hogar (ETAPA_9.md §9c) — editado vía `join_household`/`leave_household`,
@@ -368,6 +367,18 @@ defmodule SgAdmin.Accounts.Profile do
 
     has_many :attendances, SgAdmin.Groups.Attendance do
       destination_attribute :profile_id
+    end
+
+    # Seguimiento por ciclos (ETAPA_10.md): todos los casos de la persona y
+    # el abierto más reciente (varias rutas a la vez → el más nuevo).
+    has_many :follow_up_cases, SgAdmin.Groups.FollowUpCase do
+      destination_attribute :profile_id
+    end
+
+    has_one :open_follow_up_case, SgAdmin.Groups.FollowUpCase do
+      destination_attribute :profile_id
+      filter expr(status != :closed)
+      sort opened_at: :desc
     end
   end
 

@@ -7,6 +7,9 @@ defmodule SgAdmin.Accounts.Changes.CreatePublicSignupMembership do
   `accept`/`argument` list) and every write here is internally derived, not
   attacker-controlled.
 
+  Desde la Etapa 10 el funnel es un `FollowUpCase` (`enter_follow_up/2`),
+  no etapa + responsable sueltos en el perfil.
+
   Deviates from the doc on one point (confirmed with the user): it also
   creates a `Membership{kind: :guest}` in the token's group, reusing guest
   tracking so the new `Profile` actually shows up somewhere (`MembersLive`,
@@ -27,27 +30,25 @@ defmodule SgAdmin.Accounts.Changes.CreatePublicSignupMembership do
           authorize?: false
         )
 
-      assign_follow_up_owner(profile, group_id)
-      enter_consolidation_funnel(profile)
+      enter_follow_up(profile, sole_leader_id(group_id))
       log_how_did_you_hear(profile, Ash.Changeset.get_argument(changeset, :how_did_you_hear))
 
       {:ok, profile}
     end)
   end
 
-  # "Sin responsable" si no hay exactamente un líder activo — el doc deja
-  # ese caso caer en el tablero de consolidación (fuera de alcance por
-  # ahora); aquí simplemente no asigna.
-  defp assign_follow_up_owner(profile, group_id) do
+  # El responsable es el único líder activo del grupo, si además es elegible
+  # (su tipo de grupo admite seguimiento); con 0, varios o un tipo no
+  # habilitado queda "sin responsable" y cae en la bandeja del coordinador
+  # (ETAPA_9.md §2). Elegir uno no elegible fallaría la validación del caso
+  # y revertiría el alta entera.
+  defp sole_leader_id(group_id) do
     case active_leaders(group_id) do
       [leader] ->
-        SgAdmin.Accounts.assign_follow_up_owner(profile, %{follow_up_owner_id: leader.profile_id},
-          actor: nil,
-          authorize?: false
-        )
+        if SgAdmin.Groups.EligibleOwners.eligible?(leader.profile_id), do: leader.profile_id
 
       _ ->
-        :ok
+        nil
     end
   end
 
@@ -65,19 +66,42 @@ defmodule SgAdmin.Accounts.Changes.CreatePublicSignupMembership do
     )
   end
 
-  # Entra en la primera etapa activa del embudo (ETAPA_9.md §2: "lo pone en
-  # la primera etapa activa"). Sin etapas configuradas, queda fuera.
-  defp enter_consolidation_funnel(profile) do
-    case Groups.list_consolidation_stages!(authorize?: false) do
-      [first | _] ->
-        SgAdmin.Accounts.set_consolidation_stage(profile, %{consolidation_stage_id: first.id},
-          actor: nil,
-          authorize?: false
-        )
-
-      [] ->
-        :ok
+  # Abre un caso en la ruta marcada como destino del alta pública, o en la
+  # primera ruta activa (ETAPA_10.md §7.6). Sin rutas (o sin etapas en la
+  # elegida) no hay embudo: solo queda el responsable en el perfil.
+  defp enter_follow_up(profile, owner_id) do
+    with track when not is_nil(track) <- signup_track(),
+         {:ok, _case} <-
+           Groups.open_follow_up_case(
+             %{profile_id: profile.id, track_id: track.id, owner_id: owner_id},
+             actor: nil,
+             authorize?: false
+           ) do
+      :ok
+    else
+      _ -> assign_follow_up_owner(profile, owner_id)
     end
+  end
+
+  # Una ruta sin etapas no puede abrir casos, y un intento fallido dentro de
+  # esta transacción la revertiría entera — por eso se elige solo entre las
+  # rutas que ya tienen etapas activas.
+  defp signup_track do
+    tracks =
+      Enum.filter(Groups.list_follow_up_tracks!(authorize?: false), fn track ->
+        Groups.list_track_stages!(track.id, authorize?: false) != []
+      end)
+
+    Enum.find(tracks, & &1.public_signup_default?) || List.first(tracks)
+  end
+
+  defp assign_follow_up_owner(_profile, nil), do: :ok
+
+  defp assign_follow_up_owner(profile, owner_id) do
+    SgAdmin.Accounts.assign_follow_up_owner(profile, %{follow_up_owner_id: owner_id},
+      actor: nil,
+      authorize?: false
+    )
   end
 
   defp log_how_did_you_hear(_profile, nil), do: :ok

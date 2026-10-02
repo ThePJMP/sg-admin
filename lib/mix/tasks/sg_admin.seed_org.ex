@@ -1,5 +1,5 @@
 defmodule Mix.Tasks.SgAdmin.SeedOrg do
-  @shortdoc "Crea una iglesia lista para usar (tipos de grupo, etapas, evento)"
+  @shortdoc "Crea una iglesia lista para usar (tipos de grupo, ruta de seguimiento, eventos)"
 
   @moduledoc """
   Siembra una `Organization` usable de punta a punta
@@ -7,8 +7,9 @@ defmodule Mix.Tasks.SgAdmin.SeedOrg do
 
       mix sg_admin.seed_org "Iglesia Central"
 
-  Crea los tipos de grupo con sus reglas de nesting, las etapas de
-  consolidación y un evento semanal de ejemplo — ver
+  Crea los tipos de grupo con sus reglas de nesting, la ruta de seguimiento
+  "Nuevo creyente" (etapas, motivos de cierre, fuentes y requisitos) y los
+  eventos semanales de ejemplo — ver
   `SgAdmin.Groups.OrganizationSeed`. Falta crear a la persona admin; para
   eso, `priv/repo/seeds_bare.exs`.
   """
@@ -18,15 +19,24 @@ defmodule Mix.Tasks.SgAdmin.SeedOrg do
   def run([name]) do
     Mix.Task.run("app.start")
 
-    %{organization: org, group_types: types, stages: stages, event: event} =
-      SgAdmin.Groups.OrganizationSeed.seed(name)
+    %{
+      organization: org,
+      group_types: types,
+      track: track,
+      stages: stages,
+      criteria: criteria,
+      event: event,
+      celebration: celebration
+    } = SgAdmin.Groups.OrganizationSeed.seed(name)
 
     Mix.shell().info("""
 
     Organización «#{org.name}» lista.
       Tipos de grupo: #{types |> Map.keys() |> Enum.sort() |> Enum.join(", ")}
+      Ruta:           #{track.name}
       Etapas:         #{Enum.map_join(stages, " → ", & &1.name)}
-      Evento:         #{event.title}
+      Requisitos:     #{Enum.map_join(criteria, "; ", & &1.label)}
+      Eventos:        #{event.title}, #{celebration.title}
     """)
   end
 

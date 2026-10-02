@@ -22,7 +22,9 @@ defmodule SgAdminWeb.ProfileLive do
 
     profile =
       Accounts.get_profile_detail!(id, actor: actor)
-      |> Ash.load!([:user, :follow_up_owner, :consolidation_stage, household: [:members]], authorize?: false)
+      |> Ash.load!([:user, :follow_up_owner, household: [:members]],
+        authorize?: false
+      )
 
     {:ok,
      socket
@@ -37,7 +39,7 @@ defmodule SgAdminWeb.ProfileLive do
      )
      |> assign_memberships()
      |> assign_assignable_leaders()
-     |> assign(consolidation_stages: Groups.list_consolidation_stages!(actor: actor))
+     |> assign_follow_up_cases()
      |> assign_notes()}
   end
 
@@ -127,32 +129,14 @@ defmodule SgAdminWeb.ProfileLive do
      |> assign(editing: false, profile: profile, page_title: profile.name)}
   end
 
-  def handle_event("set_consolidation_stage", %{"stage_id" => stage_id}, socket) do
-    actor = socket.assigns.current_user
-
-    case Accounts.set_consolidation_stage(
-           socket.assigns.profile,
-           %{consolidation_stage_id: blank_to_nil(stage_id)},
-           actor: actor
-         ) do
-      {:ok, _profile} ->
-        {:noreply,
-         socket
-         |> put_flash(:info, "Etapa de consolidación actualizada.")
-         |> reload_profile()
-         |> assign_notes()}
-
-      {:error, _} ->
-        {:noreply, put_flash(socket, :error, "No se pudo cambiar la etapa.")}
-    end
-  end
-
   def handle_event("assign_follow_up_owner", %{"owner_id" => owner_id}, socket) do
     actor = socket.assigns.current_user
 
     case Accounts.assign_follow_up_owner(
            socket.assigns.profile,
-           %{follow_up_owner_id: blank_to_nil(owner_id)}, actor: actor) do
+           %{follow_up_owner_id: blank_to_nil(owner_id)},
+           actor: actor
+         ) do
       {:ok, _profile} ->
         {:noreply,
          socket
@@ -255,13 +239,27 @@ defmodule SgAdminWeb.ProfileLive do
     end
   end
 
-  # An archived stage drops off the board but a person can still sit in it —
-  # keep it selectable so the select reflects reality.
-  defp stages_with_current(stages, %{consolidation_stage: %{id: id} = current}) do
-    if Enum.any?(stages, &(&1.id == id)), do: stages, else: stages ++ [current]
+  # Casos de seguimiento (ETAPA_10.md §6c): los que el actor puede ver
+  # (`ActorCanSeeCase`), el no cerrado primero. El responsable se edita aquí
+  # solo si no hay caso abierto — con uno abierto manda el caso.
+  defp assign_follow_up_cases(socket) do
+    cases =
+      Groups.list_follow_up_cases_for_profile!(socket.assigns.profile.id,
+        actor: socket.assigns.current_user,
+        load: [:track, :stage, :owner, :closure_reason]
+      )
+
+    assign(socket,
+      follow_up_cases: cases,
+      open_case: Enum.find(cases, &(&1.status != :closed))
+    )
   end
 
-  defp stages_with_current(stages, _profile), do: stages
+  defp case_summary(%{status: :closed} = c),
+    do: "cerrado#{c.closure_reason && ": #{c.closure_reason.name}"}"
+
+  defp case_summary(%{status: :closure_requested} = c), do: "#{c.stage.name} · cierre solicitado"
+  defp case_summary(c), do: c.stage.name
 
   defp blank_to_nil(""), do: nil
   defp blank_to_nil(value), do: value
@@ -270,7 +268,9 @@ defmodule SgAdminWeb.ProfileLive do
     profile =
       socket.assigns.profile.id
       |> Accounts.get_profile_detail!(actor: socket.assigns.current_user)
-      |> Ash.load!([:user, :follow_up_owner, :consolidation_stage, household: [:members]], authorize?: false)
+      |> Ash.load!([:user, :follow_up_owner, household: [:members]],
+        authorize?: false
+      )
 
     assign(socket, profile: profile)
   end
@@ -400,6 +400,9 @@ defmodule SgAdminWeb.ProfileLive do
   defp activity_tag(%{kind: :message}), do: "Mensaje"
   defp activity_tag(%{kind: :handoff}), do: "Responsable"
   defp activity_tag(%{kind: :stage_change}), do: "Consolidación"
+  defp activity_tag(%{kind: :case_opened}), do: "Caso abierto"
+  defp activity_tag(%{kind: :case_closed}), do: "Caso cerrado"
+  defp activity_tag(%{kind: :case_update}), do: "Caso"
 
   defp activity_tag(%{kind: :task, status: :done}), do: "Tarea · hecha"
   defp activity_tag(%{kind: :task, status: :cancelled}), do: "Tarea · cancelada"
@@ -713,7 +716,15 @@ defmodule SgAdminWeb.ProfileLive do
             </.fact>
             <.fact :if={@profile.user} label="Correo">{@profile.user.email}</.fact>
             <.fact label="Responsable de seguimiento">
-              <form id="follow-up-owner-form" phx-change="assign_follow_up_owner">
+              <div :if={@open_case} id="follow-up-owner-from-case" class="text-[13px]">
+                {(@open_case.owner && @open_case.owner.name) || "Sin asignar"}
+                <span class="text-[11px] text-base-content/70">· se cambia desde el caso</span>
+              </div>
+              <form
+                :if={!@open_case}
+                id="follow-up-owner-form"
+                phx-change="assign_follow_up_owner"
+              >
                 <select
                   name="owner_id"
                   aria-label="Responsable de seguimiento"
@@ -737,23 +748,18 @@ defmodule SgAdminWeb.ProfileLive do
                 </select>
               </form>
             </.fact>
-            <.fact label="Consolidación">
-              <form id="consolidation-stage-form" phx-change="set_consolidation_stage">
-                <select
-                  aria-label="Etapa de consolidación"
-                  name="stage_id"
-                  class="select select-xs w-full rounded-[7px]"
-                >
-                  <option value="">Fuera del embudo</option>
-                  <option
-                    :for={stage <- stages_with_current(@consolidation_stages, @profile)}
-                    value={stage.id}
-                    selected={@profile.consolidation_stage_id == stage.id}
-                  >
-                    {stage.name}
-                  </option>
-                </select>
-              </form>
+            <.fact label="Seguimiento">
+              <span :if={@follow_up_cases == []} class="text-base-content/70">Sin casos</span>
+              <ul :if={@follow_up_cases != []} id="follow-up-cases" class="flex flex-col gap-1">
+                <li :for={c <- @follow_up_cases}>
+                  <.link navigate={~p"/consolidacion/casos/#{c.id}"} class="link link-hover">
+                    {c.track.name}
+                  </.link>
+                  <span class="text-[11px] text-base-content/70">
+                    · {case_summary(c)}
+                  </span>
+                </li>
+              </ul>
             </.fact>
             <.fact label="Consentimiento de foto">
               <button

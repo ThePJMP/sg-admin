@@ -130,6 +130,7 @@ defmodule SgAdmin.Groups do
       define :add_activity_task, action: :add_task
       define :log_handoff, action: :log_handoff
       define :log_stage_change, action: :log_stage_change
+      define :log_case_event, action: :log_case_event
       define :complete_activity, action: :complete
       define :reopen_activity, action: :reopen
       define :cancel_activity, action: :cancel
@@ -146,11 +147,81 @@ defmodule SgAdmin.Groups do
     resource SgAdmin.Groups.ConsolidationStage do
       define :get_consolidation_stage, action: :read, get_by: :id
       define :list_consolidation_stages, action: :ordered
+      define :list_track_stages, action: :for_track, args: [:track_id]
       define :list_all_consolidation_stages, action: :all_including_archived
       define :create_consolidation_stage, action: :create
       define :update_consolidation_stage, action: :update
       define :destroy_consolidation_stage, action: :destroy
       define :unarchive_consolidation_stage, action: :unarchive
+    end
+
+    resource SgAdmin.Groups.FollowUpTrack do
+      define :get_follow_up_track, action: :read, get_by: :id
+      define :list_follow_up_tracks, action: :ordered
+      define :list_all_follow_up_tracks, action: :all_including_archived
+      define :create_follow_up_track, action: :create
+      define :update_follow_up_track, action: :update
+      define :destroy_follow_up_track, action: :destroy
+      define :unarchive_follow_up_track, action: :unarchive
+      define :set_public_signup_default, action: :set_public_signup_default
+      define :clear_public_signup_default, action: :clear_public_signup_default
+    end
+
+    resource SgAdmin.Groups.ClosureReason do
+      define :get_closure_reason, action: :read, get_by: :id
+      define :list_closure_reasons, action: :ordered, args: [:track_id]
+      define :list_all_closure_reasons, action: :all_including_archived
+      define :create_closure_reason, action: :create
+      define :update_closure_reason, action: :update
+      define :destroy_closure_reason, action: :destroy
+      define :unarchive_closure_reason, action: :unarchive
+    end
+
+    resource SgAdmin.Groups.ClosureCriterion do
+      define :get_closure_criterion, action: :read, get_by: :id
+      define :list_closure_criteria, action: :ordered, args: [:track_id]
+      define :create_closure_criterion, action: :create
+      define :update_closure_criterion, action: :update
+      define :destroy_closure_criterion, action: :destroy
+      define :unarchive_closure_criterion, action: :unarchive
+    end
+
+    resource SgAdmin.Groups.CaseCheck do
+      define :list_case_checks, action: :read
+      define :mark_case_check, action: :mark
+      define :clear_case_check, action: :clear
+    end
+
+    resource SgAdmin.Groups.CaseSource do
+      define :get_case_source, action: :read, get_by: :id
+      define :list_case_sources, action: :ordered, args: [:track_id]
+      define :create_case_source, action: :create
+      define :update_case_source, action: :update
+      define :destroy_case_source, action: :destroy
+      define :unarchive_case_source, action: :unarchive
+    end
+
+    resource SgAdmin.Groups.TrackTeamMember do
+      define :list_track_team_members, action: :read
+      define :create_track_team_member, action: :create
+      define :update_track_team_member, action: :update
+      define :destroy_track_team_member, action: :destroy
+    end
+
+    resource SgAdmin.Groups.FollowUpCase do
+      define :get_follow_up_case, action: :read, get_by: :id
+      define :list_follow_up_cases, action: :read
+      define :list_open_follow_up_cases, action: :open
+      define :list_follow_up_cases_for_profile, action: :for_profile, args: [:profile_id]
+      define :open_follow_up_case, action: :open_case
+      define :assign_case_owner, action: :assign_owner
+      define :set_case_stage, action: :set_stage
+      define :propose_case_closure, action: :propose_closure
+      define :return_case_to_owner, action: :return_to_owner
+      define :approve_case_closure, action: :approve_closure
+      define :close_case_by_exception, action: :close_by_exception
+      define :reopen_case, action: :reopen
+      define :undo_case_capture, action: :undo_capture
     end
 
     resource SgAdmin.Groups.AbsenceReason do

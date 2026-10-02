@@ -37,7 +37,7 @@ defmodule SgAdmin.Groups.NetworkPeople do
       Groups.list_group_memberships!(
         actor: actor,
         query: [filter: [group_id: [in: group_ids], active: true]],
-        load: [:group, profile: [:follow_up_owner, :consolidation_stage]]
+        load: [:group, profile: [:follow_up_owner, open_follow_up_case: [:stage]]]
       )
 
     by_profile = Enum.group_by(memberships, & &1.profile_id)
@@ -126,7 +126,8 @@ defmodule SgAdmin.Groups.NetworkPeople do
     do: Enum.filter(people, &is_nil(&1.profile.follow_up_owner_id))
 
   defp filter_segment(people, "consolidacion"),
-    do: Enum.filter(people, &(not is_nil(&1.profile.consolidation_stage_id)))
+    do: Enum.filter(people, &(not is_nil(&1.profile.open_follow_up_case)))
+
   defp filter_segment(people, _), do: people
 
   # --- pieces ----------------------------------------------------------
