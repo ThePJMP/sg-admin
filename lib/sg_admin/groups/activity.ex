@@ -30,7 +30,7 @@ defmodule SgAdmin.Groups.Activity do
   sub-leader, say). `log`/`add_task` take an optional `participant_ids`
   argument (`Changes.AttachActivityParticipants`, default: just the actor)
   edited later via `add_participant`/`remove_participant`
-  (`design_handoff_seguimiento_pastoral/README.md` Parte 1).
+  (Etapa 9c, participantes múltiples (commit fee688b)).
   """
   use Ash.Resource,
     otp_app: :sg_admin,
@@ -107,7 +107,7 @@ defmodule SgAdmin.Groups.Activity do
     end
 
     read :involving do
-      description "Activities a profile took part in: registered them, was assigned them, or was one of the participants — so a sub-leader sees the visit a leader logged with them (design_handoff_seguimiento_pastoral Parte 1)."
+      description "Activities a profile took part in: registered them, was assigned them, or was one of the participants — so a sub-leader sees the visit a leader logged with them (Etapa 9c, participantes múltiples)."
       argument :profile_id, :uuid, allow_nil?: false
 
       filter expr(

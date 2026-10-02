@@ -271,7 +271,7 @@ defmodule SgAdminWeb.HomeLiveTest do
     )
   end
 
-  describe "Mis actividades (design_handoff_seguimiento_pastoral Parte 1)" do
+  describe "Mis actividades (Etapa 9c, participantes múltiples)" do
     defp profile_of!(user),
       do: Ash.read_first!(Profile |> Ash.Query.filter(user_id == ^user.id), authorize?: false)
 

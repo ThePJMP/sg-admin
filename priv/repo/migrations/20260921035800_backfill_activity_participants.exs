@@ -1,7 +1,6 @@
 defmodule SgAdmin.Repo.Migrations.BackfillActivityParticipants do
   @moduledoc """
-  Data migration for `design_handoff_seguimiento_pastoral/README.md` Parte
-  1: every `Activity` that already exists gets an `activity_participants`
+  Data migration for Etapa 9c, participantes múltiples (commit fee688b): every `Activity` that already exists gets an `activity_participants`
   row for its own `created_by_id`, so past history doesn't look
   participant-less once the UI starts reading `participants` instead of
   `created_by`.

@@ -139,7 +139,7 @@ defmodule SgAdminWeb.HomeLive do
     ~p"/?#{params}"
   end
 
-  # "Mis actividades" (design_handoff_seguimiento_pastoral Parte 1): contacts
+  # "Mis actividades" (Etapa 9c, participantes múltiples): contacts
   # I registered *or took part in* — a sub-leader sees the visit their leader
   # logged with them. Tasks stay in "Pendientes"; system rows (handoff,
   # stage_change) aren't contact.

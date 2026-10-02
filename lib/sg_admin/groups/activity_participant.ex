@@ -2,7 +2,7 @@ defmodule SgAdmin.Groups.ActivityParticipant do
   @moduledoc """
   Join resource: who was present for an `Activity` — distinct from
   `Activity.created_by_id` (who *registered* it in the system)
-  (`design_handoff_seguimiento_pastoral/README.md` Parte 1). Managed
+  (Etapa 9c, participantes múltiples (commit fee688b)). Managed
   entirely through `Activity`'s own actions (`log`, `add_task`,
   `add_participant`/`remove_participant`) via
   `Changes.AttachActivityParticipants` and friends — no direct-use actions

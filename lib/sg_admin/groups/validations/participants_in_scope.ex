@@ -4,7 +4,7 @@ defmodule SgAdmin.Groups.Validations.ParticipantsInScope do
   on `Activity.log`/`add_task`, or a single `profile_id` on
   `add_participant`) must be the actor's own profile or someone the actor
   manages — same scope rule as `AssignedToInScope` for `assigned_to_id`
-  (`design_handoff_seguimiento_pastoral/README.md` Parte 1). Takes the
+  (Etapa 9c, participantes múltiples (commit fee688b)). Takes the
   argument name as an option so it can back both a list-typed and a
   scalar-typed argument.
   """

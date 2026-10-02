@@ -2,7 +2,7 @@ defmodule SgAdmin.Groups.Changes.AddActivityParticipant do
   @moduledoc """
   Backs `Activity.add_participant` — adds one profile to an already-created
   activity ("se me olvidó agregar a Luis",
-  `design_handoff_seguimiento_pastoral/README.md` Parte 1). Idempotent:
+  Etapa 9c, participantes múltiples (commit fee688b)). Idempotent:
   re-adding an existing participant upserts onto the
   `unique_activity_profile` identity instead of erroring.
   """

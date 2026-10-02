@@ -1,7 +1,7 @@
 defmodule SgAdmin.Groups.Changes.AttachActivityParticipants do
   @moduledoc """
   Backs `Activity.log`/`add_task`
-  (`design_handoff_seguimiento_pastoral/README.md` Parte 1): creates the
+  (Etapa 9c, participantes múltiples (commit fee688b)): creates the
   `ActivityParticipant` rows from the `participant_ids` argument once the
   activity itself exists. An empty/absent argument defaults to just the
   actor's own profile — same credit `StampActivityAuthor` gives as author,

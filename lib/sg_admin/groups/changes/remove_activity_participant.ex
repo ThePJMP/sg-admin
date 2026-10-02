@@ -1,7 +1,7 @@
 defmodule SgAdmin.Groups.Changes.RemoveActivityParticipant do
   @moduledoc """
   Backs `Activity.remove_participant`
-  (`design_handoff_seguimiento_pastoral/README.md` Parte 1). Idempotent: a
+  (Etapa 9c, participantes múltiples (commit fee688b)). Idempotent: a
   no-op if the profile wasn't a participant.
   """
   use Ash.Resource.Change

@@ -379,8 +379,7 @@ defmodule SgAdminWeb.ProfileLive do
   defp blank?(str), do: String.trim(str) == ""
 
   # "Ana y Luis" / "Ana, Luis y Pedro" — who was actually there, distinct
-  # from the author (`design_handoff_seguimiento_pastoral/README.md`
-  # Parte 1). `nil` for rows with no participants (e.g. `:handoff` entries).
+  # from the author (Etapa 9c, participantes múltiples). `nil` for rows with no participants (e.g. `:handoff` entries).
   defp participant_names([]), do: nil
   defp participant_names(nil), do: nil
 
