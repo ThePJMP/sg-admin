@@ -1,9 +1,13 @@
 {
   "skip_files": [
+    "deps/",
     "test/support/",
     "lib/sg_admin_web/telemetry.ex",
     "lib/sg_admin_web/gettext.ex",
     "priv/repo/migrations/",
     "priv/resource_snapshots/"
-  ]
+  ],
+  "coverage_options": {
+    "minimum_coverage": 80
+  }
 }
