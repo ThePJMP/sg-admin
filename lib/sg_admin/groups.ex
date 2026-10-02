@@ -125,6 +125,7 @@ defmodule SgAdmin.Groups do
 
     resource SgAdmin.Groups.Activity do
       define :list_activities, action: :read
+      define :list_activities_involving, action: :involving, args: [:profile_id]
       define :log_activity, action: :log
       define :add_activity_task, action: :add_task
       define :log_handoff, action: :log_handoff

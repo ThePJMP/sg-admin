@@ -46,7 +46,8 @@ defmodule SgAdminWeb.HomeLive do
        panel: nil,
        page_title: "Panel"
      )
-     |> assign_pending_tasks()}
+     |> assign_pending_tasks()
+     |> assign_my_activities()}
   end
 
   def handle_params(params, _uri, %{assigns: %{scope_groups: []}} = socket),
@@ -136,6 +137,25 @@ defmodule SgAdminWeb.HomeLive do
       |> Enum.reject(fn {_, v} -> v in [nil, "hoy"] end)
 
     ~p"/?#{params}"
+  end
+
+  # "Mis actividades" (design_handoff_seguimiento_pastoral Parte 1): contacts
+  # I registered *or took part in* — a sub-leader sees the visit their leader
+  # logged with them. Tasks stay in "Pendientes"; system rows (handoff,
+  # stage_change) aren't contact.
+  defp assign_my_activities(socket) do
+    activities =
+      SgAdmin.Groups.list_activities_involving!(socket.assigns.current_profile.id,
+        authorize?: false,
+        query: [
+          filter: [kind: [in: [:note, :call, :visit, :message]]],
+          sort: [inserted_at: :desc],
+          limit: 8
+        ],
+        load: [:profile, :participants]
+      )
+
+    assign(socket, my_activities: activities)
   end
 
   # "Pendientes" (design_handoff_asistencia/ETAPA_8.md §4b, 8b): pending
@@ -290,6 +310,7 @@ defmodule SgAdminWeb.HomeLive do
     >
       <div class="flex flex-col gap-4">
         <.pending_tasks_card tasks={@pending_tasks} />
+        <.my_activities_card activities={@my_activities} me={@current_profile.id} />
       </div>
 
       <div :if={@admin_summary} class="flex flex-col gap-4">
@@ -394,8 +415,9 @@ defmodule SgAdminWeb.HomeLive do
         </.link>
       </:controls>
 
-      <div :if={@view != :metricas} class="mb-4">
+      <div :if={@view != :metricas} class="mb-4 flex flex-col gap-4">
         <.pending_tasks_card tasks={@pending_tasks} />
+        <.my_activities_card activities={@my_activities} me={@current_profile.id} />
       </div>
 
       <div :if={@panel.events == []} class="card border border-base-300 bg-base-100 p-8 text-center">
@@ -834,6 +856,58 @@ defmodule SgAdminWeb.HomeLive do
             Posponer
           </button>
         </div>
+      </div>
+    </div>
+    """
+  end
+
+  defp activity_kind_label(:call), do: "Llamada"
+  defp activity_kind_label(:visit), do: "Visita"
+  defp activity_kind_label(:message), do: "Mensaje"
+  defp activity_kind_label(_), do: "Nota"
+
+  # "Con Luis" — the other participants, not me; nil when I was alone.
+  defp with_line(activity, me) do
+    case activity.participants |> Enum.reject(&(&1.id == me)) |> Enum.map(& &1.name) do
+      [] -> nil
+      names -> "con " <> Enum.join(Enum.sort(names), ", ")
+    end
+  end
+
+  # "Mis actividades": recent contacts I registered or took part in.
+  defp my_activities_card(assigns) do
+    ~H"""
+    <div id="my-activities" class="rounded-lg border border-base-300 bg-base-100">
+      <div class="border-b border-base-200 px-4 py-3">
+        <div class="text-sm font-semibold">Mis actividades</div>
+      </div>
+      <p :if={@activities == []} class="px-4 py-6 text-center text-sm text-base-content/60">
+        Todavía no hay actividades tuyas.
+      </p>
+      <div
+        :for={activity <- @activities}
+        id={"my-activity-#{activity.id}"}
+        class="border-b border-base-200 px-4 py-3 last:border-b-0"
+      >
+        <div class="flex flex-wrap items-baseline gap-x-2 text-[13px]">
+          <span class="font-semibold">{activity_kind_label(activity.kind)}</span>
+          <.link
+            :if={activity.profile}
+            navigate={~p"/profiles/#{activity.profile.id}"}
+            class="hover:text-primary"
+          >
+            {activity.profile.name}
+          </.link>
+          <span :if={with_line(activity, @me)} class="text-base-content/60">
+            · {with_line(activity, @me)}
+          </span>
+          <span class="text-xs text-base-content/50">
+            · {SgAdminWeb.Helpers.EsDate.short(SgAdmin.LocalDate.from_utc(activity.inserted_at))}
+          </span>
+        </div>
+        <p :if={activity.body} class="mt-0.5 truncate text-xs text-base-content/60">
+          {activity.body}
+        </p>
       </div>
     </div>
     """

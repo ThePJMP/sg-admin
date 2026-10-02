@@ -270,4 +270,38 @@ defmodule SgAdminWeb.HomeLiveTest do
       ~p"/?event_id=#{event.id}&rango=6w&week=#{Date.to_iso8601(Date.beginning_of_week(SgAdmin.LocalDate.today()))}"
     )
   end
+
+  describe "Mis actividades (design_handoff_seguimiento_pastoral Parte 1)" do
+    defp profile_of!(user),
+      do: Ash.read_first!(Profile |> Ash.Query.filter(user_id == ^user.id), authorize?: false)
+
+    defp log_visit!(actor, target, body, participant_ids) do
+      SgAdmin.Groups.log_activity!(
+        %{kind: :visit, body: body, profile_id: target.id, participant_ids: participant_ids},
+        actor: actor
+      )
+    end
+
+    test "a sub-leader sees a visit the leader logged with them, but not one without them", %{
+      conn: conn
+    } do
+      admin = admin_actor()
+      group = create_group!(admin)
+      leader = leader_actor(group)
+      sub_leader = sub_leader_actor(group)
+      leader_profile = profile_of!(leader)
+      sub_leader_profile = profile_of!(sub_leader)
+      together = create_member!(admin, group, "Visitada Juntos")
+      alone = create_member!(admin, group, "Visitada Sola")
+
+      log_visit!(leader, together, "Fuimos los dos", [leader_profile.id, sub_leader_profile.id])
+      log_visit!(leader, alone, "Fui yo", [leader_profile.id])
+
+      {:ok, view, _html} = conn |> log_in_user(sub_leader) |> live(~p"/")
+
+      assert has_element?(view, "#my-activities", "Visitada Juntos")
+      assert has_element?(view, "#my-activities", "con Lider")
+      refute has_element?(view, "#my-activities", "Visitada Sola")
+    end
+  end
 end

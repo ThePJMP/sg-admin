@@ -98,6 +98,16 @@ defmodule SgAdmin.Groups.Activity do
       change SgAdmin.Groups.Changes.StampActivityAuthor
     end
 
+    read :involving do
+      description "Activities a profile took part in: registered them, was assigned them, or was one of the participants — so a sub-leader sees the visit a leader logged with them (design_handoff_seguimiento_pastoral Parte 1)."
+      argument :profile_id, :uuid, allow_nil?: false
+
+      filter expr(
+               created_by_id == ^arg(:profile_id) or assigned_to_id == ^arg(:profile_id) or
+                 exists(activity_participants, profile_id == ^arg(:profile_id))
+             )
+    end
+
     update :complete do
       accept []
       require_atomic? false
