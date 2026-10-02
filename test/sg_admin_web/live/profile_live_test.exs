@@ -292,4 +292,180 @@ defmodule SgAdminWeb.ProfileLiveTest do
       assert reloaded.household_id == nil
     end
   end
+
+  # A leader of `group`, a member `Ana` of it, and the view open on her profile.
+  defp leader_viewing_ana!(conn) do
+    admin = admin_actor()
+    group = create_group!(admin, "Grupo A")
+    leader = leader_actor(admin, group)
+    {_user, ana} = create_person!("Ana Pérez")
+    add_member!(admin, group, ana)
+    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/profiles/#{ana.id}")
+    %{admin: admin, group: group, leader: leader, ana: ana, view: view}
+  end
+
+  defp activities(kind) do
+    SgAdmin.Groups.Activity |> Ash.Query.filter(kind == ^kind) |> Ash.read!(authorize?: false)
+  end
+
+  describe "editing" do
+    test "a leader edits a member's data and the name is recomposed", %{conn: conn} do
+      %{view: view, ana: ana} = leader_viewing_ana!(conn)
+
+      view |> element("button", "Editar") |> render_click()
+      assert has_element?(view, "form[phx-submit='save']")
+
+      view |> element("button", "Cancelar") |> render_click()
+      refute has_element?(view, "form[phx-submit='save']")
+
+      view |> element("button", "Editar") |> render_click()
+
+      view
+      |> form("form[phx-submit='save']", %{first_name: "Ana", paternal_last_name: "Gómez"})
+      |> render_submit()
+
+      assert Ash.get!(Profile, ana.id, authorize?: false).name =~ "Gómez"
+    end
+  end
+
+  describe "notes and tasks" do
+    test "a blank note is ignored", %{conn: conn} do
+      %{view: view} = leader_viewing_ana!(conn)
+
+      view |> element("button", "Agregar una nota") |> render_click()
+      view |> form("form[phx-submit='add_note']", %{body: "   "}) |> render_submit()
+
+      assert activities(:note) == []
+    end
+
+    test "a call can be logged and a task created with a due date", %{conn: conn} do
+      %{view: view, ana: ana} = leader_viewing_ana!(conn)
+
+      view |> element("button", "Agregar una nota") |> render_click()
+
+      view
+      |> form("form[phx-submit='add_note']", %{kind: "call", body: "Llamé, contestó su esposo."})
+      |> render_submit()
+
+      assert [%{body: "Llamé, contestó su esposo."}] = activities(:call)
+
+      view |> element("button", "Agregar una nota") |> render_click()
+      view |> form("form[phx-change='note_kind_changed']", %{kind: "task"}) |> render_change()
+
+      view
+      |> form("form[phx-submit='add_note']", %{
+        kind: "task",
+        body: "Visitar el sábado",
+        due_on: "2026-10-10"
+      })
+      |> render_submit()
+
+      assert [%{body: "Visitar el sábado", due_on: ~D[2026-10-10], profile_id: pid}] =
+               activities(:task)
+
+      assert pid == ana.id
+    end
+
+    test "a task assigned to someone outside the leader's scope is refused with a flash", %{
+      conn: conn
+    } do
+      %{view: view} = leader_viewing_ana!(conn)
+      {_user, outsider} = create_person!("Ajeno")
+
+      render_hook(view, "add_note", %{
+        "kind" => "task",
+        "body" => "Tarea ajena",
+        "assigned_to_id" => outsider.id
+      })
+
+      assert render(view) =~ "No se pudo crear la tarea."
+      assert activities(:task) == []
+    end
+  end
+
+  describe "log-contact (WhatsApp hook)" do
+    test "logs a contact for the profile being viewed", %{conn: conn} do
+      %{view: view, ana: ana} = leader_viewing_ana!(conn)
+
+      render_hook(view, "log-contact", %{
+        "profile" => ana.id,
+        "kind" => "message",
+        "body" => "Le escribí por WhatsApp"
+      })
+
+      assert render(view) =~ "Contacto registrado."
+      assert [%{profile_id: pid}] = activities(:message)
+      assert pid == ana.id
+    end
+
+    test "a client-supplied profile id outside the leader's scope is refused", %{conn: conn} do
+      %{view: view} = leader_viewing_ana!(conn)
+      {_user, outsider} = create_person!("Ajeno")
+
+      render_hook(view, "log-contact", %{
+        "profile" => outsider.id,
+        "kind" => "message",
+        "body" => "intento"
+      })
+
+      assert render(view) =~ "No se pudo registrar el contacto."
+      assert activities(:message) == []
+    end
+  end
+
+  describe "follow-up owner" do
+    test "a leader can take ownership and then clear it", %{conn: conn} do
+      %{view: view, ana: ana, leader: leader} = leader_viewing_ana!(conn)
+
+      leader_profile =
+        Ash.read_first!(Profile |> Ash.Query.filter(user_id == ^leader.id), authorize?: false)
+
+      view
+      |> form("#follow-up-owner-form", %{owner_id: leader_profile.id})
+      |> render_change()
+
+      assert render(view) =~ "Responsable de seguimiento actualizado."
+      assert Ash.get!(Profile, ana.id, authorize?: false).follow_up_owner_id == leader_profile.id
+
+      view |> form("#follow-up-owner-form", %{owner_id: ""}) |> render_change()
+      assert Ash.get!(Profile, ana.id, authorize?: false).follow_up_owner_id == nil
+    end
+
+    test "someone who is not an eligible owner is refused with a flash", %{conn: conn} do
+      %{view: view, ana: ana} = leader_viewing_ana!(conn)
+      {_user, outsider} = create_person!("Ajeno")
+
+      render_hook(view, "assign_follow_up_owner", %{"owner_id" => outsider.id})
+
+      assert render(view) =~ "No se pudo asignar el responsable."
+      assert Ash.get!(Profile, ana.id, authorize?: false).follow_up_owner_id == nil
+    end
+  end
+
+  describe "household edge cases" do
+    test "a blank household name is ignored", %{conn: conn} do
+      %{view: view, ana: ana} = leader_viewing_ana!(conn)
+
+      view |> element("button", "+ Agregar a un hogar") |> render_click()
+      view |> form("form[phx-submit='create_household']", %{name: "  "}) |> render_submit()
+
+      assert Ash.get!(Profile, ana.id, authorize?: false).household_id == nil
+    end
+
+    test "the household role can be set", %{conn: conn} do
+      %{ana: ana, leader: leader} = leader_viewing_ana!(conn)
+
+      SgAdmin.Accounts.Household
+      |> Ash.Changeset.for_create(:create, %{name: "Familia Pérez", profile_id: ana.id},
+        actor: leader
+      )
+      |> Ash.create!()
+
+      {:ok, view, _} = conn |> log_in_user(leader) |> live(~p"/profiles/#{ana.id}")
+
+      view |> form("#household-role-form", %{household_role: "spouse"}) |> render_change()
+
+      assert Ash.get!(Profile, ana.id, authorize?: false).household_role == :spouse
+    end
+  end
 end
