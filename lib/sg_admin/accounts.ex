@@ -3,6 +3,8 @@ defmodule SgAdmin.Accounts do
     otp_app: :sg_admin,
     extensions: [AshPhoenix, AshPaperTrail.Domain]
 
+  require Ash.Query
+
   forms do
     form :create_profile, args: [:user_id]
     form :update_profile
@@ -55,6 +57,26 @@ defmodule SgAdmin.Accounts do
       define :destroy_household, action: :destroy
     end
   end
+
+  @doc """
+  Profiles whose `name` contains both `first` and `last` (case-insensitive,
+  `%`/`_` taken literally). Used to spot likely duplicates before creating a
+  ficha. Takes the usual Ash options plus `:limit`.
+  """
+  def search_profiles_by_name!(first, last, opts \\ []) do
+    {limit, opts} = Keyword.pop(opts, :limit)
+    first_pattern = "%#{escape_like(first)}%"
+    last_pattern = "%#{escape_like(last)}%"
+
+    SgAdmin.Accounts.Profile
+    |> Ash.Query.filter(
+      fragment("? ILIKE ?", name, ^first_pattern) and fragment("? ILIKE ?", name, ^last_pattern)
+    )
+    |> then(&if limit, do: Ash.Query.limit(&1, limit), else: &1)
+    |> Ash.read!(opts)
+  end
+
+  defp escape_like(text), do: String.replace(text, ~r/([\\%_])/, "\\\\\\1")
 
   @doc """
   An admin invites someone into the system (`design_handoff_admin` §4,

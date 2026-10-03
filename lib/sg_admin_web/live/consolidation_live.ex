@@ -17,8 +17,6 @@ defmodule SgAdminWeb.ConsolidationLive do
   """
   use SgAdminWeb, :live_view
 
-  require Ash.Query
-
   alias SgAdmin.{Accounts, FollowUp, Groups}
   alias SgAdmin.FollowUp.EligibleOwners
   alias SgAdmin.Groups.Queries.GroupSubtree
@@ -205,20 +203,14 @@ defmodule SgAdminWeb.ConsolidationLive do
   defp can_capture?(%{admin: true}, _profile), do: true
 
   defp can_capture?(_actor, profile) do
-    FollowUp.TrackTeamMember
-    |> Ash.Query.filter(profile_id == ^profile.id)
-    |> Ash.exists?(authorize?: false)
+    FollowUp.on_any_track_team?(profile.id, authorize?: false)
   end
 
   defp coordinator?(%{admin: true}, _profile, _track), do: true
   defp coordinator?(_actor, _profile, nil), do: false
 
   defp coordinator?(_actor, profile, track) do
-    FollowUp.TrackTeamMember
-    |> Ash.Query.filter(
-      track_id == ^track.id and profile_id == ^profile.id and role == :coordinator
-    )
-    |> Ash.exists?(authorize?: false)
+    FollowUp.track_coordinator?(track.id, profile.id, authorize?: false)
   end
 
   defp load_board(%{assigns: %{track: nil}} = socket),
@@ -310,10 +302,13 @@ defmodule SgAdminWeb.ConsolidationLive do
   defp last_activity_by_profile([]), do: %{}
 
   defp last_activity_by_profile(profile_ids) do
-    SgAdmin.FollowUp.Activity
-    |> Ash.Query.filter(profile_id in ^profile_ids and kind not in ^@system_kinds)
-    |> Ash.Query.select([:profile_id, :inserted_at])
-    |> Ash.read!(authorize?: false)
+    FollowUp.list_activities!(
+      authorize?: false,
+      query: [
+        filter: [profile_id: [in: profile_ids], not: [kind: [in: @system_kinds]]],
+        select: [:profile_id, :inserted_at]
+      ]
+    )
     |> Enum.group_by(& &1.profile_id, & &1.inserted_at)
     |> Map.new(fn {id, dates} -> {id, Enum.max(dates, DateTime)} end)
   end

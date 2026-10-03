@@ -14,6 +14,8 @@ defmodule SgAdmin.FollowUp do
     otp_app: :sg_admin,
     extensions: [AshPhoenix, AshPaperTrail.Domain]
 
+  require Ash.Query
+
   paper_trail do
     include_versions? true
   end
@@ -119,5 +121,25 @@ defmodule SgAdmin.FollowUp do
       define :reopen_case, action: :reopen
       define :undo_case_capture, action: :undo_capture
     end
+  end
+
+  @doc """
+  Whether `profile_id` sits on the team of any follow-up track.
+  """
+  def on_any_track_team?(profile_id, opts \\ []) do
+    SgAdmin.FollowUp.TrackTeamMember
+    |> Ash.Query.filter(profile_id == ^profile_id)
+    |> Ash.exists?(opts)
+  end
+
+  @doc """
+  Whether `profile_id` is a `:coordinator` of the team of `track_id`.
+  """
+  def track_coordinator?(track_id, profile_id, opts \\ []) do
+    SgAdmin.FollowUp.TrackTeamMember
+    |> Ash.Query.filter(
+      track_id == ^track_id and profile_id == ^profile_id and role == :coordinator
+    )
+    |> Ash.exists?(opts)
   end
 end

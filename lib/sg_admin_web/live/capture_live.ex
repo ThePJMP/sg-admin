@@ -17,8 +17,6 @@ defmodule SgAdminWeb.CaptureLive do
   """
   use SgAdminWeb, :live_view
 
-  require Ash.Query
-
   alias SgAdmin.{Accounts, FollowUp, Groups}
   alias SgAdmin.Groups.Checks.ActorCapturedRecently
   alias SgAdmin.FollowUp.{EligibleOwners, FollowUpCase}
@@ -112,9 +110,10 @@ defmodule SgAdminWeb.CaptureLive do
   # a first stage to start in.
   defp capture_tracks(actor, profile) do
     team_track_ids =
-      FollowUp.TrackTeamMember
-      |> Ash.Query.filter(profile_id == ^profile.id)
-      |> Ash.read!(authorize?: false)
+      FollowUp.list_track_team_members!(
+        authorize?: false,
+        query: [filter: [profile_id: profile.id]]
+      )
       |> MapSet.new(& &1.track_id)
 
     [actor: actor]
@@ -214,10 +213,7 @@ defmodule SgAdminWeb.CaptureLive do
     if String.length(digits) >= 7 do
       tail = String.slice(digits, -10..-1//1)
 
-      Accounts.Profile
-      |> Ash.Query.filter(contains(phone, ^tail))
-      |> Ash.Query.limit(@matches_limit)
-      |> Ash.read!()
+      Accounts.list_profiles!(query: [filter: [phone: [contains: tail]], limit: @matches_limit])
     else
       []
     end
@@ -228,19 +224,11 @@ defmodule SgAdminWeb.CaptureLive do
     last = String.trim(last || "")
 
     if String.length(first) >= 2 and String.length(last) >= 2 do
-      Accounts.Profile
-      |> Ash.Query.filter(
-        fragment("? ILIKE ?", name, ^"%#{escape_like(first)}%") and
-          fragment("? ILIKE ?", name, ^"%#{escape_like(last)}%")
-      )
-      |> Ash.Query.limit(@matches_limit)
-      |> Ash.read!()
+      Accounts.search_profiles_by_name!(first, last, limit: @matches_limit)
     else
       []
     end
   end
-
-  defp escape_like(text), do: String.replace(text, ~r/([\\%_])/, "\\\\\\1")
 
   defp load_recent(socket) do
     since = DateTime.add(DateTime.utc_now(), -1, :day)
