@@ -483,6 +483,65 @@ defmodule SgAdminWeb.AttendanceComponents do
     """
   end
 
+  @doc """
+  Reason bottom sheet (§4, mobile). Picking a reason justifies the absence;
+  "No sé por qué" keeps it as a plain absence. Renders nothing when
+  `attendance` is `nil`. `pick_reason` and `close_reason_sheet` go to the
+  parent LiveView.
+  """
+  attr :attendance, :map, default: nil
+  attr :absence_reasons, :list, required: true
+
+  def reason_sheet(assigns) do
+    ~H"""
+    <div :if={@attendance} class="fixed inset-0 z-50 lg:hidden">
+      <button
+        type="button"
+        phx-click="close_reason_sheet"
+        aria-label="Cerrar"
+        class="absolute inset-0 bg-black/45"
+      ></button>
+      <div class="absolute inset-x-0 bottom-0 border-t-2 border-base-content bg-base-100 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+        <div class="text-[19px] font-bold">
+          ¿Sabes por qué faltó {@attendance.profile.name |> String.split() |> hd()}?
+        </div>
+        <p class="mb-3.5 mt-1 text-[13px] leading-snug text-base-content/70">
+          Con un motivo la falta queda como justificada. Sin motivo, cuenta como ausencia.
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <button
+            :for={{value, label} <- @absence_reasons}
+            type="button"
+            phx-click="pick_reason"
+            phx-value-id={@attendance.id}
+            phx-value-reason={value}
+            class={[
+              "min-h-11 rounded-[7px] border px-3.5 text-[13px] font-bold",
+              (@attendance.absence_reason_id == value &&
+                 "border-[#ffc4b8] bg-[#fff2ef] text-[#7c1405]") ||
+                "border-base-300 bg-base-100"
+            ]}
+          >
+            {label}
+          </button>
+        </div>
+        <div class="mt-3.5 flex items-center justify-between gap-3 border-t border-base-200 pt-3.5">
+          <button
+            type="button"
+            phx-click="pick_reason"
+            phx-value-id={@attendance.id}
+            phx-value-reason=""
+            class="text-sm font-bold text-primary"
+          >
+            No sé por qué
+          </button>
+          <span class="text-xs text-base-content/70">Se guarda como ausente</span>
+        </div>
+      </div>
+    </div>
+    """
+  end
+
   @doc "`\"Group · Parent\"` label used for the screen's crumb and titles."
   def group_label(group) do
     if group.parent, do: "#{group.name} · #{group.parent.name}", else: group.name

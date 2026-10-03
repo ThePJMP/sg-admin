@@ -5,6 +5,7 @@ defmodule SgAdminWeb.AttendanceLive do
   alias SgAdmin.Groups.AttendanceNetwork
   alias SgAdmin.Groups.Checks.ActorManagesMembershipGroup
   alias SgAdminWeb.AttendanceComponents
+  alias SgAdminWeb.Components.AttachedGroupsModal
   alias SgAdminWeb.Components.GroupSwitcher
   alias SgAdmin.Groups.WeekMeeting
   alias SgAdminWeb.Helpers.GroupTrackedEvents
@@ -21,7 +22,6 @@ defmodule SgAdminWeb.AttendanceLive do
        entry: :event,
        event: event,
        events: [event],
-       attachable_group_id: nil,
        reason_sheet_for: nil,
        group_switcher_open: false
      )}
@@ -42,7 +42,6 @@ defmodule SgAdminWeb.AttendanceLive do
        group: group,
        events: events,
        shared_event_ids: shared_event_ids,
-       attachable_group_id: nil,
        reason_sheet_for: nil,
        group_switcher_open: false
      )}
@@ -357,14 +356,7 @@ defmodule SgAdminWeb.AttendanceLive do
   end
 
   def handle_event("pick_reason", %{"id" => attendance_id} = params, socket) do
-    attrs =
-      case params["reason"] do
-        blank when blank in [nil, ""] ->
-          %{status: :absent, absence_reason_id: nil, absence_reason_note: nil}
-
-        reason ->
-          %{status: :justified, absence_reason_id: reason}
-      end
+    attrs = reason_attrs(params["reason"])
 
     {:noreply,
      socket
@@ -377,14 +369,7 @@ defmodule SgAdminWeb.AttendanceLive do
   # in a tiny form alongside a hidden `attendance_id`, so `phx-change` sends
   # `%{"attendance_id" => id, "reason" => reason}`.
   def handle_event("set_absence_reason", %{"attendance_id" => attendance_id} = params, socket) do
-    attrs =
-      case params["reason"] do
-        blank when blank in [nil, ""] ->
-          %{status: :absent, absence_reason_id: nil, absence_reason_note: nil}
-
-        reason ->
-          %{status: :justified, absence_reason_id: reason}
-      end
+    attrs = reason_attrs(params["reason"])
 
     {:noreply, update_attendance(socket, attendance_id, attrs, &Groups.set_attendance_status!/3)}
   end
@@ -441,35 +426,15 @@ defmodule SgAdminWeb.AttendanceLive do
     {:noreply, assign(socket, meeting: meeting)}
   end
 
-  def handle_event("select_attachable_group", %{"group_id" => group_id}, socket) do
-    {:noreply, assign(socket, attachable_group_id: presence(group_id))}
-  end
-
-  def handle_event("attach_group", %{"group_id" => group_id}, socket) when group_id != "" do
-    actor = socket.assigns.current_user
-
-    Groups.create_meeting_attendance_group!(
-      %{meeting_id: socket.assigns.meeting.id, group_id: group_id},
-      actor: actor
-    )
-
+  def handle_info({:attached_groups_changed, :attached}, socket) do
     {:noreply,
      socket
      |> put_flash(:info, "Grupo adjuntado")
-     |> assign(attachable_group_id: nil)
      |> assign_attendances()
      |> assign_attendance_groups()}
   end
 
-  def handle_event("attach_group", _params, socket), do: {:noreply, socket}
-
-  def handle_event("detach_group", %{"id" => meeting_attendance_group_id}, socket) do
-    actor = socket.assigns.current_user
-
-    socket.assigns.attendance_groups
-    |> Enum.find(&(&1.id == meeting_attendance_group_id))
-    |> Groups.destroy_meeting_attendance_group!(actor: actor)
-
+  def handle_info({:attached_groups_changed, :detached}, socket) do
     {:noreply,
      socket
      |> put_flash(:info, "Grupo desadjuntado")
@@ -499,8 +464,10 @@ defmodule SgAdminWeb.AttendanceLive do
     end
   end
 
-  defp presence(""), do: nil
-  defp presence(value), do: value
+  defp reason_attrs(blank) when blank in [nil, ""],
+    do: %{status: :absent, absence_reason_id: nil, absence_reason_note: nil}
+
+  defp reason_attrs(reason), do: %{status: :justified, absence_reason_id: reason}
 
   # Active reasons for the group's organization, as `{id, name}` for the
   # roster `<select>` and the mobile bottom sheet (PLAN.md Etapa 8).
@@ -855,104 +822,21 @@ defmodule SgAdminWeb.AttendanceLive do
         </div>
       </div>
 
-      <.modal
+      <.live_component
         :if={@meeting && @organizer?}
-        id="attached_groups_modal"
-        title="Grupos que aportan asistencia"
-      >
-        <ul class="divide-y divide-base-200">
-          <li
-            :for={attendance_group <- @attendance_groups}
-            class="py-2 flex items-center justify-between"
-          >
-            <span>
-              {attendance_group.group.name}
-              <span :if={attendance_group.group_id == @group.id} class="opacity-70 text-xs">
-                (este grupo)
-              </span>
-            </span>
-            <button
-              :if={attendance_group.group_id != @group.id}
-              type="button"
-              phx-click="detach_group"
-              phx-value-id={attendance_group.id}
-              data-confirm={"¿Quitar a #{attendance_group.group.name} de esta reunión?"}
-              class="btn btn-ghost btn-xs text-error"
-            >
-              Quitar
-            </button>
-          </li>
-        </ul>
+        module={AttachedGroupsModal}
+        id="attached-groups"
+        current_user={@current_user}
+        meeting={@meeting}
+        group={@group}
+        attendance_groups={@attendance_groups}
+        attachable_groups={@attachable_groups}
+      />
 
-        <form
-          :if={@attachable_groups != []}
-          phx-submit="attach_group"
-          class="flex gap-2 items-center mt-3"
-        >
-          <select
-            aria-label="Grupo"
-            name="group_id"
-            phx-change="select_attachable_group"
-            class="select select-sm flex-1"
-          >
-            <option value="">Selecciona un grupo…</option>
-            <option :for={candidate <- @attachable_groups} value={candidate.id}>
-              {candidate.name}
-            </option>
-          </select>
-          <button type="submit" class="btn btn-primary btn-sm" disabled={is_nil(@attachable_group_id)}>
-            Adjuntar
-          </button>
-        </form>
-      </.modal>
-
-      <%!-- Reason bottom sheet (§4, mobile). Picking a reason justifies the
-           absence; "No sé por qué" keeps it as a plain absence. --%>
-      <div :if={@reason_sheet_attendance} class="fixed inset-0 z-50 lg:hidden">
-        <button
-          type="button"
-          phx-click="close_reason_sheet"
-          aria-label="Cerrar"
-          class="absolute inset-0 bg-black/45"
-        ></button>
-        <div class="absolute inset-x-0 bottom-0 border-t-2 border-base-content bg-base-100 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-          <div class="text-[19px] font-bold">
-            ¿Sabes por qué faltó {@reason_sheet_attendance.profile.name |> String.split() |> hd()}?
-          </div>
-          <p class="mb-3.5 mt-1 text-[13px] leading-snug text-base-content/70">
-            Con un motivo la falta queda como justificada. Sin motivo, cuenta como ausencia.
-          </p>
-          <div class="flex flex-wrap gap-2">
-            <button
-              :for={{value, label} <- @absence_reasons}
-              type="button"
-              phx-click="pick_reason"
-              phx-value-id={@reason_sheet_attendance.id}
-              phx-value-reason={value}
-              class={[
-                "min-h-11 rounded-[7px] border px-3.5 text-[13px] font-bold",
-                (@reason_sheet_attendance.absence_reason_id == value &&
-                   "border-[#ffc4b8] bg-[#fff2ef] text-[#7c1405]") ||
-                  "border-base-300 bg-base-100"
-              ]}
-            >
-              {label}
-            </button>
-          </div>
-          <div class="mt-3.5 flex items-center justify-between gap-3 border-t border-base-200 pt-3.5">
-            <button
-              type="button"
-              phx-click="pick_reason"
-              phx-value-id={@reason_sheet_attendance.id}
-              phx-value-reason=""
-              class="text-sm font-bold text-primary"
-            >
-              No sé por qué
-            </button>
-            <span class="text-xs text-base-content/70">Se guarda como ausente</span>
-          </div>
-        </div>
-      </div>
+      <AttendanceComponents.reason_sheet
+        attendance={@reason_sheet_attendance}
+        absence_reasons={@absence_reasons}
+      />
 
       <GroupSwitcher.sheet
         open={@group_switcher_open}

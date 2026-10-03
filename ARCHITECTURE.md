@@ -143,7 +143,7 @@ seguimiento, asistencia ni membresías a Accounts fuera de los tres casos de arr
 
 - [x] 1. Quitar la dependencia inversa Groups -> Web (`EventScope` y `RoleLabels`).
 - [x] 2. Resolver el ciclo bidireccional Accounts <-> Groups (opción 1: acoplamiento acotado y declarado; ver «Frontera Accounts ↔ Groups»).
-- [ ] 3. Refactorizar `AttendanceLive` (el monolito de 1.889 líneas) en LiveComponents.
+- [x] 3. Refactorizar `AttendanceLive` (el monolito de 1.889 líneas) en LiveComponents. Resultado: 850 líneas; lógica en `Groups.AttendanceNetwork` y `Groups.WeekMeeting`, piezas de vista en `AttendanceComponents` (funcionales) y `AttachedGroupsModal` (LiveComponent, el único con estado propio).
 - [ ] 4. Evaluar la extracción del subdominio `SgAdmin.FollowUp`.
 - [ ] 5. Migrar las consultas Ash directas en LiveViews a funciones de Code Interface en el dominio.
 - [ ] 6. Dividir las LiveViews administrativas de más de 1.000 líneas.
