@@ -111,15 +111,24 @@ defmodule SgAdminWeb.Helpers.GroupRoster do
           actor: actor
         )
 
-      %{active: true} = m ->
-        if kind && m.kind != kind,
-          do: Groups.update_membership!(m, %{kind: kind}, actor: actor),
-          else: m
+      %{active: true} = membership ->
+        align_kind(membership, kind, actor)
 
-      m ->
-        Groups.update_membership!(m, Map.merge(%{active: true}, kind_attrs(kind)), actor: actor)
+      membership ->
+        membership
+        |> Groups.update_membership!(%{active: true}, actor: actor)
+        |> align_kind(kind, actor)
     end
   end
+
+  # `Membership.kind` isn't editable through `update`: a guest becomes a member
+  # through its own action (which also applies the group type's
+  # `member_creation_mode`). A member is never demoted to guest, and without a
+  # `kind` the row stays as it is.
+  defp align_kind(%{kind: :guest} = membership, :member, actor),
+    do: Groups.convert_guest_to_member!(membership, actor: actor)
+
+  defp align_kind(membership, _kind, _actor), do: membership
 
   defp kind_attrs(nil), do: %{}
   defp kind_attrs(kind), do: %{kind: kind}
