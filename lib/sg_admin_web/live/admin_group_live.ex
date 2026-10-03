@@ -20,21 +20,9 @@ defmodule SgAdminWeb.AdminGroupLive do
   """
   use SgAdminWeb, :live_view
 
-  require Ash.Query
-
-  alias SgAdmin.Accounts.Profile
+  alias SgAdmin.Accounts
   alias SgAdmin.Groups
-
-  alias SgAdmin.Groups.{
-    Attendance,
-    AttendanceAlerts,
-    Event,
-    Group,
-    GroupType,
-    Meeting,
-    Membership
-  }
-
+  alias SgAdmin.Groups.AttendanceAlerts
   alias SgAdminWeb.Helpers.EsDate
 
   @impl true
@@ -60,17 +48,18 @@ defmodule SgAdminWeb.AdminGroupLive do
     id = socket.assigns.group_id
 
     group =
-      Group
-      |> Ash.Query.for_read(:all_including_archived, %{}, actor: actor)
-      |> Ash.Query.filter(id == ^id)
-      |> Ash.Query.load([:group_type, parent: [:group_type]])
-      |> Ash.read_one!()
+      Groups.get_group_including_archived!(id,
+        actor: actor,
+        load: [:group_type, parent: [:group_type]]
+      )
 
     memberships =
-      Membership
-      |> Ash.Query.filter(group_id == ^id and approval_status == :approved and active == true)
-      |> Ash.Query.load(profile: [:user])
-      |> Ash.read!(actor: actor, authorize?: false)
+      Groups.list_group_memberships!(
+        actor: actor,
+        authorize?: false,
+        query: [filter: [group_id: id, approval_status: :approved, active: true]],
+        load: [profile: [:user]]
+      )
       |> Enum.sort_by(&{role_rank(&1.role), &1.profile.name})
 
     # design "Responsables": every leadership role, each with its people
@@ -81,9 +70,8 @@ defmodule SgAdminWeb.AdminGroupLive do
       end
 
     type_options =
-      GroupType
-      |> Ash.Query.filter(organization_id == ^group.organization_id)
-      |> Ash.read!(actor: actor)
+      [actor: actor, query: [filter: [organization_id: group.organization_id]]]
+      |> Groups.list_group_types!()
       |> Enum.sort_by(& &1.name)
 
     # Candidates for "Dentro de": any group in the org except this one and
@@ -92,10 +80,11 @@ defmodule SgAdminWeb.AdminGroupLive do
     excluded = MapSet.new(SgAdmin.Groups.Queries.GroupSubtree.ids([group]))
 
     parent_options =
-      Group
-      |> Ash.Query.filter(organization_id == ^group.organization_id)
-      |> Ash.Query.load(:group_type)
-      |> Ash.read!(actor: actor)
+      Groups.list_groups!(
+        actor: actor,
+        query: [filter: [organization_id: group.organization_id]],
+        load: [:group_type]
+      )
       |> Enum.reject(&MapSet.member?(excluded, &1.id))
       |> Enum.map(fn g ->
         %{id: g.id, label: (g.group_type && "#{g.name} · #{g.group_type.name}") || g.name}
@@ -104,9 +93,10 @@ defmodule SgAdminWeb.AdminGroupLive do
 
     reporting_events =
       if group.group_type_id do
-        Event
-        |> Ash.Query.filter(reporting_group_type_id == ^group.group_type_id)
-        |> Ash.read!(actor: actor)
+        Groups.list_events!(
+          actor: actor,
+          query: [filter: [reporting_group_type_id: group.group_type_id]]
+        )
         |> Enum.map(&(&1.title || "Evento"))
         |> Enum.sort()
       else
@@ -141,17 +131,22 @@ defmodule SgAdminWeb.AdminGroupLive do
   # homonyms apart: current group · red, or "Sin grupo · alta <fecha>".
   defp catalog(actor, organization_id) do
     current_group =
-      Membership
-      |> Ash.Query.filter(active == true and approval_status == :approved)
-      |> Ash.Query.filter(group.organization_id == ^organization_id)
-      |> Ash.Query.load(group: [:parent])
-      |> Ash.read!(authorize?: false)
+      Groups.list_group_memberships!(
+        authorize?: false,
+        query: [
+          filter: [
+            active: true,
+            approval_status: :approved,
+            group: [organization_id: organization_id]
+          ]
+        ],
+        load: [group: [:parent]]
+      )
       |> Map.new(fn m ->
         {m.profile_id, {m.group.name, m.group.parent && m.group.parent.name}}
       end)
 
-    Profile
-    |> Ash.read!(actor: actor)
+    Accounts.list_profiles!(actor: actor)
     |> Enum.map(fn p ->
       %{
         id: p.id,
@@ -180,10 +175,11 @@ defmodule SgAdminWeb.AdminGroupLive do
 
   # profile_id => most recent week with a present/justified mark in this group
   defp last_attendance(group_id) do
-    Attendance
-    |> Ash.Query.filter(meeting.group_id == ^group_id and status in [:present, :justified])
-    |> Ash.Query.load(:meeting)
-    |> Ash.read!(authorize?: false)
+    Groups.list_meeting_attendances!(
+      authorize?: false,
+      query: [filter: [meeting: [group_id: group_id], status: [in: [:present, :justified]]]],
+      load: [:meeting]
+    )
     |> Enum.group_by(& &1.profile_id)
     |> Map.new(fn {profile_id, rows} ->
       {profile_id, rows |> Enum.map(& &1.meeting.week_date) |> Enum.max(Date)}
@@ -195,9 +191,10 @@ defmodule SgAdminWeb.AdminGroupLive do
     cutoff = Date.add(anchor, -7 * 6)
 
     weeks_with_meeting =
-      Meeting
-      |> Ash.Query.filter(group_id == ^group_id and week_date >= ^cutoff)
-      |> Ash.read!(authorize?: false)
+      Groups.list_group_meetings!(
+        authorize?: false,
+        query: [filter: [group_id: group_id, week_date: [greater_than_or_equal: cutoff]]]
+      )
       |> Enum.map(& &1.week_date)
       |> Enum.uniq()
       |> length()
@@ -441,13 +438,10 @@ defmodule SgAdminWeb.AdminGroupLive do
         [first, rest] -> {first, rest}
       end
 
-    Profile
-    |> Ash.Changeset.for_create(
-      :create_roster_member,
+    Accounts.create_roster_member!(
       %{first_name: first_name, paternal_last_name: last_name},
       actor: actor
     )
-    |> Ash.create!()
     |> Map.get(:id)
   end
 
@@ -458,9 +452,10 @@ defmodule SgAdminWeb.AdminGroupLive do
   # created). Their attendance history stays untouched.
   defp move_to_group(profile_id, group_id, actor) do
     existing =
-      Membership
-      |> Ash.Query.filter(profile_id == ^profile_id)
-      |> Ash.read!(authorize?: false)
+      Groups.list_group_memberships!(
+        authorize?: false,
+        query: [filter: [profile_id: profile_id]]
+      )
 
     for m <- existing, m.group_id != group_id, m.active do
       Groups.update_membership!(m, %{active: false}, actor: actor)
