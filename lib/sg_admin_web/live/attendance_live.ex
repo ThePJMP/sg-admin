@@ -1,11 +1,11 @@
 defmodule SgAdminWeb.AttendanceLive do
   use SgAdminWeb, :live_view
-  require Ash.Query
 
   alias SgAdmin.Groups
+  alias SgAdmin.Groups.AttendanceNetwork
   alias SgAdmin.Groups.Checks.ActorManagesMembershipGroup
   alias SgAdminWeb.Components.GroupSwitcher
-  alias SgAdmin.Groups.EventScope
+  alias SgAdmin.Groups.WeekMeeting
   alias SgAdminWeb.Helpers.GroupTrackedEvents
 
   # Event-first entry (`/events/:event_id/attendance`): the event is fixed by
@@ -54,7 +54,6 @@ defmodule SgAdminWeb.AttendanceLive do
     handle_params_with_group(
       group,
       event,
-      event && event.id,
       params,
       actor,
       assign(socket, group_switcher_open: false)
@@ -67,7 +66,7 @@ defmodule SgAdminWeb.AttendanceLive do
     group =
       case params["viewing_group_id"] do
         nil ->
-          default_viewing_group(event, actor)
+          AttendanceNetwork.default_viewing_group(event, actor)
 
         viewing_group_id ->
           Groups.get_group!(viewing_group_id, actor: actor, load: [:parent, :group_type])
@@ -131,7 +130,7 @@ defmodule SgAdminWeb.AttendanceLive do
     Enum.uniq_by([event | shared ++ own], & &1.id)
   end
 
-  defp handle_params_with_group(nil, event, _event_id, _params, _actor, socket) do
+  defp handle_params_with_group(nil, event, _params, _actor, socket) do
     {:noreply,
      socket
      |> put_flash(:error, "Este evento todavía no tiene grupos adjuntos para tomar asistencia.")
@@ -139,7 +138,7 @@ defmodule SgAdminWeb.AttendanceLive do
   end
 
   # Group-first entry where the group contributes to no tracked event yet.
-  defp handle_params_with_group(group, nil, _event_id, _params, _actor, socket) do
+  defp handle_params_with_group(group, nil, _params, _actor, socket) do
     {:noreply,
      assign(socket,
        group: group,
@@ -161,7 +160,7 @@ defmodule SgAdminWeb.AttendanceLive do
      )}
   end
 
-  defp handle_params_with_group(group, event, event_id, params, actor, socket) do
+  defp handle_params_with_group(group, event, params, actor, socket) do
     # Computed once per request and reused (via each query's `context:`) by
     # every Membership read below instead of each re-walking the group tree
     # from scratch — see the moduledoc note above `ActorManagesMembershipGroup.filter/3`.
@@ -176,9 +175,9 @@ defmodule SgAdminWeb.AttendanceLive do
         event: event,
         events: events_for(socket.assigns.entry, group, event, socket, actor),
         organizer?: event.group_id == group.id,
-        leads_directly?: leads_directly?(group, actor),
+        leads_directly?: AttendanceNetwork.leads_directly?(group, actor),
         managed_group_ids: managed_group_ids,
-        group_leader_name: group_leader_name(group, actor, managed_group_ids),
+        group_leader_name: AttendanceNetwork.group_leader_name(group, actor, managed_group_ids),
         absence_reasons: absence_reasons_for(group),
         page_title: "Asistencia — #{group.name}"
       )
@@ -187,20 +186,14 @@ defmodule SgAdminWeb.AttendanceLive do
       case params["week"] do
         nil ->
           week_date = Date.beginning_of_week(SgAdmin.LocalDate.today())
-          meeting = current_week_meeting(event, group, event_id, actor)
+          meeting = WeekMeeting.current(event, group, actor)
 
           {week_date, meeting}
 
         date_string ->
           week_date = date_string |> Date.from_iso8601!() |> Date.beginning_of_week()
 
-          meeting =
-            SgAdmin.Groups.Actions.GetOrCreateCurrentMeeting.find(
-              group.id,
-              week_date,
-              event_id,
-              actor
-            )
+          meeting = WeekMeeting.for_week(event, group, week_date, actor)
 
           {week_date, meeting}
       end
@@ -229,47 +222,6 @@ defmodule SgAdminWeb.AttendanceLive do
       end)
 
     {:noreply, socket}
-  end
-
-  # A group-scoped event's current-week `Meeting` always exists on demand —
-  # `group` is a group the actor already had to manage to be viewing it, so
-  # get-or-create is safe. An organization-scoped event has no per-group
-  # `Meeting` to get-or-create: minting one keyed on whatever group is being
-  # viewed (as `get_or_create_current_meeting!` does) would wrongly become
-  # that group's own private `Meeting` instead of the shared org-wide one,
-  # so bootstrap it the same coordinator-gated way `default_viewing_group/2`
-  # does for a first-ever visit — `Groups.generate_event_meeting/2`, which a
-  # plain (non-coordinator) group leader isn't authorized to run, in which
-  # case this returns `nil` (same "no meeting yet" state as a past week).
-  defp current_week_meeting(%{group_id: group_id} = _event, group, event_id, actor)
-       when not is_nil(group_id) do
-    Groups.get_or_create_current_meeting!(group.id, %{event_id: event_id}, actor: actor)
-  end
-
-  defp current_week_meeting(event, group, event_id, actor) do
-    case SgAdmin.Groups.Actions.GetOrCreateCurrentMeeting.find(
-           group.id,
-           Date.beginning_of_week(SgAdmin.LocalDate.today()),
-           event_id,
-           actor
-         ) do
-      nil ->
-        case Groups.generate_event_meeting(event, actor: actor) do
-          {:ok, _event} ->
-            SgAdmin.Groups.Actions.GetOrCreateCurrentMeeting.find(
-              group.id,
-              Date.beginning_of_week(SgAdmin.LocalDate.today()),
-              event_id,
-              actor
-            )
-
-          {:error, _error} ->
-            nil
-        end
-
-      meeting ->
-        meeting
-    end
   end
 
   def handle_event("pick_event", %{"event_id" => event_id}, socket) do
@@ -345,7 +297,7 @@ defmodule SgAdminWeb.AttendanceLive do
   # plain leader gets the "not_supported" flash below if somehow triggered
   # anyway (e.g. a stale render).
   def handle_event("create_meeting_for_week", _params, socket) do
-    case create_week_meeting(
+    case WeekMeeting.create_for_week(
            socket.assigns.event,
            socket.assigns.group,
            socket.assigns.week_date,
@@ -523,52 +475,6 @@ defmodule SgAdminWeb.AttendanceLive do
      |> assign_attendance_groups()}
   end
 
-  # A group-scoped event's `Meeting` belongs to one group the actor must
-  # already manage to be viewing this page — get-or-create it and attach its
-  # descendant reporting-type groups, same as any other week.
-  defp create_week_meeting(%{group_id: group_id} = event, group, week_date, actor)
-       when not is_nil(group_id) do
-    meeting =
-      Groups.get_or_create_current_meeting!(
-        group.id,
-        %{week_date: week_date, event_id: event.id},
-        actor: actor
-      )
-
-    :ok = SgAdmin.Groups.Changes.GenerateMeetingForEvent.attach_sources(meeting, event)
-
-    {:ok, meeting}
-  end
-
-  # An organization-scoped event's `Meeting` has no group to scope creation
-  # to: attaching every group of the reporting type across the whole
-  # organization is the same privileged, `authorize?: false` fan-out
-  # `Event.generate_meeting`'s policy guards (see
-  # `ActorManagesGroupRecursively`'s moduledoc on org-scoped resources
-  # always falling through to the admin bypass) — so this goes through that
-  # authorized action itself (passing `:week_date` to target this
-  # particular week instead of the current one) rather than replicating the
-  # fan-out here with `authorize?: false`. A plain leaf-group leader gets
-  # `{:error, :not_supported}` from the policy check; the template only
-  # offers this button to admins in the first place (see
-  # `@current_profile.admin`), so this is a defense-in-depth fallback, not
-  # the primary gate.
-  defp create_week_meeting(event, group, week_date, actor) do
-    with {:ok, _event} <-
-           Groups.generate_event_meeting(event, %{week_date: week_date}, actor: actor),
-         meeting when not is_nil(meeting) <-
-           SgAdmin.Groups.Actions.GetOrCreateCurrentMeeting.find(
-             group.id,
-             week_date,
-             event.id,
-             actor
-           ) do
-      {:ok, meeting}
-    else
-      _ -> {:error, :not_supported}
-    end
-  end
-
   # Builds a link back to this same screen, preserving the entry style
   # (group-first vs event-first). `opts` may override `:group_id`, `:event_id`
   # and `:week`.
@@ -592,83 +498,8 @@ defmodule SgAdminWeb.AttendanceLive do
     end
   end
 
-  defp leads_directly?(group, actor) do
-    case SgAdmin.Accounts.Checks.ActorProfile.id(actor) do
-      nil ->
-        false
-
-      profile_id ->
-        Groups.list_groups_led_by!(
-          actor: actor,
-          query: [filter: [id: group.id, leaders: [id: profile_id]]]
-        ) != []
-    end
-  end
-
-  defp group_leader_name(group, actor, managed_group_ids) do
-    Groups.list_group_memberships!(
-      actor: actor,
-      context: %{ActorManagesMembershipGroup.context_key() => managed_group_ids},
-      query: [filter: [group_id: group.id, role: :leader, active: true]],
-      load: [:profile]
-    )
-    |> case do
-      [%{profile: %{name: name}} | _] -> name
-      _ -> nil
-    end
-  end
-
   defp presence(""), do: nil
   defp presence(value), do: value
-
-  # A group-scoped event's default viewing group is its own organizing
-  # group. An organization-scoped event has no single "own" group — default
-  # to the first attached attendance group the actor manages, alphabetically,
-  # so the landing page is both deterministic and never exposes a group the
-  # actor cannot take attendance for.
-  defp default_viewing_group(%{group_id: group_id} = event, _actor) when not is_nil(group_id),
-    do: event.group
-
-  defp default_viewing_group(event, actor) do
-    event
-    |> EventScope.attendee_group_ids(actor)
-    |> case do
-      [] ->
-        # No `Meeting` exists yet for this recurring event — normally
-        # generated by the daily AshOban trigger, but that may not have run
-        # yet (e.g. right after creating the event). Generate it on demand,
-        # same as the manual "create meeting for this week" button does for
-        # group-scoped events, so the first visit doesn't dead-end here.
-        Groups.generate_event_meeting!(event, actor: actor)
-        EventScope.attendee_group_ids(event, actor)
-
-      group_ids ->
-        group_ids
-    end
-    |> filter_actor_manageable(event.organization_id, actor)
-    |> group_by_ids(actor)
-  end
-
-  defp group_by_ids([], _actor), do: nil
-
-  defp group_by_ids(group_ids, actor) do
-    Groups.list_groups!(
-      actor: actor,
-      query: [filter: [id: [in: group_ids]]],
-      load: [:parent, :group_type]
-    )
-    |> Enum.min_by(& &1.name)
-  end
-
-  defp find_current_mag(meeting_id, group_id, actor) do
-    SgAdmin.Groups.MeetingAttendanceGroup
-    |> Ash.Query.filter(meeting_id == ^meeting_id and group_id == ^group_id)
-    |> Ash.read_one(actor: actor, authorize?: false)
-    |> case do
-      {:ok, mag} -> mag
-      _ -> nil
-    end
-  end
 
   # Active reasons for the group's organization, as `{id, name}` for the
   # roster `<select>` and the mobile bottom sheet (PLAN.md Etapa 8).
@@ -684,7 +515,7 @@ defmodule SgAdminWeb.AttendanceLive do
     actor = socket.assigns.current_user
     group = socket.assigns.group
     organizer? = socket.assigns.meeting.group_id == group.id
-    current_mag = find_current_mag(socket.assigns.meeting.id, group.id, actor)
+    current_mag = WeekMeeting.attendance_group(socket.assigns.meeting, group, actor)
 
     attendances =
       Groups.list_meeting_attendances!(
@@ -717,7 +548,8 @@ defmodule SgAdminWeb.AttendanceLive do
 
           Enum.filter(
             attendances,
-            &(source_group_id(&1) == group.id or MapSet.member?(member_profile_ids, &1.profile_id))
+            &(AttendanceNetwork.source_group_id(&1) == group.id or
+                MapSet.member?(member_profile_ids, &1.profile_id))
           )
         end
       end)
@@ -747,11 +579,6 @@ defmodule SgAdminWeb.AttendanceLive do
     |> Map.new(&{&1.membership.profile_id, &1})
   end
 
-  # Bounds both the ancestor walk in `managed_attendance_groups/3` and the
-  # descendant walk in `collect_trackable_descendants/5` against a corrupt or
-  # unexpectedly deep `parent_id` chain.
-  @max_hops 10
-
   defp assign_attendance_groups(socket) do
     actor = socket.assigns.current_user
 
@@ -774,251 +601,35 @@ defmodule SgAdminWeb.AttendanceLive do
       |> Enum.sort_by(& &1.name)
 
     switchable_attendance_groups =
-      managed_attendance_groups(attendance_groups, socket.assigns.group.organization_id, actor)
+      AttendanceNetwork.switchable_groups(
+        attendance_groups,
+        socket.assigns.group.organization_id,
+        actor
+      )
 
     assign(socket,
       attendance_groups: attendance_groups,
       attachable_groups: attachable_groups,
       switchable_attendance_groups: switchable_attendance_groups,
       other_led_groups:
-        other_led_groups(
+        AttendanceNetwork.other_led_groups(
           switchable_attendance_groups,
           socket.assigns.group.organization_id,
           actor
         ),
       group_leader_names:
-        leader_names_by_group_id(
+        AttendanceNetwork.leader_names_by_group_id(
           Enum.map(attendance_groups, & &1.group_id),
           actor,
           socket.assigns.managed_group_ids
         ),
       sidebar_group_counts:
-        sidebar_group_counts(socket.assigns.event, socket.assigns.week_date, actor)
+        AttendanceNetwork.sidebar_group_counts(
+          socket.assigns.event,
+          socket.assigns.week_date,
+          actor
+        )
     )
-  end
-
-  # Groups the actor leads directly that aren't already reachable from the
-  # current event's switcher — e.g. a mentor's own "Mentoría" group while
-  # viewing "Reunión de Grupos Pequeños". These belong to a different
-  # `GroupType`/`Event` entirely (see `GroupTrackedEvents`), so they'd never
-  # show up in `switchable_attendance_groups` no matter how long that list
-  # grows. Surfaced separately in the switcher under "Otros grupos que
-  # lideras" so a leader with groups of more than one type isn't stuck
-  # needing to already know the other group's URL.
-  #
-  # A directly-led group with no attendance event of its own (a coordinator's
-  # network — a Red, a Zona) is expanded into its descendant groups that DO
-  # take attendance instead of being listed itself (which would be a dead
-  # end — see `has_trackable_event?/2`), tagged with the network's name so
-  # the switcher can group them under it.
-  #
-  # Returns `{group, network_name}` pairs; `network_name` is `nil` for a
-  # directly-led group shown as itself.
-  defp other_led_groups(switchable_attendance_groups, organization_id, actor) do
-    profile_id = SgAdmin.Accounts.Checks.ActorProfile.id(actor)
-
-    if is_nil(profile_id) do
-      []
-    else
-      already_shown = MapSet.new(switchable_attendance_groups, & &1.group_id)
-
-      led_groups =
-        Groups.list_groups_led_by!(
-          actor: actor,
-          query: [filter: [leaders: [id: profile_id]]],
-          load: [:group_type]
-        )
-        |> Enum.reject(&MapSet.member?(already_shown, &1.id))
-
-      children_by_parent_id =
-        Groups.list_groups!(
-          actor: actor,
-          authorize?: false,
-          query: [filter: [organization_id: organization_id]],
-          load: [:group_type]
-        )
-        |> Enum.group_by(& &1.parent_id)
-
-      led_groups
-      |> Enum.flat_map(&expand_led_group(&1, actor, children_by_parent_id))
-      |> Enum.reject(fn {group, _network_name} -> MapSet.member?(already_shown, group.id) end)
-      |> Enum.uniq_by(fn {group, _network_name} -> group.id end)
-      |> Enum.sort_by(fn {group, network_name} -> {network_name || "", group.name} end)
-    end
-  end
-
-  defp expand_led_group(group, actor, children_by_parent_id) do
-    if has_trackable_event?(group, actor) do
-      [{group, nil}]
-    else
-      children_by_parent_id
-      |> Map.get(group.id, [])
-      |> Enum.flat_map(
-        &collect_trackable_descendants(&1, actor, children_by_parent_id, group.name, @max_hops)
-      )
-    end
-  end
-
-  defp collect_trackable_descendants(_group, _actor, _children_by_parent_id, _network_name, 0),
-    do: []
-
-  defp collect_trackable_descendants(group, actor, children_by_parent_id, network_name, hops_left) do
-    if has_trackable_event?(group, actor) do
-      [{group, network_name}]
-    else
-      children_by_parent_id
-      |> Map.get(group.id, [])
-      |> Enum.flat_map(
-        &collect_trackable_descendants(
-          &1,
-          actor,
-          children_by_parent_id,
-          network_name,
-          hops_left - 1
-        )
-      )
-    end
-  end
-
-  # Whether a group has any attendance-taking `Event` to offer — its own, or
-  # one shared by an ancestor/org-wide event reporting to its `GroupType`
-  # (same lookup `GroupTrackedEvents.resolve/2` does), without that
-  # function's side effect of generating and attaching the current week's
-  # `Meeting`. Filters umbrella groups a leader manages higher up the
-  # hierarchy (a Red, a Zona) out of "Otros grupos que lideras" — those
-  # never take attendance themselves, so listing them would just be a dead
-  # end.
-  defp has_trackable_event?(group, actor) do
-    Groups.list_events!(
-      actor: actor,
-      query: [filter: [group_id: group.id, tracks_attendance?: true]]
-    ) != [] or
-      SgAdmin.Groups.Queries.AncestorSharedEventByType.find_with_org_fallback(
-        group.parent_id,
-        group.group_type_id,
-        group.organization_id
-      ) != []
-  end
-
-  # One group's leader name each, for every attached group at once — shared
-  # by the sidebar (`sidebar_groups/6`, one row per switchable group), rather
-  # than loading `Group.leaders` (a `Membership` read whose
-  # authorization the `context:` optimization above can't reach, since it's
-  # a nested relationship load rather than a direct `Groups.list_group_memberships!`
-  # call — see the moduledoc note above `ActorManagesMembershipGroup.filter/3`).
-  defp leader_names_by_group_id([], _actor, _managed_group_ids), do: %{}
-
-  defp leader_names_by_group_id(group_ids, actor, managed_group_ids) do
-    Groups.list_group_memberships!(
-      actor: actor,
-      context: %{ActorManagesMembershipGroup.context_key() => managed_group_ids},
-      query: [
-        filter: [group_id: [in: group_ids], role: [in: [:leader, :sub_leader, :coordinator]]]
-      ],
-      load: [:profile]
-    )
-    |> Map.new(&{&1.group_id, &1.profile.name})
-  end
-
-  # Per-group `{total, unmarked}` counts for every group contributing to this
-  # event this week, taken straight from the stored `Meeting`s rather than
-  # from `@attendances` (which `assign_attendances/1` deliberately narrows to
-  # the group currently being viewed). Without this, a sibling group's
-  # sidebar tag would only ever reflect whatever slice of its roster happened
-  # to ride along in the current group's meeting.
-  defp sidebar_group_counts(nil, _week_date, _actor), do: %{}
-
-  defp sidebar_group_counts(event, week_date, actor) do
-    Groups.list_group_meetings!(
-      actor: actor,
-      query: [filter: [event_id: event.id, week_date: week_date]],
-      load: [attendances: [:source_meeting_attendance_group]]
-    )
-    |> Enum.flat_map(& &1.attendances)
-    |> Enum.group_by(&source_group_id/1)
-    |> Map.new(fn {gid, atts} ->
-      {gid, {length(atts), Enum.count(atts, &(&1.status == :unmarked))}}
-    end)
-  end
-
-  # An organization-scoped event can have every one of its ~200+ small
-  # groups attached to the same meeting. Rather than asking `Ash.can?` once
-  # per attached group (an ancestor walk each time), resolve the actor's own
-  # led groups in a single query, then walk each attached group's `parent_id`
-  # chain against an in-memory id -> parent_id map built from one org-wide
-  # projection — no per-group queries either way.
-  defp managed_attendance_groups(attendance_groups, organization_id, actor) do
-    profile_id = SgAdmin.Accounts.Checks.ActorProfile.id(actor)
-
-    cond do
-      SgAdmin.Accounts.Checks.ActorIsAdmin.match?(actor, nil, []) ->
-        attendance_groups
-
-      is_nil(profile_id) ->
-        []
-
-      true ->
-        led_group_ids =
-          Groups.list_groups_led_by!(
-            actor: actor,
-            query: [filter: [leaders: [id: profile_id]]]
-          )
-          |> MapSet.new(& &1.id)
-
-        parent_by_id =
-          Groups.list_groups!(
-            actor: actor,
-            authorize?: false,
-            query: [filter: [organization_id: organization_id]]
-          )
-          |> Map.new(&{&1.id, &1.parent_id})
-
-        Enum.filter(
-          attendance_groups,
-          &manages?(&1.group_id, led_group_ids, parent_by_id, @max_hops)
-        )
-    end
-  end
-
-  defp manages?(nil, _led_group_ids, _parent_by_id, _hops_left), do: false
-  defp manages?(_group_id, _led_group_ids, _parent_by_id, 0), do: false
-
-  defp manages?(group_id, led_group_ids, parent_by_id, hops_left) do
-    MapSet.member?(led_group_ids, group_id) or
-      manages?(Map.get(parent_by_id, group_id), led_group_ids, parent_by_id, hops_left - 1)
-  end
-
-  # Filters a list of group IDs to only those the actor directly leads or
-  # leads via an ancestor — same ancestor-walk as `managed_attendance_groups`.
-  # Admins pass through all IDs unchanged.
-  defp filter_actor_manageable(group_ids, organization_id, actor) do
-    cond do
-      SgAdmin.Accounts.Checks.ActorIsAdmin.match?(actor, nil, []) ->
-        group_ids
-
-      is_nil(SgAdmin.Accounts.Checks.ActorProfile.id(actor)) ->
-        []
-
-      true ->
-        profile_id = SgAdmin.Accounts.Checks.ActorProfile.id(actor)
-
-        led_group_ids =
-          Groups.list_groups_led_by!(
-            actor: actor,
-            query: [filter: [leaders: [id: profile_id]]]
-          )
-          |> MapSet.new(& &1.id)
-
-        parent_by_id =
-          Groups.list_groups!(
-            actor: actor,
-            authorize?: false,
-            query: [filter: [organization_id: organization_id]]
-          )
-          |> Map.new(&{&1.id, &1.parent_id})
-
-        Enum.filter(group_ids, &manages?(&1, led_group_ids, parent_by_id, @max_hops))
-    end
   end
 
   defp update_attendance(socket, attendance_id, attrs, action \\ &Groups.update_attendance!/3) do
@@ -1042,9 +653,6 @@ defmodule SgAdminWeb.AttendanceLive do
 
     assign(socket, attendances: attendances)
   end
-
-  defp source_group_id(%{source_meeting_attendance_group: %{group_id: group_id}}), do: group_id
-  defp source_group_id(_attendance), do: nil
 
   defp source_label(%{source_meeting_attendance_group: %{group: group}}) when not is_nil(group),
     do: group.name
@@ -1182,7 +790,7 @@ defmodule SgAdminWeb.AttendanceLive do
        ) do
     live_counts =
       attendances
-      |> Enum.group_by(&source_group_id/1)
+      |> Enum.group_by(&AttendanceNetwork.source_group_id/1)
       |> Map.new(fn {gid, atts} ->
         {gid, {length(atts), Enum.count(atts, &(&1.status == :unmarked))}}
       end)
