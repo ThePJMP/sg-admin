@@ -20,8 +20,7 @@ defmodule SgAdminWeb.CasoLive do
 
   alias SgAdmin.FollowUp
 
-  alias SgAdmin.Groups
-  alias SgAdmin.Groups.{CaseCriteria, EligibleOwners}
+  alias SgAdmin.FollowUp.{CaseCriteria, EligibleOwners}
   alias SgAdminWeb.Helpers.EsDate
 
   @case_load [
@@ -195,7 +194,7 @@ defmodule SgAdminWeb.CasoLive do
   defp coordinator?(_follow_up, _profile, %{admin: true}), do: true
 
   defp coordinator?(follow_up, profile, _actor) do
-    Groups.TrackTeamMember
+    FollowUp.TrackTeamMember
     |> Ash.Query.filter(
       track_id == ^follow_up.track_id and profile_id == ^profile.id and role == :coordinator
     )
@@ -203,7 +202,7 @@ defmodule SgAdminWeb.CasoLive do
   end
 
   defp timeline(follow_up) do
-    SgAdmin.Groups.Activity
+    SgAdmin.FollowUp.Activity
     |> Ash.Query.filter(follow_up_case_id == ^follow_up.id)
     |> Ash.Query.sort(inserted_at: :desc)
     |> Ash.Query.load(:created_by)

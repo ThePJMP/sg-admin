@@ -20,7 +20,8 @@ defmodule SgAdminWeb.CapturaLive do
   require Ash.Query
 
   alias SgAdmin.{Accounts, FollowUp, Groups}
-  alias SgAdmin.Groups.{Checks.ActorCapturedRecently, EligibleOwners, FollowUpCase}
+  alias SgAdmin.Groups.Checks.ActorCapturedRecently
+  alias SgAdmin.FollowUp.{EligibleOwners, FollowUpCase}
   alias SgAdminWeb.Helpers.EsDate
 
   @matches_limit 5
@@ -111,7 +112,7 @@ defmodule SgAdminWeb.CapturaLive do
   # a first stage to start in.
   defp capture_tracks(actor, profile) do
     team_track_ids =
-      Groups.TrackTeamMember
+      FollowUp.TrackTeamMember
       |> Ash.Query.filter(profile_id == ^profile.id)
       |> Ash.read!(authorize?: false)
       |> MapSet.new(& &1.track_id)

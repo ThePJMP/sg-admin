@@ -13,8 +13,8 @@ defmodule SgAdmin.Groups.ClosureCriteriaTest do
 
   alias SgAdmin.Accounts.Profile
   alias SgAdmin.FollowUp
-  alias SgAdmin.Groups
-  alias SgAdmin.Groups.{CaseCriteria, Event, GroupType, Meeting}
+  alias SgAdmin.Groups.{Event, GroupType, Meeting}
+  alias SgAdmin.FollowUp.CaseCriteria
 
   setup do
     admin = admin_actor()
@@ -276,7 +276,7 @@ defmodule SgAdmin.Groups.ClosureCriteriaTest do
       assert %{met?: true} = result_for(ctx, lessons)
 
       assert 1 ==
-               Groups.CaseCheck
+               FollowUp.CaseCheck
                |> Ash.Query.filter(criterion_id == ^lessons.id)
                |> Ash.count!(authorize?: false)
 
@@ -389,7 +389,7 @@ defmodule SgAdmin.Groups.ClosureCriteriaTest do
 
       FollowUp.update_closure_criterion!(check, %{label: "Renombrado"}, actor: ctx.admin)
 
-      reloaded = Ash.get!(Groups.FollowUpCase, closed.id, authorize?: false)
+      reloaded = Ash.get!(FollowUp.FollowUpCase, closed.id, authorize?: false)
 
       assert %{"exception" => false, "criteria" => [%{"label" => "Fiesta", "met" => true}]} =
                reloaded.closure_snapshot

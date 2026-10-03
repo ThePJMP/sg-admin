@@ -2,7 +2,7 @@ defmodule SgAdmin.Accounts.Changes.LogFollowUpOwnerChange do
   @moduledoc """
   Backs `Profile.assign_follow_up_owner` — after a real change to
   `follow_up_owner_id`, autogenerates an `Activity{kind: :handoff}` on this
-  profile via `Groups.Activity.log_handoff` (`design_handoff_asistencia`
+  profile via `FollowUp.Activity.log_handoff` (`design_handoff_asistencia`
   ETAPA_9.md §2: "Activity{kind: :handoff} autogenerada al cambiar"). A
   no-op reassignment (same owner as before) logs nothing.
   """

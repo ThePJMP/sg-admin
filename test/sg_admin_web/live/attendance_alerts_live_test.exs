@@ -172,7 +172,7 @@ defmodule SgAdminWeb.AttendanceAlertsLiveTest do
     assert has_element?(view, "button", "Deshacer")
 
     contacts =
-      SgAdmin.Groups.Activity
+      SgAdmin.FollowUp.Activity
       |> Ash.Query.filter(profile_id == ^ana.profile_id and kind == :call)
       |> Ash.read!(authorize?: false)
 

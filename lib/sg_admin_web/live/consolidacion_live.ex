@@ -20,7 +20,7 @@ defmodule SgAdminWeb.ConsolidacionLive do
   require Ash.Query
 
   alias SgAdmin.{Accounts, FollowUp, Groups}
-  alias SgAdmin.Groups.EligibleOwners
+  alias SgAdmin.FollowUp.EligibleOwners
   alias SgAdmin.Groups.Queries.GroupSubtree
   alias SgAdminWeb.Helpers.EsDate
 
@@ -168,7 +168,7 @@ defmodule SgAdminWeb.ConsolidacionLive do
       end
 
     Ash.transact(
-      [SgAdmin.Accounts.Profile, SgAdmin.Groups.Membership, SgAdmin.Groups.FollowUpCase],
+      [SgAdmin.Accounts.Profile, SgAdmin.Groups.Membership, SgAdmin.FollowUp.FollowUpCase],
       fn ->
         with {:ok, profile} <-
                Accounts.create_roster_member(
@@ -205,7 +205,7 @@ defmodule SgAdminWeb.ConsolidacionLive do
   defp can_capture?(%{admin: true}, _profile), do: true
 
   defp can_capture?(_actor, profile) do
-    Groups.TrackTeamMember
+    FollowUp.TrackTeamMember
     |> Ash.Query.filter(profile_id == ^profile.id)
     |> Ash.exists?(authorize?: false)
   end
@@ -214,7 +214,7 @@ defmodule SgAdminWeb.ConsolidacionLive do
   defp coordinator?(_actor, _profile, nil), do: false
 
   defp coordinator?(_actor, profile, track) do
-    Groups.TrackTeamMember
+    FollowUp.TrackTeamMember
     |> Ash.Query.filter(
       track_id == ^track.id and profile_id == ^profile.id and role == :coordinator
     )
@@ -276,9 +276,9 @@ defmodule SgAdminWeb.ConsolidacionLive do
   # with no criteria get no entry (no chip). One batched evaluation.
   defp requirements_progress(cases) do
     cases
-    |> SgAdmin.Groups.CaseCriteria.evaluate_many()
+    |> SgAdmin.FollowUp.CaseCriteria.evaluate_many()
     |> Enum.map(fn {id, results} ->
-      {id, SgAdmin.Groups.CaseCriteria.required_progress(results)}
+      {id, SgAdmin.FollowUp.CaseCriteria.required_progress(results)}
     end)
     |> Enum.reject(fn {_id, {_met, total}} -> total == 0 end)
     |> Map.new()
@@ -308,7 +308,7 @@ defmodule SgAdminWeb.ConsolidacionLive do
   defp last_activity_by_profile([]), do: %{}
 
   defp last_activity_by_profile(profile_ids) do
-    SgAdmin.Groups.Activity
+    SgAdmin.FollowUp.Activity
     |> Ash.Query.filter(profile_id in ^profile_ids and kind not in ^@system_kinds)
     |> Ash.Query.select([:profile_id, :inserted_at])
     |> Ash.read!(authorize?: false)

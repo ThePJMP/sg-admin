@@ -132,7 +132,7 @@ defmodule SgAdmin.Accounts.ProfileMergeTest do
 
       assert {:ok, _} = Accounts.merge_profile_into(owner, keep.id, actor: ctx.admin)
 
-      assert Ash.get!(SgAdmin.Groups.FollowUpCase, follow_up.id, authorize?: false).owner_id ==
+      assert Ash.get!(SgAdmin.FollowUp.FollowUpCase, follow_up.id, authorize?: false).owner_id ==
                keep.id
     end
   end

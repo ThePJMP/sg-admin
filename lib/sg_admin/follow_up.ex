@@ -6,8 +6,9 @@ defmodule SgAdmin.FollowUp do
 
   Depende de `SgAdmin.Accounts` (`Profile`, `User`) y de `SgAdmin.Groups`
   (jerarquía y membresías, para saber quién puede ver o trabajar un caso).
-  `SgAdmin.Groups` no conoce este dominio salvo por `EligibleOwners` y
-  `Activity` (ver ARCHITECTURE.md).
+  `SgAdmin.Groups` solo lo referencia desde `PublicSignup`,
+  `Changes.GenerateNextRecurrence`, `GroupTypeSettings` y `OrganizationSeed`
+  (ver ARCHITECTURE.md).
   """
   use Ash.Domain,
     otp_app: :sg_admin,
@@ -18,7 +19,7 @@ defmodule SgAdmin.FollowUp do
   end
 
   resources do
-    resource SgAdmin.Groups.Activity do
+    resource SgAdmin.FollowUp.Activity do
       define :list_activities, action: :read
       define :list_activities_involving, action: :involving, args: [:profile_id]
       define :log_activity, action: :log
@@ -35,11 +36,11 @@ defmodule SgAdmin.FollowUp do
       define :destroy_activity, action: :destroy
     end
 
-    resource SgAdmin.Groups.ActivityParticipant do
+    resource SgAdmin.FollowUp.ActivityParticipant do
       define :list_activity_participants, action: :read
     end
 
-    resource SgAdmin.Groups.ConsolidationStage do
+    resource SgAdmin.FollowUp.ConsolidationStage do
       define :get_consolidation_stage, action: :read, get_by: :id
       define :list_consolidation_stages, action: :ordered
       define :list_track_stages, action: :for_track, args: [:track_id]
@@ -50,7 +51,7 @@ defmodule SgAdmin.FollowUp do
       define :unarchive_consolidation_stage, action: :unarchive
     end
 
-    resource SgAdmin.Groups.FollowUpTrack do
+    resource SgAdmin.FollowUp.FollowUpTrack do
       define :get_follow_up_track, action: :read, get_by: :id
       define :list_follow_up_tracks, action: :ordered
       define :list_all_follow_up_tracks, action: :all_including_archived
@@ -62,7 +63,7 @@ defmodule SgAdmin.FollowUp do
       define :clear_public_signup_default, action: :clear_public_signup_default
     end
 
-    resource SgAdmin.Groups.ClosureReason do
+    resource SgAdmin.FollowUp.ClosureReason do
       define :get_closure_reason, action: :read, get_by: :id
       define :list_closure_reasons, action: :ordered, args: [:track_id]
       define :list_all_closure_reasons, action: :all_including_archived
@@ -72,7 +73,7 @@ defmodule SgAdmin.FollowUp do
       define :unarchive_closure_reason, action: :unarchive
     end
 
-    resource SgAdmin.Groups.ClosureCriterion do
+    resource SgAdmin.FollowUp.ClosureCriterion do
       define :get_closure_criterion, action: :read, get_by: :id
       define :list_closure_criteria, action: :ordered, args: [:track_id]
       define :create_closure_criterion, action: :create
@@ -81,13 +82,13 @@ defmodule SgAdmin.FollowUp do
       define :unarchive_closure_criterion, action: :unarchive
     end
 
-    resource SgAdmin.Groups.CaseCheck do
+    resource SgAdmin.FollowUp.CaseCheck do
       define :list_case_checks, action: :read
       define :mark_case_check, action: :mark
       define :clear_case_check, action: :clear
     end
 
-    resource SgAdmin.Groups.CaseSource do
+    resource SgAdmin.FollowUp.CaseSource do
       define :get_case_source, action: :read, get_by: :id
       define :list_case_sources, action: :ordered, args: [:track_id]
       define :create_case_source, action: :create
@@ -96,14 +97,14 @@ defmodule SgAdmin.FollowUp do
       define :unarchive_case_source, action: :unarchive
     end
 
-    resource SgAdmin.Groups.TrackTeamMember do
+    resource SgAdmin.FollowUp.TrackTeamMember do
       define :list_track_team_members, action: :read
       define :create_track_team_member, action: :create
       define :update_track_team_member, action: :update
       define :destroy_track_team_member, action: :destroy
     end
 
-    resource SgAdmin.Groups.FollowUpCase do
+    resource SgAdmin.FollowUp.FollowUpCase do
       define :get_follow_up_case, action: :read, get_by: :id
       define :list_follow_up_cases, action: :read
       define :list_open_follow_up_cases, action: :open

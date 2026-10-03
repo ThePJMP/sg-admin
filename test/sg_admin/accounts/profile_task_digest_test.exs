@@ -10,7 +10,7 @@ defmodule SgAdmin.Accounts.ProfileTaskDigestTest do
   import Swoosh.TestAssertions
 
   alias SgAdmin.Accounts.{Profile, User}
-  alias SgAdmin.Groups.Activity
+  alias SgAdmin.FollowUp.Activity
 
   defp profile_with_user!(name, opts \\ []) do
     email = "#{String.downcase(name)}-#{System.unique_integer()}@example.com"

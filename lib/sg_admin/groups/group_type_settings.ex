@@ -43,7 +43,7 @@ defmodule SgAdmin.Groups.GroupTypeSettings do
     follow-up — a "Mentoreo" type, or pure containers like Red/Zona. Only
     gates *new* assignments: someone who already owns a case keeps it. A
     person who leads groups of several types counts as long as one of them
-    has this on. See `SgAdmin.Groups.EligibleOwners`.
+    has this on. See `SgAdmin.FollowUp.EligibleOwners`.
 
   - `member_label` / `sub_leader_label` / `leader_label` / `coordinator_label`
     — optional per-`GroupType` display names for each `Membership.role`

@@ -142,7 +142,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
     actor = socket.assigns.current_user
 
     with true <- MapSet.member?(socket.assigns.undoable, activity_id),
-         {:ok, activity} <- Ash.get(SgAdmin.Groups.Activity, activity_id, actor: actor),
+         {:ok, activity} <- Ash.get(SgAdmin.FollowUp.Activity, activity_id, actor: actor),
          :ok <- FollowUp.destroy_activity(activity, actor: actor) do
       {:noreply,
        socket

@@ -15,7 +15,6 @@ alias SgAdmin.Accounts.{Profile, User}
 
 alias SgAdmin.Groups.{
   AbsenceReason,
-  Activity,
   Attendance,
   Event,
   Group,
@@ -26,6 +25,8 @@ alias SgAdmin.Groups.{
   Organization,
   Title
 }
+
+alias SgAdmin.FollowUp.Activity
 
 # Admin authority lives on User, not Profile (Profile.admin mirrors user.admin).
 admin_user = Ash.Seed.seed!(User, %{email: "admin@example.com", admin: true})
@@ -516,12 +517,12 @@ Activity
 |> Ash.create!()
 
 # --- Seguimiento de nuevos creyentes (Etapa 10): la ruta de arranque de
-# `SgAdmin.Groups.FollowUpSeed` y cuatro casos para ver el tablero, los
+# `SgAdmin.FollowUp.FollowUpSeed` y cuatro casos para ver el tablero, los
 # requisitos y la bandeja "Sin asignar". Carlos y Miguel traen asistencia al
 # grupo del historial de arriba, así que su requisito de asistencia sale
 # cumplido solo; los demás avances manuales los marcamos aquí.
 follow_up =
-  SgAdmin.Groups.FollowUpSeed.seed_track(org,
+  SgAdmin.FollowUp.FollowUpSeed.seed_track(org,
     celebration: celebracion,
     group_meeting: grupos_pequenos
   )

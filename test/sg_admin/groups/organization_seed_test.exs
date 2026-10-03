@@ -118,9 +118,9 @@ defmodule SgAdmin.Groups.OrganizationSeedTest do
       assert follow_up.stage_id == first.id
       assert org.id == track.organization_id
 
-      results = Groups.CaseCriteria.evaluate(follow_up)
+      results = FollowUp.CaseCriteria.evaluate(follow_up)
       assert length(results) == length(criteria)
-      assert {0, 5} = Groups.CaseCriteria.required_progress(results)
+      assert {0, 5} = FollowUp.CaseCriteria.required_progress(results)
     end
   end
 end

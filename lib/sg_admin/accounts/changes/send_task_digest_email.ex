@@ -22,7 +22,7 @@ defmodule SgAdmin.Accounts.Changes.SendTaskDigestEmail do
   end
 
   defp overdue_tasks(profile) do
-    SgAdmin.Groups.Activity
+    SgAdmin.FollowUp.Activity
     |> Ash.Query.filter(
       kind == :task and status == :pending and assigned_to_id == ^profile.id and
         due_on <= ^SgAdmin.LocalDate.today()

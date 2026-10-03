@@ -11,7 +11,7 @@ defmodule SgAdmin.Groups.FollowUpCaseTest do
 
   alias SgAdmin.{Accounts, FollowUp}
   alias SgAdmin.Accounts.Profile
-  alias SgAdmin.Groups.Activity
+  alias SgAdmin.FollowUp.Activity
 
   setup do
     admin = admin_actor()
@@ -356,7 +356,7 @@ defmodule SgAdmin.Groups.FollowUpCaseTest do
       {capture, capture_profile} = team_user!(ctx.admin, ctx.track, :capture)
 
       old =
-        Ash.Seed.seed!(SgAdmin.Groups.FollowUpCase, %{
+        Ash.Seed.seed!(SgAdmin.FollowUp.FollowUpCase, %{
           profile_id: ctx.person.id,
           track_id: ctx.track.id,
           stage_id: ctx.first.id,

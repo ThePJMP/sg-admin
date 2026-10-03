@@ -17,7 +17,8 @@ defmodule SgAdmin.Accounts.Changes.MergeProfileInto do
 
   require Ash.Query
 
-  alias SgAdmin.Groups.{Activity, Attendance, FollowUpCase, Membership, ProfileTitle}
+  alias SgAdmin.Groups.{Attendance, Membership, ProfileTitle}
+  alias SgAdmin.FollowUp.{Activity, FollowUpCase}
 
   @impl true
   def change(changeset, _opts, _context) do

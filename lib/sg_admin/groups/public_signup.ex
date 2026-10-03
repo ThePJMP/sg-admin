@@ -61,7 +61,7 @@ defmodule SgAdmin.Groups.PublicSignup do
   defp sole_leader_id(group_id) do
     case active_leaders(group_id) do
       [leader] ->
-        if Groups.EligibleOwners.eligible?(leader.profile_id), do: leader.profile_id
+        if FollowUp.EligibleOwners.eligible?(leader.profile_id), do: leader.profile_id
 
       _ ->
         nil

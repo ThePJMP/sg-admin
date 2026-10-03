@@ -17,7 +17,8 @@ defmodule SgAdminWeb.ConsolidacionLiveTest do
   alias SgAdmin.FollowUp
 
   alias SgAdmin.Accounts.Profile
-  alias SgAdmin.Groups.{Activity, FollowUpCase, Membership}
+  alias SgAdmin.Groups.Membership
+  alias SgAdmin.FollowUp.{Activity, FollowUpCase}
 
   defp admin_tab(view, track, tab),
     do: render_patch(view, ~p"/admin/consolidacion?ruta=#{track.id}&tab=#{tab}")

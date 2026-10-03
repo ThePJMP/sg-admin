@@ -2,7 +2,7 @@ defmodule SgAdmin.Accounts.Validations.FollowUpOwnerInScope do
   @moduledoc """
   For `Profile.assign_follow_up_owner`: `follow_up_owner_id`, when set, must
   be the actor's own profile or someone the actor manages — same criterion
-  as `SgAdmin.Groups.Validations.AssignedToInScope` for `Activity.assigned_to`
+  as `SgAdmin.FollowUp.Validations.AssignedToInScope` for `Activity.assigned_to`
   (`design_handoff_asistencia/ETAPA_9.md` §2: "quien gestiona los grupos de
   la persona, a alguien que gestiona o a sí mismo"). `nil` (quitar
   responsable) is always valid.

@@ -9,7 +9,8 @@ defmodule SgAdmin.Accounts.ProfileFollowUpOwnerTest do
   require Ash.Query
 
   alias SgAdmin.Accounts.{Profile, User}
-  alias SgAdmin.Groups.{Activity, Group, GroupType, Membership, Organization}
+  alias SgAdmin.Groups.{Group, GroupType, Membership, Organization}
+  alias SgAdmin.FollowUp.Activity
 
   defp admin_actor do
     user =

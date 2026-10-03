@@ -25,7 +25,7 @@ defmodule SgAdmin.Groups.Changes.GenerateNextRecurrence do
       |> Map.fetch!(:participants)
       |> Enum.map(& &1.id)
 
-    SgAdmin.Groups.Activity
+    SgAdmin.FollowUp.Activity
     |> Ash.Changeset.for_create(
       :add_task,
       %{

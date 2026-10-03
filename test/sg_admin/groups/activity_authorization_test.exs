@@ -12,7 +12,8 @@ defmodule SgAdmin.Groups.ActivityAuthorizationTest do
   alias SgAdmin.Accounts.{Profile, User}
   alias SgAdmin.FollowUp
   alias SgAdmin.Groups
-  alias SgAdmin.Groups.{Activity, Event}
+  alias SgAdmin.Groups.Event
+  alias SgAdmin.FollowUp.Activity
   import SgAdmin.FollowUpFixtures
 
   defp profile_user!(name) do

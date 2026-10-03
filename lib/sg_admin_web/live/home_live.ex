@@ -104,7 +104,7 @@ defmodule SgAdminWeb.HomeLive do
   def handle_event("complete-task", %{"activity" => activity_id}, socket) do
     actor = socket.assigns.current_user
 
-    with {:ok, activity} <- Ash.get(SgAdmin.Groups.Activity, activity_id, actor: actor),
+    with {:ok, activity} <- Ash.get(SgAdmin.FollowUp.Activity, activity_id, actor: actor),
          {:ok, _} <- FollowUp.complete_activity(activity, actor: actor) do
       {:noreply, socket |> put_flash(:info, "Tarea completada.") |> assign_pending_tasks()}
     else
@@ -115,7 +115,7 @@ defmodule SgAdminWeb.HomeLive do
   def handle_event("postpone-task", %{"activity" => activity_id}, socket) do
     actor = socket.assigns.current_user
 
-    with {:ok, activity} <- Ash.get(SgAdmin.Groups.Activity, activity_id, actor: actor),
+    with {:ok, activity} <- Ash.get(SgAdmin.FollowUp.Activity, activity_id, actor: actor),
          {:ok, _} <- FollowUp.postpone_activity(activity, actor: actor) do
       {:noreply,
        socket |> put_flash(:info, "Tarea pospuesta una semana.") |> assign_pending_tasks()}
@@ -167,7 +167,7 @@ defmodule SgAdminWeb.HomeLive do
     profile_id = socket.assigns.current_profile.id
 
     tasks =
-      SgAdmin.Groups.Activity
+      SgAdmin.FollowUp.Activity
       |> Ash.Query.filter(kind == :task and status == :pending)
       |> Ash.Query.filter(
         assigned_to_id == ^profile_id or

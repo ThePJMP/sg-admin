@@ -11,7 +11,8 @@ defmodule SgAdmin.Groups.ActivityTest do
   require Ash.Query
 
   alias SgAdmin.Accounts.{Profile, User}
-  alias SgAdmin.Groups.{Activity, Group, GroupType, Membership, Organization}
+  alias SgAdmin.Groups.{Group, GroupType, Membership, Organization}
+  alias SgAdmin.FollowUp.Activity
 
   defp admin_actor do
     user =
@@ -414,7 +415,10 @@ defmodule SgAdmin.Groups.ActivityTest do
                Activity
                |> Ash.Changeset.for_create(
                  :log_handoff,
-                 %{body: "Responsable de seguimiento: sin asignar → Leader", profile_id: target.id},
+                 %{
+                   body: "Responsable de seguimiento: sin asignar → Leader",
+                   profile_id: target.id
+                 },
                  actor: leader_user
                )
                |> Ash.create()

@@ -53,8 +53,8 @@ dominios Ash y 33 LiveViews. Una sola iglesia por despliegue.
 - **Responsabilidad:** cargos (líderes, etc.) asignados a perfiles.
 - **Acoplamiento:** bajo. Candidato a mover a Accounts o dejar como está.
 
-### 5. Groups: seguimiento y consolidación (CRM)
-- **Ubicación:** `follow_up_track`, `follow_up_case`, `follow_up_seed`, `consolidation_stage`, `closure_*`, `case_*`, `track_team_member`, `activity*`, `eligible_owners`, `changes/log_case_*`.
+### 5. FollowUp: seguimiento y consolidación (CRM)
+- **Ubicación:** dominio `SgAdmin.FollowUp` ([follow_up.ex](lib/sg_admin/follow_up.ex), [follow_up/](lib/sg_admin/follow_up/)): `follow_up_track`, `follow_up_case`, `follow_up_seed`, `consolidation_stage`, `closure_*`, `case_*`, `track_team_member`, `activity*`, `eligible_owners`, `changes/log_case_*`.
 - **Responsabilidad:** rutas de seguimiento, casos, etapas, criterios de cierre y actividades (notas y tareas con fecha).
 - **Acoplamiento:** bidireccional con Accounts (`Profile` tiene reglas de caso abierto y de responsable). Lo usan `ConsolidacionLive`, `CasoLive`, `CapturaLive`, `ProfileLive` y `AdminConsolidationStagesLive`.
 - **Simplificación:** es un dominio completo dentro de `Groups`.
@@ -144,6 +144,6 @@ seguimiento, asistencia ni membresías a Accounts fuera de los tres casos de arr
 - [x] 1. Quitar la dependencia inversa Groups -> Web (`EventScope` y `RoleLabels`).
 - [x] 2. Resolver el ciclo bidireccional Accounts <-> Groups (opción 1: acoplamiento acotado y declarado; ver «Frontera Accounts ↔ Groups»).
 - [x] 3. Refactorizar `AttendanceLive` (el monolito de 1.889 líneas) en LiveComponents. Resultado: 850 líneas; lógica en `Groups.AttendanceNetwork` y `Groups.WeekMeeting`, piezas de vista en `AttendanceComponents` (funcionales) y `AttachedGroupsModal` (LiveComponent, el único con estado propio).
-- [ ] 4. Evaluar la extracción del subdominio `SgAdmin.FollowUp`.
+- [x] 4. Extraer el subdominio `SgAdmin.FollowUp`: 10 recursos, 71 funciones de code interface y 46 módulos movidos a `lib/sg_admin/follow_up/`. Sin migraciones. Groups solo referencia FollowUp desde `PublicSignup`, `Changes.GenerateNextRecurrence`, `GroupTypeSettings` y `OrganizationSeed`.
 - [ ] 5. Migrar las consultas Ash directas en LiveViews a funciones de Code Interface en el dominio.
 - [ ] 6. Dividir las LiveViews administrativas de más de 1.000 líneas.

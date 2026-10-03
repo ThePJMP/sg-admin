@@ -12,7 +12,7 @@ defmodule SgAdminWeb.CapturaLiveTest do
 
   alias SgAdmin.Accounts.Profile
   alias SgAdmin.FollowUp
-  alias SgAdmin.Groups.FollowUpCase
+  alias SgAdmin.FollowUp.FollowUpCase
 
   setup do
     admin = admin_actor()

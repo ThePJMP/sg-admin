@@ -16,7 +16,7 @@ defmodule SgAdmin.Accounts.Validations.NoOpenFollowUpCase do
     profile_id = Ash.Changeset.get_data(changeset, :id)
 
     open? =
-      SgAdmin.Groups.FollowUpCase
+      SgAdmin.FollowUp.FollowUpCase
       |> Ash.Query.filter(profile_id == ^profile_id and status != :closed)
       |> Ash.exists?(authorize?: false)
 

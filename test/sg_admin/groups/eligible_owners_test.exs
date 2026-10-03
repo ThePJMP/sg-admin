@@ -10,8 +10,8 @@ defmodule SgAdmin.Groups.EligibleOwnersTest do
 
   alias SgAdmin.Accounts.Profile
   alias SgAdmin.FollowUp
-  alias SgAdmin.Groups
-  alias SgAdmin.Groups.{EligibleOwners, Group, GroupType}
+  alias SgAdmin.Groups.{Group, GroupType}
+  alias SgAdmin.FollowUp.EligibleOwners
 
   defp type!(admin, organization_id, name, settings) do
     GroupType
@@ -138,7 +138,7 @@ defmodule SgAdmin.Groups.EligibleOwnersTest do
     |> Ash.update!()
 
     refute EligibleOwners.eligible?(owner.id)
-    assert Ash.get!(Groups.FollowUpCase, follow_up.id, authorize?: false).owner_id == owner.id
+    assert Ash.get!(FollowUp.FollowUpCase, follow_up.id, authorize?: false).owner_id == owner.id
     # Other edits to the case still work.
     assert {:ok, _} =
              FollowUp.set_case_stage(follow_up, %{stage_id: stage_after(follow_up).id},

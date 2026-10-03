@@ -175,7 +175,7 @@ defmodule SgAdminWeb.ProfileLiveTest do
     assert has_element?(view, "*", "Cambió de turno en el trabajo.")
 
     notes =
-      SgAdmin.Groups.Activity
+      SgAdmin.FollowUp.Activity
       |> Ash.Query.filter(kind == :note)
       |> Ash.read!(authorize?: false)
 
@@ -305,7 +305,7 @@ defmodule SgAdminWeb.ProfileLiveTest do
   end
 
   defp activities(kind) do
-    SgAdmin.Groups.Activity |> Ash.Query.filter(kind == ^kind) |> Ash.read!(authorize?: false)
+    SgAdmin.FollowUp.Activity |> Ash.Query.filter(kind == ^kind) |> Ash.read!(authorize?: false)
   end
 
   describe "editing" do

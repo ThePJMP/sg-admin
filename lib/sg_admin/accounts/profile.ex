@@ -119,7 +119,7 @@ defmodule SgAdmin.Accounts.Profile do
     end
 
     update :sync_follow_up_owner do
-      description "Interna (ETAPA_10.md §2): refleja en el perfil el responsable del caso abierto. Sin policy a propósito — solo se llama desde `Groups.CaseEvents` con authorize?: false."
+      description "Interna (ETAPA_10.md §2): refleja en el perfil el responsable del caso abierto. Sin policy a propósito — solo se llama desde `FollowUp.CaseEvents` con authorize?: false."
       accept [:follow_up_owner_id]
       require_atomic? false
     end
@@ -353,7 +353,7 @@ defmodule SgAdmin.Accounts.Profile do
     # DEPRECADO (ETAPA_10.md §7): el embudo ahora es `FollowUpCase`. La
     # columna se conserva un ciclo de despliegue tras el backfill y se
     # elimina en una migración posterior; nada la escribe ni la lee.
-    belongs_to :consolidation_stage, SgAdmin.Groups.ConsolidationStage do
+    belongs_to :consolidation_stage, SgAdmin.FollowUp.ConsolidationStage do
       allow_nil? true
     end
 
@@ -374,11 +374,11 @@ defmodule SgAdmin.Accounts.Profile do
 
     # Seguimiento por ciclos (ETAPA_10.md): todos los casos de la persona y
     # el abierto más reciente (varias rutas a la vez → el más nuevo).
-    has_many :follow_up_cases, SgAdmin.Groups.FollowUpCase do
+    has_many :follow_up_cases, SgAdmin.FollowUp.FollowUpCase do
       destination_attribute :profile_id
     end
 
-    has_one :open_follow_up_case, SgAdmin.Groups.FollowUpCase do
+    has_one :open_follow_up_case, SgAdmin.FollowUp.FollowUpCase do
       destination_attribute :profile_id
       filter expr(status != :closed)
       sort opened_at: :desc

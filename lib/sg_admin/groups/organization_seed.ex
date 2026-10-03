@@ -18,7 +18,8 @@ defmodule SgAdmin.Groups.OrganizationSeed do
   """
 
   alias SgAdmin.Groups
-  alias SgAdmin.Groups.{Event, FollowUpSeed, GroupType, GroupTypeNesting}
+  alias SgAdmin.Groups.{Event, GroupType, GroupTypeNesting}
+  alias SgAdmin.FollowUp.FollowUpSeed
 
   @group_types [
     {"Red",
