@@ -45,7 +45,7 @@ dominios Ash y 33 LiveViews. Una sola iglesia por despliegue.
 ### 3. Groups: asistencia, eventos y alertas
 - **Ubicación:** `meeting`, `attendance`, `meeting_attendance_group`, `meeting_attendance_title`, `event`, `absence_reason`, `attendance_thresholds`, `attendance_alert_settings`, `changes/generate_*`.
 - **Responsabilidad:** crear reuniones por evento, tomar asistencia, calcular visitantes y ausencias, y generar alertas de desconexión.
-- **Acoplamiento:** lo consumen `AttendanceLive`, `AsistenciaLive`, `AttendanceAlertsLive`, `EventDashboardLive` y los reportes.
+- **Acoplamiento:** lo consumen `AttendanceLive`, `AttendanceEntryLive`, `AttendanceAlertsLive`, `EventDashboardLive` y los reportes.
 - **Simplificación:** ver candidatos de prioridad alta.
 
 ### 4. Groups: cargos
@@ -56,7 +56,7 @@ dominios Ash y 33 LiveViews. Una sola iglesia por despliegue.
 ### 5. FollowUp: seguimiento y consolidación (CRM)
 - **Ubicación:** dominio `SgAdmin.FollowUp` ([follow_up.ex](lib/sg_admin/follow_up.ex), [follow_up/](lib/sg_admin/follow_up/)): `follow_up_track`, `follow_up_case`, `follow_up_seed`, `consolidation_stage`, `closure_*`, `case_*`, `track_team_member`, `activity*`, `eligible_owners`, `changes/log_case_*`.
 - **Responsabilidad:** rutas de seguimiento, casos, etapas, criterios de cierre y actividades (notas y tareas con fecha).
-- **Acoplamiento:** bidireccional con Accounts (`Profile` tiene reglas de caso abierto y de responsable). Lo usan `ConsolidacionLive`, `CasoLive`, `CapturaLive`, `ProfileLive` y `AdminConsolidationStagesLive`.
+- **Acoplamiento:** bidireccional con Accounts (`Profile` tiene reglas de caso abierto y de responsable). Lo usan `ConsolidationLive`, `CaseLive`, `CaptureLive`, `ProfileLive` y `AdminConsolidationStagesLive`.
 - **Simplificación:** es un dominio completo dentro de `Groups`.
 
 ### 6. Groups: lectura, reportes y auditoría (módulos sin recurso Ash)
@@ -100,7 +100,7 @@ dominios Ash y 33 LiveViews. Una sola iglesia por despliegue.
 | Candidato | Hallazgo | Propuesta |
 |---|---|---|
 | Dominio `Groups` demasiado ancho | 27 recursos en un solo dominio, con seguimiento (CRM) como sub-dominio autónomo. | Extraer `SgAdmin.FollowUp` (casos, rutas, actividades, etapas, cierres) y quizá `SgAdmin.Attendance`. |
-| LiveViews con consultas Ash directas | `Ash.Query`, `Ash.read` o `Ash.get` en 26 LiveViews. Los mayores: `AdminGroupLive` (27), `MembersLive` (16), `AdminPeopleLive` (16), `AdminMergeLive` (13), `AdminGroupTypeLive` (13). | Pasar a funciones de code interface en el dominio, como ya hace `AsistenciaLive`. |
+| LiveViews con consultas Ash directas | `Ash.Query`, `Ash.read` o `Ash.get` en 26 LiveViews. Los mayores: `AdminGroupLive` (27), `MembersLive` (16), `AdminPeopleLive` (16), `AdminMergeLive` (13), `AdminGroupTypeLive` (13). | Pasar a funciones de code interface en el dominio, como ya hace `AttendanceEntryLive`. |
 | LiveViews admin de más de 1.000 líneas | `AdminConsolidationStagesLive` (1.255 líneas, 24 eventos) y `AdminGroupLive` (1.010 líneas). | Extraer componentes y formularios. |
 | `HomeLive` y `MembersLive` | 971 y 957 líneas. | Partir por secciones. |
 
