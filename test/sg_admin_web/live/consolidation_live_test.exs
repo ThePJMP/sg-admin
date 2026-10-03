@@ -21,7 +21,7 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
   alias SgAdmin.FollowUp.{Activity, FollowUpCase}
 
   defp admin_tab(view, track, tab),
-    do: render_patch(view, ~p"/admin/consolidation?ruta=#{track.id}&tab=#{tab}")
+    do: render_patch(view, ~p"/admin/consolidation?track=#{track.id}&tab=#{tab}")
 
   defp person_in!(admin, group, name) do
     profile = Ash.Seed.seed!(Profile, %{name: name})
@@ -87,15 +87,15 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
 
     conn = log_in_user(conn, leader)
 
-    {:ok, view, _html} = live(conn, ~p"/consolidation?filtro=mios")
+    {:ok, view, _html} = live(conn, ~p"/consolidation?filter=mine")
     assert has_element?(view, "article", "Ana Mía")
     refute has_element?(view, "article", "Beto Suelto")
 
-    {:ok, view, _html} = live(conn, ~p"/consolidation?filtro=sin_responsable")
+    {:ok, view, _html} = live(conn, ~p"/consolidation?filter=unassigned")
     refute has_element?(view, "article", "Ana Mía")
     assert has_element?(view, "article", "Beto Suelto")
 
-    {:ok, view, _html} = live(conn, ~p"/consolidation?filtro=cierre")
+    {:ok, view, _html} = live(conn, ~p"/consolidation?filter=closure_requested")
     assert has_element?(view, "article", "Carla Pide")
     refute has_element?(view, "article", "Beto Suelto")
   end
@@ -116,7 +116,7 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
       {:ok, view, _html} =
         build_conn()
         |> log_in_user(ctx.coordinator)
-        |> live(~p"/consolidation?ruta=#{ctx.track.id}")
+        |> live(~p"/consolidation?track=#{ctx.track.id}")
 
       view
       |> form("#assign-#{ana.id}", %{owner_id: ctx.owner.id})
@@ -137,7 +137,7 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
       {:ok, view, _html} =
         build_conn()
         |> log_in_user(ctx.coordinator)
-        |> live(~p"/consolidation?ruta=#{ctx.track.id}")
+        |> live(~p"/consolidation?track=#{ctx.track.id}")
 
       refute has_element?(view, "#bulk-assign")
       view |> element("#card-#{ana.id} input[type=checkbox]") |> render_click()
@@ -163,12 +163,12 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
       {:ok, view, _html} =
         build_conn()
         |> log_in_user(ctx.coordinator)
-        |> live(~p"/consolidation?ruta=#{ctx.track.id}")
+        |> live(~p"/consolidation?track=#{ctx.track.id}")
 
       assert has_element?(view, "#card-#{ana.id}", "Sugerido: Lider Destino")
 
       {:ok, view, _html} =
-        build_conn() |> log_in_user(leader) |> live(~p"/consolidation?ruta=#{ctx.track.id}")
+        build_conn() |> log_in_user(leader) |> live(~p"/consolidation?track=#{ctx.track.id}")
 
       assert has_element?(view, "#card-#{ana.id}")
       refute has_element?(view, "#assign-#{ana.id}")
@@ -179,7 +179,7 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
       {:ok, view, _html} =
         build_conn()
         |> log_in_user(ctx.coordinator)
-        |> live(~p"/consolidation?ruta=#{ctx.track.id}")
+        |> live(~p"/consolidation?track=#{ctx.track.id}")
 
       assert has_element?(view, "a", "Capturar decisión")
     end
@@ -208,14 +208,14 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
     )
 
     {:ok, view, _html} =
-      conn |> log_in_user(leader) |> live(~p"/consolidation?ruta=#{track.id}")
+      conn |> log_in_user(leader) |> live(~p"/consolidation?track=#{track.id}")
 
     assert has_element?(view, "#progress-#{with_chip.id}", "Requisitos: 1/1")
 
     %{track: plain} = track!(admin, group.organization_id)
     plain_case = open_case!(admin, plain, person_in!(admin, group, "Beto Sin"))
 
-    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/consolidation?ruta=#{plain.id}")
+    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/consolidation?track=#{plain.id}")
     assert has_element?(view, "#card-#{plain_case.id}")
     refute has_element?(view, "#progress-#{plain_case.id}")
   end
@@ -226,13 +226,13 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
     %{track: track} = track!(admin, group.organization_id)
 
     {:ok, view, _html} =
-      conn |> log_in_user(admin) |> live(~p"/admin/consolidation?ruta=#{track.id}")
+      conn |> log_in_user(admin) |> live(~p"/admin/consolidation?track=#{track.id}")
 
-    admin_tab(view, track, "fuentes")
+    admin_tab(view, track, "sources")
     view |> form("form[id^=new-source-]", %{name: "Tarjeta de visita"}) |> render_submit()
     assert has_element?(view, "#case-sources", "Tarjeta de visita")
 
-    admin_tab(view, track, "requisitos")
+    admin_tab(view, track, "criteria")
     view |> element("button", "Nuevo requisito") |> render_click()
 
     view
@@ -276,9 +276,9 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
     %{track: track} = track!(admin, group.organization_id)
 
     {:ok, view, _html} =
-      conn |> log_in_user(admin) |> live(~p"/admin/consolidation?ruta=#{track.id}")
+      conn |> log_in_user(admin) |> live(~p"/admin/consolidation?track=#{track.id}")
 
-    admin_tab(view, track, "requisitos")
+    admin_tab(view, track, "criteria")
     view |> element("button", "Nuevo requisito") |> render_click()
     view |> element("button[phx-value-kind=time_elapsed]") |> render_click()
 
@@ -301,7 +301,7 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
     open_case!(admin, a, person_in!(admin, group, "Ana de A"))
     open_case!(admin, b, person_in!(admin, group, "Beto de B"))
 
-    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/consolidation?ruta=#{b.id}")
+    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/consolidation?track=#{b.id}")
     assert has_element?(view, "#stage-column-#{b_stage.id}", "Beto de B")
     refute has_element?(view, "#stage-column-#{a_stage.id}")
     refute has_element?(view, "article", "Ana de A")
@@ -356,7 +356,7 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
     team_candidate = Ash.Seed.seed!(Profile, %{name: "Marta Equipo"})
 
     {:ok, view, _html} =
-      conn |> log_in_user(admin) |> live(~p"/admin/consolidation?ruta=#{track.id}")
+      conn |> log_in_user(admin) |> live(~p"/admin/consolidation?track=#{track.id}")
 
     view |> form("form[id^=new-stage-]", %{name: "Bautismo"}) |> render_submit()
 
@@ -367,7 +367,7 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
     assert ["Discipulado", "Primera visita", "Bautismo"] =
              FollowUp.list_track_stages!(track.id, actor: admin) |> Enum.map(& &1.name)
 
-    admin_tab(view, track, "motivos")
+    admin_tab(view, track, "reasons")
 
     view
     |> form("form[id^=new-reason-]", %{name: "Volvió a su país", outcome: "lost"})
@@ -375,7 +375,7 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
 
     assert has_element?(view, "#closure-reasons", "Volvió a su país")
 
-    admin_tab(view, track, "equipo")
+    admin_tab(view, track, "team")
 
     view
     |> form("form[id^=new-member-]", %{person: team_candidate.name, role: "coordinator"})
@@ -414,7 +414,7 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
     refute has_element?(view, "#follow-up-owner-form")
     assert html =~ "Caso abierto"
 
-    {:ok, _view, html} = conn |> log_in_user(leader) |> live(~p"/people?filtro=consolidacion")
+    {:ok, _view, html} = conn |> log_in_user(leader) |> live(~p"/people?filter=consolidation")
     assert html =~ "Ana Visita"
   end
 
@@ -455,7 +455,7 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
     test "an archived track can be restored from the list", ctx do
       FollowUp.destroy_follow_up_track!(ctx.b, actor: ctx.admin)
 
-      {:ok, view, _html} = live(ctx.conn, ~p"/admin/consolidation?ver=todas")
+      {:ok, view, _html} = live(ctx.conn, ~p"/admin/consolidation?filter=all")
       view |> element("#track-#{ctx.b.id} button", "Restaurar") |> render_click()
 
       assert is_nil(Ash.reload!(ctx.b, actor: ctx.admin).archived_at)
@@ -463,7 +463,7 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
     end
 
     test "the public signup switch toggles the default track", ctx do
-      {:ok, view, _html} = live(ctx.conn, ~p"/admin/consolidation?ruta=#{ctx.a.id}")
+      {:ok, view, _html} = live(ctx.conn, ~p"/admin/consolidation?track=#{ctx.a.id}")
 
       view |> element("button[phx-click=toggle_public_signup]") |> render_click()
       assert Ash.reload!(ctx.a, actor: ctx.admin).public_signup_default?
@@ -474,7 +474,7 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
     end
 
     test "renaming a track saves it, and a duplicate name is rejected", ctx do
-      {:ok, view, _html} = live(ctx.conn, ~p"/admin/consolidation?ruta=#{ctx.a.id}")
+      {:ok, view, _html} = live(ctx.conn, ~p"/admin/consolidation?track=#{ctx.a.id}")
 
       view |> form("#rename-track", %{name: "Ruta Gamma"}) |> render_change()
       assert Ash.reload!(ctx.a, actor: ctx.admin).name == "Ruta Gamma"
@@ -485,7 +485,7 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
     end
 
     test "archiving a track returns to the list", ctx do
-      {:ok, view, _html} = live(ctx.conn, ~p"/admin/consolidation?ruta=#{ctx.a.id}")
+      {:ok, view, _html} = live(ctx.conn, ~p"/admin/consolidation?track=#{ctx.a.id}")
 
       view |> element("button", "Archivar ruta") |> render_click()
       assert_patch(view, ~p"/admin/consolidation")
@@ -497,7 +497,7 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
     end
 
     test "adding a team member requires a name from the list", ctx do
-      {:ok, view, _html} = live(ctx.conn, ~p"/admin/consolidation?ruta=#{ctx.a.id}&tab=equipo")
+      {:ok, view, _html} = live(ctx.conn, ~p"/admin/consolidation?track=#{ctx.a.id}&tab=team")
 
       html =
         view

@@ -31,7 +31,7 @@ defmodule SgAdminWeb.AdminGroupsLive do
     {:ok,
      assign(socket,
        page_title: "Grupos y líderes",
-       segment: :activos,
+       segment: :active,
        search: "",
        type_filter: nil,
        sin_lider: false,
@@ -42,7 +42,7 @@ defmodule SgAdminWeb.AdminGroupsLive do
 
   @impl true
   def handle_params(params, _uri, socket) do
-    segment = if params["filtro"] == "todos", do: :todos, else: :activos
+    segment = if params["filter"] == "all", do: :all, else: :active
     actor = socket.assigns.current_user
 
     {:noreply,
@@ -68,10 +68,10 @@ defmodule SgAdminWeb.AdminGroupsLive do
     |> Ash.read!(actor: actor)
   end
 
-  defp groups_query(:todos, actor),
+  defp groups_query(:all, actor),
     do: Ash.Query.for_read(Group, :all_including_archived, %{}, actor: actor)
 
-  defp groups_query(:activos, actor),
+  defp groups_query(:active, actor),
     do: Ash.Query.for_read(Group, :read, %{}, actor: actor)
 
   @impl true
@@ -91,14 +91,14 @@ defmodule SgAdminWeb.AdminGroupsLive do
     actor = socket.assigns.current_user
 
     case socket.assigns.segment do
-      :todos ->
+      :all ->
         group = Ash.get!(Group, id, actor: actor, action: :all_including_archived)
 
         if group.archived_at,
           do: Groups.unarchive_group!(group, actor: actor),
           else: Groups.destroy_group!(group, actor: actor)
 
-      :activos ->
+      :active ->
         Groups.destroy_group!(Groups.get_group!(id, actor: actor), actor: actor)
     end
 
@@ -218,8 +218,8 @@ defmodule SgAdminWeb.AdminGroupsLive do
       <div class="mb-4 flex flex-wrap items-center gap-3">
         <div class="-mx-1 flex gap-0.5 overflow-x-auto rounded-[7px] border border-base-300 bg-base-200 p-0.5 lg:mx-0 lg:inline-flex">
           <.link
-            :for={{key, label} <- [{:activos, "Activos"}, {:todos, "Todos"}]}
-            patch={if key == :todos, do: ~p"/admin/groups?filtro=todos", else: ~p"/admin/groups"}
+            :for={{key, label} <- [{:active, "Activos"}, {:all, "Todos"}]}
+            patch={if key == :all, do: ~p"/admin/groups?filter=all", else: ~p"/admin/groups"}
             class={[
               "whitespace-nowrap rounded-[5px] px-3 py-1.5 text-xs transition-colors lg:px-2.5 lg:py-1",
               (@segment == key && "bg-base-100 font-semibold shadow-sm") ||

@@ -17,11 +17,11 @@ defmodule SgAdminWeb.PeopleLive do
   alias SgAdminWeb.Helpers.EsDate
 
   @segments [
-    {"todas", "Todas"},
-    {"riesgo", "En riesgo"},
-    {"lideres", "Líderes"},
-    {"sin_responsable", "Sin responsable"},
-    {"consolidacion", "En consolidación"}
+    {"all", "Todas"},
+    {"at_risk", "En riesgo"},
+    {"leaders", "Líderes"},
+    {"unassigned", "Sin responsable"},
+    {"consolidation", "En consolidación"}
   ]
   @segment_keys Enum.map(@segments, &elem(&1, 0))
 
@@ -39,7 +39,7 @@ defmodule SgAdminWeb.PeopleLive do
   @impl true
   def handle_params(params, _uri, socket) do
     query = params["q"] || ""
-    filter = if params["filtro"] in @segment_keys, do: params["filtro"], else: "todas"
+    filter = if params["filter"] in @segment_keys, do: params["filter"], else: "all"
 
     people =
       NetworkPeople.list(socket.assigns.scope_groups, socket.assigns.current_user,
@@ -55,12 +55,12 @@ defmodule SgAdminWeb.PeopleLive do
     {:noreply, push_patch(socket, to: people_path(q, socket.assigns.filter))}
   end
 
-  def handle_event("filter", %{"filtro" => filtro}, socket) do
-    {:noreply, push_patch(socket, to: people_path(socket.assigns.query, filtro))}
+  def handle_event("filter", %{"filter" => filter}, socket) do
+    {:noreply, push_patch(socket, to: people_path(socket.assigns.query, filter))}
   end
 
   defp people_path(query, filter) do
-    params = Enum.reject([q: query, filtro: filter], fn {_, v} -> v in [nil, "", "todas"] end)
+    params = Enum.reject([q: query, filter: filter], fn {_, v} -> v in [nil, "", "all"] end)
     if params == [], do: ~p"/people", else: ~p"/people?#{params}"
   end
 
@@ -134,7 +134,7 @@ defmodule SgAdminWeb.PeopleLive do
                 :for={{key, label} <- segments()}
                 type="button"
                 phx-click="filter"
-                phx-value-filtro={key}
+                phx-value-filter={key}
                 class={[
                   "whitespace-nowrap rounded-[5px] px-3 py-1.5 text-xs transition-colors lg:px-2.5 lg:py-1",
                   (@filter == key && "bg-base-100 font-semibold shadow-sm") ||

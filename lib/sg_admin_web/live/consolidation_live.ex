@@ -25,10 +25,10 @@ defmodule SgAdminWeb.ConsolidationLive do
   alias SgAdminWeb.Helpers.EsDate
 
   @filters [
-    {"todas", "Todas"},
-    {"mios", "Míos"},
-    {"sin_responsable", "Sin responsable"},
-    {"cierre", "Cierre solicitado"}
+    {"all", "Todas"},
+    {"mine", "Míos"},
+    {"unassigned", "Sin responsable"},
+    {"closure_requested", "Cierre solicitado"}
   ]
   @filter_keys Enum.map(@filters, &elem(&1, 0))
 
@@ -57,10 +57,10 @@ defmodule SgAdminWeb.ConsolidationLive do
 
   @impl true
   def handle_params(params, _uri, socket) do
-    filter = if params["filtro"] in @filter_keys, do: params["filtro"], else: "todas"
+    filter = if params["filter"] in @filter_keys, do: params["filter"], else: "all"
 
     track =
-      Enum.find(socket.assigns.tracks, &(&1.id == params["ruta"])) ||
+      Enum.find(socket.assigns.tracks, &(&1.id == params["track"])) ||
         default_track(socket.assigns.tracks, socket.assigns.current_user)
 
     stages =
@@ -72,11 +72,11 @@ defmodule SgAdminWeb.ConsolidationLive do
   end
 
   @impl true
-  def handle_event("filter", %{"filtro" => filtro}, socket) do
-    {:noreply, push_patch(socket, to: board_path(socket.assigns.track, filtro))}
+  def handle_event("filter", %{"filter" => filter}, socket) do
+    {:noreply, push_patch(socket, to: board_path(socket.assigns.track, filter))}
   end
 
-  def handle_event("select_track", %{"ruta" => track_id}, socket) do
+  def handle_event("select_track", %{"track" => track_id}, socket) do
     {:noreply, push_patch(socket, to: board_path(%{id: track_id}, socket.assigns.filter))}
   end
 
@@ -259,7 +259,7 @@ defmodule SgAdminWeb.ConsolidationLive do
     )
   end
 
-  # Sin `?ruta=`, abre la primera ruta donde el actor tiene casos a la vista
+  # Sin `?track=`, abre la primera ruta donde el actor tiene casos a la vista
   # (su trabajo); si no hay ninguno, la primera que ya tenga etapas.
   defp default_track(tracks, actor) do
     with_cases =
@@ -284,18 +284,20 @@ defmodule SgAdminWeb.ConsolidationLive do
     |> Map.new()
   end
 
-  defp board_path(track, "todas"), do: ~p"/consolidation?#{track_params(track)}"
+  defp board_path(track, "all"), do: ~p"/consolidation?#{track_params(track)}"
 
-  defp board_path(track, filtro),
-    do: ~p"/consolidation?#{track_params(track) ++ [filtro: filtro]}"
+  defp board_path(track, filter),
+    do: ~p"/consolidation?#{track_params(track) ++ [filter: filter]}"
 
   defp track_params(nil), do: []
-  defp track_params(track), do: [ruta: track.id]
+  defp track_params(track), do: [track: track.id]
 
-  defp matches_filter?(_case, "todas", _me), do: true
-  defp matches_filter?(follow_up, "mios", me), do: follow_up.owner_id == me
-  defp matches_filter?(follow_up, "sin_responsable", _me), do: is_nil(follow_up.owner_id)
-  defp matches_filter?(follow_up, "cierre", _me), do: follow_up.status == :closure_requested
+  defp matches_filter?(_case, "all", _me), do: true
+  defp matches_filter?(follow_up, "mine", me), do: follow_up.owner_id == me
+  defp matches_filter?(follow_up, "unassigned", _me), do: is_nil(follow_up.owner_id)
+
+  defp matches_filter?(follow_up, "closure_requested", _me),
+    do: follow_up.status == :closure_requested
 
   defp group_name(%{profile: %{memberships: memberships}}) do
     memberships
@@ -353,7 +355,7 @@ defmodule SgAdminWeb.ConsolidationLive do
     >
       <:controls>
         <form :if={length(@tracks) > 1} phx-change="select_track" id="track-form">
-          <select aria-label="Ruta" name="ruta" class="select select-sm rounded-[7px]">
+          <select aria-label="Ruta" name="track" class="select select-sm rounded-[7px]">
             <option :for={t <- @tracks} value={t.id} selected={@track && @track.id == t.id}>
               {t.name}
             </option>
@@ -364,7 +366,7 @@ defmodule SgAdminWeb.ConsolidationLive do
             :for={{key, label} <- filters()}
             type="button"
             phx-click="filter"
-            phx-value-filtro={key}
+            phx-value-filter={key}
             class={[
               "whitespace-nowrap rounded-[5px] px-3 py-1.5 text-xs transition-colors lg:px-2.5 lg:py-1",
               (@filter == key && "bg-base-100 font-semibold shadow-sm") ||

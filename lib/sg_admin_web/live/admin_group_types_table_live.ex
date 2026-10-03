@@ -7,7 +7,7 @@ defmodule SgAdminWeb.AdminGroupTypesTableLive do
 
   La lista la maneja `Cinder.collection` (estado sincronizado en la URL vía
   `Cinder.UrlSync`); el eje Activos/Todos lo lleva el segmento propio y el
-  param `?filtro=`.
+  param `?filter=`.
 
   El nombre del tipo enlaza a su detalle (`AdminGroupTypeLive`,
   `/admin/group-types/:id`) y "Nuevo tipo" a su alta (`/admin/group-types/new`).
@@ -34,7 +34,7 @@ defmodule SgAdminWeb.AdminGroupTypesTableLive do
      assign(socket,
        page_title: "Tipos de grupo",
        organization_id: organization_id,
-       segment: :activos,
+       segment: :active,
        url_state: false
      )}
   end
@@ -42,7 +42,7 @@ defmodule SgAdminWeb.AdminGroupTypesTableLive do
   @impl true
   def handle_params(params, uri, socket) do
     socket = Cinder.UrlSync.handle_params(params, uri, socket)
-    segment = if params["filtro"] == "todos", do: :todos, else: :activos
+    segment = if params["filter"] == "all", do: :all, else: :active
 
     {:noreply,
      assign(socket,
@@ -51,10 +51,10 @@ defmodule SgAdminWeb.AdminGroupTypesTableLive do
      )}
   end
 
-  defp types_query(:todos, actor),
+  defp types_query(:all, actor),
     do: Ash.Query.for_read(GroupType, :all_including_archived, %{}, actor: actor)
 
-  defp types_query(:activos, actor),
+  defp types_query(:active, actor),
     do: Ash.Query.for_read(GroupType, :read, %{}, actor: actor)
 
   @impl true
@@ -62,14 +62,14 @@ defmodule SgAdminWeb.AdminGroupTypesTableLive do
     actor = socket.assigns.current_user
 
     case socket.assigns.segment do
-      :todos ->
+      :all ->
         type = Ash.get!(GroupType, id, actor: actor, action: :all_including_archived)
 
         if type.archived_at,
           do: Groups.unarchive_group_type!(type, actor: actor),
           else: Groups.destroy_group_type!(type, actor: actor)
 
-      :activos ->
+      :active ->
         Groups.destroy_group_type!(Groups.get_group_type!(id, actor: actor), actor: actor)
     end
 

@@ -7,7 +7,7 @@ defmodule SgAdminWeb.AdminEventsLive do
   La lista la maneja `Cinder.collection` (paginación, orden y búsqueda contra
   Postgres, con estado sincronizado en la URL vía `Cinder.UrlSync`). El eje
   Activos/Todos no es un concepto de Cinder: lo lleva el segmento propio y el
-  param `?filtro=`, alternando la acción de lectura de la query.
+  param `?filter=`, alternando la acción de lectura de la query.
 
   El nombre de cada fila abre su detalle (`AdminEventLive`, `/admin/events/:id`)
   y "Nuevo evento" su alta (`/admin/events/new`).
@@ -32,13 +32,13 @@ defmodule SgAdminWeb.AdminEventsLive do
 
   @impl true
   def mount(_params, _session, socket) do
-    {:ok, assign(socket, page_title: "Eventos", segment: :activos, url_state: false)}
+    {:ok, assign(socket, page_title: "Eventos", segment: :active, url_state: false)}
   end
 
   @impl true
   def handle_params(params, uri, socket) do
     socket = Cinder.UrlSync.handle_params(params, uri, socket)
-    segment = if params["filtro"] == "todos", do: :todos, else: :activos
+    segment = if params["filter"] == "all", do: :all, else: :active
 
     {:noreply,
      assign(socket,
@@ -47,10 +47,10 @@ defmodule SgAdminWeb.AdminEventsLive do
      )}
   end
 
-  defp events_query(:todos, actor),
+  defp events_query(:all, actor),
     do: Ash.Query.for_read(Event, :all_including_archived, %{}, actor: actor)
 
-  defp events_query(:activos, actor),
+  defp events_query(:active, actor),
     do: Ash.Query.for_read(Event, :read, %{}, actor: actor)
 
   @impl true
@@ -58,14 +58,14 @@ defmodule SgAdminWeb.AdminEventsLive do
     actor = socket.assigns.current_user
 
     case socket.assigns.segment do
-      :todos ->
+      :all ->
         event = Ash.get!(Event, id, actor: actor, action: :all_including_archived)
 
         if event.archived_at,
           do: Groups.unarchive_event!(event, actor: actor),
           else: Groups.destroy_event!(event, actor: actor)
 
-      :activos ->
+      :active ->
         Groups.destroy_event!(Groups.get_event!(id, actor: actor), actor: actor)
     end
 

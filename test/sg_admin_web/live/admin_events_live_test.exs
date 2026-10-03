@@ -123,7 +123,7 @@ defmodule SgAdminWeb.AdminEventsLiveTest do
 
     refute has_element?(view, "td", "Culto dominical")
 
-    {:ok, view, html} = conn |> log_in_user(admin) |> live(~p"/admin/events?filtro=todos")
+    {:ok, view, html} = conn |> log_in_user(admin) |> live(~p"/admin/events?filter=all")
     assert html =~ "Culto dominical"
     assert html =~ "Archivado"
 

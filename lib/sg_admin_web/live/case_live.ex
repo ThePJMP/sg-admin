@@ -242,7 +242,7 @@ defmodule SgAdminWeb.CaseLive do
       page_title={@follow_up.profile.name}
       crumb={"#{@follow_up.track.name} · #{status_label(@follow_up.status)}"}
       active={:consolidation}
-      back={~p"/consolidation?ruta=#{@follow_up.track_id}"}
+      back={~p"/consolidation?track=#{@follow_up.track_id}"}
     >
       <div class="grid gap-4 lg:grid-cols-[1fr_340px]">
         <section class="flex flex-col gap-4">

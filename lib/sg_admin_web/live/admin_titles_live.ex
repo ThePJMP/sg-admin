@@ -36,7 +36,7 @@ defmodule SgAdminWeb.AdminTitlesLive do
      assign(socket,
        page_title: "Cargos",
        organization_id: organization_id,
-       segment: :activos,
+       segment: :active,
        url_state: false
      )}
   end
@@ -44,7 +44,7 @@ defmodule SgAdminWeb.AdminTitlesLive do
   @impl true
   def handle_params(params, uri, socket) do
     socket = Cinder.UrlSync.handle_params(params, uri, socket)
-    segment = if params["filtro"] == "todos", do: :todos, else: :activos
+    segment = if params["filter"] == "all", do: :all, else: :active
 
     {:noreply,
      assign(socket,
@@ -53,10 +53,10 @@ defmodule SgAdminWeb.AdminTitlesLive do
      )}
   end
 
-  defp titles_query(:todos, actor),
+  defp titles_query(:all, actor),
     do: Ash.Query.for_read(Title, :all_including_archived, %{}, actor: actor)
 
-  defp titles_query(:activos, actor),
+  defp titles_query(:active, actor),
     do: Ash.Query.for_read(Title, :read, %{}, actor: actor)
 
   @impl true
@@ -64,14 +64,14 @@ defmodule SgAdminWeb.AdminTitlesLive do
     actor = socket.assigns.current_user
 
     case socket.assigns.segment do
-      :todos ->
+      :all ->
         title = Ash.get!(Title, id, actor: actor, action: :all_including_archived)
 
         if title.archived_at,
           do: Groups.unarchive_title!(title, actor: actor),
           else: Groups.destroy_title!(title, actor: actor)
 
-      :activos ->
+      :active ->
         Groups.destroy_title!(Groups.get_title!(id, actor: actor), actor: actor)
     end
 

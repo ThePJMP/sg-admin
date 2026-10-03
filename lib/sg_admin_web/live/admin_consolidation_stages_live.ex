@@ -5,8 +5,8 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
 
   Dos vistas en la misma ruta:
 
-    * Listado   — `/admin/consolidation` (`?ver=todas` incluye archivadas)
-    * Detalle   — `/admin/consolidation?ruta=ID&tab=etapas|requisitos|motivos|fuentes|equipo`
+    * Listado   — `/admin/consolidation` (`?filter=all` incluye archivadas)
+    * Detalle   — `/admin/consolidation?track=ID&tab=stages|criteria|reasons|sources|team`
 
   Los eventos de escritura son los de antes; lo nuevo es la navegación
   (`handle_params/3`), las pestañas y el rol editable del equipo
@@ -16,7 +16,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
 
   alias SgAdmin.{Accounts, FollowUp, Groups}
 
-  @tabs ~w(etapas requisitos motivos fuentes equipo)
+  @tabs ~w(stages criteria reasons sources team)
 
   @outcomes [{:success, "Éxito"}, {:lost, "Perdido"}, {:other, "Otro"}]
   @roles [{:coordinator, "Coordinación"}, {:capture, "Captura"}]
@@ -79,10 +79,10 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
     socket =
       socket
       |> assign(
-        tab: if(params["tab"] in @tabs, do: params["tab"], else: "etapas"),
-        seg: if(params["ver"] == "todas", do: "todas", else: "activas")
+        tab: if(params["tab"] in @tabs, do: params["tab"], else: "stages"),
+        seg: if(params["filter"] == "all", do: "all", else: "active")
       )
-      |> load_tracks(params["ruta"])
+      |> load_tracks(params["track"])
 
     {:noreply, socket}
   end
@@ -359,7 +359,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
 
   defp bump_form(socket), do: assign(socket, form_key: socket.assigns.form_key + 1)
 
-  defp track_path(id, tab \\ "etapas"), do: ~p"/admin/consolidation?ruta=#{id}&tab=#{tab}"
+  defp track_path(id, tab \\ "stages"), do: ~p"/admin/consolidation?track=#{id}&tab=#{tab}"
 
   # Todas las rutas (con archivadas) + lo necesario para las tarjetas del
   # listado. `track_id` es nil en el listado.
@@ -422,17 +422,17 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
     q = q |> String.trim() |> String.downcase()
 
     Enum.filter(tracks, fn t ->
-      (seg == "todas" or is_nil(t.archived_at)) and String.contains?(String.downcase(t.name), q)
+      (seg == "all" or is_nil(t.archived_at)) and String.contains?(String.downcase(t.name), q)
     end)
   end
 
   defp tab_defs(assigns) do
     [
-      {"etapas", "Etapas", length(Enum.reject(assigns.stages, & &1.archived_at))},
-      {"requisitos", "Requisitos de cierre", length(assigns.criteria)},
-      {"motivos", "Motivos de cierre", length(assigns.reasons)},
-      {"fuentes", "Fuentes", length(assigns.sources)},
-      {"equipo", "Equipo", length(assigns.team)}
+      {"stages", "Etapas", length(Enum.reject(assigns.stages, & &1.archived_at))},
+      {"criteria", "Requisitos de cierre", length(assigns.criteria)},
+      {"reasons", "Motivos de cierre", length(assigns.reasons)},
+      {"sources", "Fuentes", length(assigns.sources)},
+      {"team", "Equipo", length(assigns.team)}
     ]
   end
 
@@ -525,10 +525,10 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
       <div class="mb-4 flex flex-wrap items-center gap-3">
         <div class="inline-flex gap-0.5 rounded-[7px] border border-base-300 bg-base-200 p-0.5">
           <.link
-            :for={{key, label} <- [{"activas", "Activas"}, {"todas", "Todas"}]}
+            :for={{key, label} <- [{"active", "Activas"}, {"all", "Todas"}]}
             patch={
-              if key == "todas",
-                do: ~p"/admin/consolidation?ver=todas",
+              if key == "all",
+                do: ~p"/admin/consolidation?filter=all",
                 else: ~p"/admin/consolidation"
             }
             class={[
@@ -700,11 +700,11 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
         </.link>
       </nav>
 
-      <.stages_panel :if={@tab == "etapas"} {assigns} />
-      <.criteria_panel :if={@tab == "requisitos"} {assigns} />
-      <.reasons_panel :if={@tab == "motivos"} {assigns} />
-      <.sources_panel :if={@tab == "fuentes"} {assigns} />
-      <.team_panel :if={@tab == "equipo"} {assigns} />
+      <.stages_panel :if={@tab == "stages"} {assigns} />
+      <.criteria_panel :if={@tab == "criteria"} {assigns} />
+      <.reasons_panel :if={@tab == "reasons"} {assigns} />
+      <.sources_panel :if={@tab == "sources"} {assigns} />
+      <.team_panel :if={@tab == "team"} {assigns} />
     </Layouts.admin>
     """
   end

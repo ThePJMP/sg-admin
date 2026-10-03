@@ -31,7 +31,7 @@ defmodule SgAdminWeb.AdminAbsenceReasonsLive do
      assign(socket,
        page_title: "Motivos de ausencia",
        organization_id: organization_id,
-       segment: :activos,
+       segment: :active,
        url_state: false,
        creating?: false
      )}
@@ -40,7 +40,7 @@ defmodule SgAdminWeb.AdminAbsenceReasonsLive do
   @impl true
   def handle_params(params, uri, socket) do
     socket = Cinder.UrlSync.handle_params(params, uri, socket)
-    segment = if params["filtro"] == "todos", do: :todos, else: :activos
+    segment = if params["filter"] == "all", do: :all, else: :active
 
     {:noreply,
      assign(socket,
@@ -49,10 +49,10 @@ defmodule SgAdminWeb.AdminAbsenceReasonsLive do
      )}
   end
 
-  defp reasons_query(:todos, actor),
+  defp reasons_query(:all, actor),
     do: Ash.Query.for_read(AbsenceReason, :all_including_archived, %{}, actor: actor)
 
-  defp reasons_query(:activos, actor),
+  defp reasons_query(:active, actor),
     do: Ash.Query.for_read(AbsenceReason, :read, %{}, actor: actor)
 
   @impl true
@@ -93,14 +93,14 @@ defmodule SgAdminWeb.AdminAbsenceReasonsLive do
     actor = socket.assigns.current_user
 
     case socket.assigns.segment do
-      :todos ->
+      :all ->
         reason = Ash.get!(AbsenceReason, id, actor: actor, action: :all_including_archived)
 
         if reason.archived_at,
           do: Groups.unarchive_absence_reason!(reason, actor: actor),
           else: Groups.destroy_absence_reason!(reason, actor: actor)
 
-      :activos ->
+      :active ->
         Groups.destroy_absence_reason!(Groups.get_absence_reason!(id, actor: actor), actor: actor)
     end
 

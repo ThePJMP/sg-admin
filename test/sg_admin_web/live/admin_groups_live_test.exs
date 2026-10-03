@@ -140,7 +140,7 @@ defmodule SgAdminWeb.AdminGroupsLiveTest do
 
     refute has_element?(view, "td", "Red Norte")
 
-    {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/admin/groups?filtro=todos")
+    {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/admin/groups?filter=all")
     assert html =~ "Red Norte"
     assert html =~ "Zona 1"
     assert html =~ "Archivado"
@@ -152,7 +152,7 @@ defmodule SgAdminWeb.AdminGroupsLiveTest do
     group = group!(admin, org, "Célula A")
     Groups.destroy_group!(group, actor: admin)
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/groups?filtro=todos")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/groups?filter=all")
 
     view
     |> element("button[phx-click='toggle_archive'][phx-value-id='#{group.id}']")

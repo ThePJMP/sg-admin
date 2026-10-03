@@ -80,7 +80,7 @@ defmodule SgAdminWeb.AdminTitlesLiveTest do
     {:ok, view, _html} =
       conn
       |> log_in_user(admin)
-      |> live(~p"/admin/titles?filtro=todos")
+      |> live(~p"/admin/titles?filter=all")
 
     assert has_element?(view, "*", "Archivado")
 

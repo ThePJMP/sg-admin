@@ -105,7 +105,7 @@ defmodule SgAdminWeb.AdminPeopleLiveTest do
 
     refute render(view) =~ "Julio Bermúdez"
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/people?filtro=todos")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/people?filter=all")
     assert render(view) =~ "Julio Bermúdez"
   end
 

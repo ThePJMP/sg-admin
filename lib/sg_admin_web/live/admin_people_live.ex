@@ -6,7 +6,7 @@ defmodule SgAdminWeb.AdminPeopleLive do
 
   La lista la maneja `Cinder.collection` (paginación, orden, búsqueda por
   nombre, con estado sincronizado en la URL vía `Cinder.UrlSync`). El eje
-  Activos/Todos lo lleva el segmento propio y el param `?filtro=`. Las
+  Activos/Todos lo lleva el segmento propio y el param `?filter=`. Las
   columnas derivadas se calculan por fila:
 
   - **Grupo / Red**: `SgAdminWeb.AdminPeopleHelpers.primary_group/1` sobre las
@@ -39,7 +39,7 @@ defmodule SgAdminWeb.AdminPeopleLive do
     {:ok,
      assign(socket,
        page_title: "Personas",
-       segment: :activos,
+       segment: :active,
        groups_by_id: %{},
        duplicate_partners: %{},
        url_state: false,
@@ -52,7 +52,7 @@ defmodule SgAdminWeb.AdminPeopleLive do
   @impl true
   def handle_params(params, uri, socket) do
     socket = Cinder.UrlSync.handle_params(params, uri, socket)
-    segment = if params["filtro"] == "todos", do: :todos, else: :activos
+    segment = if params["filter"] == "all", do: :all, else: :active
     actor = socket.assigns.current_user
 
     {:noreply,
@@ -62,10 +62,10 @@ defmodule SgAdminWeb.AdminPeopleLive do
      |> assign_page_context(actor)}
   end
 
-  defp people_query(:todos, actor),
+  defp people_query(:all, actor),
     do: Ash.Query.for_read(Profile, :all_including_archived, %{}, actor: actor)
 
-  defp people_query(:activos, actor),
+  defp people_query(:active, actor),
     do: Ash.Query.for_read(Profile, :read, %{}, actor: actor)
 
   defp assign_page_context(socket, actor) do
@@ -153,14 +153,14 @@ defmodule SgAdminWeb.AdminPeopleLive do
     actor = socket.assigns.current_user
 
     case socket.assigns.segment do
-      :todos ->
+      :all ->
         profile = Ash.get!(Profile, id, actor: actor, action: :all_including_archived)
 
         if profile.archived_at,
           do: Accounts.unarchive_profile!(profile, actor: actor),
           else: Accounts.archive_profile!(profile, actor: actor)
 
-      :activos ->
+      :active ->
         Accounts.archive_profile!(Ash.get!(Profile, id, actor: actor), actor: actor)
     end
 

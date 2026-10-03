@@ -24,13 +24,13 @@ defmodule SgAdminWeb.AdminComponents do
 
   @doc """
   Activos / Todos segment for the tables with an archival axis. Two
-  `<.link patch>` that carry `?filtro=todos` alongside whatever Cinder state
+  `<.link patch>` that carry `?filter=all` alongside whatever Cinder state
   is already in the URL (sort/search/filters), so switching segment keeps the
   view. `page` is dropped so we never land past the last page of the other
-  segment. The LiveView's `handle_params` reads `filtro` and swaps the
+  segment. The LiveView's `handle_params` reads `filter` and swaps the
   collection's read action.
   """
-  attr :segment, :atom, required: true, values: [:activos, :todos]
+  attr :segment, :atom, required: true, values: [:active, :all]
   attr :base_path, :string, required: true
   attr :url_state, :any, required: true, doc: "the Cinder url_state assign (map or false)"
 
@@ -38,7 +38,7 @@ defmodule SgAdminWeb.AdminComponents do
     ~H"""
     <div class="-mx-1 flex gap-0.5 overflow-x-auto rounded-[7px] border border-base-300 bg-base-200 p-0.5 lg:mx-0 lg:inline-flex">
       <.link
-        :for={{key, label} <- [{:activos, "Activos"}, {:todos, "Todos"}]}
+        :for={{key, label} <- [{:active, "Activos"}, {:all, "Todos"}]}
         patch={admin_segment_path(@base_path, @url_state, key)}
         class={[
           "whitespace-nowrap rounded-[5px] px-3 py-1.5 text-xs transition-colors lg:px-2.5 lg:py-1",
@@ -58,12 +58,12 @@ defmodule SgAdminWeb.AdminComponents do
         %{filters: %{} = filters} -> filters
         _ -> %{}
       end
-      |> Map.drop(["filtro", "page"])
+      |> Map.drop(["filter", "page"])
 
     params =
       case segment do
-        :todos -> Map.put(carried, "filtro", "todos")
-        :activos -> carried
+        :all -> Map.put(carried, "filter", "all")
+        :active -> carried
       end
 
     if params == %{}, do: base, else: "#{base}?#{URI.encode_query(params)}"
