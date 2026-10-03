@@ -3,8 +3,10 @@ defmodule SgAdminWeb.AttendanceLive do
 
   alias SgAdmin.Groups
   alias SgAdmin.Groups.AttendanceNetwork
+  alias SgAdmin.Groups.AttendanceRoster
   alias SgAdmin.Groups.Checks.ActorManagesMembershipGroup
   alias SgAdminWeb.AttendanceComponents
+  alias SgAdminWeb.AttendanceNav
   alias SgAdminWeb.Components.AttachedGroupsModal
   alias SgAdminWeb.Components.GroupSwitcher
   alias SgAdmin.Groups.WeekMeeting
@@ -230,7 +232,8 @@ defmodule SgAdminWeb.AttendanceLive do
         {:noreply, socket}
 
       socket.assigns.entry == :group ->
-        {:noreply, push_patch(socket, to: attendance_path(socket.assigns, event_id: event_id))}
+        {:noreply,
+         push_patch(socket, to: AttendanceNav.attendance_path(socket.assigns, event_id: event_id))}
 
       # event-first: switching events drops into the canonical group-first URL
       :else ->
@@ -437,29 +440,6 @@ defmodule SgAdminWeb.AttendanceLive do
      |> assign_attendance_groups()}
   end
 
-  # Builds a link back to this same screen, preserving the entry style
-  # (group-first vs event-first). `opts` may override `:group_id`, `:event_id`
-  # and `:week`.
-  defp attendance_path(assigns, opts) do
-    week = Keyword.get(opts, :week, assigns.week_date)
-    group_id = Keyword.get(opts, :group_id, assigns.group.id)
-    event_id = Keyword.get(opts, :event_id, assigns.event.id)
-    week_string = Date.to_iso8601(week)
-
-    case assigns.entry do
-      :group ->
-        ~p"/groups/#{group_id}/attendance?#{[event_id: event_id, week: week_string]}"
-
-      :event ->
-        params =
-          if group_id == assigns.event.group_id,
-            do: [week: week_string],
-            else: [week: week_string, viewing_group_id: group_id]
-
-        ~p"/events/#{event_id}/attendance?#{params}"
-    end
-  end
-
   defp reason_attrs(blank) when blank in [nil, ""],
     do: %{status: :absent, absence_reason_id: nil, absence_reason_note: nil}
 
@@ -476,71 +456,15 @@ defmodule SgAdminWeb.AttendanceLive do
   end
 
   defp assign_attendances(socket) do
-    actor = socket.assigns.current_user
-    group = socket.assigns.group
-    organizer? = socket.assigns.meeting.group_id == group.id
-    current_mag = WeekMeeting.attendance_group(socket.assigns.meeting, group, actor)
-
-    attendances =
-      Groups.list_meeting_attendances!(
-        actor: actor,
-        query: [filter: [meeting_id: socket.assigns.meeting.id]],
-        load: [
-          :profile,
-          :reason,
-          source_meeting_attendance_group: [:group],
-          source_meeting_attendance_title: [:title]
-        ]
-      )
-      |> then(fn attendances ->
-        if organizer? do
-          attendances
-        else
-          # Include attendances sourced from this group AND attendances for
-          # profiles that are active members here but whose row was claimed by
-          # another group (e.g. a leader who is also a member of a parent group
-          # that was attached to the meeting first).
-          member_profile_ids =
-            Groups.list_group_memberships!(
-              actor: actor,
-              context: %{
-                ActorManagesMembershipGroup.context_key() => socket.assigns.managed_group_ids
-              },
-              query: [filter: [group_id: group.id, active: true]]
-            )
-            |> MapSet.new(& &1.profile_id)
-
-          Enum.filter(
-            attendances,
-            &(AttendanceNetwork.source_group_id(&1) == group.id or
-                MapSet.member?(member_profile_ids, &1.profile_id))
-          )
-        end
-      end)
-      |> Enum.sort_by(&{AttendanceNetwork.source_label(&1), &1.profile.name})
+    %{current_user: actor, group: group, meeting: meeting, event: event} = socket.assigns
+    managed_group_ids = socket.assigns.managed_group_ids
 
     assign(socket,
-      attendances: attendances,
-      organizer?: organizer?,
-      current_mag: current_mag,
-      member_history:
-        member_history(socket.assigns.event, actor, socket.assigns.managed_group_ids)
+      attendances: AttendanceRoster.list(meeting, group, actor, managed_group_ids),
+      organizer?: meeting.group_id == group.id,
+      current_mag: WeekMeeting.attendance_group(meeting, group, actor),
+      member_history: AttendanceRoster.member_history(event, actor, managed_group_ids)
     )
-  end
-
-  # Per-member six-week strip + % shown in the roster's "Últimas 6" column.
-  # Scoped to the meeting's **event** and covering every contributing group's
-  # roster (`EventAttendanceReport`), so a supervisor marking a multi-group
-  # meeting sees each person's history, not just their own group's members.
-  defp member_history(nil, _actor, _managed_group_ids), do: %{}
-
-  defp member_history(event, actor, managed_group_ids) do
-    SgAdmin.Groups.EventAttendanceReport.by_member(event, actor,
-      weeks: 6,
-      managed_group_ids: managed_group_ids
-    )
-    |> Map.fetch!(:rows)
-    |> Map.new(&{&1.membership.profile_id, &1})
   end
 
   defp assign_attendance_groups(socket) do
@@ -618,77 +542,6 @@ defmodule SgAdminWeb.AttendanceLive do
     assign(socket, attendances: attendances)
   end
 
-  # The network groups list of §4: each switchable group with a
-  # Listo / Incompleto / Sin marcar tag, plus the `patch` path to switch to
-  # it (see `SgAdminWeb.Components.GroupSwitcher`). Sibling groups use
-  # `base_counts` — the per-group snapshot from `sidebar_group_counts/3`,
-  # correct regardless of which group is selected — while the
-  # currently-viewed group uses its live `@attendances` so its own tag
-  # reflects unsaved marks immediately.
-  defp sidebar_groups(
-         switchable,
-         attendances,
-         current_group_id,
-         base_counts,
-         leader_names,
-         outer_assigns
-       ) do
-    live_counts =
-      attendances
-      |> Enum.group_by(&AttendanceNetwork.source_group_id/1)
-      |> Map.new(fn {gid, atts} ->
-        {gid, {length(atts), Enum.count(atts, &(&1.status == :unmarked))}}
-      end)
-
-    Enum.map(switchable, fn ag ->
-      counts =
-        if ag.group_id == current_group_id,
-          do: Map.get(live_counts, ag.group_id, {0, 0}),
-          else: Map.get(base_counts, ag.group_id, {0, 0})
-
-      %{
-        group_id: ag.group_id,
-        name: ag.group.name,
-        leader_name: Map.get(leader_names, ag.group_id),
-        status: sidebar_status(counts),
-        path: attendance_path(outer_assigns, group_id: ag.group_id),
-        section: :network
-      }
-    end)
-  end
-
-  defp sidebar_status({total, unmarked}) when total == 0 or total == unmarked, do: :untouched
-  defp sidebar_status({_total, 0}), do: :done
-  defp sidebar_status(_), do: :partial
-
-  # Rows for groups the actor leads that belong to a different
-  # `GroupType`/`Event` than the one currently being viewed (see
-  # `other_led_groups/2`) — no attendance status to show (they don't
-  # contribute to this meeting), just a way to jump over. No `event_id`/`week`
-  # in the path: the target group picks its own default event on arrival
-  # (`resolve_event_and_group(:group, ...)`).
-  # Always `:navigate` (full remount), regardless of the switcher's own
-  # `kind` — these rows jump to a different event/entry context than
-  # whatever's currently mounted (see `GroupSwitcher.row_kind/2`), and a
-  # `patch` there leaves `entry` stuck on the old value, silently
-  # misreading the new URL's params instead of switching.
-  defp other_group_rows(other_led_groups) do
-    Enum.map(other_led_groups, fn {group, network_name} ->
-      %{
-        group_id: group.id,
-        name: group.name,
-        leader_name: nil,
-        status: nil,
-        path: ~p"/groups/#{group.id}/attendance",
-        section: :other_types,
-        kind: :navigate,
-        network_name: network_name,
-        type_name: group.group_type && group.group_type.name,
-        type_color: GroupSwitcher.type_badge_color(group.group_type_id)
-      }
-    end)
-  end
-
   # Group-first entry, group contributes to no tracked event yet.
   def render(%{entry: :group, event: nil} = assigns) do
     ~H"""
@@ -724,22 +577,22 @@ defmodule SgAdminWeb.AttendanceLive do
       assigns
       |> assign(
         :sidebar_groups,
-        sidebar_groups(
+        AttendanceNav.sidebar_rows(
           assigns.switchable_attendance_groups,
           assigns.attendances,
           assigns.group.id,
           assigns.sidebar_group_counts,
           assigns.group_leader_names,
           assigns
-        ) ++ other_group_rows(assigns.other_led_groups)
+        ) ++ AttendanceNav.other_rows(assigns.other_led_groups)
       )
       |> assign(
         :prev_week_path,
-        attendance_path(assigns, week: Date.add(assigns.week_date, -7))
+        AttendanceNav.attendance_path(assigns, week: Date.add(assigns.week_date, -7))
       )
       |> assign(
         :next_week_path,
-        attendance_path(assigns, week: Date.add(assigns.week_date, 7))
+        AttendanceNav.attendance_path(assigns, week: Date.add(assigns.week_date, 7))
       )
       |> assign(
         :reason_sheet_attendance,
