@@ -14,7 +14,7 @@ defmodule SgAdminWeb.ProfileLive do
   alias SgAdmin.FollowUp
   alias SgAdmin.Groups
   alias SgAdmin.Groups.PersonAttendance
-  alias SgAdminWeb.ContactLinks
+  alias SgAdminWeb.ProfileComponents
   alias SgAdminWeb.Helpers.EsDate
 
   def mount(%{"id" => id}, _session, socket) do
@@ -255,12 +255,6 @@ defmodule SgAdminWeb.ProfileLive do
     )
   end
 
-  defp case_summary(%{status: :closed} = c),
-    do: "cerrado#{c.closure_reason && ": #{c.closure_reason.name}"}"
-
-  defp case_summary(%{status: :closure_requested} = c), do: "#{c.stage.name} · cierre solicitado"
-  defp case_summary(c), do: c.stage.name
-
   defp blank_to_nil(""), do: nil
   defp blank_to_nil(value), do: value
 
@@ -274,9 +268,6 @@ defmodule SgAdminWeb.ProfileLive do
 
     assign(socket, profile: profile)
   end
-
-  defp first_group_name([]), do: nil
-  defp first_group_name([%{group: %{name: name}} | _]), do: name
 
   defp assign_memberships(socket) do
     actor = socket.assigns.current_user
@@ -367,7 +358,7 @@ defmodule SgAdminWeb.ProfileLive do
           at: att.meeting.week_date,
           author: att.marked_by && att.marked_by.name,
           body: att.absence_reason_note,
-          tag: "Ausencia · " <> event_title(att.meeting.event)
+          tag: "Ausencia · " <> ProfileComponents.event_title(att.meeting.event)
         }
       end)
 
@@ -412,53 +403,6 @@ defmodule SgAdminWeb.ProfileLive do
     "Tarea#{who}#{due}"
   end
 
-  defp event_title(%{title: title}) when is_binary(title) and title != "", do: title
-  defp event_title(_), do: "reunión"
-
-  defp membership_label(membership) do
-    role =
-      case membership.role do
-        r when r in [:leader, :sub_leader, :coordinator] -> "líder"
-        _ -> "miembro"
-      end
-
-    "#{membership.group.name} (#{role})"
-  end
-
-  # Attendance status over time is categorical, not a magnitude — one equal
-  # cell per week coloured by status (a heatmap row), the same visual used in
-  # the roster, the people index and the alerts screen. No fake bar heights.
-  # Border style/width carries the status too, not just color
-  # (handoff_ux_sugerencias.md #7).
-  defp cell_class(:present), do: "bg-secondary"
-  defp cell_class(:justified), do: "bg-[#ffe0d9] border border-dashed border-base-content/40"
-  defp cell_class(:absent), do: "bg-primary border-2 border-base-content/60"
-  defp cell_class(_), do: "bg-[#eae7e7] border border-dotted border-base-content/30"
-
-  # Pads the strip to at least `n` cells, "no data" at the front.
-  defp padded(statuses, n) do
-    List.duplicate(:unmarked, max(0, n - length(statuses))) ++ statuses
-  end
-
-  defp ref_percent_label(nil), do: {"—", "sin eventos con seguimiento"}
-
-  defp ref_percent_label(entry) do
-    pct = if entry.percent, do: "#{entry.percent}%", else: "—"
-
-    detail =
-      if entry.meeting_count > 0 do
-        "#{entry.present_count} de #{entry.meeting_count} · #{event_title(entry.event)}"
-      else
-        "sin datos · #{event_title(entry.event)}"
-      end
-
-    {pct, detail}
-  end
-
-  defp streak_chip(0), do: nil
-  defp streak_chip(1), do: "↓ 1 semana"
-  defp streak_chip(n), do: "↓ #{n} semanas"
-
   def render(assigns) do
     ~H"""
     <Layouts.dashboard
@@ -480,412 +424,31 @@ defmodule SgAdminWeb.ProfileLive do
       <div class="mt-3 flex flex-wrap items-start gap-4">
         <div class="flex min-w-0 flex-1 basis-[540px] flex-col gap-4">
           <%!-- attendance: headline event + per-event breakdown --%>
-          <div class="rounded-lg border border-base-300 bg-base-100 p-4">
-            <% {ref_pct, ref_detail} = ref_percent_label(@attendance.reference) %>
-            <div class="flex items-baseline gap-3.5">
-              <div class="text-[42px] font-bold leading-none -tracking-[0.02em]">{ref_pct}</div>
-              <div class="text-[13px] leading-tight text-base-content/70">
-                asistencia · últimas 6 semanas<br />
-                <span class="text-[12px]">{ref_detail}</span>
-              </div>
-            </div>
-
-            <div :if={@attendance.reference} class="mt-3.5 flex max-w-md gap-1.5">
-              <div
-                :for={{status, i} <- Enum.with_index(padded(@attendance.reference.statuses, 6))}
-                class="flex flex-1 flex-col gap-1"
-              >
-                <div class={["h-9 rounded-[3px]", cell_class(status)]}></div>
-                <div class="text-center text-[10px] text-base-content/70">{i + 1}</div>
-              </div>
-            </div>
-
-            <div
-              :if={@attendance.divergence}
-              class="mt-4 rounded-[7px] bg-[#fff2ef] px-3 py-2 text-[13px] leading-snug text-[#7c1405]"
-            >
-              Sigue viniendo a {@attendance.divergence.kept
-              |> Enum.map(&event_title(&1.event))
-              |> Enum.join(" y ")}, pero dejó {@attendance.divergence.dropped
-              |> Enum.map(&event_title(&1.event))
-              |> Enum.join(" y ")} — puede ser horario o algo con la iglesia.
-            </div>
-
-            <div :if={length(@attendance.events) > 1} class="mt-4 border-t border-base-200 pt-3">
-              <div class="mb-2 text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
-                Por evento
-              </div>
-              <div class="flex flex-col gap-3">
-                <div
-                  :for={entry <- @attendance.events}
-                  class="flex flex-wrap items-center gap-x-3 gap-y-1.5"
-                >
-                  <div class="min-w-0 basis-full truncate text-[13px] sm:flex-[0_1_180px] sm:basis-auto">
-                    {event_title(entry.event)}
-                    <span
-                      :if={@attendance.reference && entry.event.id == @attendance.reference.event.id}
-                      class="ml-1 rounded-full bg-base-300 px-1.5 py-0.5 text-[10px] font-semibold text-base-content/70"
-                    >
-                      referencia
-                    </span>
-                  </div>
-                  <div class="flex flex-1 gap-[3px]">
-                    <span
-                      :for={status <- padded(entry.statuses, 6)}
-                      class={["h-4 w-[9px] rounded-[2px]", cell_class(status)]}
-                    />
-                  </div>
-                  <div class="w-9 flex-none text-right text-[13px] font-semibold tabular-nums">
-                    {(entry.percent && "#{entry.percent}%") || "—"}
-                  </div>
-                  <div class="w-20 flex-none text-right text-[11px] font-semibold text-[#7c1405]">
-                    {streak_chip(entry.streak)}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+          <ProfileComponents.attendance_card attendance={@attendance} />
 
           <%!-- leader notes --%>
-          <div class="rounded-lg border border-base-300 bg-base-100 p-4">
-            <div class="mb-3 flex items-center justify-between gap-2">
-              <div class="text-sm font-semibold">Notas del líder</div>
-            </div>
-
-            <div class="flex flex-col gap-2.5">
-              <div
-                :for={note <- @notes}
-                class="rounded-[7px] border border-base-200 bg-base-200 px-3 py-2.5"
-              >
-                <p class="text-[13px] leading-relaxed">{note.body}</p>
-                <p class="mt-1.5 text-[11px] text-base-content/70">
-                  <span :if={note.tag} class="font-semibold text-[#7c1405]">{note.tag} · </span>
-                  {note.author || "—"} · {EsDate.short(note.at)}
-                </p>
-              </div>
-
-              <p :if={@notes == []} class="py-2 text-xs text-base-content/70">
-                Todavía no hay notas.
-              </p>
-
-              <form
-                :if={@adding_note?}
-                id="add-note-form"
-                phx-change="note_kind_changed"
-                phx-submit="add_note"
-                class="flex flex-col gap-2"
-              >
-                <select
-                  aria-label="Tipo de membresía"
-                  name="kind"
-                  class="select select-sm w-fit rounded-[7px]"
-                >
-                  <option value="note" selected={@note_kind == :note}>Nota</option>
-                  <option value="call" selected={@note_kind == :call}>Llamada</option>
-                  <option value="visit" selected={@note_kind == :visit}>Visita</option>
-                  <option value="message" selected={@note_kind == :message}>Mensaje</option>
-                  <option value="task" selected={@note_kind == :task}>Tarea</option>
-                </select>
-                <textarea
-                  name="body"
-                  rows="3"
-                  required
-                  autofocus
-                  placeholder={
-                    (@note_kind == :task && "Ej: visitar, preguntar cómo sigue…") ||
-                      "Ej: cambió de turno, seguir la próxima semana…"
-                  }
-                  class="w-full rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-2 text-[13px]"
-                ></textarea>
-                <div :if={@note_kind in [:call, :visit, :message]} class="flex flex-col gap-1">
-                  <label class="text-[11px] text-base-content/70">¿Quién participó?</label>
-                  <select
-                    name="participant_ids[]"
-                    multiple
-                    class="select select-sm min-h-16 w-fit min-w-40 rounded-[7px]"
-                  >
-                    <option value={@current_profile.id} selected>Yo mismo</option>
-                    <option
-                      :for={p <- @assignable_leaders}
-                      :if={p.id != @current_profile.id}
-                      value={p.id}
-                    >
-                      {p.name}
-                    </option>
-                  </select>
-                </div>
-                <div :if={@note_kind == :task} class="flex flex-wrap gap-2">
-                  <input
-                    type="date"
-                    name="due_on"
-                    class="rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-1.5 text-[13px]"
-                  />
-                  <select
-                    name="assigned_to_id"
-                    class="min-w-0 flex-1 rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-1.5 text-[13px]"
-                  >
-                    <option value="">Yo mismo</option>
-                    <option :for={p <- @assignable_leaders} value={p.id}>{p.name}</option>
-                  </select>
-                </div>
-                <div class="flex gap-2">
-                  <button type="submit" class="btn btn-sm btn-primary rounded-[7px]">Guardar</button>
-                  <button
-                    type="button"
-                    phx-click="toggle_note_form"
-                    class="btn btn-sm btn-ghost rounded-[7px]"
-                  >
-                    Cancelar
-                  </button>
-                </div>
-              </form>
-
-              <button
-                :if={!@adding_note?}
-                type="button"
-                phx-click="toggle_note_form"
-                class="self-start rounded-[7px] border border-[#bab6b6] bg-base-100 px-3 py-2 text-[13px] font-semibold hover:bg-base-200"
-              >
-                Agregar una nota
-              </button>
-            </div>
-          </div>
+          <ProfileComponents.notes_card
+            adding_note?={@adding_note?}
+            assignable_leaders={@assignable_leaders}
+            current_profile={@current_profile}
+            note_kind={@note_kind}
+            notes={@notes}
+          />
         </div>
 
         <%!-- facts --%>
-        <div class="min-w-[300px] flex-1 basis-[300px] overflow-hidden rounded-lg border border-base-300 bg-base-100">
-          <div class="flex items-center justify-between gap-2 border-b border-base-200 px-4 py-3">
-            <div class="text-sm font-semibold">Datos</div>
-            <button :if={!@editing} phx-click="edit" class="btn btn-ghost btn-xs">Editar</button>
-          </div>
-
-          <div :if={!@editing}>
-            <.fact label="Teléfono">
-              <a :if={@profile.phone} href={"tel:#{@profile.phone}"} class="link link-hover">
-                {@profile.phone}
-              </a>
-              <a
-                :if={@profile.phone}
-                href={
-                  ContactLinks.whatsapp(@profile.phone, :first_contact, %{
-                    nombre: @profile.first_name || @profile.name,
-                    lider: @current_profile.name,
-                    grupo: first_group_name(@memberships) || "tu grupo"
-                  })
-                }
-                target="_blank"
-                rel="noopener noreferrer"
-                id={"wa-#{@profile.id}"}
-                data-profile={@profile.id}
-                data-body={"WhatsApp · #{ContactLinks.template(:first_contact)}"}
-                phx-hook=".LogWhatsappContact"
-                class="link link-hover ml-2 text-primary"
-              >
-                WhatsApp
-              </a>
-              <script :type={Phoenix.LiveView.ColocatedHook} name=".LogWhatsappContact">
-                export default {
-                  mounted() {
-                    this.el.addEventListener("click", () => {
-                      this.pushEvent("log-contact", {
-                        profile: this.el.dataset.profile,
-                        kind: "message",
-                        body: this.el.dataset.body
-                      })
-                    })
-                  }
-                }
-              </script>
-              <span :if={!@profile.phone} class="text-base-content/70">—</span>
-            </.fact>
-            <.fact label="Cumpleaños">
-              {(@profile.date_of_birth && EsDate.day_month(@profile.date_of_birth)) || "—"}
-            </.fact>
-            <.fact label="Ingresó">{EsDate.month_year(@profile.inserted_at)}</.fact>
-            <.fact label="Ocupación">{@profile.occupation || "—"}</.fact>
-            <.fact label="Domicilio">{@profile.address || "—"}</.fact>
-            <.fact label="Grupos">
-              <span :if={@memberships == []} class="text-base-content/70">Sin grupos</span>
-              <span :for={{m, i} <- Enum.with_index(@memberships)}>
-                <span :if={i > 0} class="text-base-content/70"> · </span>
-                <.link navigate={~p"/groups/#{m.group_id}/dashboard"} class="link link-hover">
-                  {membership_label(m)}
-                </.link>
-              </span>
-            </.fact>
-            <.fact :if={@profile.user} label="Correo">{@profile.user.email}</.fact>
-            <.fact label="Responsable de seguimiento">
-              <div :if={@open_case} id="follow-up-owner-from-case" class="text-[13px]">
-                {(@open_case.owner && @open_case.owner.name) || "Sin asignar"}
-                <span class="text-[11px] text-base-content/70">· se cambia desde el caso</span>
-              </div>
-              <form
-                :if={!@open_case}
-                id="follow-up-owner-form"
-                phx-change="assign_follow_up_owner"
-              >
-                <select
-                  name="owner_id"
-                  aria-label="Responsable de seguimiento"
-                  class="select select-xs w-full rounded-[7px]"
-                >
-                  <option value="">Sin asignar</option>
-                  <option
-                    value={@current_profile.id}
-                    selected={@profile.follow_up_owner_id == @current_profile.id}
-                  >
-                    Yo mismo
-                  </option>
-                  <option
-                    :for={p <- @assignable_leaders}
-                    :if={p.id != @current_profile.id}
-                    value={p.id}
-                    selected={@profile.follow_up_owner_id == p.id}
-                  >
-                    {p.name}
-                  </option>
-                </select>
-              </form>
-            </.fact>
-            <.fact label="Seguimiento">
-              <span :if={@follow_up_cases == []} class="text-base-content/70">Sin casos</span>
-              <ul :if={@follow_up_cases != []} id="follow-up-cases" class="flex flex-col gap-1">
-                <li :for={c <- @follow_up_cases}>
-                  <.link navigate={~p"/consolidation/cases/#{c.id}"} class="link link-hover">
-                    {c.track.name}
-                  </.link>
-                  <span class="text-[11px] text-base-content/70">
-                    · {case_summary(c)}
-                  </span>
-                </li>
-              </ul>
-            </.fact>
-            <.fact label="Consentimiento de foto">
-              <button
-                type="button"
-                phx-click="toggle_photo_consent"
-                class={[
-                  "rounded-full px-2 py-0.5 text-[11px] font-semibold",
-                  (@profile.photo_consent && "bg-secondary/20 text-secondary") ||
-                    "bg-base-300 text-base-content/70"
-                ]}
-              >
-                {(@profile.photo_consent && "Sí") || "No"}
-              </button>
-              <span :if={@profile.photo_consent_at} class="ml-2 text-[11px] text-base-content/70">
-                desde {EsDate.short(DateTime.to_date(@profile.photo_consent_at))}
-              </span>
-            </.fact>
-            <.fact label="Hogar">
-              <div :if={@profile.household}>
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="font-semibold">{@profile.household.name}</span>
-                  <button
-                    type="button"
-                    phx-click="leave_household"
-                    class="text-[11px] text-base-content/70 hover:text-primary"
-                    data-confirm="¿Quitar a esta persona del hogar?"
-                  >
-                    Salir del hogar
-                  </button>
-                </div>
-                <div class="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-[12px]">
-                  <span
-                    :for={{m, i} <- Enum.with_index(@profile.household.members)}
-                    :if={m.id != @profile.id}
-                  >
-                    <span :if={i > 0} class="text-base-content/70"> · </span>
-                    <.link navigate={~p"/profiles/#{m.id}"} class="link link-hover">
-                      {m.name}
-                    </.link>
-                  </span>
-                  <span :if={length(@profile.household.members) <= 1} class="text-base-content/70">
-                    Sin más miembros todavía.
-                  </span>
-                </div>
-                <form id="household-role-form" phx-change="set_household_role" class="mt-1.5">
-                  <select name="household_role" class="select select-xs rounded-[7px]">
-                    <option value="" selected={is_nil(@profile.household_role)}>
-                      Rol en el hogar
-                    </option>
-                    <option value="head" selected={@profile.household_role == :head}>Jefe(a)</option>
-                    <option value="spouse" selected={@profile.household_role == :spouse}>
-                      Cónyuge
-                    </option>
-                    <option value="child" selected={@profile.household_role == :child}>
-                      Hijo(a)
-                    </option>
-                    <option value="other" selected={@profile.household_role == :other}>Otro</option>
-                  </select>
-                </form>
-              </div>
-
-              <div :if={!@profile.household}>
-                <button
-                  :if={!@adding_household?}
-                  type="button"
-                  phx-click="toggle_household_form"
-                  class="text-[12px] font-semibold text-primary hover:underline"
-                >
-                  + Agregar a un hogar
-                </button>
-                <form :if={@adding_household?} phx-submit="create_household" class="flex gap-1.5">
-                  <input
-                    type="text"
-                    name="name"
-                    placeholder="Ej: Familia Pérez"
-                    required
-                    autofocus
-                    class="min-w-0 flex-1 rounded-[7px] border border-base-300 bg-base-100 px-2 py-1 text-[12px]"
-                  />
-                  <button type="submit" class="btn btn-xs btn-primary rounded-[7px]">Crear</button>
-                </form>
-              </div>
-            </.fact>
-          </div>
-
-          <form :if={@editing} phx-submit="save" class="p-4">
-            <.input name="first_name" value={@profile.first_name} label="Nombre(s)" required />
-            <.input
-              name="paternal_last_name"
-              value={@profile.paternal_last_name}
-              label="Apellido paterno"
-              required
-            />
-            <.input
-              name="maternal_last_name"
-              value={@profile.maternal_last_name}
-              label="Apellido materno"
-            />
-            <.input
-              type="date"
-              name="date_of_birth"
-              value={@profile.date_of_birth}
-              label="Fecha de nacimiento"
-            />
-            <.input name="occupation" value={@profile.occupation} label="Ocupación" />
-            <.input name="phone" value={@profile.phone} label="Teléfono" />
-            <.input type="textarea" name="address" value={@profile.address} label="Domicilio" />
-            <div class="flex gap-2 pt-2">
-              <button type="submit" class="btn btn-primary btn-sm">Guardar</button>
-              <button type="button" phx-click="cancel_edit" class="btn btn-ghost btn-sm">Cancelar</button>
-            </div>
-          </form>
-        </div>
+        <ProfileComponents.facts_panel
+          adding_household?={@adding_household?}
+          assignable_leaders={@assignable_leaders}
+          current_profile={@current_profile}
+          editing={@editing}
+          follow_up_cases={@follow_up_cases}
+          memberships={@memberships}
+          open_case={@open_case}
+          profile={@profile}
+        />
       </div>
     </Layouts.dashboard>
-    """
-  end
-
-  attr :label, :string, required: true
-  slot :inner_block, required: true
-
-  defp fact(assigns) do
-    ~H"""
-    <div class="border-b border-base-200 px-4 py-3 last:border-b-0">
-      <div class="text-[11px] text-base-content/70">{@label}</div>
-      <div class="mt-0.5 text-[13px] leading-snug">{render_slot(@inner_block)}</div>
-    </div>
     """
   end
 end
