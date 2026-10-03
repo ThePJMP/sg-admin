@@ -23,6 +23,7 @@ defmodule SgAdminWeb.AdminGroupLive do
   alias SgAdmin.Groups
   alias SgAdmin.Groups.AttendanceAlerts
   alias SgAdminWeb.AdminGroupComponents
+  alias SgAdminWeb.GroupRosterComponents
   alias SgAdminWeb.Helpers.GroupRoster
 
   @impl true
@@ -418,7 +419,8 @@ defmodule SgAdminWeb.AdminGroupLive do
             parent_options={@parent_options}
           />
 
-          <AdminGroupComponents.leadership_section
+          <GroupRosterComponents.leadership_section
+            admin?
             group={@group}
             group_type_settings={@group_type_settings}
             leadership={@leadership}
@@ -442,7 +444,7 @@ defmodule SgAdminWeb.AdminGroupLive do
 
       <.destructive_dialog dialog={@dialog} typed={@dialog_typed} />
 
-      <AdminGroupComponents.add_people_modal
+      <GroupRosterComponents.add_people_modal
         add_modal_open?={@add_modal_open?}
         add_query={@add_query}
         add_selected={@add_selected}

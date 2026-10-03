@@ -21,6 +21,7 @@ defmodule SgAdminWeb.MembersLive do
   alias SgAdmin.Groups
   alias SgAdmin.Groups.AttendanceAlerts
   alias SgAdminWeb.Components.GroupSwitcher
+  alias SgAdminWeb.GroupRosterComponents
   alias SgAdminWeb.MembersComponents
   alias SgAdminWeb.Helpers.GroupRoster
 
@@ -351,7 +352,7 @@ defmodule SgAdminWeb.MembersLive do
                 tracked_events={@tracked_events}
               />
 
-              <MembersComponents.leadership_section
+              <GroupRosterComponents.leadership_section
                 group={@group}
                 group_type_settings={@group_type_settings}
                 leadership={@leadership}
@@ -381,7 +382,7 @@ defmodule SgAdminWeb.MembersLive do
         current_group_id={@group.id}
       />
 
-      <MembersComponents.add_people_modal
+      <GroupRosterComponents.add_people_modal
         add_kind={@add_kind}
         add_modal_open?={@add_modal_open?}
         add_query={@add_query}

@@ -156,4 +156,4 @@ seguimiento, asistencia ni membresías a Accounts fuera de los tres casos de arr
 
 ## Pendiente conocido
 
-- `AdminGroupComponents` y `MembersComponents` repiten casi igual las secciones de responsables (`leadership_section`), personas, tarjeta de registro (`attendance_record_card`) y el modal de añadir personas. Unificarlas queda para otra ronda.
+- `AdminGroupComponents` y `MembersComponents` conservan por separado la sección de personas y la tarjeta de registro: no son duplicados, cada pantalla muestra cosas distintas (estados de fila y aprobación, selector miembro/invitado, textos de admin). Lo que sí era común vive en `GroupRosterComponents` (responsables, modal de añadir personas y helpers de etiquetas).
