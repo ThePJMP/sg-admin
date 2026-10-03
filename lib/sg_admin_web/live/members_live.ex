@@ -3,7 +3,7 @@ defmodule SgAdminWeb.MembersLive do
   Roster management for one `Group`, leader-facing. Adding a member means
   searching the whole church's `Profile` catalog (same pattern as
   `SgAdminWeb.AdminGroupLive`'s "Añadir personas" — adding someone already
-  in another group *moves* them here, see `move_to_group/4`) or creating a
+  in another group *moves* them here, see `GroupRoster.move_to_group/4`) or creating a
   new roster-only `Profile` inline (no linked `User`) via "Crear persona
   nueva". The same flow adds a `kind: :guest` row instead — someone the
   group is following who isn't a member yet; "Convertir a miembro" promotes
@@ -18,11 +18,11 @@ defmodule SgAdminWeb.MembersLive do
   """
   use SgAdminWeb, :live_view
 
-  alias SgAdmin.Accounts
   alias SgAdmin.Groups
   alias SgAdmin.Groups.AttendanceAlerts
   alias SgAdminWeb.Components.GroupSwitcher
   alias SgAdminWeb.Helpers.EsDate
+  alias SgAdminWeb.Helpers.GroupRoster
 
   def mount(%{"id" => group_id}, _session, socket) do
     {:ok,
@@ -92,8 +92,8 @@ defmodule SgAdminWeb.MembersLive do
       tracked_events: tracked_events,
       reporting_events: reporting_events,
       member_profile_ids: member_profile_ids,
-      catalog: catalog(actor, group.organization_id),
-      last_attendance: last_attendance(id),
+      catalog: GroupRoster.catalog(actor, group.organization_id),
+      last_attendance: GroupRoster.last_attendance(id),
       registro: registro(id, memberships),
       switcher_rows: switcher_rows(actor, group.id),
       page_title: "Miembros — #{group.name}"
@@ -135,62 +135,6 @@ defmodule SgAdminWeb.MembersLive do
   defp row_rank(%{approval_status: :pending}), do: 0
   defp row_rank(%{active: true}), do: 1
   defp row_rank(_), do: 2
-
-  defp catalog(actor, organization_id) do
-    current_group =
-      Groups.list_group_memberships!(
-        authorize?: false,
-        query: [
-          filter: [
-            active: true,
-            approval_status: :approved,
-            group: [organization_id: organization_id]
-          ]
-        ],
-        load: [group: [:parent]]
-      )
-      |> Map.new(fn m ->
-        {m.profile_id, {m.group.name, m.group.parent && m.group.parent.name}}
-      end)
-
-    Accounts.list_profiles!(actor: actor)
-    |> Enum.map(fn p ->
-      %{
-        id: p.id,
-        name: p.name,
-        norm: norm(p.name),
-        meta: catalog_meta(Map.get(current_group, p.id), p)
-      }
-    end)
-    |> Enum.sort_by(& &1.name)
-  end
-
-  defp catalog_meta({group_name, ancestor_name}, _p) when is_binary(ancestor_name),
-    do: "#{group_name} · #{ancestor_name}"
-
-  defp catalog_meta({group_name, _}, _p), do: group_name
-
-  defp catalog_meta(nil, %{inserted_at: inserted_at}),
-    do: "Sin grupo · alta #{EsDate.short(DateTime.to_date(inserted_at))}"
-
-  defp norm(string) do
-    string
-    |> String.normalize(:nfd)
-    |> String.replace(~r/[\x{0300}-\x{036f}]/u, "")
-    |> String.downcase()
-  end
-
-  defp last_attendance(group_id) do
-    Groups.list_meeting_attendances!(
-      authorize?: false,
-      query: [filter: [meeting: [group_id: group_id], status: [in: [:present, :justified]]]],
-      load: [:meeting]
-    )
-    |> Enum.group_by(& &1.profile_id)
-    |> Map.new(fn {profile_id, rows} ->
-      {profile_id, rows |> Enum.map(& &1.meeting.week_date) |> Enum.max(Date)}
-    end)
-  end
 
   defp registro(group_id, memberships) do
     anchor = Date.beginning_of_week(SgAdmin.LocalDate.today())
@@ -254,14 +198,14 @@ defmodule SgAdminWeb.MembersLive do
       if Enum.any?(selected, &(&1.id == id)) do
         Enum.reject(selected, &(&1.id == id))
       else
-        selected ++ [%{id: id, name: params["name"], new?: new_ref?(id)}]
+        selected ++ [%{id: id, name: params["name"], new?: GroupRoster.new_ref?(id)}]
       end
 
     {:noreply, assign(socket, add_selected: selected)}
   end
 
   def handle_event("add_search_submit", _params, socket) do
-    case add_results(socket.assigns) do
+    case GroupRoster.add_results(socket.assigns) do
       {:results, rows} ->
         case Enum.find(rows, &(not &1.member? and not &1.selected?)) do
           nil ->
@@ -269,7 +213,8 @@ defmodule SgAdminWeb.MembersLive do
 
           r ->
             selected =
-              socket.assigns.add_selected ++ [%{id: r.id, name: r.name, new?: new_ref?(r.id)}]
+              socket.assigns.add_selected ++
+                [%{id: r.id, name: r.name, new?: GroupRoster.new_ref?(r.id)}]
 
             {:noreply, assign(socket, add_selected: selected)}
         end
@@ -303,8 +248,8 @@ defmodule SgAdminWeb.MembersLive do
 
     added_ids =
       for selection <- socket.assigns.add_selected do
-        profile_id = resolve_profile_id(selection, actor)
-        move_to_group(profile_id, group_id, kind, actor)
+        profile_id = GroupRoster.resolve_profile_id(selection, actor)
+        GroupRoster.move_to_group(profile_id, group_id, actor, kind: kind)
         profile_id
       end
 
@@ -317,7 +262,7 @@ defmodule SgAdminWeb.MembersLive do
        add_kind: :member,
        just_added_ids: MapSet.union(socket.assigns.just_added_ids, MapSet.new(added_ids))
      )
-     |> put_flash(:info, added_toast(length(added_ids)))
+     |> put_flash(:info, GroupRoster.added_toast(length(added_ids)))
      |> load()}
   end
 
@@ -385,87 +330,6 @@ defmodule SgAdminWeb.MembersLive do
     {:noreply, load(socket)}
   end
 
-  defp new_ref?(id), do: String.starts_with?(id, "new:")
-
-  defp resolve_profile_id(%{new?: true, name: name}, actor) do
-    {first_name, last_name} =
-      case String.split(String.trim(name), " ", parts: 2) do
-        [first] -> {first, ""}
-        [first, rest] -> {first, rest}
-      end
-
-    Accounts.create_roster_member!(
-      %{first_name: first_name, paternal_last_name: last_name},
-      actor: actor
-    )
-    |> Map.get(:id)
-  end
-
-  defp resolve_profile_id(%{id: profile_id}, _actor), do: profile_id
-
-  # Adding someone already in another group *moves* them here: their other
-  # active memberships come off, and the row in this group is reactivated (or
-  # created). Their attendance history stays untouched.
-  defp move_to_group(profile_id, group_id, kind, actor) do
-    existing =
-      Groups.list_group_memberships!(
-        authorize?: false,
-        query: [filter: [profile_id: profile_id]]
-      )
-
-    for m <- existing, m.group_id != group_id, m.active do
-      Groups.update_membership!(m, %{active: false}, actor: actor)
-    end
-
-    case Enum.find(existing, &(&1.group_id == group_id)) do
-      nil ->
-        Groups.create_membership!(
-          %{profile_id: profile_id, group_id: group_id, role: :member, kind: kind},
-          actor: actor
-        )
-
-      %{active: true} = m ->
-        if m.kind != kind, do: Groups.update_membership!(m, %{kind: kind}, actor: actor), else: m
-
-      m ->
-        Groups.update_membership!(m, %{active: true, kind: kind}, actor: actor)
-    end
-  end
-
-  defp added_toast(1), do: "1 persona se añadió al grupo"
-  defp added_toast(n), do: "#{n} personas se añadieron al grupo"
-
-  defp add_cta([]), do: "Añadir al grupo"
-  defp add_cta([_]), do: "Añadir 1 persona al grupo"
-  defp add_cta(selected), do: "Añadir #{length(selected)} personas al grupo"
-
-  # {:empty_query, catalog_size} | {:no_results, typed} | {:results, [row]}
-  defp add_results(assigns) do
-    typed = String.trim(assigns.add_query)
-    query = norm(typed)
-
-    if query == "" do
-      {:empty_query, length(assigns.catalog)}
-    else
-      selected_ids = MapSet.new(assigns.add_selected, & &1.id)
-
-      rows =
-        assigns.catalog
-        |> Enum.filter(&String.contains?(&1.norm, query))
-        |> Enum.map(fn c ->
-          %{
-            id: c.id,
-            name: c.name,
-            meta: c.meta,
-            member?: MapSet.member?(assigns.member_profile_ids, c.id),
-            selected?: MapSet.member?(selected_ids, c.id)
-          }
-        end)
-
-      if rows == [], do: {:no_results, typed}, else: {:results, rows}
-    end
-  end
-
   defp can_approve?(membership, actor) do
     Groups.can_approve_membership?(actor, membership)
   end
@@ -489,11 +353,6 @@ defmodule SgAdminWeb.MembersLive do
 
   defp at_risk_date?(nil), do: true
   defp at_risk_date?(%Date{} = date), do: Date.diff(SgAdmin.LocalDate.today(), date) > 21
-
-  defp since_label(%DateTime{} = inserted_at) do
-    date = DateTime.to_date(inserted_at)
-    if date == SgAdmin.LocalDate.today(), do: "hoy", else: EsDate.short(date)
-  end
 
   # single-source-of-truth for which action(s) a row's trailing cell shows.
   defp row_state(%{approval_status: :pending}), do: :pending
@@ -649,7 +508,7 @@ defmodule SgAdminWeb.MembersLive do
                             </span>
                           </div>
                           <div class="mt-0.5 text-xs text-base-content/70">
-                            Desde {since_label(m.inserted_at)}
+                            Desde {GroupRoster.since_label(m.inserted_at)}
                           </div>
                         </td>
                         <td>
@@ -889,7 +748,7 @@ defmodule SgAdminWeb.MembersLive do
           </div>
 
           <div class="mt-4 min-h-[120px] flex-1 overflow-y-auto border-y border-base-300">
-            <% results = add_results(assigns) %>
+            <% results = GroupRoster.add_results(assigns) %>
             <div
               :if={match?({:empty_query, _}, results)}
               class="px-6 py-6 text-sm text-base-content/70"
@@ -946,7 +805,7 @@ defmodule SgAdminWeb.MembersLive do
               disabled={@add_selected == []}
               class="btn btn-primary btn-sm"
             >
-              {add_cta(@add_selected)}
+              {GroupRoster.add_cta(@add_selected)}
             </button>
             <button type="button" phx-click="close_add_modal" class="btn btn-outline btn-sm">
               Cancelar
