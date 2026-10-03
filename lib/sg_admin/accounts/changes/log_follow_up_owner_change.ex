@@ -25,7 +25,7 @@ defmodule SgAdmin.Accounts.Changes.LogFollowUpOwnerChange do
   defp log_handoff(profile, previous_id, new_id, actor) do
     body = "Responsable de seguimiento: #{owner_name(previous_id)} → #{owner_name(new_id)}"
 
-    SgAdmin.Groups.log_handoff!(%{body: body, profile_id: profile.id},
+    SgAdmin.FollowUp.log_handoff!(%{body: body, profile_id: profile.id},
       actor: actor,
       authorize?: false
     )

@@ -19,7 +19,7 @@ defmodule SgAdminWeb.CapturaLive do
 
   require Ash.Query
 
-  alias SgAdmin.{Accounts, Groups}
+  alias SgAdmin.{Accounts, FollowUp, Groups}
   alias SgAdmin.Groups.{Checks.ActorCapturedRecently, EligibleOwners, FollowUpCase}
   alias SgAdminWeb.Helpers.EsDate
 
@@ -99,7 +99,7 @@ defmodule SgAdminWeb.CapturaLive do
 
   def handle_event("undo", %{"id" => id}, socket) do
     with %{} = follow_up <- Enum.find(socket.assigns.recent, &(&1.id == id)),
-         :ok <- Groups.undo_case_capture(follow_up, actor: socket.assigns.current_user) do
+         :ok <- FollowUp.undo_case_capture(follow_up, actor: socket.assigns.current_user) do
       {:noreply, socket |> put_flash(:info, "Captura deshecha.") |> load_recent()}
     else
       _ -> {:noreply, put_flash(socket, :error, "Ya no se puede deshacer esta captura.")}
@@ -117,9 +117,9 @@ defmodule SgAdminWeb.CapturaLive do
       |> MapSet.new(& &1.track_id)
 
     [actor: actor]
-    |> Groups.list_follow_up_tracks!()
+    |> FollowUp.list_follow_up_tracks!()
     |> Enum.filter(&(actor.admin or MapSet.member?(team_track_ids, &1.id)))
-    |> Enum.filter(&(Groups.list_track_stages!(&1.id, authorize?: false) != []))
+    |> Enum.filter(&(FollowUp.list_track_stages!(&1.id, authorize?: false) != []))
   end
 
   defp initial_params(tracks) do
@@ -150,7 +150,7 @@ defmodule SgAdminWeb.CapturaLive do
   defp capture(selected, params, actor) do
     Ash.transact([Accounts.Profile, FollowUpCase], fn ->
       with {:ok, profile} <- person(selected, params, actor),
-           {:ok, _case} <- Groups.open_follow_up_case(case_attrs(profile, params), actor: actor) do
+           {:ok, _case} <- FollowUp.open_follow_up_case(case_attrs(profile, params), actor: actor) do
         profile
       end
     end)
@@ -251,12 +251,12 @@ defmodule SgAdminWeb.CapturaLive do
         filter: [opened_by_id: me, inserted_at: [greater_than: since]],
         sort: [inserted_at: :desc]
       )
-      |> Groups.list_follow_up_cases!()
+      |> FollowUp.list_follow_up_cases!()
 
     assign(socket, recent: recent)
   end
 
-  defp sources_for(track_id), do: Groups.list_case_sources!(track_id, authorize?: false)
+  defp sources_for(track_id), do: FollowUp.list_case_sources!(track_id, authorize?: false)
 
   defp blank_to_nil(""), do: nil
   defp blank_to_nil(value), do: value

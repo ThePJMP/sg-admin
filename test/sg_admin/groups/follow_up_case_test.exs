@@ -9,7 +9,7 @@ defmodule SgAdmin.Groups.FollowUpCaseTest do
 
   import SgAdmin.FollowUpFixtures
 
-  alias SgAdmin.{Accounts, Groups}
+  alias SgAdmin.{Accounts, FollowUp}
   alias SgAdmin.Accounts.Profile
   alias SgAdmin.Groups.Activity
 
@@ -68,7 +68,7 @@ defmodule SgAdmin.Groups.FollowUpCaseTest do
       %{track: empty} = track!(ctx.admin, ctx.group.organization_id, stages: [])
 
       assert {:error, %Ash.Error.Invalid{}} =
-               Groups.open_follow_up_case(%{profile_id: ctx.person.id, track_id: empty.id},
+               FollowUp.open_follow_up_case(%{profile_id: ctx.person.id, track_id: empty.id},
                  actor: ctx.admin
                )
     end
@@ -77,11 +77,11 @@ defmodule SgAdmin.Groups.FollowUpCaseTest do
       first = open_case!(ctx.admin, ctx.track, ctx.person)
 
       assert {:error, %Ash.Error.Invalid{}} =
-               Groups.open_follow_up_case(%{profile_id: ctx.person.id, track_id: ctx.track.id},
+               FollowUp.open_follow_up_case(%{profile_id: ctx.person.id, track_id: ctx.track.id},
                  actor: ctx.admin
                )
 
-      Groups.close_case_by_exception!(
+      FollowUp.close_case_by_exception!(
         first,
         %{closure_reason_id: ctx.moved.id, closure_note: "Se fue"},
         actor: ctx.admin
@@ -104,7 +104,7 @@ defmodule SgAdmin.Groups.FollowUpCaseTest do
       add_member!(ctx.admin, ctx.group, third)
 
       assert {:error, %Ash.Error.Forbidden{}} =
-               Groups.open_follow_up_case(%{profile_id: third.id, track_id: ctx.track.id},
+               FollowUp.open_follow_up_case(%{profile_id: third.id, track_id: ctx.track.id},
                  actor: outsider
                )
     end
@@ -117,7 +117,7 @@ defmodule SgAdmin.Groups.FollowUpCaseTest do
       case = open_case!(coordinator, ctx.track, ctx.person)
 
       assigned =
-        Groups.assign_case_owner!(case, %{owner_id: ctx.leader_profile.id}, actor: coordinator)
+        FollowUp.assign_case_owner!(case, %{owner_id: ctx.leader_profile.id}, actor: coordinator)
 
       assert assigned.owner_id == ctx.leader_profile.id
 
@@ -128,7 +128,10 @@ defmodule SgAdmin.Groups.FollowUpCaseTest do
       assert id == case.id
 
       # Same owner again: nothing new in the timeline.
-      Groups.assign_case_owner!(assigned, %{owner_id: ctx.leader_profile.id}, actor: coordinator)
+      FollowUp.assign_case_owner!(assigned, %{owner_id: ctx.leader_profile.id},
+        actor: coordinator
+      )
+
       assert [_] = activities(ctx.person, :handoff)
     end
 
@@ -138,7 +141,7 @@ defmodule SgAdmin.Groups.FollowUpCaseTest do
       add_member!(ctx.admin, ctx.group, member)
 
       assert {:error, %Ash.Error.Invalid{}} =
-               Groups.assign_case_owner(case, %{owner_id: member.id}, actor: ctx.admin)
+               FollowUp.assign_case_owner(case, %{owner_id: member.id}, actor: ctx.admin)
     end
 
     test "a leader hands the case only to themselves or someone they manage", ctx do
@@ -147,10 +150,10 @@ defmodule SgAdmin.Groups.FollowUpCaseTest do
       {_, far_leader} = leader_of!(ctx.admin, other_group, "Lider Lejano")
 
       assert {:error, %Ash.Error.Invalid{}} =
-               Groups.assign_case_owner(case, %{owner_id: far_leader.id}, actor: ctx.leader)
+               FollowUp.assign_case_owner(case, %{owner_id: far_leader.id}, actor: ctx.leader)
 
       assert {:ok, %{owner_id: owner_id}} =
-               Groups.assign_case_owner(case, %{owner_id: ctx.leader_profile.id},
+               FollowUp.assign_case_owner(case, %{owner_id: ctx.leader_profile.id},
                  actor: ctx.leader
                )
 
@@ -173,13 +176,13 @@ defmodule SgAdmin.Groups.FollowUpCaseTest do
     test "moving logs a stage_change tied to the case; a no-op logs nothing", ctx do
       case = open_case!(ctx.leader, ctx.track, ctx.person)
 
-      moved = Groups.set_case_stage!(case, %{stage_id: ctx.second.id}, actor: ctx.leader)
+      moved = FollowUp.set_case_stage!(case, %{stage_id: ctx.second.id}, actor: ctx.leader)
       assert moved.stage_id == ctx.second.id
 
       assert [%{body: "Consolidación: Primera visita → Discipulado"}] =
                activities(ctx.person, :stage_change)
 
-      Groups.set_case_stage!(moved, %{stage_id: ctx.second.id}, actor: ctx.leader)
+      FollowUp.set_case_stage!(moved, %{stage_id: ctx.second.id}, actor: ctx.leader)
       assert [_] = activities(ctx.person, :stage_change)
     end
 
@@ -188,7 +191,7 @@ defmodule SgAdmin.Groups.FollowUpCaseTest do
       case = open_case!(ctx.leader, ctx.track, ctx.person)
 
       assert {:error, %Ash.Error.Invalid{}} =
-               Groups.set_case_stage(case, %{stage_id: foreign.id}, actor: ctx.leader)
+               FollowUp.set_case_stage(case, %{stage_id: foreign.id}, actor: ctx.leader)
     end
   end
 
@@ -205,21 +208,21 @@ defmodule SgAdmin.Groups.FollowUpCaseTest do
     end
 
     test "the leader proposes and cannot approve their own proposal", ctx do
-      proposed = Groups.propose_case_closure!(ctx.case, actor: ctx.leader)
+      proposed = FollowUp.propose_case_closure!(ctx.case, actor: ctx.leader)
       assert proposed.status == :closure_requested
       assert proposed.closure_requested_by_id == ctx.leader_profile.id
 
       assert {:error, %Ash.Error.Forbidden{}} =
-               Groups.approve_case_closure(proposed, %{closure_reason_id: ctx.integrated.id},
+               FollowUp.approve_case_closure(proposed, %{closure_reason_id: ctx.integrated.id},
                  actor: ctx.leader
                )
     end
 
     test "the coordinator approves with a reason and the closure is recorded", ctx do
-      proposed = Groups.propose_case_closure!(ctx.case, actor: ctx.leader)
+      proposed = FollowUp.propose_case_closure!(ctx.case, actor: ctx.leader)
 
       closed =
-        Groups.approve_case_closure!(
+        FollowUp.approve_case_closure!(
           proposed,
           %{closure_reason_id: ctx.integrated.id, closure_note: "Ya está en su grupo"},
           actor: ctx.coordinator
@@ -233,40 +236,40 @@ defmodule SgAdmin.Groups.FollowUpCaseTest do
     end
 
     test "approval needs a reason of the case's own track", ctx do
-      proposed = Groups.propose_case_closure!(ctx.case, actor: ctx.leader)
+      proposed = FollowUp.propose_case_closure!(ctx.case, actor: ctx.leader)
 
       %{reasons: [foreign]} =
         track!(ctx.admin, ctx.group.organization_id, reasons: [{"Ajeno", :other}])
 
       assert {:error, %Ash.Error.Invalid{}} =
-               Groups.approve_case_closure(proposed, %{}, actor: ctx.coordinator)
+               FollowUp.approve_case_closure(proposed, %{}, actor: ctx.coordinator)
 
       assert {:error, %Ash.Error.Invalid{}} =
-               Groups.approve_case_closure(proposed, %{closure_reason_id: foreign.id},
+               FollowUp.approve_case_closure(proposed, %{closure_reason_id: foreign.id},
                  actor: ctx.coordinator
                )
     end
 
     test "only an open case can be proposed, only a proposal can be approved", ctx do
       assert {:error, %Ash.Error.Invalid{}} =
-               Groups.approve_case_closure(ctx.case, %{closure_reason_id: ctx.integrated.id},
+               FollowUp.approve_case_closure(ctx.case, %{closure_reason_id: ctx.integrated.id},
                  actor: ctx.coordinator
                )
 
-      proposed = Groups.propose_case_closure!(ctx.case, actor: ctx.leader)
+      proposed = FollowUp.propose_case_closure!(ctx.case, actor: ctx.leader)
 
       assert {:error, %Ash.Error.Invalid{}} =
-               Groups.propose_case_closure(proposed, actor: ctx.leader)
+               FollowUp.propose_case_closure(proposed, actor: ctx.leader)
     end
 
     test "returning to the owner needs a note and reopens the case", ctx do
-      proposed = Groups.propose_case_closure!(ctx.case, actor: ctx.leader)
+      proposed = FollowUp.propose_case_closure!(ctx.case, actor: ctx.leader)
 
       assert {:error, %Ash.Error.Invalid{}} =
-               Groups.return_case_to_owner(proposed, %{}, actor: ctx.coordinator)
+               FollowUp.return_case_to_owner(proposed, %{}, actor: ctx.coordinator)
 
       returned =
-        Groups.return_case_to_owner!(proposed, %{note: "Falta visitar a la familia"},
+        FollowUp.return_case_to_owner!(proposed, %{note: "Falta visitar a la familia"},
           actor: ctx.coordinator
         )
 
@@ -281,12 +284,12 @@ defmodule SgAdmin.Groups.FollowUpCaseTest do
 
     test "closing by exception needs reason and note, and is marked as such", ctx do
       assert {:error, %Ash.Error.Invalid{}} =
-               Groups.close_case_by_exception(ctx.case, %{closure_reason_id: ctx.moved.id},
+               FollowUp.close_case_by_exception(ctx.case, %{closure_reason_id: ctx.moved.id},
                  actor: ctx.coordinator
                )
 
       closed =
-        Groups.close_case_by_exception!(
+        FollowUp.close_case_by_exception!(
           ctx.case,
           %{closure_reason_id: ctx.moved.id, closure_note: "Se mudó de ciudad"},
           actor: ctx.coordinator
@@ -298,7 +301,7 @@ defmodule SgAdmin.Groups.FollowUpCaseTest do
                activities(ctx.person, :case_closed)
 
       assert {:error, %Ash.Error.Forbidden{}} =
-               Groups.close_case_by_exception(
+               FollowUp.close_case_by_exception(
                  ctx.case,
                  %{closure_reason_id: ctx.moved.id, closure_note: "x"},
                  actor: ctx.leader
@@ -307,20 +310,20 @@ defmodule SgAdmin.Groups.FollowUpCaseTest do
 
     test "reopening is the coordinator's and fails if another case is already open", ctx do
       closed =
-        Groups.close_case_by_exception!(
+        FollowUp.close_case_by_exception!(
           ctx.case,
           %{closure_reason_id: ctx.moved.id, closure_note: "Prueba"},
           actor: ctx.coordinator
         )
 
-      assert {:error, %Ash.Error.Forbidden{}} = Groups.reopen_case(closed, actor: ctx.leader)
+      assert {:error, %Ash.Error.Forbidden{}} = FollowUp.reopen_case(closed, actor: ctx.leader)
 
-      reopened = Groups.reopen_case!(closed, actor: ctx.coordinator)
+      reopened = FollowUp.reopen_case!(closed, actor: ctx.coordinator)
       assert reopened.status == :open
       assert is_nil(reopened.closed_at) and is_nil(reopened.closure_reason_id)
 
       closed_again =
-        Groups.close_case_by_exception!(
+        FollowUp.close_case_by_exception!(
           reopened,
           %{closure_reason_id: ctx.moved.id, closure_note: "Otra vez"},
           actor: ctx.coordinator
@@ -329,7 +332,7 @@ defmodule SgAdmin.Groups.FollowUpCaseTest do
       open_case!(ctx.admin, ctx.track, ctx.person)
 
       assert {:error, %Ash.Error.Invalid{}} =
-               Groups.reopen_case(closed_again, actor: ctx.coordinator)
+               FollowUp.reopen_case(closed_again, actor: ctx.coordinator)
     end
   end
 
@@ -340,11 +343,13 @@ defmodule SgAdmin.Groups.FollowUpCaseTest do
       case = open_case!(capture, ctx.track, ctx.person)
 
       assert {:error, %Ash.Error.Forbidden{}} =
-               Groups.undo_case_capture(case, actor: other_capture)
+               FollowUp.undo_case_capture(case, actor: other_capture)
 
-      assert {:error, %Ash.Error.Forbidden{}} = Groups.undo_case_capture(case, actor: ctx.leader)
-      assert :ok = Groups.undo_case_capture(case, actor: capture)
-      assert [] = Groups.list_follow_up_cases_for_profile!(ctx.person.id, authorize?: false)
+      assert {:error, %Ash.Error.Forbidden{}} =
+               FollowUp.undo_case_capture(case, actor: ctx.leader)
+
+      assert :ok = FollowUp.undo_case_capture(case, actor: capture)
+      assert [] = FollowUp.list_follow_up_cases_for_profile!(ctx.person.id, authorize?: false)
     end
 
     test "not after the window", ctx do
@@ -360,7 +365,7 @@ defmodule SgAdmin.Groups.FollowUpCaseTest do
           inserted_at: DateTime.add(DateTime.utc_now(), -2, :hour)
         })
 
-      assert {:error, %Ash.Error.Forbidden{}} = Groups.undo_case_capture(old, actor: capture)
+      assert {:error, %Ash.Error.Forbidden{}} = FollowUp.undo_case_capture(old, actor: capture)
     end
   end
 
@@ -372,7 +377,7 @@ defmodule SgAdmin.Groups.FollowUpCaseTest do
       other_group = create_group!(ctx.admin, "Otra red", ctx.group.organization_id)
       {outsider, _} = leader_of!(ctx.admin, other_group, "Lider Ajeno")
 
-      ids = fn actor -> Groups.list_follow_up_cases!(actor: actor) |> Enum.map(& &1.id) end
+      ids = fn actor -> FollowUp.list_follow_up_cases!(actor: actor) |> Enum.map(& &1.id) end
 
       assert case.id in ids.(ctx.leader)
       assert case.id in ids.(capture)

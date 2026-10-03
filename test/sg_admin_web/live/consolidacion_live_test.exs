@@ -14,7 +14,8 @@ defmodule SgAdminWeb.ConsolidacionLiveTest do
   import SgAdmin.FollowUpFixtures
   require Ash.Query
 
-  alias SgAdmin.Groups
+  alias SgAdmin.FollowUp
+
   alias SgAdmin.Accounts.Profile
   alias SgAdmin.Groups.{Activity, FollowUpCase, Membership}
 
@@ -38,7 +39,7 @@ defmodule SgAdminWeb.ConsolidacionLiveTest do
 
     beto = person_in!(admin, group, "Beto Avanzado")
     beto_case = open_case!(admin, track, beto)
-    Groups.set_case_stage!(beto_case, %{stage_id: second.id}, actor: admin)
+    FollowUp.set_case_stage!(beto_case, %{stage_id: second.id}, actor: admin)
 
     open_case!(admin, track, person_in!(admin, other, "Carla Ajena"))
     person_in!(admin, group, "Dani Establecido")
@@ -81,7 +82,7 @@ defmodule SgAdminWeb.ConsolidacionLiveTest do
     open_case!(admin, track, person_in!(admin, group, "Beto Suelto"))
 
     asking = open_case!(admin, track, person_in!(admin, group, "Carla Pide"))
-    Groups.propose_case_closure!(asking, actor: leader)
+    FollowUp.propose_case_closure!(asking, actor: leader)
 
     conn = log_in_user(conn, leader)
 
@@ -191,17 +192,17 @@ defmodule SgAdminWeb.ConsolidacionLiveTest do
     with_chip = open_case!(admin, track, person_in!(admin, group, "Ana Con"))
 
     check =
-      Groups.create_closure_criterion!(
+      FollowUp.create_closure_criterion!(
         %{track_id: track.id, kind: :manual_check, label: "Fiesta"},
         actor: admin
       )
 
-    Groups.create_closure_criterion!(
+    FollowUp.create_closure_criterion!(
       %{track_id: track.id, kind: :manual_check, label: "Extra", required?: false},
       actor: admin
     )
 
-    Groups.mark_case_check!(%{follow_up_case_id: with_chip.id, criterion_id: check.id},
+    FollowUp.mark_case_check!(%{follow_up_case_id: with_chip.id, criterion_id: check.id},
       actor: leader
     )
 
@@ -260,7 +261,7 @@ defmodule SgAdminWeb.ConsolidacionLiveTest do
     assert has_element?(view, "#closure-criteria", "últimas 6 semanas")
 
     # Required <-> optional, and archiving.
-    [first | _] = Groups.list_closure_criteria!(track.id, actor: admin)
+    [first | _] = FollowUp.list_closure_criteria!(track.id, actor: admin)
     view |> element("#criterion-#{first.id} button", "Obligatorio") |> render_click()
     assert has_element?(view, "#criterion-#{first.id} button", "Opcional")
 
@@ -286,7 +287,7 @@ defmodule SgAdminWeb.ConsolidacionLiveTest do
       |> render_submit()
 
     assert html =~ "los días debe ser mayor que 0"
-    assert [] = Groups.list_closure_criteria!(track.id, actor: admin)
+    assert [] = FollowUp.list_closure_criteria!(track.id, actor: admin)
   end
 
   test "a track selector switches the columns", %{conn: conn} do
@@ -337,8 +338,8 @@ defmodule SgAdminWeb.ConsolidacionLiveTest do
     create_group!(admin, "Los Olivos")
     # The test database may carry tracks from the 10a backfill; archive them.
     Enum.each(
-      Groups.list_follow_up_tracks!(actor: admin),
-      &Groups.destroy_follow_up_track!(&1, actor: admin)
+      FollowUp.list_follow_up_tracks!(actor: admin),
+      &FollowUp.destroy_follow_up_track!(&1, actor: admin)
     )
 
     {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/consolidacion")
@@ -363,7 +364,7 @@ defmodule SgAdminWeb.ConsolidacionLiveTest do
     |> render_click()
 
     assert ["Discipulado", "Primera visita", "Bautismo"] =
-             Groups.list_track_stages!(track.id, actor: admin) |> Enum.map(& &1.name)
+             FollowUp.list_track_stages!(track.id, actor: admin) |> Enum.map(& &1.name)
 
     admin_tab(view, track, "motivos")
 
@@ -383,7 +384,7 @@ defmodule SgAdminWeb.ConsolidacionLiveTest do
 
     # The role is editable in place.
     [member] =
-      Groups.list_track_team_members!(actor: admin, query: [filter: [track_id: track.id]])
+      FollowUp.list_track_team_members!(actor: admin, query: [filter: [track_id: track.id]])
 
     view |> form("#role-#{member.id}", %{role: "capture"}) |> render_change()
     assert %{role: :capture} = Ash.reload!(member, authorize?: false)
@@ -394,7 +395,7 @@ defmodule SgAdminWeb.ConsolidacionLiveTest do
     view |> element("button", "Nueva ruta") |> render_click()
     view |> form("#new-track", %{name: "Visita"}) |> render_submit()
 
-    assert "Visita" in (Groups.list_follow_up_tracks!(actor: admin) |> Enum.map(& &1.name))
+    assert "Visita" in (FollowUp.list_follow_up_tracks!(actor: admin) |> Enum.map(& &1.name))
   end
 
   test "the profile lists its cases and takes the owner from the open one", %{conn: conn} do
@@ -433,7 +434,7 @@ defmodule SgAdminWeb.ConsolidacionLiveTest do
     end
 
     test "search filters the list and 'Todas' includes archived tracks", ctx do
-      Groups.destroy_follow_up_track!(ctx.b, actor: ctx.admin)
+      FollowUp.destroy_follow_up_track!(ctx.b, actor: ctx.admin)
 
       {:ok, view, _html} = live(ctx.conn, ~p"/admin/consolidacion")
       assert has_element?(view, "#track-#{ctx.a.id}")
@@ -451,7 +452,7 @@ defmodule SgAdminWeb.ConsolidacionLiveTest do
     end
 
     test "an archived track can be restored from the list", ctx do
-      Groups.destroy_follow_up_track!(ctx.b, actor: ctx.admin)
+      FollowUp.destroy_follow_up_track!(ctx.b, actor: ctx.admin)
 
       {:ok, view, _html} = live(ctx.conn, ~p"/admin/consolidacion?ver=todas")
       view |> element("#track-#{ctx.b.id} button", "Restaurar") |> render_click()
@@ -490,7 +491,7 @@ defmodule SgAdminWeb.ConsolidacionLiveTest do
 
       assert %{archived_at: %DateTime{}} =
                ctx.admin
-               |> then(&Groups.list_all_follow_up_tracks!(actor: &1))
+               |> then(&FollowUp.list_all_follow_up_tracks!(actor: &1))
                |> Enum.find(&(&1.id == ctx.a.id))
     end
 
@@ -505,7 +506,7 @@ defmodule SgAdminWeb.ConsolidacionLiveTest do
       assert html =~ "Elige a una persona de la lista."
 
       assert [] =
-               Groups.list_track_team_members!(
+               FollowUp.list_track_team_members!(
                  actor: ctx.admin,
                  query: [filter: [track_id: ctx.a.id]]
                )

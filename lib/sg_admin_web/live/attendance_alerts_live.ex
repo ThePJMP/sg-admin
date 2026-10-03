@@ -22,6 +22,8 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
   use SgAdminWeb, :live_view
   require Ash.Query
 
+  alias SgAdmin.FollowUp
+
   alias SgAdmin.Groups
   alias SgAdmin.Groups.{AttendanceAlerts, AttendanceAlertSettings}
   alias SgAdmin.Groups.Queries.GroupSubtree
@@ -99,7 +101,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
       %{kind: kind, profile_id: profile_id, participant_ids: participant_ids}
       |> then(&if body == "", do: &1, else: Map.put(&1, :body, body))
 
-    case Groups.log_activity(attrs, actor: socket.assigns.current_user) do
+    case FollowUp.log_activity(attrs, actor: socket.assigns.current_user) do
       {:ok, activity} ->
         {:noreply,
          socket
@@ -141,7 +143,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
 
     with true <- MapSet.member?(socket.assigns.undoable, activity_id),
          {:ok, activity} <- Ash.get(SgAdmin.Groups.Activity, activity_id, actor: actor),
-         :ok <- Groups.destroy_activity(activity, actor: actor) do
+         :ok <- FollowUp.destroy_activity(activity, actor: actor) do
       {:noreply,
        socket
        |> update(:undoable, &MapSet.delete(&1, activity_id))
@@ -218,7 +220,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
   defp recent_activities(profile_ids, window_weeks) do
     cutoff = DateTime.add(DateTime.utc_now(), -window_weeks * 7 * 24 * 3600, :second)
 
-    Groups.list_activities!(
+    FollowUp.list_activities!(
       authorize?: false,
       query: [
         filter: [

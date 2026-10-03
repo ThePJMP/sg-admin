@@ -10,7 +10,7 @@ defmodule SgAdminWeb.CasoLiveTest do
   import SgAdmin.FollowUpFixtures
 
   alias SgAdmin.Accounts.Profile
-  alias SgAdmin.Groups
+  alias SgAdmin.FollowUp
   alias SgAdmin.Groups.FollowUpCase
 
   setup do
@@ -54,7 +54,7 @@ defmodule SgAdminWeb.CasoLiveTest do
   end
 
   test "the coordinator approves with a reason and can reopen", ctx do
-    Groups.propose_case_closure!(ctx.follow_up, actor: ctx.leader)
+    FollowUp.propose_case_closure!(ctx.follow_up, actor: ctx.leader)
 
     {:ok, view, _html} =
       build_conn()
@@ -77,7 +77,7 @@ defmodule SgAdminWeb.CasoLiveTest do
   end
 
   test "the coordinator returns a proposal with a note", ctx do
-    Groups.propose_case_closure!(ctx.follow_up, actor: ctx.leader)
+    FollowUp.propose_case_closure!(ctx.follow_up, actor: ctx.leader)
 
     {:ok, view, _html} =
       build_conn()
@@ -121,13 +121,13 @@ defmodule SgAdminWeb.CasoLiveTest do
   describe "requisitos de cierre" do
     setup ctx do
       fiesta =
-        Groups.create_closure_criterion!(
+        FollowUp.create_closure_criterion!(
           %{track_id: ctx.track.id, kind: :manual_check, label: "Fiesta de bienvenida"},
           actor: ctx.admin
         )
 
       lessons =
-        Groups.create_closure_criterion!(
+        FollowUp.create_closure_criterion!(
           %{
             track_id: ctx.track.id,
             kind: :manual_count,
@@ -187,7 +187,7 @@ defmodule SgAdminWeb.CasoLiveTest do
     end
 
     test "a closed case shows what was demanded, frozen", ctx do
-      Groups.close_case_by_exception!(
+      FollowUp.close_case_by_exception!(
         ctx.follow_up,
         %{closure_reason_id: ctx.integrated.id, closure_note: "Pedido"},
         actor: ctx.admin

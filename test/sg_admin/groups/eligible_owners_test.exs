@@ -9,6 +9,7 @@ defmodule SgAdmin.Groups.EligibleOwnersTest do
   import SgAdmin.FollowUpFixtures
 
   alias SgAdmin.Accounts.Profile
+  alias SgAdmin.FollowUp
   alias SgAdmin.Groups
   alias SgAdmin.Groups.{EligibleOwners, Group, GroupType}
 
@@ -109,13 +110,13 @@ defmodule SgAdmin.Groups.EligibleOwnersTest do
     follow_up = open_case!(ctx.admin, track, person)
 
     assert {:error, %Ash.Error.Invalid{errors: [%{field: :owner_id}]}} =
-             Groups.assign_case_owner(follow_up, %{owner_id: mentor.id}, actor: ctx.admin)
+             FollowUp.assign_case_owner(follow_up, %{owner_id: mentor.id}, actor: ctx.admin)
 
     small_leader =
       leader!(ctx.admin, group_of!(ctx.admin, ctx.org.id, "GP1", ctx.small), "Ana Pequeño")
 
     assert {:ok, %{owner_id: owner_id}} =
-             Groups.assign_case_owner(follow_up, %{owner_id: small_leader.id}, actor: ctx.admin)
+             FollowUp.assign_case_owner(follow_up, %{owner_id: small_leader.id}, actor: ctx.admin)
 
     assert owner_id == small_leader.id
   end
@@ -140,13 +141,13 @@ defmodule SgAdmin.Groups.EligibleOwnersTest do
     assert Ash.get!(Groups.FollowUpCase, follow_up.id, authorize?: false).owner_id == owner.id
     # Other edits to the case still work.
     assert {:ok, _} =
-             Groups.set_case_stage(follow_up, %{stage_id: stage_after(follow_up).id},
+             FollowUp.set_case_stage(follow_up, %{stage_id: stage_after(follow_up).id},
                actor: ctx.admin
              )
   end
 
   defp stage_after(follow_up) do
-    Groups.list_track_stages!(follow_up.track_id, authorize?: false)
+    FollowUp.list_track_stages!(follow_up.track_id, authorize?: false)
     |> Enum.find(&(&1.id != follow_up.stage_id))
   end
 end

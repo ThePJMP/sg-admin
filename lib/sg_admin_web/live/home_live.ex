@@ -17,6 +17,7 @@ defmodule SgAdminWeb.HomeLive do
   require Ash.Query
 
   alias SgAdmin.Accounts
+  alias SgAdmin.FollowUp
   alias SgAdmin.Groups
   alias SgAdmin.Groups.{AttendanceThresholds, NetworkAttendancePanel}
   alias SgAdmin.Groups.Queries.GroupSubtree
@@ -104,7 +105,7 @@ defmodule SgAdminWeb.HomeLive do
     actor = socket.assigns.current_user
 
     with {:ok, activity} <- Ash.get(SgAdmin.Groups.Activity, activity_id, actor: actor),
-         {:ok, _} <- Groups.complete_activity(activity, actor: actor) do
+         {:ok, _} <- FollowUp.complete_activity(activity, actor: actor) do
       {:noreply, socket |> put_flash(:info, "Tarea completada.") |> assign_pending_tasks()}
     else
       _ -> {:noreply, put_flash(socket, :error, "No se pudo completar la tarea.")}
@@ -115,7 +116,7 @@ defmodule SgAdminWeb.HomeLive do
     actor = socket.assigns.current_user
 
     with {:ok, activity} <- Ash.get(SgAdmin.Groups.Activity, activity_id, actor: actor),
-         {:ok, _} <- Groups.postpone_activity(activity, actor: actor) do
+         {:ok, _} <- FollowUp.postpone_activity(activity, actor: actor) do
       {:noreply,
        socket |> put_flash(:info, "Tarea pospuesta una semana.") |> assign_pending_tasks()}
     else
@@ -145,7 +146,7 @@ defmodule SgAdminWeb.HomeLive do
   # stage_change) aren't contact.
   defp assign_my_activities(socket) do
     activities =
-      SgAdmin.Groups.list_activities_involving!(socket.assigns.current_profile.id,
+      SgAdmin.FollowUp.list_activities_involving!(socket.assigns.current_profile.id,
         authorize?: false,
         query: [
           filter: [kind: [in: [:note, :call, :visit, :message]]],

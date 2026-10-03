@@ -12,6 +12,7 @@ defmodule SgAdminWeb.ProfileLive do
   require Ash.Query
 
   alias SgAdmin.Accounts
+  alias SgAdmin.FollowUp
   alias SgAdmin.Groups
   alias SgAdmin.Groups.PersonAttendance
   alias SgAdminWeb.ContactLinks
@@ -68,7 +69,7 @@ defmodule SgAdminWeb.ProfileLive do
           participant_ids: params["participant_ids"] || []
         }
 
-        case Groups.add_activity_task(attrs, actor: socket.assigns.current_user) do
+        case FollowUp.add_activity_task(attrs, actor: socket.assigns.current_user) do
           {:ok, _} ->
             {:noreply,
              socket
@@ -95,7 +96,7 @@ defmodule SgAdminWeb.ProfileLive do
           participant_ids: params["participant_ids"] || []
         }
 
-        Groups.log_activity!(attrs, actor: socket.assigns.current_user)
+        FollowUp.log_activity!(attrs, actor: socket.assigns.current_user)
 
         {:noreply,
          socket
@@ -225,7 +226,7 @@ defmodule SgAdminWeb.ProfileLive do
     kind = String.to_existing_atom(params["kind"] || "message")
     body = params["body"]
 
-    case Groups.log_activity(%{kind: kind, profile_id: profile_id, body: body},
+    case FollowUp.log_activity(%{kind: kind, profile_id: profile_id, body: body},
            actor: socket.assigns.current_user
          ) do
       {:ok, _activity} ->
@@ -244,7 +245,7 @@ defmodule SgAdminWeb.ProfileLive do
   # solo si no hay caso abierto — con uno abierto manda el caso.
   defp assign_follow_up_cases(socket) do
     cases =
-      Groups.list_follow_up_cases_for_profile!(socket.assigns.profile.id,
+      FollowUp.list_follow_up_cases_for_profile!(socket.assigns.profile.id,
         actor: socket.assigns.current_user,
         load: [:track, :stage, :owner, :closure_reason]
       )
@@ -335,7 +336,7 @@ defmodule SgAdminWeb.ProfileLive do
     profile_id = socket.assigns.profile.id
 
     authored =
-      Groups.list_activities!(
+      FollowUp.list_activities!(
         authorize?: false,
         query: [
           filter: [profile_id: profile_id],

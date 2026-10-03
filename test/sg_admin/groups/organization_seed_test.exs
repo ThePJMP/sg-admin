@@ -6,6 +6,8 @@ defmodule SgAdmin.Groups.OrganizationSeedTest do
   """
   use SgAdmin.DataCase, async: true
 
+  alias SgAdmin.FollowUp
+
   alias SgAdmin.Groups
   alias SgAdmin.Groups.Group
 
@@ -22,7 +24,7 @@ defmodule SgAdmin.Groups.OrganizationSeedTest do
     assert Enum.all?(stages, &(&1.track_id == track.id))
 
     assert Enum.any?(
-             Groups.list_closure_reasons!(track.id, authorize?: false),
+             FollowUp.list_closure_reasons!(track.id, authorize?: false),
              &(&1.outcome == :success)
            )
 
@@ -109,7 +111,7 @@ defmodule SgAdmin.Groups.OrganizationSeedTest do
       person = Ash.Seed.seed!(SgAdmin.Accounts.Profile, %{name: "Ana Nueva"})
 
       follow_up =
-        Groups.open_follow_up_case!(%{profile_id: person.id, track_id: track.id},
+        FollowUp.open_follow_up_case!(%{profile_id: person.id, track_id: track.id},
           authorize?: false
         )
 

@@ -14,7 +14,7 @@ defmodule SgAdmin.Groups.FollowUpSeed do
   `:celebration` y `:group_meeting`; sin ellos el de celebración se omite y el
   del grupo usa los eventos que definen presencia.
   """
-  alias SgAdmin.Groups
+  alias SgAdmin.FollowUp
 
   @track_name "Nuevo creyente"
   @stages ["Papeleta recibida", "En seguimiento", "En clases"]
@@ -37,7 +37,7 @@ defmodule SgAdmin.Groups.FollowUpSeed do
   """
   def seed_track(org, opts \\ []) do
     track =
-      Groups.create_follow_up_track!(%{name: @track_name, organization_id: org.id},
+      FollowUp.create_follow_up_track!(%{name: @track_name, organization_id: org.id},
         authorize?: false
       )
 
@@ -51,21 +51,21 @@ defmodule SgAdmin.Groups.FollowUpSeed do
   end
 
   defp create_stage(track, name) do
-    Groups.create_consolidation_stage!(%{name: name, track_id: track.id}, authorize?: false)
+    FollowUp.create_consolidation_stage!(%{name: name, track_id: track.id}, authorize?: false)
   end
 
   defp create_reason(track, {name, outcome}) do
-    Groups.create_closure_reason!(%{name: name, outcome: outcome, track_id: track.id},
+    FollowUp.create_closure_reason!(%{name: name, outcome: outcome, track_id: track.id},
       authorize?: false
     )
   end
 
   defp create_source(track, name) do
-    Groups.create_case_source!(%{name: name, track_id: track.id}, authorize?: false)
+    FollowUp.create_case_source!(%{name: name, track_id: track.id}, authorize?: false)
   end
 
   defp create_criterion(track, {kind, label, params, required?}) do
-    Groups.create_closure_criterion!(
+    FollowUp.create_closure_criterion!(
       %{track_id: track.id, kind: kind, label: label, params: params, required?: required?},
       authorize?: false
     )

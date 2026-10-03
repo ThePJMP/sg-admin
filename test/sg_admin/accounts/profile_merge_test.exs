@@ -116,9 +116,9 @@ defmodule SgAdmin.Accounts.ProfileMergeTest do
 
       assert {:ok, _} = Accounts.merge_profile_into(dup, keep.id, actor: ctx.admin)
 
-      cases = SgAdmin.Groups.list_follow_up_cases_for_profile!(keep.id, authorize?: false)
+      cases = SgAdmin.FollowUp.list_follow_up_cases_for_profile!(keep.id, authorize?: false)
       assert Enum.sort(Enum.map(cases, & &1.id)) == Enum.sort([keep_in_a.id, dup_in_b.id])
-      assert [] = SgAdmin.Groups.list_follow_up_cases_for_profile!(dup.id, authorize?: false)
+      assert [] = SgAdmin.FollowUp.list_follow_up_cases_for_profile!(dup.id, authorize?: false)
     end
 
     test "cases the source owned pass to the target", ctx do
@@ -128,7 +128,7 @@ defmodule SgAdmin.Accounts.ProfileMergeTest do
       keep = Ash.Seed.seed!(Profile, %{name: "Lider Real"})
       person = Ash.Seed.seed!(Profile, %{name: "Ana"})
       follow_up = open_case!(ctx.admin, track, person)
-      SgAdmin.Groups.assign_case_owner!(follow_up, %{owner_id: owner.id}, actor: ctx.admin)
+      SgAdmin.FollowUp.assign_case_owner!(follow_up, %{owner_id: owner.id}, actor: ctx.admin)
 
       assert {:ok, _} = Accounts.merge_profile_into(owner, keep.id, actor: ctx.admin)
 

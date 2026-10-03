@@ -19,7 +19,7 @@ defmodule SgAdminWeb.ConsolidacionLive do
 
   require Ash.Query
 
-  alias SgAdmin.{Accounts, Groups}
+  alias SgAdmin.{Accounts, FollowUp, Groups}
   alias SgAdmin.Groups.EligibleOwners
   alias SgAdmin.Groups.Queries.GroupSubtree
   alias SgAdminWeb.Helpers.EsDate
@@ -48,7 +48,7 @@ defmodule SgAdminWeb.ConsolidacionLive do
        page_title: "Consolidación",
        scope_groups: scope_groups,
        network_groups: scope_groups |> GroupSubtree.groups() |> Enum.sort_by(& &1.name),
-       tracks: Groups.list_follow_up_tracks!(actor: actor),
+       tracks: FollowUp.list_follow_up_tracks!(actor: actor),
        can_capture?: can_capture?(actor, profile),
        selected: MapSet.new(),
        adding?: false
@@ -65,7 +65,7 @@ defmodule SgAdminWeb.ConsolidacionLive do
 
     stages =
       if track,
-        do: Groups.list_track_stages!(track.id, actor: socket.assigns.current_user),
+        do: FollowUp.list_track_stages!(track.id, actor: socket.assigns.current_user),
         else: []
 
     {:noreply, socket |> assign(filter: filter, track: track, stages: stages) |> load_board()}
@@ -84,7 +84,7 @@ defmodule SgAdminWeb.ConsolidacionLive do
     actor = socket.assigns.current_user
 
     with %{} = follow_up <- Enum.find(socket.assigns.cases, &(&1.id == case_id)),
-         {:ok, _case} <- Groups.set_case_stage(follow_up, %{stage_id: stage_id}, actor: actor) do
+         {:ok, _case} <- FollowUp.set_case_stage(follow_up, %{stage_id: stage_id}, actor: actor) do
       {:noreply, load_board(socket)}
     else
       _ -> {:noreply, put_flash(socket, :error, "No se pudo mover este caso.")}
@@ -181,7 +181,7 @@ defmodule SgAdminWeb.ConsolidacionLive do
                  actor: actor
                ),
              {:ok, _case} <-
-               Groups.open_follow_up_case(%{profile_id: profile.id, track_id: track.id},
+               FollowUp.open_follow_up_case(%{profile_id: profile.id, track_id: track.id},
                  actor: actor
                ) do
           profile
@@ -193,7 +193,7 @@ defmodule SgAdminWeb.ConsolidacionLive do
   defp assign_owner(socket, case_id, owner_id) do
     with %{} = follow_up <- Enum.find(socket.assigns.cases, &(&1.id == case_id)),
          {:ok, _case} <-
-           Groups.assign_case_owner(follow_up, %{owner_id: owner_id},
+           FollowUp.assign_case_owner(follow_up, %{owner_id: owner_id},
              actor: socket.assigns.current_user
            ) do
       :ok
@@ -238,7 +238,7 @@ defmodule SgAdminWeb.ConsolidacionLive do
     track_id = socket.assigns.track.id
 
     cases =
-      Groups.list_open_follow_up_cases!(
+      FollowUp.list_open_follow_up_cases!(
         actor: actor,
         query: [filter: [track_id: track_id]],
         load: [:owner, :suggested_owner, profile: [memberships: [:group]]]
@@ -264,11 +264,11 @@ defmodule SgAdminWeb.ConsolidacionLive do
   defp default_track(tracks, actor) do
     with_cases =
       [actor: actor]
-      |> Groups.list_open_follow_up_cases!()
+      |> FollowUp.list_open_follow_up_cases!()
       |> MapSet.new(& &1.track_id)
 
     Enum.find(tracks, &MapSet.member?(with_cases, &1.id)) ||
-      Enum.find(tracks, &(Groups.list_track_stages!(&1.id, actor: actor) != [])) ||
+      Enum.find(tracks, &(FollowUp.list_track_stages!(&1.id, actor: actor) != [])) ||
       List.first(tracks)
   end
 

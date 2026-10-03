@@ -8,7 +8,7 @@ defmodule SgAdmin.Groups.ConsolidationStageTest do
 
   import SgAdmin.FollowUpFixtures
 
-  alias SgAdmin.Groups
+  alias SgAdmin.FollowUp
 
   test "new stages go to the end of their track's funnel" do
     admin = admin_actor()
@@ -16,15 +16,15 @@ defmodule SgAdmin.Groups.ConsolidationStageTest do
     %{track: track} = track!(admin, group.organization_id, stages: [])
 
     first =
-      Groups.create_consolidation_stage!(%{name: "Primera", track_id: track.id}, actor: admin)
+      FollowUp.create_consolidation_stage!(%{name: "Primera", track_id: track.id}, actor: admin)
 
     second =
-      Groups.create_consolidation_stage!(%{name: "Segunda", track_id: track.id}, actor: admin)
+      FollowUp.create_consolidation_stage!(%{name: "Segunda", track_id: track.id}, actor: admin)
 
     assert {first.position, second.position} == {0, 1}
 
     assert ["Primera", "Segunda"] =
-             Groups.list_track_stages!(track.id, actor: admin) |> Enum.map(& &1.name)
+             FollowUp.list_track_stages!(track.id, actor: admin) |> Enum.map(& &1.name)
   end
 
   test "positions and names are scoped to the track" do
@@ -33,13 +33,13 @@ defmodule SgAdmin.Groups.ConsolidationStageTest do
     %{track: a} = track!(admin, group.organization_id, stages: ["Visita"])
     %{track: b} = track!(admin, group.organization_id, stages: [])
 
-    other = Groups.create_consolidation_stage!(%{name: "Visita", track_id: b.id}, actor: admin)
+    other = FollowUp.create_consolidation_stage!(%{name: "Visita", track_id: b.id}, actor: admin)
 
     assert other.position == 0
-    assert [%{name: "Visita"}] = Groups.list_track_stages!(a.id, actor: admin)
+    assert [%{name: "Visita"}] = FollowUp.list_track_stages!(a.id, actor: admin)
 
     assert {:error, %Ash.Error.Invalid{}} =
-             Groups.create_consolidation_stage(%{name: "Visita", track_id: a.id}, actor: admin)
+             FollowUp.create_consolidation_stage(%{name: "Visita", track_id: a.id}, actor: admin)
   end
 
   test "only admins manage stages" do
@@ -49,7 +49,7 @@ defmodule SgAdmin.Groups.ConsolidationStageTest do
     {leader, _} = leader_of!(admin, group)
 
     assert {:error, %Ash.Error.Forbidden{}} =
-             Groups.create_consolidation_stage(%{name: "Etapa", track_id: track.id},
+             FollowUp.create_consolidation_stage(%{name: "Etapa", track_id: track.id},
                actor: leader
              )
   end

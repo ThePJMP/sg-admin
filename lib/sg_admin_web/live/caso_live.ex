@@ -18,6 +18,8 @@ defmodule SgAdminWeb.CasoLive do
 
   require Ash.Query
 
+  alias SgAdmin.FollowUp
+
   alias SgAdmin.Groups
   alias SgAdmin.Groups.{CaseCriteria, EligibleOwners}
   alias SgAdminWeb.Helpers.EsDate
@@ -35,7 +37,7 @@ defmodule SgAdminWeb.CasoLive do
 
   @impl true
   def mount(%{"id" => id}, _session, socket) do
-    case Groups.get_follow_up_case(id, actor: socket.assigns.current_user, load: @case_load) do
+    case FollowUp.get_follow_up_case(id, actor: socket.assigns.current_user, load: @case_load) do
       {:ok, follow_up} ->
         {:ok,
          socket
@@ -54,38 +56,43 @@ defmodule SgAdminWeb.CasoLive do
   def handle_event("assign_owner", %{"owner_id" => owner_id}, socket) do
     transition(
       socket,
-      &Groups.assign_case_owner(&1, %{owner_id: blank_to_nil(owner_id)}, opts(socket)),
+      &FollowUp.assign_case_owner(&1, %{owner_id: blank_to_nil(owner_id)}, opts(socket)),
       ok: "Responsable actualizado."
     )
   end
 
   def handle_event("set_stage", %{"stage_id" => stage_id}, socket) do
-    transition(socket, &Groups.set_case_stage(&1, %{stage_id: stage_id}, opts(socket)),
+    transition(socket, &FollowUp.set_case_stage(&1, %{stage_id: stage_id}, opts(socket)),
       ok: "Etapa actualizada."
     )
   end
 
   def handle_event("propose_closure", _params, socket) do
-    transition(socket, &Groups.propose_case_closure(&1, %{}, opts(socket)),
+    transition(socket, &FollowUp.propose_case_closure(&1, %{}, opts(socket)),
       ok: "Cierre propuesto: la coordinación lo revisará."
     )
   end
 
   def handle_event("return_to_owner", %{"note" => note}, socket) do
-    transition(socket, &Groups.return_case_to_owner(&1, %{note: String.trim(note)}, opts(socket)),
+    transition(
+      socket,
+      &FollowUp.return_case_to_owner(&1, %{note: String.trim(note)}, opts(socket)),
       ok: "Cierre devuelto al responsable."
     )
   end
 
   def handle_event("approve_closure", params, socket) do
     attrs = closure_attrs(params)
-    transition(socket, &Groups.approve_case_closure(&1, attrs, opts(socket)), ok: "Caso cerrado.")
+
+    transition(socket, &FollowUp.approve_case_closure(&1, attrs, opts(socket)),
+      ok: "Caso cerrado."
+    )
   end
 
   def handle_event("close_by_exception", params, socket) do
     attrs = closure_attrs(params)
 
-    transition(socket, &Groups.close_case_by_exception(&1, attrs, opts(socket)),
+    transition(socket, &FollowUp.close_case_by_exception(&1, attrs, opts(socket)),
       ok: "Caso cerrado por excepción."
     )
   end
@@ -96,7 +103,7 @@ defmodule SgAdminWeb.CasoLive do
         mark(socket, %{criterion_id: criterion_id})
 
       check ->
-        case Groups.clear_case_check(check, actor: socket.assigns.current_user) do
+        case FollowUp.clear_case_check(check, actor: socket.assigns.current_user) do
           :ok -> {:noreply, reload(socket)}
           {:error, error} -> {:noreply, put_flash(socket, :error, error_message(error))}
         end
@@ -111,13 +118,13 @@ defmodule SgAdminWeb.CasoLive do
   end
 
   def handle_event("reopen", _params, socket) do
-    transition(socket, &Groups.reopen_case(&1, %{}, opts(socket)), ok: "Caso reabierto.")
+    transition(socket, &FollowUp.reopen_case(&1, %{}, opts(socket)), ok: "Caso reabierto.")
   end
 
   defp mark(socket, attrs) do
     attrs = Map.put(attrs, :follow_up_case_id, socket.assigns.follow_up.id)
 
-    case Groups.mark_case_check(attrs, actor: socket.assigns.current_user) do
+    case FollowUp.mark_case_check(attrs, actor: socket.assigns.current_user) do
       {:ok, _check} -> {:noreply, reload(socket)}
       {:error, error} -> {:noreply, put_flash(socket, :error, error_message(error))}
     end
@@ -156,7 +163,7 @@ defmodule SgAdminWeb.CasoLive do
 
   defp reload(socket) do
     follow_up =
-      Groups.get_follow_up_case!(socket.assigns.follow_up.id,
+      FollowUp.get_follow_up_case!(socket.assigns.follow_up.id,
         actor: socket.assigns.current_user,
         load: @case_load
       )
@@ -172,12 +179,12 @@ defmodule SgAdminWeb.CasoLive do
 
     assign(socket,
       coordinator?: coordinator?(follow_up, socket.assigns.current_profile, actor),
-      stages: Groups.list_track_stages!(follow_up.track_id, actor: actor),
-      reasons: Groups.list_closure_reasons!(follow_up.track_id, actor: actor),
+      stages: FollowUp.list_track_stages!(follow_up.track_id, actor: actor),
+      reasons: FollowUp.list_closure_reasons!(follow_up.track_id, actor: actor),
       leaders: EligibleOwners.list(),
       criteria: CaseCriteria.evaluate(follow_up),
       checks:
-        Groups.list_case_checks!(
+        FollowUp.list_case_checks!(
           query: [filter: [follow_up_case_id: follow_up.id]],
           authorize?: false
         ),

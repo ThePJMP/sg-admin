@@ -34,7 +34,7 @@ defmodule SgAdmin.Groups.Changes.SetCaseOpeningDefaults do
   defp put_first_stage(changeset) do
     track_id = Ash.Changeset.get_attribute(changeset, :track_id)
 
-    case SgAdmin.Groups.list_track_stages!(track_id, authorize?: false) do
+    case SgAdmin.FollowUp.list_track_stages!(track_id, authorize?: false) do
       [first | _] ->
         Ash.Changeset.force_change_attribute(changeset, :stage_id, first.id)
 

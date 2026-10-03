@@ -276,7 +276,7 @@ defmodule SgAdminWeb.HomeLiveTest do
       do: Ash.read_first!(Profile |> Ash.Query.filter(user_id == ^user.id), authorize?: false)
 
     defp log_visit!(actor, target, body, participant_ids) do
-      SgAdmin.Groups.log_activity!(
+      SgAdmin.FollowUp.log_activity!(
         %{kind: :visit, body: body, profile_id: target.id, participant_ids: participant_ids},
         actor: actor
       )

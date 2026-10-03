@@ -11,7 +11,7 @@ defmodule SgAdminWeb.CapturaLiveTest do
   require Ash.Query
 
   alias SgAdmin.Accounts.Profile
-  alias SgAdmin.Groups
+  alias SgAdmin.FollowUp
   alias SgAdmin.Groups.FollowUpCase
 
   setup do
@@ -24,7 +24,7 @@ defmodule SgAdminWeb.CapturaLiveTest do
 
   defp cases_of(name) do
     [profile] = Profile |> Ash.Query.filter(name == ^name) |> Ash.read!(authorize?: false)
-    {profile, Groups.list_follow_up_cases_for_profile!(profile.id, authorize?: false)}
+    {profile, FollowUp.list_follow_up_cases_for_profile!(profile.id, authorize?: false)}
   end
 
   test "someone outside every track team goes back to the board", ctx do
@@ -94,7 +94,7 @@ defmodule SgAdminWeb.CapturaLiveTest do
 
   test "the capture records the source chosen from the track's catalog", ctx do
     source =
-      Groups.create_case_source!(%{track_id: ctx.track.id, name: "Tarjeta de visita"},
+      FollowUp.create_case_source!(%{track_id: ctx.track.id, name: "Tarjeta de visita"},
         actor: ctx.admin
       )
 
@@ -140,7 +140,7 @@ defmodule SgAdminWeb.CapturaLiveTest do
     |> render_submit()
 
     assert [%{profile_id: id}] =
-             Groups.list_follow_up_cases_for_profile!(existing.id, authorize?: false)
+             FollowUp.list_follow_up_cases_for_profile!(existing.id, authorize?: false)
 
     assert id == existing.id
 
@@ -196,13 +196,14 @@ defmodule SgAdminWeb.CapturaLiveTest do
     {_, [undo_me]} = cases_of("Dani Deshacer X")
     {_, [assigned]} = cases_of("Elisa Asignada X")
     {_, owner} = leader_of!(ctx.admin, ctx.group)
-    Groups.assign_case_owner!(assigned, %{owner_id: owner.id}, actor: ctx.admin)
+    FollowUp.assign_case_owner!(assigned, %{owner_id: owner.id}, actor: ctx.admin)
 
     # The page loaded before the assignment still shows both; the server decides.
     view |> element("#recent-#{undo_me.id} button", "Deshacer") |> render_click()
     refute has_element?(view, "#recent-#{undo_me.id}")
     assert {_, []} = cases_of("Dani Deshacer X")
 
-    assert {:error, %Ash.Error.Invalid{}} = Groups.undo_case_capture(assigned, actor: ctx.capture)
+    assert {:error, %Ash.Error.Invalid{}} =
+             FollowUp.undo_case_capture(assigned, actor: ctx.capture)
   end
 end

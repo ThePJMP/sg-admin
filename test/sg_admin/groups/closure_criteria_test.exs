@@ -12,6 +12,7 @@ defmodule SgAdmin.Groups.ClosureCriteriaTest do
   import SgAdmin.FollowUpFixtures
 
   alias SgAdmin.Accounts.Profile
+  alias SgAdmin.FollowUp
   alias SgAdmin.Groups
   alias SgAdmin.Groups.{CaseCriteria, Event, GroupType, Meeting}
 
@@ -37,7 +38,7 @@ defmodule SgAdmin.Groups.ClosureCriteriaTest do
   end
 
   defp criterion!(ctx, kind, label, params \\ %{}, opts \\ []) do
-    Groups.create_closure_criterion!(
+    FollowUp.create_closure_criterion!(
       %{
         track_id: ctx.track.id,
         kind: kind,
@@ -102,7 +103,7 @@ defmodule SgAdmin.Groups.ClosureCriteriaTest do
             {:manual_count, %{}}
           ] do
         assert {:error, %Ash.Error.Invalid{}} =
-                 Groups.create_closure_criterion(
+                 FollowUp.create_closure_criterion(
                    %{track_id: ctx.track.id, kind: kind, label: "x", params: params},
                    actor: ctx.admin
                  ),
@@ -112,7 +113,7 @@ defmodule SgAdmin.Groups.ClosureCriteriaTest do
 
     test "only admins configure criteria", ctx do
       assert {:error, %Ash.Error.Forbidden{}} =
-               Groups.create_closure_criterion(
+               FollowUp.create_closure_criterion(
                  %{track_id: ctx.track.id, kind: :manual_check, label: "x"},
                  actor: ctx.leader
                )
@@ -208,13 +209,13 @@ defmodule SgAdmin.Groups.ClosureCriteriaTest do
     test "activity_count counts done contacts of the chosen kinds", ctx do
       c = criterion!(ctx, :activity_count, "Visitado", %{"count" => 1, "kinds" => ["visit"]})
 
-      Groups.log_activity!(%{kind: :call, profile_id: ctx.person.id, body: "llamada"},
+      FollowUp.log_activity!(%{kind: :call, profile_id: ctx.person.id, body: "llamada"},
         actor: ctx.leader
       )
 
       assert %{met?: false, current: 0} = result_for(ctx, c)
 
-      Groups.log_activity!(%{kind: :visit, profile_id: ctx.person.id, body: "visita"},
+      FollowUp.log_activity!(%{kind: :visit, profile_id: ctx.person.id, body: "visita"},
         actor: ctx.leader
       )
 
@@ -237,7 +238,7 @@ defmodule SgAdmin.Groups.ClosureCriteriaTest do
       c = criterion!(ctx, :manual_check, "Fiesta")
       other = open_case!(ctx.admin, ctx.track, Ash.Seed.seed!(Profile, %{name: "Beto"}))
 
-      Groups.mark_case_check!(%{follow_up_case_id: ctx.follow_up.id, criterion_id: c.id},
+      FollowUp.mark_case_check!(%{follow_up_case_id: ctx.follow_up.id, criterion_id: c.id},
         actor: ctx.leader
       )
 
@@ -255,20 +256,20 @@ defmodule SgAdmin.Groups.ClosureCriteriaTest do
       case_id = ctx.follow_up.id
 
       mark =
-        Groups.mark_case_check!(%{follow_up_case_id: case_id, criterion_id: check.id},
+        FollowUp.mark_case_check!(%{follow_up_case_id: case_id, criterion_id: check.id},
           actor: ctx.leader
         )
 
       assert mark.checked_by_id == ctx.leader_profile.id
       assert %{met?: true} = result_for(ctx, check)
 
-      Groups.mark_case_check!(%{follow_up_case_id: case_id, criterion_id: lessons.id, value: 2},
+      FollowUp.mark_case_check!(%{follow_up_case_id: case_id, criterion_id: lessons.id, value: 2},
         actor: ctx.leader
       )
 
       assert %{met?: false, current: 2, target: 3} = result_for(ctx, lessons)
 
-      Groups.mark_case_check!(%{follow_up_case_id: case_id, criterion_id: lessons.id, value: 3},
+      FollowUp.mark_case_check!(%{follow_up_case_id: case_id, criterion_id: lessons.id, value: 3},
         actor: ctx.leader
       )
 
@@ -279,7 +280,7 @@ defmodule SgAdmin.Groups.ClosureCriteriaTest do
                |> Ash.Query.filter(criterion_id == ^lessons.id)
                |> Ash.count!(authorize?: false)
 
-      Groups.clear_case_check!(mark, actor: ctx.leader)
+      FollowUp.clear_case_check!(mark, actor: ctx.leader)
       assert %{met?: false} = result_for(ctx, check)
     end
 
@@ -290,8 +291,8 @@ defmodule SgAdmin.Groups.ClosureCriteriaTest do
       {coordinator, _} = team_user!(ctx.admin, ctx.track, :coordinator)
       attrs = %{follow_up_case_id: ctx.follow_up.id, criterion_id: check.id}
 
-      assert {:error, %Ash.Error.Forbidden{}} = Groups.mark_case_check(attrs, actor: outsider)
-      assert {:ok, _} = Groups.mark_case_check(attrs, actor: coordinator)
+      assert {:error, %Ash.Error.Forbidden{}} = FollowUp.mark_case_check(attrs, actor: outsider)
+      assert {:ok, _} = FollowUp.mark_case_check(attrs, actor: coordinator)
     end
 
     test "automatic criteria, other tracks' criteria and closed cases are refused", ctx do
@@ -299,7 +300,7 @@ defmodule SgAdmin.Groups.ClosureCriteriaTest do
       %{track: other_track} = track!(ctx.admin, ctx.group.organization_id)
 
       foreign =
-        Groups.create_closure_criterion!(
+        FollowUp.create_closure_criterion!(
           %{track_id: other_track.id, kind: :manual_check, label: "Ajeno"},
           actor: ctx.admin
         )
@@ -312,10 +313,10 @@ defmodule SgAdmin.Groups.ClosureCriteriaTest do
             %{follow_up_case_id: case_id, criterion_id: foreign.id},
             %{follow_up_case_id: case_id, criterion_id: count.id}
           ] do
-        assert {:error, %Ash.Error.Invalid{}} = Groups.mark_case_check(attrs, actor: ctx.leader)
+        assert {:error, %Ash.Error.Invalid{}} = FollowUp.mark_case_check(attrs, actor: ctx.leader)
       end
 
-      Groups.close_case_by_exception!(
+      FollowUp.close_case_by_exception!(
         ctx.follow_up,
         %{closure_reason_id: ctx.integrated.id, closure_note: "x"},
         actor: ctx.admin
@@ -324,7 +325,7 @@ defmodule SgAdmin.Groups.ClosureCriteriaTest do
       manual = criterion!(ctx, :manual_check, "Tarde")
 
       assert {:error, %Ash.Error.Invalid{}} =
-               Groups.mark_case_check(%{follow_up_case_id: case_id, criterion_id: manual.id},
+               FollowUp.mark_case_check(%{follow_up_case_id: case_id, criterion_id: manual.id},
                  actor: ctx.admin
                )
     end
@@ -336,17 +337,17 @@ defmodule SgAdmin.Groups.ClosureCriteriaTest do
       criterion!(ctx, :manual_check, "Extra", %{}, required?: false)
 
       assert {:error, %Ash.Error.Invalid{} = error} =
-               Groups.propose_case_closure(ctx.follow_up, actor: ctx.leader)
+               FollowUp.propose_case_closure(ctx.follow_up, actor: ctx.leader)
 
       assert Exception.message(error) =~ "Fiesta de bienvenida"
       refute Exception.message(error) =~ "Extra"
 
-      Groups.mark_case_check!(%{follow_up_case_id: ctx.follow_up.id, criterion_id: required.id},
+      FollowUp.mark_case_check!(%{follow_up_case_id: ctx.follow_up.id, criterion_id: required.id},
         actor: ctx.leader
       )
 
       assert {:ok, %{status: :closure_requested}} =
-               Groups.propose_case_closure(ctx.follow_up, actor: ctx.leader)
+               FollowUp.propose_case_closure(ctx.follow_up, actor: ctx.leader)
     end
 
     test "the exception path skips the criteria and the snapshot records what was demanded",
@@ -354,7 +355,7 @@ defmodule SgAdmin.Groups.ClosureCriteriaTest do
       criterion!(ctx, :manual_check, "Fiesta de bienvenida")
 
       closed =
-        Groups.close_case_by_exception!(
+        FollowUp.close_case_by_exception!(
           ctx.follow_up,
           %{closure_reason_id: ctx.integrated.id, closure_note: "Pidió cerrar"},
           actor: ctx.admin
@@ -373,20 +374,20 @@ defmodule SgAdmin.Groups.ClosureCriteriaTest do
     test "a normal closure freezes the met state; later config changes don't rewrite it", ctx do
       check = criterion!(ctx, :manual_check, "Fiesta")
 
-      Groups.mark_case_check!(%{follow_up_case_id: ctx.follow_up.id, criterion_id: check.id},
+      FollowUp.mark_case_check!(%{follow_up_case_id: ctx.follow_up.id, criterion_id: check.id},
         actor: ctx.leader
       )
 
       {coordinator, _} = team_user!(ctx.admin, ctx.track, :coordinator)
 
-      proposed = Groups.propose_case_closure!(ctx.follow_up, actor: ctx.leader)
+      proposed = FollowUp.propose_case_closure!(ctx.follow_up, actor: ctx.leader)
 
       closed =
-        Groups.approve_case_closure!(proposed, %{closure_reason_id: ctx.integrated.id},
+        FollowUp.approve_case_closure!(proposed, %{closure_reason_id: ctx.integrated.id},
           actor: coordinator
         )
 
-      Groups.update_closure_criterion!(check, %{label: "Renombrado"}, actor: ctx.admin)
+      FollowUp.update_closure_criterion!(check, %{label: "Renombrado"}, actor: ctx.admin)
 
       reloaded = Ash.get!(Groups.FollowUpCase, closed.id, authorize?: false)
 
@@ -398,12 +399,14 @@ defmodule SgAdmin.Groups.ClosureCriteriaTest do
   describe "sources" do
     test "a case keeps its source; one from another track is refused", ctx do
       source =
-        Groups.create_case_source!(%{track_id: ctx.track.id, name: "Tarjeta de visita"},
+        FollowUp.create_case_source!(%{track_id: ctx.track.id, name: "Tarjeta de visita"},
           actor: ctx.admin
         )
 
       %{track: other} = track!(ctx.admin, ctx.group.organization_id)
-      foreign = Groups.create_case_source!(%{track_id: other.id, name: "Ajena"}, actor: ctx.admin)
+
+      foreign =
+        FollowUp.create_case_source!(%{track_id: other.id, name: "Ajena"}, actor: ctx.admin)
 
       case =
         open_case!(ctx.admin, ctx.track, Ash.Seed.seed!(Profile, %{name: "Eva"}), %{
@@ -413,7 +416,7 @@ defmodule SgAdmin.Groups.ClosureCriteriaTest do
       assert case.source_id == source.id
 
       assert {:error, %Ash.Error.Invalid{}} =
-               Groups.open_follow_up_case(
+               FollowUp.open_follow_up_case(
                  %{
                    profile_id: Ash.Seed.seed!(Profile, %{name: "Fer"}).id,
                    track_id: ctx.track.id,

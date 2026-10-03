@@ -10,6 +10,7 @@ defmodule SgAdmin.Groups.ActivityAuthorizationTest do
   use SgAdmin.DataCase, async: true
 
   alias SgAdmin.Accounts.{Profile, User}
+  alias SgAdmin.FollowUp
   alias SgAdmin.Groups
   alias SgAdmin.Groups.{Activity, Event}
   import SgAdmin.FollowUpFixtures
@@ -152,9 +153,13 @@ defmodule SgAdmin.Groups.ActivityAuthorizationTest do
         )
         |> Ash.create()
 
-      assert {:error, %Ash.Error.Forbidden{}} = Groups.complete_activity(task, actor: ctx.lider_b)
-      assert {:error, %Ash.Error.Forbidden{}} = Groups.postpone_activity(task, actor: ctx.lider_b)
-      assert {:ok, _} = Groups.complete_activity(task, actor: ctx.lider_a)
+      assert {:error, %Ash.Error.Forbidden{}} =
+               FollowUp.complete_activity(task, actor: ctx.lider_b)
+
+      assert {:error, %Ash.Error.Forbidden{}} =
+               FollowUp.postpone_activity(task, actor: ctx.lider_b)
+
+      assert {:ok, _} = FollowUp.complete_activity(task, actor: ctx.lider_a)
     end
   end
 

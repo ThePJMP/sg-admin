@@ -27,6 +27,7 @@ defmodule SgAdmin.Groups.PublicSignup do
   """
 
   alias SgAdmin.Accounts
+  alias SgAdmin.FollowUp
   alias SgAdmin.Groups
 
   @doc """
@@ -87,7 +88,7 @@ defmodule SgAdmin.Groups.PublicSignup do
   defp enter_follow_up(profile, owner_id) do
     with track when not is_nil(track) <- signup_track(),
          {:ok, _case} <-
-           Groups.open_follow_up_case(
+           FollowUp.open_follow_up_case(
              %{profile_id: profile.id, track_id: track.id, owner_id: owner_id},
              actor: nil,
              authorize?: false
@@ -103,8 +104,8 @@ defmodule SgAdmin.Groups.PublicSignup do
   # rutas que ya tienen etapas activas.
   defp signup_track do
     tracks =
-      Enum.filter(Groups.list_follow_up_tracks!(authorize?: false), fn track ->
-        Groups.list_track_stages!(track.id, authorize?: false) != []
+      Enum.filter(FollowUp.list_follow_up_tracks!(authorize?: false), fn track ->
+        FollowUp.list_track_stages!(track.id, authorize?: false) != []
       end)
 
     Enum.find(tracks, & &1.public_signup_default?) || List.first(tracks)
@@ -126,7 +127,7 @@ defmodule SgAdmin.Groups.PublicSignup do
   defp log_how_did_you_hear(_profile, ""), do: :ok
 
   defp log_how_did_you_hear(profile, text) do
-    case Groups.log_activity(
+    case FollowUp.log_activity(
            %{kind: :note, profile_id: profile.id, body: "Cómo nos conoció: #{text}"},
            actor: nil,
            authorize?: false

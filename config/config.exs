@@ -81,7 +81,7 @@ config :spark,
 config :sg_admin,
   ecto_repos: [SgAdmin.Repo],
   generators: [timestamp_type: :utc_datetime],
-  ash_domains: [SgAdmin.Groups, SgAdmin.Accounts],
+  ash_domains: [SgAdmin.Groups, SgAdmin.FollowUp, SgAdmin.Accounts],
   ash_authentication: [return_error_on_invalid_magic_link_token?: true]
 
 # Configure the endpoint

@@ -10,7 +10,7 @@ defmodule SgAdmin.Groups.ActivityParticipant do
   """
   use Ash.Resource,
     otp_app: :sg_admin,
-    domain: SgAdmin.Groups,
+    domain: SgAdmin.FollowUp,
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer]
 

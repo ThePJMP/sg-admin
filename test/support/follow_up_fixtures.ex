@@ -5,7 +5,7 @@ defmodule SgAdmin.FollowUpFixtures do
   team, and a case opened on a profile.
   """
   alias SgAdmin.Accounts.{Profile, User}
-  alias SgAdmin.Groups
+  alias SgAdmin.FollowUp
   alias SgAdmin.Groups.{Group, Membership, Organization}
 
   def admin_actor do
@@ -60,7 +60,7 @@ defmodule SgAdmin.FollowUpFixtures do
     reasons = Keyword.get(opts, :reasons, [{"Integrado", :success}, {"Se mudó", :lost}])
 
     track =
-      Groups.create_follow_up_track!(%{name: name, organization_id: organization_id},
+      FollowUp.create_follow_up_track!(%{name: name, organization_id: organization_id},
         actor: admin
       )
 
@@ -69,13 +69,13 @@ defmodule SgAdmin.FollowUpFixtures do
       stages:
         Enum.map(
           stage_names,
-          &Groups.create_consolidation_stage!(%{name: &1, track_id: track.id}, actor: admin)
+          &FollowUp.create_consolidation_stage!(%{name: &1, track_id: track.id}, actor: admin)
         ),
       reasons:
         Enum.map(
           reasons,
           fn {reason, outcome} ->
-            Groups.create_closure_reason!(
+            FollowUp.create_closure_reason!(
               %{name: reason, outcome: outcome, track_id: track.id},
               actor: admin
             )
@@ -85,7 +85,7 @@ defmodule SgAdmin.FollowUpFixtures do
   end
 
   def team_member!(admin, track, profile, role) do
-    Groups.create_track_team_member!(
+    FollowUp.create_track_team_member!(
       %{track_id: track.id, profile_id: profile.id, role: role},
       actor: admin
     )
@@ -100,7 +100,7 @@ defmodule SgAdmin.FollowUpFixtures do
   end
 
   def open_case!(actor, track, profile, attrs \\ %{}) do
-    Groups.open_follow_up_case!(
+    FollowUp.open_follow_up_case!(
       Map.merge(%{profile_id: profile.id, track_id: track.id}, attrs),
       actor: actor
     )

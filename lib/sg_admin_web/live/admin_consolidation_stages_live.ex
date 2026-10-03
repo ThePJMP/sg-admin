@@ -10,11 +10,11 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
 
   Los eventos de escritura son los de antes; lo nuevo es la navegación
   (`handle_params/3`), las pestañas y el rol editable del equipo
-  (`set_role`, vía `Groups.update_track_team_member/3`).
+  (`set_role`, vía `FollowUp.update_track_team_member/3`).
   """
   use SgAdminWeb, :live_view
 
-  alias SgAdmin.{Accounts, Groups}
+  alias SgAdmin.{Accounts, FollowUp, Groups}
 
   @tabs ~w(etapas requisitos motivos fuentes equipo)
 
@@ -99,7 +99,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
   def handle_event("create_track", %{"name" => name}, socket) do
     attrs = %{name: String.trim(name), organization_id: socket.assigns.organization_id}
 
-    case Groups.create_follow_up_track(attrs, actor: socket.assigns.current_user) do
+    case FollowUp.create_follow_up_track(attrs, actor: socket.assigns.current_user) do
       {:ok, track} ->
         {:noreply,
          socket
@@ -114,14 +114,14 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
 
   def handle_event("unarchive_track", %{"id" => id}, socket) do
     track = Enum.find(socket.assigns.tracks, &(&1.id == id))
-    Groups.unarchive_follow_up_track!(track, actor: socket.assigns.current_user)
+    FollowUp.unarchive_follow_up_track!(track, actor: socket.assigns.current_user)
     {:noreply, load_tracks(socket, nil)}
   end
 
   # ── Encabezado de la ruta ──────────────────────────────────────────────
 
   def handle_event("rename_track", %{"name" => name}, socket) do
-    case Groups.update_follow_up_track(socket.assigns.track, %{name: String.trim(name)},
+    case FollowUp.update_follow_up_track(socket.assigns.track, %{name: String.trim(name)},
            actor: socket.assigns.current_user
          ) do
       {:ok, _track} ->
@@ -140,14 +140,14 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
     track = socket.assigns.track
 
     if track.public_signup_default?,
-      do: Groups.clear_public_signup_default!(track, actor: actor),
-      else: Groups.set_public_signup_default!(track, actor: actor)
+      do: FollowUp.clear_public_signup_default!(track, actor: actor),
+      else: FollowUp.set_public_signup_default!(track, actor: actor)
 
     {:noreply, reload_tracks(socket)}
   end
 
   def handle_event("archive_track", _params, socket) do
-    Groups.destroy_follow_up_track!(socket.assigns.track, actor: socket.assigns.current_user)
+    FollowUp.destroy_follow_up_track!(socket.assigns.track, actor: socket.assigns.current_user)
     {:noreply, push_patch(socket, to: ~p"/admin/consolidacion")}
   end
 
@@ -163,7 +163,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
   def handle_event("create", %{"name" => name}, socket) do
     attrs = %{name: String.trim(name), track_id: socket.assigns.track.id}
 
-    case Groups.create_consolidation_stage(attrs, actor: socket.assigns.current_user) do
+    case FollowUp.create_consolidation_stage(attrs, actor: socket.assigns.current_user) do
       {:ok, _stage} -> {:noreply, socket |> bump_form() |> reload_tracks()}
       {:error, _} -> {:noreply, put_flash(socket, :error, "Ese nombre ya existe o está vacío.")}
     end
@@ -173,7 +173,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
     actor = socket.assigns.current_user
     stage = find_stage(socket, id)
 
-    case Groups.update_consolidation_stage(stage, %{name: String.trim(name)}, actor: actor) do
+    case FollowUp.update_consolidation_stage(stage, %{name: String.trim(name)}, actor: actor) do
       {:ok, _stage} ->
         {:noreply, reload_tracks(socket)}
 
@@ -205,8 +205,8 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
     stage = find_stage(socket, id)
 
     if stage.archived_at,
-      do: Groups.unarchive_consolidation_stage!(stage, actor: actor),
-      else: Groups.destroy_consolidation_stage!(stage, actor: actor)
+      do: FollowUp.unarchive_consolidation_stage!(stage, actor: actor),
+      else: FollowUp.destroy_consolidation_stage!(stage, actor: actor)
 
     {:noreply, reload_tracks(socket)}
   end
@@ -233,7 +233,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
         Map.take(form, ~w(count weeks event_ids group_type_id include_guests? kinds days target))
     }
 
-    case Groups.create_closure_criterion(attrs, actor: socket.assigns.current_user) do
+    case FollowUp.create_closure_criterion(attrs, actor: socket.assigns.current_user) do
       {:ok, _criterion} ->
         {:noreply,
          socket
@@ -250,7 +250,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
   def handle_event("toggle_required", %{"id" => id}, socket) do
     criterion = Enum.find(socket.assigns.criteria, &(&1.id == id))
 
-    Groups.update_closure_criterion!(criterion, %{required?: !criterion.required?},
+    FollowUp.update_closure_criterion!(criterion, %{required?: !criterion.required?},
       actor: socket.assigns.current_user
     )
 
@@ -259,7 +259,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
 
   def handle_event("archive_criterion", %{"id" => id}, socket) do
     criterion = Enum.find(socket.assigns.criteria, &(&1.id == id))
-    Groups.destroy_closure_criterion!(criterion, actor: socket.assigns.current_user)
+    FollowUp.destroy_closure_criterion!(criterion, actor: socket.assigns.current_user)
     {:noreply, socket |> load_track() |> reload_tracks()}
   end
 
@@ -272,7 +272,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
       track_id: socket.assigns.track.id
     }
 
-    case Groups.create_closure_reason(attrs, actor: socket.assigns.current_user) do
+    case FollowUp.create_closure_reason(attrs, actor: socket.assigns.current_user) do
       {:ok, _reason} -> {:noreply, socket |> bump_form() |> load_track()}
       {:error, _} -> {:noreply, put_flash(socket, :error, "Ese motivo ya existe o está vacío.")}
     end
@@ -280,7 +280,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
 
   def handle_event("archive_reason", %{"id" => id}, socket) do
     reason = Enum.find(socket.assigns.reasons, &(&1.id == id))
-    Groups.destroy_closure_reason!(reason, actor: socket.assigns.current_user)
+    FollowUp.destroy_closure_reason!(reason, actor: socket.assigns.current_user)
     {:noreply, load_track(socket)}
   end
 
@@ -289,7 +289,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
   def handle_event("create_source", %{"name" => name}, socket) do
     attrs = %{name: String.trim(name), track_id: socket.assigns.track.id}
 
-    case Groups.create_case_source(attrs, actor: socket.assigns.current_user) do
+    case FollowUp.create_case_source(attrs, actor: socket.assigns.current_user) do
       {:ok, _source} -> {:noreply, socket |> bump_form() |> load_track()}
       {:error, _} -> {:noreply, put_flash(socket, :error, "Esa fuente ya existe o está vacía.")}
     end
@@ -297,7 +297,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
 
   def handle_event("archive_source", %{"id" => id}, socket) do
     source = Enum.find(socket.assigns.sources, &(&1.id == id))
-    Groups.destroy_case_source!(source, actor: socket.assigns.current_user)
+    FollowUp.destroy_case_source!(source, actor: socket.assigns.current_user)
     {:noreply, load_track(socket)}
   end
 
@@ -315,7 +315,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
         role: String.to_existing_atom(role)
       }
 
-      case Groups.create_track_team_member(attrs, actor: socket.assigns.current_user) do
+      case FollowUp.create_track_team_member(attrs, actor: socket.assigns.current_user) do
         {:ok, _member} ->
           {:noreply, socket |> bump_form() |> load_track() |> reload_tracks()}
 
@@ -330,7 +330,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
   def handle_event("set_role", %{"member_id" => id, "role" => role}, socket) do
     member = Enum.find(socket.assigns.team, &(&1.id == id))
 
-    Groups.update_track_team_member!(member, %{role: String.to_existing_atom(role)},
+    FollowUp.update_track_team_member!(member, %{role: String.to_existing_atom(role)},
       actor: socket.assigns.current_user
     )
 
@@ -339,7 +339,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
 
   def handle_event("remove_member", %{"id" => id}, socket) do
     member = Enum.find(socket.assigns.team, &(&1.id == id))
-    Groups.destroy_track_team_member!(member, actor: socket.assigns.current_user)
+    FollowUp.destroy_track_team_member!(member, actor: socket.assigns.current_user)
     {:noreply, socket |> load_track() |> reload_tracks()}
   end
 
@@ -351,7 +351,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
     |> Enum.with_index()
     |> Enum.each(fn {stage, position} ->
       if stage.position != position,
-        do: Groups.update_consolidation_stage!(stage, %{position: position}, actor: actor)
+        do: FollowUp.update_consolidation_stage!(stage, %{position: position}, actor: actor)
     end)
   end
 
@@ -365,7 +365,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
   # listado. `track_id` es nil en el listado.
   defp load_tracks(socket, track_id) do
     tracks =
-      Groups.list_all_follow_up_tracks!(
+      FollowUp.list_all_follow_up_tracks!(
         actor: socket.assigns.current_user,
         load: [:open_cases_count, :team, stages: [:profiles_count]]
       )
@@ -389,18 +389,18 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
 
     stages =
       if socket.assigns.show_archived?,
-        do: Groups.list_all_consolidation_stages!(actor: actor, load: [:profiles_count]),
-        else: Groups.list_track_stages!(track_id, actor: actor, load: [:profiles_count])
+        do: FollowUp.list_all_consolidation_stages!(actor: actor, load: [:profiles_count]),
+        else: FollowUp.list_track_stages!(track_id, actor: actor, load: [:profiles_count])
 
     stages = Enum.filter(stages, &(&1.track_id == track_id))
 
     assign(socket,
       stages: stages,
-      reasons: Groups.list_closure_reasons!(track_id, actor: actor),
-      criteria: Groups.list_closure_criteria!(track_id, actor: actor),
-      sources: Groups.list_case_sources!(track_id, actor: actor),
+      reasons: FollowUp.list_closure_reasons!(track_id, actor: actor),
+      criteria: FollowUp.list_closure_criteria!(track_id, actor: actor),
+      sources: FollowUp.list_case_sources!(track_id, actor: actor),
       team:
-        Groups.list_track_team_members!(
+        FollowUp.list_track_team_members!(
           actor: actor,
           query: [filter: [track_id: track_id]],
           load: [:profile]

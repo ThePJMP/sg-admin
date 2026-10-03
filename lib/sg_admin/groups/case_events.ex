@@ -8,6 +8,7 @@ defmodule SgAdmin.Groups.CaseEvents do
   """
 
   alias SgAdmin.Accounts
+  alias SgAdmin.FollowUp
   alias SgAdmin.Groups
 
   def log_opened(case, actor, body),
@@ -20,7 +21,7 @@ defmodule SgAdmin.Groups.CaseEvents do
     do: log_event(:case_update, case, actor, body)
 
   defp log_event(kind, case, actor, body) do
-    Groups.log_case_event!(
+    FollowUp.log_case_event!(
       %{kind: kind, body: body, profile_id: case.profile_id, follow_up_case_id: case.id},
       actor: actor,
       authorize?: false
@@ -28,7 +29,7 @@ defmodule SgAdmin.Groups.CaseEvents do
   end
 
   def log_handoff(case, actor, body) do
-    Groups.log_handoff!(
+    FollowUp.log_handoff!(
       %{body: body, profile_id: case.profile_id, follow_up_case_id: case.id},
       actor: actor,
       authorize?: false
@@ -36,7 +37,7 @@ defmodule SgAdmin.Groups.CaseEvents do
   end
 
   def log_stage_change(case, actor, body) do
-    Groups.log_stage_change!(
+    FollowUp.log_stage_change!(
       %{body: body, profile_id: case.profile_id, follow_up_case_id: case.id},
       actor: actor,
       authorize?: false

@@ -534,7 +534,7 @@ ago = fn days -> DateTime.add(DateTime.utc_now(), -days * 86_400, :second) end
 open_follow_up = fn name, days_ago, source, attrs ->
   person = profile_by_name.(name)
 
-  SgAdmin.Groups.open_follow_up_case!(
+  SgAdmin.FollowUp.open_follow_up_case!(
     Map.merge(
       %{
         profile_id: person.id,
@@ -555,23 +555,23 @@ pedro_sanchez = profile_by_name.("Pedro Sánchez")
 open_follow_up.("Ana Torres", 2, "Tarjeta de visita", %{suggested_owner_id: juan_perez.id})
 
 carlos_case = open_follow_up.("Carlos Ramírez", 35, "Celebración", %{owner_id: juan_perez.id})
-SgAdmin.Groups.set_case_stage!(carlos_case, %{stage_id: following.id}, authorize?: false)
+SgAdmin.FollowUp.set_case_stage!(carlos_case, %{stage_id: following.id}, authorize?: false)
 
 miguel_case = open_follow_up.("Miguel Ortiz", 35, "Celebración", %{owner_id: pedro_sanchez.id})
-SgAdmin.Groups.set_case_stage!(miguel_case, %{stage_id: following.id}, authorize?: false)
+SgAdmin.FollowUp.set_case_stage!(miguel_case, %{stage_id: following.id}, authorize?: false)
 
 # En clases: casi todo al día, para ver el contador y el cierre cerca.
 isabel_case = open_follow_up.("Isabel Reyes", 56, "Restauración", %{owner_id: pedro_sanchez.id})
-SgAdmin.Groups.set_case_stage!(isabel_case, %{stage_id: in_classes.id}, authorize?: false)
+SgAdmin.FollowUp.set_case_stage!(isabel_case, %{stage_id: in_classes.id}, authorize?: false)
 
 for label <- ["Asistió a su fiesta de bienvenida", "Asistió a su primera clase"] do
-  SgAdmin.Groups.mark_case_check!(
+  SgAdmin.FollowUp.mark_case_check!(
     %{follow_up_case_id: isabel_case.id, criterion_id: criterion_labeled.(label).id},
     authorize?: false
   )
 end
 
-SgAdmin.Groups.mark_case_check!(
+SgAdmin.FollowUp.mark_case_check!(
   %{
     follow_up_case_id: isabel_case.id,
     criterion_id: criterion_labeled.("Lecciones del Manual de Fundamentos").id,
@@ -580,7 +580,7 @@ SgAdmin.Groups.mark_case_check!(
   authorize?: false
 )
 
-SgAdmin.Groups.log_activity!(
+SgAdmin.FollowUp.log_activity!(
   %{kind: :visit, body: "Visita en su casa.", profile_id: profile_by_name.("Isabel Reyes").id},
   authorize?: false
 )

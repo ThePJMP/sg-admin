@@ -150,7 +150,7 @@ defmodule SgAdmin.Groups.PublicSignupTest do
     %{track: chosen, stages: [first | _]} =
       SgAdmin.FollowUpFixtures.track!(admin, group.organization_id, name: "Visitas")
 
-    SgAdmin.Groups.set_public_signup_default!(chosen, actor: admin)
+    SgAdmin.FollowUp.set_public_signup_default!(chosen, actor: admin)
 
     {:ok, profile} =
       PublicSignup.register(%{
@@ -160,7 +160,7 @@ defmodule SgAdmin.Groups.PublicSignupTest do
       })
 
     assert [follow_up] =
-             SgAdmin.Groups.list_follow_up_cases_for_profile!(profile.id, authorize?: false)
+             SgAdmin.FollowUp.list_follow_up_cases_for_profile!(profile.id, authorize?: false)
 
     assert follow_up.track_id == chosen.id
     assert follow_up.stage_id == first.id
@@ -191,7 +191,7 @@ defmodule SgAdmin.Groups.PublicSignupTest do
              })
 
     assert [follow_up] =
-             SgAdmin.Groups.list_follow_up_cases_for_profile!(profile.id, authorize?: false)
+             SgAdmin.FollowUp.list_follow_up_cases_for_profile!(profile.id, authorize?: false)
 
     assert follow_up.track_id == track.id
     assert is_nil(follow_up.owner_id)
@@ -202,7 +202,7 @@ defmodule SgAdmin.Groups.PublicSignupTest do
     admin = admin_actor()
 
     %{track: empty} = SgAdmin.FollowUpFixtures.track!(admin, group.organization_id, stages: [])
-    SgAdmin.Groups.set_public_signup_default!(empty, actor: admin)
+    SgAdmin.FollowUp.set_public_signup_default!(empty, actor: admin)
 
     {:ok, profile} =
       PublicSignup.register(%{
@@ -211,7 +211,7 @@ defmodule SgAdmin.Groups.PublicSignupTest do
         group_id: group.id
       })
 
-    assert [] = SgAdmin.Groups.list_follow_up_cases_for_profile!(profile.id, authorize?: false)
+    assert [] = SgAdmin.FollowUp.list_follow_up_cases_for_profile!(profile.id, authorize?: false)
     assert Ash.get!(Profile, profile.id, authorize?: false).follow_up_owner_id
   end
 

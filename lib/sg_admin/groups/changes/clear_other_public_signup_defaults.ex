@@ -16,7 +16,7 @@ defmodule SgAdmin.Groups.Changes.ClearOtherPublicSignupDefaults do
           public_signup_default? == true
       )
       |> Ash.read!(authorize?: false)
-      |> Enum.each(&SgAdmin.Groups.clear_public_signup_default!(&1, authorize?: false))
+      |> Enum.each(&SgAdmin.FollowUp.clear_public_signup_default!(&1, authorize?: false))
 
       {:ok, track}
     end)
