@@ -210,6 +210,54 @@ defmodule SgAdmin.Groups.AttendanceNetwork do
   end
 
   @doc """
+  The groups attached to `meeting` (sorted by name, with `:group` loaded) and,
+  as `attachable`, the organization's other groups that could still be
+  attached to it.
+  """
+  def meeting_groups(meeting, group, actor) do
+    attached =
+      Groups.list_meeting_attendance_groups!(
+        actor: actor,
+        query: [filter: [meeting_id: meeting.id]],
+        load: [:group]
+      )
+      |> Enum.sort_by(& &1.group.name)
+
+    attached_group_ids = MapSet.new(attached, & &1.group_id)
+
+    attachable =
+      Groups.list_groups!(
+        actor: actor,
+        query: [filter: [organization_id: group.organization_id]]
+      )
+      |> Enum.reject(&MapSet.member?(attached_group_ids, &1.id))
+      |> Enum.sort_by(& &1.name)
+
+    %{attached: attached, attachable: attachable}
+  end
+
+  @doc """
+  The attendance-tracking events `group` can capture: `event` itself, the ones
+  shared with it by an ancestor or the whole organization, and its own.
+  """
+  def tracked_events(group, event, actor) do
+    own =
+      Groups.list_events!(
+        actor: actor,
+        query: [filter: [group_id: group.id, tracks_attendance?: true]]
+      )
+
+    shared =
+      AncestorSharedEventByType.find_with_org_fallback(
+        group.parent_id,
+        group.group_type_id,
+        group.organization_id
+      )
+
+    Enum.uniq_by([event | shared ++ own], & &1.id)
+  end
+
+  @doc """
   One leader name per group, for every group in `group_ids` at once, as
   `%{group_id => name}` — rather than each caller loading `Group.leaders` (a
   `Membership` read whose authorization the `context:` optimization can't

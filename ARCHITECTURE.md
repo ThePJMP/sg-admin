@@ -158,9 +158,15 @@ y `FollowUp.assign_profile_owner/3`.
 ## Convenciones
 
 - **Idioma del código:** módulos, archivos, funciones, atributos, assigns, eventos, ids del DOM, rutas y parámetros de query van en inglés (`/people`, `?filter=all`, `leadership_section`). Solo el texto visible al usuario está en español.
-- **LiveViews grandes:** la vista se parte en componentes funcionales con `attr` declarados (`HomeComponents`, `HomeMetricsComponents`, `ProfileComponents`, `MembersComponents`, `AdminGroupComponents`, `AttendanceComponents`, `ConsolidationAdmin.*`); los eventos siguen en el LiveView. Solo `AttachedGroupsModal` es un LiveComponent, porque tiene estado propio.
+- **LiveViews grandes:** la vista se parte en componentes funcionales con `attr` declarados (`HomeComponents`, `HomeMetricsComponents`, `ProfileComponents`, `MembersComponents`, `AdminGroupComponents`, `GroupRosterComponents`, `AttendanceComponents`, `AlertsComponents`, `EventDashboardComponents`, `ConsolidationAdmin.*`); los eventos siguen en el LiveView. Solo `AttachedGroupsModal` es un LiveComponent, porque tiene estado propio.
 - **Consultas:** las LiveViews usan el code interface de los dominios (`Groups`, `Accounts`, `FollowUp`). Lo que queda de `Ash.Query` en la web es lo que exige Cinder.
+
+## Estado de las LiveViews grandes
+
+Ninguna supera las 700 líneas (`AttendanceLive` 670, `ConsolidationLive` 588,
+`CaseLive` 569, `AdminGroupTypeLive` 561). Lo que queda en ellas es
+orquestación de eventos y carga de datos, no plantilla.
 
 ## Pendiente conocido
 
-- `AdminGroupComponents` y `MembersComponents` conservan por separado la sección de personas y la tarjeta de registro: no son duplicados, cada pantalla muestra cosas distintas (estados de fila y aprobación, selector miembro/invitado, textos de admin). Lo que sí era común vive en `GroupRosterComponents` (responsables, modal de añadir personas y helpers de etiquetas).
+- `AdminGroupComponents` y `MembersComponents` conservan por separado la sección de personas y la tarjeta de registro: no son duplicados, cada pantalla muestra cosas distintas (estados de fila y aprobación, selector miembro/invitado, textos de admin). Lo común vive en `GroupRosterComponents`.

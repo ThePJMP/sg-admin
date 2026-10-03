@@ -219,4 +219,34 @@ defmodule SgAdmin.Groups.AttendanceNetworkTest do
       assert AttendanceNetwork.default_viewing_group(ctx.event, userless_profile_actor()) == nil
     end
   end
+
+  describe "meeting_groups/3" do
+    test "lists the attached groups by name and the organization's free ones", ctx do
+      extra = create_group!(ctx.admin, ctx.org.id, "Aaa Free")
+
+      %{attached: attached, attachable: attachable} =
+        AttendanceNetwork.meeting_groups(ctx.meeting, ctx.a, ctx.admin)
+
+      assert Enum.map(attached, & &1.group.name) == ["Grupo A", "Grupo B", "Grupo C"]
+      assert extra.id in Enum.map(attachable, & &1.id)
+      refute ctx.a.id in Enum.map(attachable, & &1.id)
+      assert Enum.map(attachable, & &1.name) == Enum.sort(Enum.map(attachable, & &1.name))
+    end
+  end
+
+  describe "tracked_events/3" do
+    test "adds the shared organization event to the group's own, without repeating", ctx do
+      own = create_tracked_event!(ctx.admin, group_id: ctx.a.id)
+
+      events = AttendanceNetwork.tracked_events(ctx.a, own, ctx.admin)
+
+      assert Enum.sort(Enum.map(events, & &1.id)) == Enum.sort([own.id, ctx.event.id])
+      assert length(events) == length(Enum.uniq_by(events, & &1.id))
+    end
+
+    test "starts with the given event even when the group has no tracked events", ctx do
+      assert [first | _] = AttendanceNetwork.tracked_events(ctx.network, ctx.event, ctx.admin)
+      assert first.id == ctx.event.id
+    end
+  end
 end

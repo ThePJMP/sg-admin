@@ -115,22 +115,8 @@ defmodule SgAdminWeb.AttendanceLive do
 
   defp events_for(:event, nil, event, _socket, _actor), do: [event]
 
-  defp events_for(:event, group, event, _socket, actor) do
-    own =
-      Groups.list_events!(
-        actor: actor,
-        query: [filter: [group_id: group.id, tracks_attendance?: true]]
-      )
-
-    shared =
-      SgAdmin.Groups.Queries.AncestorSharedEventByType.find_with_org_fallback(
-        group.parent_id,
-        group.group_type_id,
-        group.organization_id
-      )
-
-    Enum.uniq_by([event | shared ++ own], & &1.id)
-  end
+  defp events_for(:event, group, event, _socket, actor),
+    do: AttendanceNetwork.tracked_events(group, event, actor)
 
   defp handle_params_with_group(nil, event, _params, _actor, socket) do
     {:noreply,
@@ -470,23 +456,8 @@ defmodule SgAdminWeb.AttendanceLive do
   defp assign_attendance_groups(socket) do
     actor = socket.assigns.current_user
 
-    attendance_groups =
-      Groups.list_meeting_attendance_groups!(
-        actor: actor,
-        query: [filter: [meeting_id: socket.assigns.meeting.id]],
-        load: [:group]
-      )
-      |> Enum.sort_by(& &1.group.name)
-
-    attached_group_ids = MapSet.new(attendance_groups, & &1.group_id)
-
-    attachable_groups =
-      Groups.list_groups!(
-        actor: actor,
-        query: [filter: [organization_id: socket.assigns.group.organization_id]]
-      )
-      |> Enum.reject(&MapSet.member?(attached_group_ids, &1.id))
-      |> Enum.sort_by(& &1.name)
+    %{attached: attendance_groups, attachable: attachable_groups} =
+      AttendanceNetwork.meeting_groups(socket.assigns.meeting, socket.assigns.group, actor)
 
     switchable_attendance_groups =
       AttendanceNetwork.switchable_groups(
