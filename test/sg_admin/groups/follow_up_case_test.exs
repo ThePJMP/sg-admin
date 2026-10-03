@@ -9,7 +9,7 @@ defmodule SgAdmin.Groups.FollowUpCaseTest do
 
   import SgAdmin.FollowUpFixtures
 
-  alias SgAdmin.{Accounts, FollowUp}
+  alias SgAdmin.FollowUp
   alias SgAdmin.Accounts.Profile
   alias SgAdmin.FollowUp.Activity
 
@@ -164,11 +164,7 @@ defmodule SgAdmin.Groups.FollowUpCaseTest do
       open_case!(ctx.admin, ctx.track, ctx.person)
 
       assert {:error, %Ash.Error.Invalid{}} =
-               Accounts.assign_follow_up_owner(
-                 ctx.person,
-                 %{follow_up_owner_id: ctx.leader_profile.id},
-                 actor: ctx.leader
-               )
+               FollowUp.assign_profile_owner(ctx.person, ctx.leader_profile.id, actor: ctx.leader)
     end
   end
 

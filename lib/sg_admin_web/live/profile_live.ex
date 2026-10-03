@@ -132,9 +132,9 @@ defmodule SgAdminWeb.ProfileLive do
   def handle_event("assign_follow_up_owner", %{"owner_id" => owner_id}, socket) do
     actor = socket.assigns.current_user
 
-    case Accounts.assign_follow_up_owner(
+    case FollowUp.assign_profile_owner(
            socket.assigns.profile,
-           %{follow_up_owner_id: blank_to_nil(owner_id)},
+           blank_to_nil(owner_id),
            actor: actor
          ) do
       {:ok, _profile} ->

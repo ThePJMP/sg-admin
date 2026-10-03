@@ -1,15 +1,16 @@
-defmodule SgAdmin.Accounts.ProfileFollowUpOwnerTest do
+defmodule SgAdmin.FollowUp.OwnerAssignmentTest do
   @moduledoc """
   Responsable de seguimiento (`design_handoff_asistencia` ETAPA_9.md §2/§7):
-  `Profile.assign_follow_up_owner` — el responsable debe ser el propio actor
-  o alguien que gestiona (`Validations.FollowUpOwnerInScope`), y cada cambio
-  real autogenera una `Activity{kind: :handoff}` (`Changes.LogFollowUpOwnerChange`).
+  `FollowUp.assign_profile_owner/3` — el responsable debe ser el propio actor
+  o alguien que gestiona, y cada cambio real autogenera una
+  `Activity{kind: :handoff}`.
   """
   use SgAdmin.DataCase, async: true
   require Ash.Query
 
   alias SgAdmin.Accounts.{Profile, User}
   alias SgAdmin.Groups.{Group, GroupType, Membership, Organization}
+  alias SgAdmin.FollowUp
   alias SgAdmin.FollowUp.Activity
 
   defp admin_actor do
@@ -95,13 +96,7 @@ defmodule SgAdmin.Accounts.ProfileFollowUpOwnerTest do
       setup!()
 
     assert {:ok, updated} =
-             target
-             |> Ash.Changeset.for_update(
-               :assign_follow_up_owner,
-               %{follow_up_owner_id: sub_leader.id},
-               actor: leader_user
-             )
-             |> Ash.update()
+             FollowUp.assign_profile_owner(target, sub_leader.id, actor: leader_user)
 
     assert updated.follow_up_owner_id == sub_leader.id
 
@@ -115,13 +110,7 @@ defmodule SgAdmin.Accounts.ProfileFollowUpOwnerTest do
       setup!()
 
     assert {:ok, updated} =
-             target
-             |> Ash.Changeset.for_update(
-               :assign_follow_up_owner,
-               %{follow_up_owner_id: leader_profile.id},
-               actor: leader_user
-             )
-             |> Ash.update()
+             FollowUp.assign_profile_owner(target, leader_profile.id, actor: leader_user)
 
     assert updated.follow_up_owner_id == leader_profile.id
   end
@@ -130,13 +119,7 @@ defmodule SgAdmin.Accounts.ProfileFollowUpOwnerTest do
     %{leader_user: leader_user, outsider_profile: outsider, target_profile: target} = setup!()
 
     assert {:error, %Ash.Error.Invalid{}} =
-             target
-             |> Ash.Changeset.for_update(
-               :assign_follow_up_owner,
-               %{follow_up_owner_id: outsider.id},
-               actor: leader_user
-             )
-             |> Ash.update()
+             FollowUp.assign_profile_owner(target, outsider.id, actor: leader_user)
 
     assert handoffs_for(target.id) == []
   end
@@ -146,18 +129,10 @@ defmodule SgAdmin.Accounts.ProfileFollowUpOwnerTest do
       setup!()
 
     {:ok, target} =
-      target
-      |> Ash.Changeset.for_update(:assign_follow_up_owner, %{follow_up_owner_id: sub_leader.id},
-        actor: leader_user
-      )
-      |> Ash.update()
+      FollowUp.assign_profile_owner(target, sub_leader.id, actor: leader_user)
 
     assert {:ok, updated} =
-             target
-             |> Ash.Changeset.for_update(:assign_follow_up_owner, %{follow_up_owner_id: nil},
-               actor: leader_user
-             )
-             |> Ash.update()
+             FollowUp.assign_profile_owner(target, nil, actor: leader_user)
 
     assert updated.follow_up_owner_id == nil
 
@@ -170,20 +145,10 @@ defmodule SgAdmin.Accounts.ProfileFollowUpOwnerTest do
       setup!()
 
     {:ok, target} =
-      target
-      |> Ash.Changeset.for_update(:assign_follow_up_owner, %{follow_up_owner_id: sub_leader.id},
-        actor: leader_user
-      )
-      |> Ash.update()
+      FollowUp.assign_profile_owner(target, sub_leader.id, actor: leader_user)
 
     assert {:ok, _updated} =
-             target
-             |> Ash.Changeset.for_update(
-               :assign_follow_up_owner,
-               %{follow_up_owner_id: sub_leader.id},
-               actor: leader_user
-             )
-             |> Ash.update()
+             FollowUp.assign_profile_owner(target, sub_leader.id, actor: leader_user)
 
     assert [_single] = handoffs_for(target.id)
   end

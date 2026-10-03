@@ -110,12 +110,9 @@ defmodule SgAdmin.Accounts.Profile do
     end
 
     update :assign_follow_up_owner do
-      description "Asigna o quita el responsable de seguimiento de esta persona (design_handoff_asistencia ETAPA_9.md §2/§7). Autogenera Activity{kind: :handoff}."
+      description "Escribe (con policy) el responsable de seguimiento de esta persona. Las reglas de seguimiento — caso abierto, alcance del responsable, Activity{kind: :handoff} — las aplica `SgAdmin.FollowUp.assign_profile_owner/3`: llamar siempre por ahí."
       accept [:follow_up_owner_id]
       require_atomic? false
-      validate SgAdmin.Accounts.Validations.NoOpenFollowUpCase
-      validate SgAdmin.Accounts.Validations.FollowUpOwnerInScope
-      change SgAdmin.Accounts.Changes.LogFollowUpOwnerChange
     end
 
     update :sync_follow_up_owner do

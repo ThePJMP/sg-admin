@@ -18,7 +18,7 @@ defmodule SgAdmin.FollowUp.FollowUpCase do
   El responsable (`owner`) vive aquí y es reasignable; el atributo
   `Profile.follow_up_owner_id` se sincroniza con el del caso abierto
   (`Changes.SyncProfileOwner`) para que Personas/Home sigan leyéndolo, y
-  `Profile.assign_follow_up_owner` se niega a escribirlo mientras haya un
+  `FollowUp.assign_profile_owner/3` se niega a escribirlo mientras haya un
   caso abierto (`Accounts.Validations.NoOpenFollowUpCase`).
 
   Una sola fila abierta por `(profile, track)`. `closure_snapshot` guarda

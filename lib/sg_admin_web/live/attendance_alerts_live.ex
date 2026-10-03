@@ -123,11 +123,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
 
     with {:ok, profile} <- SgAdmin.Accounts.get_profile(profile_id, actor: actor),
          {:ok, _profile} <-
-           SgAdmin.Accounts.assign_follow_up_owner(
-             profile,
-             %{follow_up_owner_id: blank_to_nil(owner_id)},
-             actor: actor
-           ) do
+           FollowUp.assign_profile_owner(profile, blank_to_nil(owner_id), actor: actor) do
       {:noreply,
        socket
        |> put_flash(:info, "Responsable de seguimiento actualizado.")

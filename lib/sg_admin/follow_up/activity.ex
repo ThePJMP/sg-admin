@@ -86,7 +86,7 @@ defmodule SgAdmin.FollowUp.Activity do
     end
 
     create :log_handoff do
-      description "Autogenerada por Profile.assign_follow_up_owner / FollowUpCase.assign_owner (ETAPA_9.md §2, ETAPA_10.md §4) — kind forzado por código, nunca desde un formulario/parámetro de usuario."
+      description "Autogenerada por FollowUp.assign_profile_owner / FollowUpCase.assign_owner (ETAPA_9.md §2, ETAPA_10.md §4) — kind forzado por código, nunca desde un formulario/parámetro de usuario."
       accept [:body, :profile_id, :follow_up_case_id]
       change set_attribute(:kind, :handoff)
       change SgAdmin.FollowUp.Changes.StampActivityAuthor

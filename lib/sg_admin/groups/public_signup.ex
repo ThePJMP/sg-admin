@@ -114,10 +114,7 @@ defmodule SgAdmin.Groups.PublicSignup do
   defp assign_follow_up_owner(_profile, nil), do: :ok
 
   defp assign_follow_up_owner(profile, owner_id) do
-    case Accounts.assign_follow_up_owner(profile, %{follow_up_owner_id: owner_id},
-           actor: nil,
-           authorize?: false
-         ) do
+    case FollowUp.assign_profile_owner(profile, owner_id, actor: nil, authorize?: false) do
       {:ok, _profile} -> :ok
       {:error, error} -> {:error, error}
     end

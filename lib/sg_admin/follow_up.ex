@@ -125,6 +125,14 @@ defmodule SgAdmin.FollowUp do
   end
 
   @doc """
+  Assigns or clears the follow-up owner of a profile, applying the follow-up
+  rules around it. See `SgAdmin.FollowUp.OwnerAssignment`.
+  """
+  defdelegate assign_profile_owner(profile, owner_id, opts \\ []),
+    to: SgAdmin.FollowUp.OwnerAssignment,
+    as: :assign
+
+  @doc """
   Whether `profile_id` sits on the team of any follow-up track.
   """
   def on_any_track_team?(profile_id, opts \\ []) do
