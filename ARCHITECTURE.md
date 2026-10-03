@@ -109,6 +109,27 @@ dominios Ash y 33 LiveViews. Una sola iglesia por despliegue.
 - Los reportes están en módulos de solo lectura.
 - Hay un solo punto de entrada a datos por dominio (`Groups`, `Accounts`) y los tests cubren autorización, jerarquía y rate limiter.
 
+## Frontera Accounts ↔ Groups
+
+Groups depende de Accounts (`Profile` y `User` son sujeto y actor de todo).
+Accounts puede conocer Groups **solo** por estos motivos:
+
+1. **Relaciones de `Profile`** hacia `Membership`, `Attendance`, `FollowUpCase`
+   y `ConsolidationStage`, y `Household.organization`. Son inherentes al modelo
+   relacional.
+2. **Checks de alcance** que dependen de la jerarquía
+   (`ActorManagesProfileGroups`, `ActorManagesMembershipGroup`): quién ve o edita
+   un `Profile` depende de los grupos que lidera.
+3. **Orquestación heredada**, aceptada por ahora: `create_public_signup_membership`,
+   `merge_profile_into`, `log_follow_up_owner_change`, `send_task_digest_email`,
+   `no_open_follow_up_case`, `normalize_phone` y `set_household_organization`.
+   Si se quiere eliminar el ciclo del todo, el candidato principal es el registro
+   público (mover a un flujo de Groups).
+
+Hecho en el paso 2: `ActorIsAdmin` y `ActorProfile` pasaron a `Accounts.Checks`,
+porque solo hablan de `User`/`Profile`. **Regla nueva:** no añadir lógica de
+seguimiento, asistencia ni membresías a Accounts fuera de los tres casos de arriba.
+
 ## Orden recomendado
 1. Quitar la dependencia Groups → Web (cambio pequeño y de bajo riesgo).
 2. Resolver el ciclo Accounts ↔ Groups.
@@ -118,7 +139,7 @@ dominios Ash y 33 LiveViews. Una sola iglesia por despliegue.
 ## Control de progreso
 
 - [x] 1. Quitar la dependencia inversa Groups -> Web (`EventScope` y `RoleLabels`).
-- [ ] 2. Resolver el ciclo bidireccional Accounts <-> Groups.
+- [x] 2. Resolver el ciclo bidireccional Accounts <-> Groups (opción 1: acoplamiento acotado y declarado; ver «Frontera Accounts ↔ Groups»).
 - [ ] 3. Refactorizar `AttendanceLive` (el monolito de 1.889 líneas) en LiveComponents.
 - [ ] 4. Evaluar la extracción del subdominio `SgAdmin.FollowUp`.
 - [ ] 5. Migrar las consultas Ash directas en LiveViews a funciones de Code Interface en el dominio.
