@@ -19,7 +19,6 @@ defmodule SgAdminWeb.Helpers.SupervisedEvents do
   there are no group-scoped events in practice whose reporting type
   belongs to some other branch of the tree.
   """
-  require Ash.Query
 
   @doc """
   Active, tracked, organization-scoped `Event`s whose
@@ -37,9 +36,7 @@ defmodule SgAdminWeb.Helpers.SupervisedEvents do
   end
 
   defp descendant_type_ids(group_id) do
-    SgAdmin.Groups.Group
-    |> Ash.Query.filter(parent_id == ^group_id)
-    |> Ash.read!(authorize?: false)
+    SgAdmin.Groups.list_groups!(authorize?: false, query: [filter: [parent_id: group_id]])
     |> case do
       [] ->
         []
@@ -53,11 +50,15 @@ defmodule SgAdminWeb.Helpers.SupervisedEvents do
   end
 
   defp organization_events(organization_id, type_ids) do
-    SgAdmin.Groups.Event
-    |> Ash.Query.filter(
-      organization_id == ^organization_id and
-        tracks_attendance? == true and reporting_group_type_id in ^type_ids
+    SgAdmin.Groups.list_events!(
+      authorize?: false,
+      query: [
+        filter: [
+          organization_id: organization_id,
+          tracks_attendance?: true,
+          reporting_group_type_id: [in: type_ids]
+        ]
+      ]
     )
-    |> Ash.read!(authorize?: false)
   end
 end

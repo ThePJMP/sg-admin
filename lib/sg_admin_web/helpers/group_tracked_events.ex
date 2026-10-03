@@ -9,7 +9,6 @@ defmodule SgAdminWeb.Helpers.GroupTrackedEvents do
   events belong to a group without reimplementing the walk twice.
   """
   alias SgAdmin.Groups
-  require Ash.Query
 
   @doc """
   Returns `{events, shared_event_ids}` — `events` deduplicated (shared
@@ -52,12 +51,13 @@ defmodule SgAdminWeb.Helpers.GroupTrackedEvents do
   defp already_attached_events(group, actor) do
     week_date = Date.beginning_of_week(SgAdmin.LocalDate.today())
 
-    SgAdmin.Groups.MeetingAttendanceGroup
-    |> Ash.Query.filter(group_id == ^group.id)
-    |> Ash.Query.filter(meeting.week_date == ^week_date)
-    |> Ash.Query.filter(not is_nil(meeting.event_id))
-    |> Ash.Query.load(meeting: [:event])
-    |> Ash.read!(actor: actor)
+    Groups.list_meeting_attendance_groups!(
+      actor: actor,
+      query: [
+        filter: [group_id: group.id, meeting: [week_date: week_date, event_id: [is_nil: false]]]
+      ],
+      load: [meeting: [:event]]
+    )
     |> Enum.map(& &1.meeting.event)
   end
 
@@ -77,8 +77,6 @@ defmodule SgAdminWeb.Helpers.GroupTrackedEvents do
   end
 
   defp leads_group?(group, actor) do
-    group
-    |> Ash.Changeset.for_update(:update, %{}, actor: actor)
-    |> Ash.can?(actor)
+    Groups.can_update_group?(actor, group)
   end
 end

@@ -21,10 +21,7 @@ defmodule SgAdminWeb.AdminGroupsLive do
   """
   use SgAdminWeb, :live_view
 
-  require Ash.Query
-
   alias SgAdmin.Groups
-  alias SgAdmin.Groups.{Group, GroupType}
 
   @impl true
   def mount(_params, _session, socket) do
@@ -54,25 +51,18 @@ defmodule SgAdminWeb.AdminGroupsLive do
   end
 
   defp type_options(actor) do
-    GroupType
-    |> Ash.Query.for_read(:read, %{}, actor: actor)
-    |> Ash.Query.sort(:name)
-    |> Ash.read!()
+    Groups.list_group_types!(actor: actor, query: [sort: [name: :asc]])
     |> Enum.map(& &1.name)
   end
 
   defp fetch_groups(segment, actor) do
-    segment
-    |> groups_query(actor)
-    |> Ash.Query.load([:leaders, :active_members_count, :group_type])
-    |> Ash.read!(actor: actor)
+    opts = [actor: actor, load: [:leaders, :active_members_count, :group_type]]
+
+    case segment do
+      :all -> Groups.list_groups_including_archived!(opts)
+      :active -> Groups.list_groups!(opts)
+    end
   end
-
-  defp groups_query(:all, actor),
-    do: Ash.Query.for_read(Group, :all_including_archived, %{}, actor: actor)
-
-  defp groups_query(:active, actor),
-    do: Ash.Query.for_read(Group, :read, %{}, actor: actor)
 
   @impl true
   def handle_event("search", %{"q" => query}, socket) do
@@ -92,7 +82,7 @@ defmodule SgAdminWeb.AdminGroupsLive do
 
     case socket.assigns.segment do
       :all ->
-        group = Ash.get!(Group, id, actor: actor, action: :all_including_archived)
+        group = Groups.get_group_including_archived!(id, actor: actor)
 
         if group.archived_at,
           do: Groups.unarchive_group!(group, actor: actor),
