@@ -1,6 +1,6 @@
 defmodule SgAdminWeb.AdminAuditLive do
   @moduledoc """
-  Registro de auditoría (`/admin/auditoria`) — `design_handoff_admin` §8,
+  Registro de auditoría (`/admin/audit`) — `design_handoff_admin` §8,
   PLAN.md Etapa 9. Lectura directa del paper trail de Ash
   (`SgAdmin.Groups.AuditLog`): cuándo, quién y qué — la acción, el objeto, y
   el cambio concreto («define presencia: no → sí») debajo en monoespaciada.

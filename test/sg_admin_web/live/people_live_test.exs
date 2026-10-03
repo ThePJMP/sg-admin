@@ -1,4 +1,4 @@
-defmodule SgAdminWeb.PersonasLiveTest do
+defmodule SgAdminWeb.PeopleLiveTest do
   @moduledoc """
   Covers the Personas directory (PLAN.md Etapa 7): the leader's subtree is
   listed, search narrows by name, and "En riesgo" shows only the streak-alert
@@ -128,7 +128,7 @@ defmodule SgAdminWeb.PersonasLiveTest do
   test "lists the subtree and links each row to the profile", %{conn: conn} do
     %{leader: leader, ana: ana} = setup_network()
 
-    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/personas")
+    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/people")
 
     assert has_element?(view, "a[href='/profiles/#{ana.profile_id}']", "Ana Torres")
     assert has_element?(view, "td", "Beto Ruiz")
@@ -137,7 +137,7 @@ defmodule SgAdminWeb.PersonasLiveTest do
   test "search narrows by name", %{conn: conn} do
     %{leader: leader} = setup_network()
 
-    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/personas")
+    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/people")
 
     view |> form("form", %{q: "ana"}) |> render_change()
 
@@ -148,7 +148,7 @@ defmodule SgAdminWeb.PersonasLiveTest do
   test "the 'En riesgo' segment shows only the alert set", %{conn: conn} do
     %{leader: leader} = setup_network()
 
-    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/personas")
+    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/people")
 
     view |> element("button", "En riesgo") |> render_click()
 

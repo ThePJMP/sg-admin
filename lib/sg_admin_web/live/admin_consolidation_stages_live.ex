@@ -1,12 +1,12 @@
 defmodule SgAdminWeb.AdminConsolidationStagesLive do
   @moduledoc """
-  Rutas de seguimiento (`/admin/consolidacion`) — ETAPA_9.md §3/9a y
+  Rutas de seguimiento (`/admin/consolidation`) — ETAPA_9.md §3/9a y
   ETAPA_10.md §6d.
 
   Dos vistas en la misma ruta:
 
-    * Listado   — `/admin/consolidacion` (`?ver=todas` incluye archivadas)
-    * Detalle   — `/admin/consolidacion?ruta=ID&tab=etapas|requisitos|motivos|fuentes|equipo`
+    * Listado   — `/admin/consolidation` (`?ver=todas` incluye archivadas)
+    * Detalle   — `/admin/consolidation?ruta=ID&tab=etapas|requisitos|motivos|fuentes|equipo`
 
   Los eventos de escritura son los de antes; lo nuevo es la navegación
   (`handle_params/3`), las pestañas y el rol editable del equipo
@@ -148,7 +148,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
 
   def handle_event("archive_track", _params, socket) do
     FollowUp.destroy_follow_up_track!(socket.assigns.track, actor: socket.assigns.current_user)
-    {:noreply, push_patch(socket, to: ~p"/admin/consolidacion")}
+    {:noreply, push_patch(socket, to: ~p"/admin/consolidation")}
   end
 
   # ── Etapas ─────────────────────────────────────────────────────────────
@@ -359,7 +359,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
 
   defp bump_form(socket), do: assign(socket, form_key: socket.assigns.form_key + 1)
 
-  defp track_path(id, tab \\ "etapas"), do: ~p"/admin/consolidacion?ruta=#{id}&tab=#{tab}"
+  defp track_path(id, tab \\ "etapas"), do: ~p"/admin/consolidation?ruta=#{id}&tab=#{tab}"
 
   # Todas las rutas (con archivadas) + lo necesario para las tarjetas del
   # listado. `track_id` es nil en el listado.
@@ -528,8 +528,8 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
             :for={{key, label} <- [{"activas", "Activas"}, {"todas", "Todas"}]}
             patch={
               if key == "todas",
-                do: ~p"/admin/consolidacion?ver=todas",
-                else: ~p"/admin/consolidacion"
+                do: ~p"/admin/consolidation?ver=todas",
+                else: ~p"/admin/consolidation"
             }
             class={[
               "whitespace-nowrap rounded-[5px] px-3 py-1 text-xs transition-colors",
@@ -634,7 +634,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
     >
       <div class="mb-1">
         <.link
-          patch={~p"/admin/consolidacion"}
+          patch={~p"/admin/consolidation"}
           class="text-xs text-base-content/70 hover:text-primary"
         >
           ‹ Rutas de seguimiento

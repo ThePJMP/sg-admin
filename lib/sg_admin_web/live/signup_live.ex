@@ -1,6 +1,6 @@
 defmodule SgAdminWeb.SignupLive do
   @moduledoc """
-  Alta pública sin login (`/registro/:token`, `design_handoff_asistencia`
+  Alta pública sin login (`/signup/:token`, `design_handoff_asistencia`
   ETAPA_9.md §5e). Fuera de todo `live_session` autenticado — ver
   `router.ex`. Token inválido, revocado o de un grupo archivado responden
   con la misma página neutra (§8: no enumerar). Honeypot y throttle por IP

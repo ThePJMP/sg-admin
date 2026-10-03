@@ -221,13 +221,13 @@ defmodule SgAdminWeb.HomeLive do
   defp setup_steps(summary) do
     [
       {"Crear tipos de grupo", "Red, Zona, Grupo pequeño… lo que use tu iglesia.",
-       summary.group_type_count > 0, ~p"/admin/tipos"},
+       summary.group_type_count > 0, ~p"/admin/group-types"},
       {"Crear grupos", "La estructura real: quién cuelga de quién.", summary.group_count > 0,
-       ~p"/admin/grupos"},
+       ~p"/admin/groups"},
       {"Crear un evento", "La reunión cuya asistencia quieres seguir.", summary.event_count > 0,
-       ~p"/admin/eventos"},
+       ~p"/admin/events"},
       {"Asignar líderes", "Cada líder carga su propia lista y toma asistencia.",
-       summary.leader_count > 0, ~p"/admin/grupos"}
+       summary.leader_count > 0, ~p"/admin/groups"}
     ]
   end
 
@@ -383,7 +383,7 @@ defmodule SgAdminWeb.HomeLive do
             <p class="text-sm link">Ver panel</p>
           </.link>
           <.link
-            navigate={~p"/admin/grupos"}
+            navigate={~p"/admin/groups"}
             class="card border border-base-300 bg-base-100 p-4 shadow-sm transition-all hover:border-primary/50"
           >
             <p class="text-xs uppercase opacity-70">Grupos</p>

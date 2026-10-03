@@ -1,6 +1,6 @@
 defmodule SgAdminWeb.AdminGroupCreateLive do
   @moduledoc """
-  Alta de un grupo (`/admin/grupos/nueva`) — `design_handoff_admin` §3,
+  Alta de un grupo (`/admin/groups/new`) — `design_handoff_admin` §3,
   PLAN.md Etapa 12. Solo pide nombre, tipo y dónde vive; redirige al detalle
   (`AdminGroupLive`) para líderes, personas y el resto. Mismo patrón que el
   alta de tipo de grupo.
@@ -72,7 +72,7 @@ defmodule SgAdminWeb.AdminGroupCreateLive do
         {:noreply,
          socket
          |> put_flash(:info, "Grupo creado. Ahora asígnale líderes y personas.")
-         |> push_navigate(to: ~p"/admin/grupos/#{group.id}")}
+         |> push_navigate(to: ~p"/admin/groups/#{group.id}")}
 
       {:error, _} ->
         {:noreply,
@@ -94,7 +94,7 @@ defmodule SgAdminWeb.AdminGroupCreateLive do
       current_profile={@current_profile}
       badges={@admin_health.badges}
       active={:groups}
-      back={~p"/admin/grupos"}
+      back={~p"/admin/groups"}
       back_label="Grupos y líderes"
       page_title="Nuevo grupo"
       subtitle="Nombre, tipo y dónde vive. El resto —líderes, personas, eventos— se configura en el detalle."
@@ -150,7 +150,7 @@ defmodule SgAdminWeb.AdminGroupCreateLive do
           </select>
           <span :if={@types == []} class="text-xs text-base-content/70">
             No hay tipos todavía. Créalos en <.link
-              navigate={~p"/admin/tipos"}
+              navigate={~p"/admin/group-types"}
               class="link link-hover font-semibold"
             >Tipos de grupo</.link>.
           </span>

@@ -1,7 +1,7 @@
 defmodule SgAdminWeb.AdminTitleLiveTest do
   @moduledoc """
-  Covers the admin-only `Title` detail view at `/admin/cargos/:id` and its
-  alta at `/admin/cargos/nuevo`: creating and renaming a title, granting it
+  Covers the admin-only `Title` detail view at `/admin/titles/:id` and its
+  alta at `/admin/titles/new`: creating and renaming a title, granting it
   to a `Profile` (org-wide or scoped to a `Group`), revoking an existing
   grant, and the destructive zone (archive/unarchive/delete).
   """
@@ -60,7 +60,7 @@ defmodule SgAdminWeb.AdminTitleLiveTest do
     assert {:error, {:redirect, %{to: "/"}}} =
              conn
              |> log_in_user(user)
-             |> live(~p"/admin/cargos/#{title.id}")
+             |> live(~p"/admin/titles/#{title.id}")
   end
 
   test "an admin can create a title from the alta page", %{conn: conn} do
@@ -70,7 +70,7 @@ defmodule SgAdminWeb.AdminTitleLiveTest do
     {:ok, view, _html} =
       conn
       |> log_in_user(admin)
-      |> live(~p"/admin/cargos/nuevo")
+      |> live(~p"/admin/titles/new")
 
     {:error, {:live_redirect, %{to: to}}} =
       view
@@ -78,7 +78,7 @@ defmodule SgAdminWeb.AdminTitleLiveTest do
       |> render_submit()
 
     title = Ash.read_one!(Ash.Query.filter(Title, name == "Tesorero"))
-    assert to == ~p"/admin/cargos/#{title.id}"
+    assert to == ~p"/admin/titles/#{title.id}"
   end
 
   test "an admin can rename a title", %{conn: conn} do
@@ -89,7 +89,7 @@ defmodule SgAdminWeb.AdminTitleLiveTest do
     {:ok, view, _html} =
       conn
       |> log_in_user(admin)
-      |> live(~p"/admin/cargos/#{title.id}")
+      |> live(~p"/admin/titles/#{title.id}")
 
     view |> element("button", "Editar") |> render_click()
 
@@ -112,7 +112,7 @@ defmodule SgAdminWeb.AdminTitleLiveTest do
     {:ok, view, _html} =
       conn
       |> log_in_user(admin)
-      |> live(~p"/admin/cargos/#{title.id}")
+      |> live(~p"/admin/titles/#{title.id}")
 
     assert has_element?(view, "p", "Nadie tiene este cargo todavía")
 
@@ -148,7 +148,7 @@ defmodule SgAdminWeb.AdminTitleLiveTest do
     {:ok, view, _html} =
       conn
       |> log_in_user(admin)
-      |> live(~p"/admin/cargos/#{title.id}")
+      |> live(~p"/admin/titles/#{title.id}")
 
     view
     |> form("form[phx-submit='grant']", %{
@@ -176,7 +176,7 @@ defmodule SgAdminWeb.AdminTitleLiveTest do
     {:ok, view, _html} =
       conn
       |> log_in_user(admin)
-      |> live(~p"/admin/cargos/#{title.id}")
+      |> live(~p"/admin/titles/#{title.id}")
 
     view |> element("button[phx-value-which='archive']") |> render_click()
 
@@ -185,13 +185,13 @@ defmodule SgAdminWeb.AdminTitleLiveTest do
       |> element("button[phx-click='archive']")
       |> render_click()
 
-    assert to == ~p"/admin/cargos"
+    assert to == ~p"/admin/titles"
     assert Ash.get!(Title, title.id, actor: admin, action: :all_including_archived).archived_at
 
     {:ok, view, _html} =
       conn
       |> log_in_user(admin)
-      |> live(~p"/admin/cargos/#{title.id}")
+      |> live(~p"/admin/titles/#{title.id}")
 
     view |> element("button[phx-click='unarchive']") |> render_click()
 
@@ -216,7 +216,7 @@ defmodule SgAdminWeb.AdminTitleLiveTest do
     {:ok, view, _html} =
       conn
       |> log_in_user(admin)
-      |> live(~p"/admin/cargos/#{title.id}")
+      |> live(~p"/admin/titles/#{title.id}")
 
     view |> element("button[phx-value-which='delete']") |> render_click()
 
@@ -229,7 +229,7 @@ defmodule SgAdminWeb.AdminTitleLiveTest do
       |> element("button[phx-click='delete']")
       |> render_click()
 
-    assert to == ~p"/admin/cargos"
+    assert to == ~p"/admin/titles"
 
     assert Ash.get!(Title, title.id,
              actor: admin,

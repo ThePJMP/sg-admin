@@ -1,6 +1,6 @@
-defmodule SgAdminWeb.AsistenciaLive do
+defmodule SgAdminWeb.AttendanceEntryLive do
   @moduledoc """
-  The "Tomar asistencia" nav entry (`/asistencia`) — a network-level jump-off
+  The "Tomar asistencia" nav entry (`/attendance`) — a network-level jump-off
   into capture. Resolves a group in the leader's subtree that reports a
   tracked event and redirects to `AttendanceLive` for it (with the groups
   list of `design_handoff_asistencia` §4 rendered there). Shows a friendly

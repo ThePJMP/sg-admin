@@ -1,6 +1,6 @@
-defmodule SgAdminWeb.AsistenciaLiveTest do
+defmodule SgAdminWeb.AttendanceEntryLiveTest do
   @moduledoc """
-  `/asistencia` resolves a capturable group in the leader's subtree and
+  `/attendance` resolves a capturable group in the leader's subtree and
   redirects into `AttendanceLive`; shows a notice when there's nothing.
   """
   use SgAdminWeb.ConnCase, async: true
@@ -84,7 +84,7 @@ defmodule SgAdminWeb.AsistenciaLiveTest do
     leader = leader_of(group)
 
     assert {:error, {:live_redirect, %{to: to}}} =
-             conn |> log_in_user(leader) |> live(~p"/asistencia")
+             conn |> log_in_user(leader) |> live(~p"/attendance")
 
     assert to == "/groups/#{group.id}/attendance?event_id=#{event.id}"
   end
@@ -117,7 +117,7 @@ defmodule SgAdminWeb.AsistenciaLiveTest do
 
     leader = leader_of(group)
 
-    {:ok, _view, html} = conn |> log_in_user(leader) |> live(~p"/asistencia")
+    {:ok, _view, html} = conn |> log_in_user(leader) |> live(~p"/attendance")
     assert html =~ "Ningún grupo de tu red"
   end
 end

@@ -1,6 +1,6 @@
 defmodule SgAdminWeb.AdminGroupsLiveTest do
   @moduledoc """
-  `/admin/grupos` (`design_handoff_admin` §3, PLAN.md Etapa 4): flags a
+  `/admin/groups` (`design_handoff_admin` §3, PLAN.md Etapa 4): flags a
   group with no leader, renders the hierarchy as a real tree (parent
   followed by its children, in order), and archiving a network archives its
   whole subtree (Etapa 2a).
@@ -82,7 +82,7 @@ defmodule SgAdminWeb.AdminGroupsLiveTest do
 
     leader = leader!(admin, with_leader)
 
-    {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos")
+    {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/admin/groups")
 
     assert html =~ leader.name
     assert html =~ "Sin líder"
@@ -95,7 +95,7 @@ defmodule SgAdminWeb.AdminGroupsLiveTest do
     _child = group!(admin, org, "Ala Norte", parent_id: network.id)
     _unrelated_root = group!(admin, org, "Ala Solitaria")
 
-    {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos")
+    {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/admin/groups")
 
     {parent_at, _} = :binary.match(html, "Red Norte")
     {child_at, _} = :binary.match(html, "Ala Norte")
@@ -115,7 +115,7 @@ defmodule SgAdminWeb.AdminGroupsLiveTest do
     cell = group!(admin, org, "Célula A", parent_id: zone.id)
     _unrelated = group!(admin, org, "Red Sur")
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/groups")
 
     view |> form("form[phx-change='search']", %{"q" => "Célula A"}) |> render_change()
 
@@ -132,7 +132,7 @@ defmodule SgAdminWeb.AdminGroupsLiveTest do
     network = group!(admin, org, "Red Norte")
     _zone = group!(admin, org, "Zona 1", parent_id: network.id)
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/groups")
 
     view
     |> element("button[phx-click='toggle_archive'][phx-value-id='#{network.id}']")
@@ -140,7 +140,7 @@ defmodule SgAdminWeb.AdminGroupsLiveTest do
 
     refute has_element?(view, "td", "Red Norte")
 
-    {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos?filtro=todos")
+    {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/admin/groups?filtro=todos")
     assert html =~ "Red Norte"
     assert html =~ "Zona 1"
     assert html =~ "Archivado"
@@ -152,13 +152,13 @@ defmodule SgAdminWeb.AdminGroupsLiveTest do
     group = group!(admin, org, "Célula A")
     Groups.destroy_group!(group, actor: admin)
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos?filtro=todos")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/groups?filtro=todos")
 
     view
     |> element("button[phx-click='toggle_archive'][phx-value-id='#{group.id}']")
     |> render_click()
 
-    {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos")
+    {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/admin/groups")
     assert html =~ "Célula A"
   end
 
@@ -171,7 +171,7 @@ defmodule SgAdminWeb.AdminGroupsLiveTest do
     _sin_lider = group!(admin, org, "Sin Líder", group_type_id: zona.id)
     leader!(admin, con_lider)
 
-    {:ok, view, _} = conn |> log_in_user(admin) |> live(~p"/admin/grupos")
+    {:ok, view, _} = conn |> log_in_user(admin) |> live(~p"/admin/groups")
 
     view |> form("form[phx-change='filter_type']", %{"tipo" => "Zona"}) |> render_change()
 
@@ -179,7 +179,7 @@ defmodule SgAdminWeb.AdminGroupsLiveTest do
     assert html =~ "Sin Líder"
     refute html =~ "Con Líder"
 
-    {:ok, view, _} = conn |> log_in_user(admin) |> live(~p"/admin/grupos")
+    {:ok, view, _} = conn |> log_in_user(admin) |> live(~p"/admin/groups")
 
     view
     |> form("form[phx-change='toggle_sin_lider']", %{"sin_lider" => "on"})

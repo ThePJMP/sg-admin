@@ -1,6 +1,6 @@
 defmodule SgAdminWeb.AdminGroupTypeLiveTest do
   @moduledoc """
-  `/admin/tipos/:id` (`design_handoff_admin` "Detalle de tipo de grupo"):
+  `/admin/group-types/:id` (`design_handoff_admin` "Detalle de tipo de grupo"):
   edit name / `allow_root?` / settings in one save, toggle the "Qué puede
   contener" nesting rules instantly, and the destructive zone.
   """
@@ -41,14 +41,14 @@ defmodule SgAdminWeb.AdminGroupTypeLiveTest do
     admin = admin_actor()
     _org = org!(admin)
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/tipos/nueva")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/group-types/new")
 
     {:error, {:live_redirect, %{to: to}}} =
       view
       |> form("#group-type-form", %{"name" => "Ministerio", "allow_root?" => "true"})
       |> render_submit()
 
-    assert to =~ ~r"^/admin/tipos/[0-9a-f-]+$"
+    assert to =~ ~r"^/admin/group-types/[0-9a-f-]+$"
 
     type = GroupType |> Ash.read!(actor: admin) |> Enum.find(&(&1.name == "Ministerio"))
     assert type.allow_root?
@@ -59,7 +59,7 @@ defmodule SgAdminWeb.AdminGroupTypeLiveTest do
     org = org!(admin)
     type = type!(admin, org, "Red", %{allow_root?: true})
 
-    {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/admin/tipos/#{type.id}")
+    {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/admin/group-types/#{type.id}")
 
     assert html =~ "Red"
     assert html =~ "Qué puede contener"
@@ -72,7 +72,7 @@ defmodule SgAdminWeb.AdminGroupTypeLiveTest do
     org = org!(admin)
     type = type!(admin, org, "Red")
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/tipos/#{type.id}")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/group-types/#{type.id}")
 
     view
     |> form("#group-type-form", %{
@@ -99,7 +99,7 @@ defmodule SgAdminWeb.AdminGroupTypeLiveTest do
     org = org!(admin)
     type = type!(admin, org, "Mentoreo")
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/tipos/#{type.id}")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/group-types/#{type.id}")
 
     assert has_element?(view, "input[name='follow_up_assignable?'][type=checkbox][checked]")
 
@@ -109,7 +109,7 @@ defmodule SgAdminWeb.AdminGroupTypeLiveTest do
 
     # A type that has it off shows it unchecked and stays off after saving.
     off = type!(admin, org, "Zona", %{settings: %{follow_up_assignable?: false}})
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/tipos/#{off.id}")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/group-types/#{off.id}")
 
     refute has_element?(view, "input[name='follow_up_assignable?'][type=checkbox][checked]")
     view |> form("#group-type-form", %{"name" => "Zona"}) |> render_submit()
@@ -129,7 +129,7 @@ defmodule SgAdminWeb.AdminGroupTypeLiveTest do
     red = type!(admin, org, "Red")
     zona = type!(admin, org, "Zona")
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/tipos/#{red.id}")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/group-types/#{red.id}")
 
     view
     |> element("input[phx-click='toggle_child_type'][phx-value-child-id='#{zona.id}']")
@@ -168,7 +168,7 @@ defmodule SgAdminWeb.AdminGroupTypeLiveTest do
     )
     |> Ash.create!()
 
-    {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/admin/tipos/#{type.id}")
+    {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/admin/group-types/#{type.id}")
 
     assert html =~ "Culto dominical"
   end
@@ -178,11 +178,11 @@ defmodule SgAdminWeb.AdminGroupTypeLiveTest do
     org = org!(admin)
     type = type!(admin, org, "Descartable")
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/tipos/#{type.id}")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/group-types/#{type.id}")
 
     render_click(view, "dialog_open", %{"which" => "archive"})
 
-    assert {:error, {:live_redirect, %{to: "/admin/tipos"}}} = render_click(view, "archive")
+    assert {:error, {:live_redirect, %{to: "/admin/group-types"}}} = render_click(view, "archive")
 
     assert Ash.get!(GroupType, type.id, actor: admin, not_found_error?: false) == nil
   end

@@ -1,13 +1,13 @@
 defmodule SgAdminWeb.AdminTitlesLive do
   @moduledoc """
-  Tabla de Cargos (`/admin/cargos`), `design_handoff_admin` §12. Un `Title`
+  Tabla de Cargos (`/admin/titles`), `design_handoff_admin` §12. Un `Title`
   es un cargo transversal de la iglesia (Anciano, Diácono, Tesorero),
   independiente del rol dentro de un grupo — lo lleva `ProfileTitle`, que
   registra a quién y en qué alcance (organización o un grupo específico).
 
   Misma armazón que las otras tablas del panel: `Cinder.collection` con
   segmento Activos/Todos propio. "Nuevo cargo" y el nombre de cada fila
-  apuntan a `AdminTitleLive` (`/admin/cargos/nuevo` y `/admin/cargos/:id`),
+  apuntan a `AdminTitleLive` (`/admin/titles/new` y `/admin/titles/:id`),
   donde vive el otorgar/revocar y la zona destructiva.
 
   Reemplaza la vista huérfana que solo se alcanzaba desde el ahora retirado
@@ -99,13 +99,13 @@ defmodule SgAdminWeb.AdminTitlesLive do
       subtitle="Cargos transversales de la iglesia (Anciano, Diácono, Tesorero), independientes del rol dentro de un grupo."
     >
       <:primary_action :if={@organization_id}>
-        <.link navigate={~p"/admin/cargos/nuevo"} class="btn btn-primary btn-sm">
+        <.link navigate={~p"/admin/titles/new"} class="btn btn-primary btn-sm">
           Nuevo cargo
         </.link>
       </:primary_action>
 
       <div class="mb-4">
-        <.admin_segment segment={@segment} base_path="/admin/cargos" url_state={@url_state} />
+        <.admin_segment segment={@segment} base_path="/admin/titles" url_state={@url_state} />
       </div>
 
       <Cinder.collection
@@ -132,7 +132,7 @@ defmodule SgAdminWeb.AdminTitlesLive do
         <:col :let={title} label="">
           <.admin_row_actions
             id={title.id}
-            open_href={~p"/admin/cargos/#{title.id}"}
+            open_href={~p"/admin/titles/#{title.id}"}
             archived?={!!title.archived_at}
             on_toggle_archive="toggle_archive"
             confirm={

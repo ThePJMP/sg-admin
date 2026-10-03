@@ -1,6 +1,6 @@
 defmodule SgAdminWeb.AdminMergeLive do
   @moduledoc """
-  Fusión de duplicados (`/admin/personas/fusionar/:a/:b`) —
+  Fusión de duplicados (`/admin/people/merge/:a/:b`) —
   `design_handoff_admin` §6, PLAN.md Etapa 11. Se llega desde una fila
   `Duplicado` de Personas o desde el check 3 de Salud del sistema.
 
@@ -46,7 +46,7 @@ defmodule SgAdminWeb.AdminMergeLive do
         {:ok,
          socket
          |> put_flash(:error, "Una de las fichas ya no existe.")
-         |> push_navigate(to: ~p"/admin/personas")}
+         |> push_navigate(to: ~p"/admin/people")}
     end
   end
 
@@ -165,7 +165,7 @@ defmodule SgAdminWeb.AdminMergeLive do
            :info,
            "Fichas fusionadas en #{target.name}. #{source.name} quedó archivada."
          )
-         |> push_navigate(to: ~p"/admin/personas")}
+         |> push_navigate(to: ~p"/admin/people")}
 
       {:error, error} ->
         {:noreply, put_flash(socket, :error, error_message(error))}
@@ -196,7 +196,7 @@ defmodule SgAdminWeb.AdminMergeLive do
       current_profile={@current_profile}
       badges={@admin_health.badges}
       active={:people}
-      back={~p"/admin/personas"}
+      back={~p"/admin/people"}
       back_label="Personas"
       page_title="Fusionar personas"
       subtitle="Dos fichas que parecen la misma persona. Elige cuál se conserva; el historial de la otra se une bajo ella y queda archivada."
@@ -230,7 +230,7 @@ defmodule SgAdminWeb.AdminMergeLive do
         >
           Fusionar en {keep_name(assigns)}
         </button>
-        <.link navigate={~p"/admin/personas"} class="btn btn-outline btn-sm">
+        <.link navigate={~p"/admin/people"} class="btn btn-outline btn-sm">
           No son la misma persona
         </.link>
       </div>

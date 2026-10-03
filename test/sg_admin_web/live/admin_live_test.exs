@@ -85,7 +85,7 @@ defmodule SgAdminWeb.AdminLiveTest do
     actor = admin_actor()
     group_without_leader!(actor)
 
-    {:ok, _view, html} = conn |> log_in_user(actor) |> live(~p"/admin/motivos")
+    {:ok, _view, html} = conn |> log_in_user(actor) |> live(~p"/admin/absence-reasons")
     # SystemHealth badge for :health is rendered somewhere in the nav
     assert html =~ "Salud del sistema"
   end
@@ -94,14 +94,14 @@ defmodule SgAdminWeb.AdminLiveTest do
     conn = log_in_user(conn, admin_actor())
 
     for {path, heading} <- [
-          {~p"/admin/eventos", "Eventos"},
-          {~p"/admin/tipos", "Tipos de grupo"},
-          {~p"/admin/grupos", "Grupos y líderes"},
-          {~p"/admin/personas", "Personas"},
+          {~p"/admin/events", "Eventos"},
+          {~p"/admin/group-types", "Tipos de grupo"},
+          {~p"/admin/groups", "Grupos y líderes"},
+          {~p"/admin/people", "Personas"},
           {~p"/admin/users", "Usuarios"},
-          {~p"/admin/alertas", "Configuración de alertas"},
-          {~p"/admin/motivos", "Motivos de ausencia"},
-          {~p"/admin/auditoria", "Registro de auditoría"}
+          {~p"/admin/alerts", "Configuración de alertas"},
+          {~p"/admin/absence-reasons", "Motivos de ausencia"},
+          {~p"/admin/audit", "Registro de auditoría"}
         ] do
       {:ok, _view, html} = live(conn, path)
       assert html =~ heading

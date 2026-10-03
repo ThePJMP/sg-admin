@@ -111,7 +111,7 @@ defmodule SgAdmin.Groups.AbsenceReason do
   end
 
   aggregates do
-    # "Usos este mes" en la tabla /admin/motivos (design_handoff_admin §3):
+    # "Usos este mes" en la tabla /admin/absence-reasons (design_handoff_admin §3):
     # asistencias marcadas con este motivo dentro del mes en curso.
     count :uses_this_month, :attendances do
       filter expr(

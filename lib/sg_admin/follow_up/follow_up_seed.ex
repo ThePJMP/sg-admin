@@ -7,7 +7,7 @@ defmodule SgAdmin.FollowUp.FollowUpSeed do
   las fuentes de la papeleta y motivos de cierre con su `outcome`.
 
   Todo es datos, nada de esto es código que ramifique por nombre: una iglesia
-  con otro proceso edita (o borra) lo sembrado desde `/admin/consolidacion`.
+  con otro proceso edita (o borra) lo sembrado desde `/admin/consolidation`.
   Lo usan `OrganizationSeed` (`mix sg_admin.seed_org`) y `priv/repo/seeds.exs`.
 
   Los criterios de asistencia apuntan a los eventos que se pasen en

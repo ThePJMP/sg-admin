@@ -1,6 +1,6 @@
 defmodule SgAdminWeb.AdminAlertsConfigLiveTest do
   @moduledoc """
-  Configuración de alertas (`/admin/alertas`) — `design_handoff_admin` §7,
+  Configuración de alertas (`/admin/alerts`) — `design_handoff_admin` §7,
   PLAN.md Etapa 7: umbral + ventana + dos conmutadores, el aside "en riesgo
   hoy" recalcula en vivo, y "Guardar" persiste en el JSONB de `Organization`.
   """
@@ -35,13 +35,13 @@ defmodule SgAdminWeb.AdminAlertsConfigLiveTest do
     Ash.Seed.seed!(Profile, %{name: "Reg", user_id: user.id})
 
     assert {:error, {:redirect, %{to: "/"}}} =
-             conn |> log_in_user(user) |> live(~p"/admin/alertas")
+             conn |> log_in_user(user) |> live(~p"/admin/alerts")
   end
 
   test "changing the threshold and saving persists", %{conn: conn} do
     admin = admin_actor()
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/alertas")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/alerts")
 
     assert has_element?(view, "*", "En riesgo hoy")
 
@@ -61,7 +61,7 @@ defmodule SgAdminWeb.AdminAlertsConfigLiveTest do
   test "the aside breaks out newcomers and no-data alongside the risk count", %{conn: conn} do
     admin = admin_actor()
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/alertas")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/alerts")
 
     # "Sin datos" is always shown; "Recién llegados" only while the switch is on.
     assert has_element?(view, "dt", "Sin datos")
@@ -74,7 +74,7 @@ defmodule SgAdminWeb.AdminAlertsConfigLiveTest do
   test "the two switches toggle and persist", %{conn: conn} do
     admin = admin_actor()
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/alertas")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/alerts")
 
     view |> element("button", "Vigilar a los recién llegados") |> render_click()
     view |> element("button", "Avisar de grupos en silencio") |> render_click()

@@ -260,7 +260,7 @@ defmodule SgAdminWeb.GroupDashboardLive do
               </p>
               <div :if={@group.public_signup_token} class="flex flex-wrap items-center gap-2">
                 <code class="rounded bg-base-200 px-2 py-1 text-xs break-all">
-                  {url(~p"/registro/#{@group.public_signup_token}")}
+                  {url(~p"/signup/#{@group.public_signup_token}")}
                 </code>
               </div>
               <div class="mt-2 flex gap-2">

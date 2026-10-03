@@ -1,6 +1,6 @@
-defmodule SgAdminWeb.CasoLive do
+defmodule SgAdminWeb.CaseLive do
   @moduledoc """
-  Detalle de un caso de seguimiento (`/consolidacion/casos/:id`) —
+  Detalle de un caso de seguimiento (`/consolidation/cases/:id`) —
   `design_handoff_asistencia/ETAPA_10.md` §6c. Cabecera (persona, ruta,
   etapa, responsable, antigüedad), línea de tiempo del caso y las
   transiciones de la máquina de estados (`FollowUpCase`):
@@ -47,7 +47,7 @@ defmodule SgAdminWeb.CasoLive do
         {:ok,
          socket
          |> put_flash(:error, "No encontramos ese caso.")
-         |> push_navigate(to: ~p"/consolidacion")}
+         |> push_navigate(to: ~p"/consolidation")}
     end
   end
 
@@ -242,7 +242,7 @@ defmodule SgAdminWeb.CasoLive do
       page_title={@follow_up.profile.name}
       crumb={"#{@follow_up.track.name} · #{status_label(@follow_up.status)}"}
       active={:consolidation}
-      back={~p"/consolidacion?ruta=#{@follow_up.track_id}"}
+      back={~p"/consolidation?ruta=#{@follow_up.track_id}"}
     >
       <div class="grid gap-4 lg:grid-cols-[1fr_340px]">
         <section class="flex flex-col gap-4">

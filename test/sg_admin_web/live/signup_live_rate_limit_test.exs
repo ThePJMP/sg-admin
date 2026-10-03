@@ -45,10 +45,10 @@ defmodule SgAdminWeb.SignupLiveRateLimitTest do
 
   test "the sixth submission from one address is swallowed", %{conn: conn} do
     group = group_with_token!()
-    {:ok, view, _html} = live(conn, ~p"/registro/#{group.public_signup_token}")
+    {:ok, view, _html} = live(conn, ~p"/signup/#{group.public_signup_token}")
 
     for n <- 1..5 do
-      {:ok, view, _} = live(conn, ~p"/registro/#{group.public_signup_token}")
+      {:ok, view, _} = live(conn, ~p"/signup/#{group.public_signup_token}")
 
       view
       |> form("form", %{

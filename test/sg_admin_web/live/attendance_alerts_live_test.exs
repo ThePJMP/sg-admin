@@ -153,7 +153,7 @@ defmodule SgAdminWeb.AttendanceAlertsLiveTest do
   test "a leader sees the alerts for their group and can log a contact", %{conn: conn} do
     %{leader: leader, ana: ana} = disconnecting_setup()
 
-    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/alertas")
+    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/alerts")
 
     assert has_element?(view, "*", "Ana")
     assert has_element?(view, "*", "Se está desconectando")
@@ -197,7 +197,7 @@ defmodule SgAdminWeb.AttendanceAlertsLiveTest do
       {:justified, :illness}
     ])
 
-    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/alertas")
+    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/alerts")
 
     assert has_element?(view, "*", "En seguimiento")
     assert has_element?(view, "*", "Beto")
@@ -219,7 +219,7 @@ defmodule SgAdminWeb.AttendanceAlertsLiveTest do
   test "the rule is shown read-only, with an admin link to configure it", %{conn: conn} do
     %{leader: leader} = disconnecting_setup()
 
-    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/alertas")
+    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/alerts")
 
     assert has_element?(view, "*", "Alerta tras 3 ausencias seguidas")
     refute has_element?(view, "button[phx-click='set-threshold']")

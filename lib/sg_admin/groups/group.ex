@@ -136,7 +136,7 @@ defmodule SgAdmin.Groups.Group do
     end
 
     # Alta pública (ETAPA_9.md §5e): nil = sin enlace activo. Opaco, sin PII
-    # — `/registro/:token` deriva el `group_id` de aquí en el server, nunca
+    # — `/signup/:token` deriva el `group_id` de aquí en el server, nunca
     # del form.
     attribute :public_signup_token, :string do
       public? true

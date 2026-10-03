@@ -1,6 +1,6 @@
 defmodule SgAdminWeb.AdminGroupCreateLiveTest do
   @moduledoc """
-  Alta de grupo (`/admin/grupos/nueva`) — PLAN.md Etapa 12: nombre + tipo +
+  Alta de grupo (`/admin/groups/new`) — PLAN.md Etapa 12: nombre + tipo +
   padre, redirige al detalle.
   """
   use SgAdminWeb.ConnCase, async: true
@@ -33,7 +33,7 @@ defmodule SgAdminWeb.AdminGroupCreateLiveTest do
     Ash.Seed.seed!(Profile, %{name: "Reg", user_id: user.id})
 
     assert {:error, {:redirect, %{to: "/"}}} =
-             conn |> log_in_user(user) |> live(~p"/admin/grupos/nueva")
+             conn |> log_in_user(user) |> live(~p"/admin/groups/new")
   end
 
   test "creating a group redirects to its detail page", %{conn: conn} do
@@ -56,7 +56,7 @@ defmodule SgAdminWeb.AdminGroupCreateLiveTest do
       )
       |> Ash.create!()
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos/nueva")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/groups/new")
 
     {:error, {:live_redirect, %{to: to}}} =
       view
@@ -68,7 +68,7 @@ defmodule SgAdminWeb.AdminGroupCreateLiveTest do
       |> Ash.Query.filter(name == "Célula Norte")
       |> Ash.read_one!(actor: admin)
 
-    assert to == "/admin/grupos/#{group.id}"
+    assert to == "/admin/groups/#{group.id}"
     assert group.group_type_id == type.id
   end
 end

@@ -53,7 +53,7 @@ defmodule SgAdminWeb.SignupLiveTest do
   end
 
   test "an invalid token shows the neutral page", %{conn: conn} do
-    {:ok, _view, html} = live(conn, ~p"/registro/does-not-exist")
+    {:ok, _view, html} = live(conn, ~p"/signup/does-not-exist")
     assert html =~ "Este enlace ya no está activo"
   end
 
@@ -62,7 +62,7 @@ defmodule SgAdminWeb.SignupLiveTest do
   } do
     group = group_with_token!()
 
-    {:ok, view, html} = live(conn, ~p"/registro/#{group.public_signup_token}")
+    {:ok, view, html} = live(conn, ~p"/signup/#{group.public_signup_token}")
     assert html =~ "Regístrate con #{group.name}"
 
     view
@@ -91,7 +91,7 @@ defmodule SgAdminWeb.SignupLiveTest do
   test "checking the consent box stamps photo_consent_at (ETAPA_9.md §9c)", %{conn: conn} do
     group = group_with_token!()
 
-    {:ok, view, _html} = live(conn, ~p"/registro/#{group.public_signup_token}")
+    {:ok, view, _html} = live(conn, ~p"/signup/#{group.public_signup_token}")
 
     view
     |> form("form", %{
@@ -115,7 +115,7 @@ defmodule SgAdminWeb.SignupLiveTest do
   test "the honeypot field silently no-ops instead of creating a Profile", %{conn: conn} do
     group = group_with_token!()
 
-    {:ok, view, _html} = live(conn, ~p"/registro/#{group.public_signup_token}")
+    {:ok, view, _html} = live(conn, ~p"/signup/#{group.public_signup_token}")
 
     view
     |> form("form", %{
@@ -136,9 +136,9 @@ defmodule SgAdminWeb.SignupLiveTest do
   end
 
   test "an empty token shows the neutral page", %{conn: conn} do
-    # `/registro/` with no segment doesn't route; a whitespace-only token is the closest
+    # `/signup/` with no segment doesn't route; a whitespace-only token is the closest
     # thing a visitor can type, and must not match a group with no token.
-    {:ok, _view, html} = live(conn, ~p"/registro/%20")
+    {:ok, _view, html} = live(conn, ~p"/signup/%20")
     assert html =~ "Este enlace ya no está activo"
   end
 
@@ -147,12 +147,12 @@ defmodule SgAdminWeb.SignupLiveTest do
     old_token = group.public_signup_token
     {:ok, _} = Groups.rotate_group_signup_token(group, actor: admin_actor())
 
-    {:ok, _view, html} = live(conn, ~p"/registro/#{old_token}")
+    {:ok, _view, html} = live(conn, ~p"/signup/#{old_token}")
     assert html =~ "Este enlace ya no está activo"
   end
 
   test "submitting on the neutral page creates nothing", %{conn: conn} do
-    {:ok, view, _html} = live(conn, ~p"/registro/does-not-exist")
+    {:ok, view, _html} = live(conn, ~p"/signup/does-not-exist")
 
     render_hook(view, "save", %{
       "signup" => %{"first_name" => "Fantasma", "paternal_last_name" => "X"}
@@ -166,7 +166,7 @@ defmodule SgAdminWeb.SignupLiveTest do
     conn: conn
   } do
     group = group_with_token!()
-    {:ok, view, _html} = live(conn, ~p"/registro/#{group.public_signup_token}")
+    {:ok, view, _html} = live(conn, ~p"/signup/#{group.public_signup_token}")
 
     html =
       view

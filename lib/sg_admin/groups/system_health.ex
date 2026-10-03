@@ -134,7 +134,7 @@ defmodule SgAdmin.Groups.SystemHealth do
           detail:
             "Nadie puede registrar la asistencia de sus miembros hasta que se asigne un líder.",
           action: "Asignar líder",
-          to: "/admin/grupos"
+          to: "/admin/groups"
         }
     end
   end
@@ -163,7 +163,7 @@ defmodule SgAdmin.Groups.SystemHealth do
           title: title_list(names, "no reporta ningún evento", "no reportan ningún evento"),
           detail: "Sus grupos no aparecen en el Panel de red bajo ningún evento.",
           action: "Editar tipo",
-          to: "/admin/tipos"
+          to: "/admin/group-types"
         }
     end
   end
@@ -195,7 +195,7 @@ defmodule SgAdmin.Groups.SystemHealth do
             ),
           detail: "#{example} comparten el mismo teléfono. Compara y fusiona si son la misma.",
           action: "Comparar",
-          to: "/admin/personas/fusionar/#{first.id}/#{second.id}"
+          to: "/admin/people/merge/#{first.id}/#{second.id}"
         }
     end
   end
@@ -249,7 +249,7 @@ defmodule SgAdmin.Groups.SystemHealth do
           title: title_list(names, "no pertenece a ningún grupo", "no pertenecen a ningún grupo"),
           detail: "No entran en ningún promedio del Panel de red.",
           action: "Asignar grupo",
-          to: "/admin/personas"
+          to: "/admin/people"
         }
     end
   end

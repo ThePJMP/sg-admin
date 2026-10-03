@@ -153,17 +153,17 @@ defmodule SgAdminWeb.Layouts do
 
           <nav class="flex flex-col gap-0.5 px-2.5">
             <.nav_item label="Panel" href={~p"/"} active={@active in [:panel, :metricas]} />
-            <.nav_item label="Alertas" href={~p"/alertas"} active={@active == :alerts} />
+            <.nav_item label="Alertas" href={~p"/alerts"} active={@active == :alerts} />
             <.nav_item
               :if={@can_take_attendance?}
               label="Tomar asistencia"
-              href={~p"/asistencia"}
+              href={~p"/attendance"}
               active={@active == :attendance}
             />
-            <.nav_item label="Personas" href={~p"/personas"} active={@active == :people} />
+            <.nav_item label="Personas" href={~p"/people"} active={@active == :people} />
             <.nav_item
               label="Consolidación"
-              href={~p"/consolidacion"}
+              href={~p"/consolidation"}
               active={@active == :consolidation}
             />
 
@@ -208,13 +208,13 @@ defmodule SgAdminWeb.Layouts do
       <.bottom_nav_item
         :if={@can_take_attendance?}
         label="Asistencia"
-        href={~p"/asistencia"}
+        href={~p"/attendance"}
         icon="hero-clipboard-document-check"
         active={@active == :attendance}
       />
       <.bottom_nav_item
         label="Gente"
-        href={~p"/personas"}
+        href={~p"/people"}
         icon="hero-users"
         active={@active in [:people, :consolidation]}
       />
@@ -364,21 +364,21 @@ defmodule SgAdminWeb.Layouts do
     [
       {"Estructura",
        [
-         {:events, "Eventos", ~p"/admin/eventos"},
-         {:group_types, "Tipos de grupo", ~p"/admin/tipos"},
-         {:groups, "Grupos y líderes", ~p"/admin/grupos"},
-         {:titles, "Cargos", ~p"/admin/cargos"}
+         {:events, "Eventos", ~p"/admin/events"},
+         {:group_types, "Tipos de grupo", ~p"/admin/group-types"},
+         {:groups, "Grupos y líderes", ~p"/admin/groups"},
+         {:titles, "Cargos", ~p"/admin/titles"}
        ]},
       {"Personas",
        [
-         {:people, "Personas", ~p"/admin/personas"},
+         {:people, "Personas", ~p"/admin/people"},
          {:users, "Usuarios y roles", ~p"/admin/users"}
        ]},
       {"Reglas",
        [
-         {:alerts_config, "Configuración de alertas", ~p"/admin/alertas"},
-         {:absence_reasons, "Motivos de ausencia", ~p"/admin/motivos"},
-         {:consolidation_stages, "Rutas de seguimiento", ~p"/admin/consolidacion"}
+         {:alerts_config, "Configuración de alertas", ~p"/admin/alerts"},
+         {:absence_reasons, "Motivos de ausencia", ~p"/admin/absence-reasons"},
+         {:consolidation_stages, "Rutas de seguimiento", ~p"/admin/consolidation"}
        ]},
       {"Sistema",
        [
@@ -393,7 +393,7 @@ defmodule SgAdminWeb.Layouts do
 
   defp audit_nav_item do
     if @audit_log_enabled do
-      [{:audit, "Registro de auditoría", ~p"/admin/auditoria"}]
+      [{:audit, "Registro de auditoría", ~p"/admin/audit"}]
     else
       []
     end

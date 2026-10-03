@@ -1,6 +1,6 @@
 defmodule SgAdminWeb.AdminPeopleLive do
   @moduledoc """
-  Tabla de Personas (`/admin/personas`) — `design_handoff_admin` §3 · §4,
+  Tabla de Personas (`/admin/people`) — `design_handoff_admin` §3 · §4,
   PLAN.md Etapa 6. Toda persona es primero una ficha; el acceso al sistema
   se concede sobre esa ficha y no todas lo necesitan.
 
@@ -261,7 +261,7 @@ defmodule SgAdminWeb.AdminPeopleLive do
       </:primary_action>
 
       <div class="mb-4">
-        <.admin_segment segment={@segment} base_path="/admin/personas" url_state={@url_state} />
+        <.admin_segment segment={@segment} base_path="/admin/people" url_state={@url_state} />
       </div>
 
       <Cinder.collection
@@ -318,7 +318,7 @@ defmodule SgAdminWeb.AdminPeopleLive do
           <div class="flex items-center justify-end gap-3 whitespace-nowrap">
             <.link
               :if={@duplicate_partners[profile.id]}
-              navigate={~p"/admin/personas/fusionar/#{profile.id}/#{@duplicate_partners[profile.id]}"}
+              navigate={~p"/admin/people/merge/#{profile.id}/#{@duplicate_partners[profile.id]}"}
               class="link link-hover text-sm font-semibold text-primary"
             >
               Comparar

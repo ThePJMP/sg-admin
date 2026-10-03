@@ -7,7 +7,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
   suggested action.
 
   La regla (umbral, ventana, conmutadores) se configura desde
-  `/admin/alertas` (`SgAdminWeb.AdminAlertsConfigLive`); esta pantalla solo
+  `/admin/alerts` (`SgAdminWeb.AdminAlertsConfigLive`); esta pantalla solo
   la muestra en texto. Un líder de red con `notify_network_leader_on_silence?`
   activo ve además los grupos suyos que llevan semanas sin registrar, y con
   `watch_newcomers?` un carril aparte de recién llegados que ya faltaron dos
@@ -384,7 +384,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
       back={~p"/"}
     >
       <div class="flex flex-col gap-4">
-        <%!-- rule read-out; configured in /admin/alertas --%>
+        <%!-- rule read-out; configured in /admin/alerts --%>
         <div class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-base-300 bg-base-100 px-4 py-3 text-xs text-base-content/70">
           <span class="font-semibold text-base-content">
             Alerta tras {@settings.consecutive_absences_threshold} ausencias seguidas
@@ -392,7 +392,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
           <span>· {threshold_note(@settings, length(@alerts))}</span>
           <.link
             :if={@admin?}
-            navigate={~p"/admin/alertas"}
+            navigate={~p"/admin/alerts"}
             class="link link-hover ml-auto font-semibold text-primary"
           >
             Configurar la regla

@@ -1,6 +1,6 @@
-defmodule SgAdminWeb.PersonasLive do
+defmodule SgAdminWeb.PeopleLive do
   @moduledoc """
-  The Personas directory (`/personas`) — `design_handoff_asistencia` §6,
+  The Personas directory (`/people`) — `design_handoff_asistencia` §6,
   PLAN.md Etapa 7. Every person in the leader's managed subtree with a
   six-week attendance pulse; the entry point to a profile, so the profile
   is never reached without a listing.
@@ -52,16 +52,16 @@ defmodule SgAdminWeb.PersonasLive do
 
   @impl true
   def handle_event("search", %{"q" => q}, socket) do
-    {:noreply, push_patch(socket, to: personas_path(q, socket.assigns.filter))}
+    {:noreply, push_patch(socket, to: people_path(q, socket.assigns.filter))}
   end
 
   def handle_event("filter", %{"filtro" => filtro}, socket) do
-    {:noreply, push_patch(socket, to: personas_path(socket.assigns.query, filtro))}
+    {:noreply, push_patch(socket, to: people_path(socket.assigns.query, filtro))}
   end
 
-  defp personas_path(query, filter) do
+  defp people_path(query, filter) do
     params = Enum.reject([q: query, filtro: filter], fn {_, v} -> v in [nil, "", "todas"] end)
-    if params == [], do: ~p"/personas", else: ~p"/personas?#{params}"
+    if params == [], do: ~p"/people", else: ~p"/people?#{params}"
   end
 
   # --- rendering helpers ---------------------------------------------
@@ -111,7 +111,7 @@ defmodule SgAdminWeb.PersonasLive do
           <div class="flex items-center gap-3 text-sm font-semibold">
             {length(@people)} {(length(@people) == 1 && "persona") || "personas"} en tu red
             <.link
-              navigate={~p"/consolidacion"}
+              navigate={~p"/consolidation"}
               class="inline-flex min-h-6 items-center text-xs font-semibold text-primary"
             >
               Tablero de consolidación →

@@ -494,7 +494,7 @@ Activity
 |> Ash.create!()
 
 # Ficha duplicada de Carlos (mismo teléfono) para probar
-# /admin/personas/fusionar — trae su propia actividad, así se ve que se
+# /admin/people/merge — trae su propia actividad, así se ve que se
 # reasigna al fusionar en vez de perderse.
 Ash.Changeset.for_update(carlos, :update, %{phone: "9991234567"}, authorize?: false)
 |> Ash.update!()
@@ -620,10 +620,10 @@ Seeded:
     Casos: Ana Torres (Sin asignar, sugerido Juan Pérez), Carlos Ramírez (Juan
     Pérez) y Miguel Ortiz (Pedro Sánchez) en seguimiento, Isabel Reyes (Pedro
     Sánchez) en clases. Ningún usuario es coordinación todavía: agrega a alguien
-    al equipo en /admin/consolidacion (el admin ya puede asignar y cerrar).
+    al equipo en /admin/consolidation (el admin ya puede asignar y cerrar).
 
   Etapa 8a test data (log in as juan.perez@example.com, leads Grupo Los Olivos
-  and Grupo Las Higueras, /alertas):
+  and Grupo Las Higueras, /alerts):
     Carlos Ramírez — 3 ausencias seguidas, SIN contactar todavía. Prueba
       "Registrar contacto" completo: abrir el formulario, elegir tipo,
       guardar, deshacer.
@@ -633,6 +633,6 @@ Seeded:
       seguimiento", no alerta activa. Ya tiene una nota previa en su timeline
       (/profiles/#{ana_torres.id}) para ver contenido migrado + nuevo mezclado.
     Carlos Ramirez (ficha duplicada, mismo teléfono que Carlos Ramírez) —
-      aparece con la insignia "Duplicado" en /admin/personas; trae su propia
+      aparece con la insignia "Duplicado" en /admin/people; trae su propia
       nota para verificar que se reasigna al fusionar, no se pierde.
 """)

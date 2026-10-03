@@ -1,6 +1,6 @@
 defmodule SgAdminWeb.AdminTitleLive do
   @moduledoc """
-  Cargo — alta (`/admin/cargos/nuevo`) y detalle (`/admin/cargos/:id`),
+  Cargo — alta (`/admin/titles/new`) y detalle (`/admin/titles/:id`),
   `design_handoff_admin` §12. Una sola pantalla: renombrar, un formulario
   "Otorgar cargo" (persona + alcance — toda la organización o un grupo
   específico), la lista de personas con ese cargo y "Revocar" por fila, y
@@ -103,7 +103,7 @@ defmodule SgAdminWeb.AdminTitleLive do
         {:noreply,
          socket
          |> put_flash(:info, "Cargo creado")
-         |> push_navigate(to: ~p"/admin/cargos/#{title.id}")}
+         |> push_navigate(to: ~p"/admin/titles/#{title.id}")}
 
       {:error, _} ->
         {:noreply,
@@ -180,7 +180,7 @@ defmodule SgAdminWeb.AdminTitleLive do
 
   def handle_event("archive", _params, socket) do
     Groups.destroy_title!(socket.assigns.title, actor: socket.assigns.current_user)
-    {:noreply, push_navigate(socket, to: ~p"/admin/cargos")}
+    {:noreply, push_navigate(socket, to: ~p"/admin/titles")}
   end
 
   def handle_event("unarchive", _params, socket) do
@@ -195,7 +195,7 @@ defmodule SgAdminWeb.AdminTitleLive do
 
   def handle_event("delete", _params, socket) do
     Groups.delete_title_permanently!(socket.assigns.title, actor: socket.assigns.current_user)
-    {:noreply, push_navigate(socket, to: ~p"/admin/cargos")}
+    {:noreply, push_navigate(socket, to: ~p"/admin/titles")}
   end
 
   defp title_dialog("archive", title) do
@@ -226,7 +226,7 @@ defmodule SgAdminWeb.AdminTitleLive do
       current_profile={@current_profile}
       badges={@admin_health.badges}
       active={:titles}
-      back={~p"/admin/cargos"}
+      back={~p"/admin/titles"}
       back_label="Cargos"
       page_title={(@new? && "Nuevo cargo") || @title.name}
       subtitle="Cargo transversal de la iglesia, independiente del rol dentro de un grupo."

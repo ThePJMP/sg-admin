@@ -187,7 +187,7 @@ defmodule SgAdmin.Accounts.Profile do
 
     create :create_public_signup do
       description """
-      Alta pública sin login (`/registro/:token`, design_handoff_asistencia
+      Alta pública sin login (`/signup/:token`, design_handoff_asistencia
       ETAPA_9.md §4/§5e/§8). Superficie mínima a propósito: nada de `admin`,
       `user_id` ni rol. `group_id` es un argumento, no un atributo aceptado
       — el LiveView lo deriva del token en el server, nunca del form.

@@ -1,4 +1,4 @@
-defmodule SgAdminWeb.CapturaLiveTest do
+defmodule SgAdminWeb.CaptureLiveTest do
   @moduledoc """
   Captura en la celebración (`design_handoff_asistencia/ETAPA_10.md` §6a):
   solo el equipo de la ruta (y admins), dedupe antes de crear, el caso nace
@@ -30,8 +30,8 @@ defmodule SgAdminWeb.CapturaLiveTest do
   test "someone outside every track team goes back to the board", ctx do
     {leader, _} = leader_of!(ctx.admin, ctx.group)
 
-    assert {:error, {:live_redirect, %{to: "/consolidacion"}}} =
-             build_conn() |> log_in_user(leader) |> live(~p"/consolidacion/captura")
+    assert {:error, {:live_redirect, %{to: "/consolidation"}}} =
+             build_conn() |> log_in_user(leader) |> live(~p"/consolidation/capture")
   end
 
   test "a track without stages is not offered for capture", ctx do
@@ -49,7 +49,7 @@ defmodule SgAdminWeb.CapturaLiveTest do
     )
 
     {:ok, _view, html} =
-      build_conn() |> log_in_user(ctx.capture) |> live(~p"/consolidacion/captura")
+      build_conn() |> log_in_user(ctx.capture) |> live(~p"/consolidation/capture")
 
     refute html =~ empty.name
   end
@@ -65,7 +65,7 @@ defmodule SgAdminWeb.CapturaLiveTest do
       })
 
     {:ok, view, _html} =
-      build_conn() |> log_in_user(ctx.capture) |> live(~p"/consolidacion/captura")
+      build_conn() |> log_in_user(ctx.capture) |> live(~p"/consolidation/capture")
 
     view
     |> form("#capture-form", %{
@@ -99,7 +99,7 @@ defmodule SgAdminWeb.CapturaLiveTest do
       )
 
     {:ok, view, html} =
-      build_conn() |> log_in_user(ctx.capture) |> live(~p"/consolidacion/captura")
+      build_conn() |> log_in_user(ctx.capture) |> live(~p"/consolidation/capture")
 
     assert html =~ "Tarjeta de visita"
 
@@ -115,7 +115,7 @@ defmodule SgAdminWeb.CapturaLiveTest do
 
   test "without sources the field is not shown", ctx do
     {:ok, _view, html} =
-      build_conn() |> log_in_user(ctx.capture) |> live(~p"/consolidacion/captura")
+      build_conn() |> log_in_user(ctx.capture) |> live(~p"/consolidation/capture")
 
     refute html =~ ~s(aria-label="Fuente")
   end
@@ -125,7 +125,7 @@ defmodule SgAdminWeb.CapturaLiveTest do
     existing = Ash.Seed.seed!(Profile, %{name: "Beto Existente", phone: "+525598765432"})
 
     {:ok, view, _html} =
-      build_conn() |> log_in_user(ctx.capture) |> live(~p"/consolidacion/captura")
+      build_conn() |> log_in_user(ctx.capture) |> live(~p"/consolidation/capture")
 
     view
     |> form("#capture-form", %{capture: %{first_name: "Beto", phone: "55 9876 5432"}})
@@ -151,7 +151,7 @@ defmodule SgAdminWeb.CapturaLiveTest do
 
     # And it also matches by name alone.
     {:ok, view, _html} =
-      build_conn() |> log_in_user(ctx.capture) |> live(~p"/consolidacion/captura")
+      build_conn() |> log_in_user(ctx.capture) |> live(~p"/consolidation/capture")
 
     view
     |> form("#capture-form", %{capture: %{first_name: "beto", paternal_last_name: "existente"}})
@@ -166,7 +166,7 @@ defmodule SgAdminWeb.CapturaLiveTest do
     open_case!(ctx.admin, ctx.track, existing)
 
     {:ok, view, _html} =
-      build_conn() |> log_in_user(ctx.capture) |> live(~p"/consolidacion/captura")
+      build_conn() |> log_in_user(ctx.capture) |> live(~p"/consolidation/capture")
 
     view
     |> form("#capture-form", %{capture: %{first_name: "Carla", paternal_last_name: "Repetida"}})
@@ -185,7 +185,7 @@ defmodule SgAdminWeb.CapturaLiveTest do
 
   test "the capturist can undo their own capture, but not once it has an owner", ctx do
     {:ok, view, _html} =
-      build_conn() |> log_in_user(ctx.capture) |> live(~p"/consolidacion/captura")
+      build_conn() |> log_in_user(ctx.capture) |> live(~p"/consolidation/capture")
 
     for name <- ["Dani Deshacer", "Elisa Asignada"] do
       view

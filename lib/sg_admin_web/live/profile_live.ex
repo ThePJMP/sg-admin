@@ -469,10 +469,10 @@ defmodule SgAdminWeb.ProfileLive do
       page_title={@profile.name}
       crumb="Personas"
       active={:people}
-      back={~p"/personas"}
+      back={~p"/people"}
     >
       <.link
-        navigate={~p"/personas"}
+        navigate={~p"/people"}
         class="text-xs font-semibold text-base-content/70 hover:text-primary"
       >
         ← Todas las personas
@@ -752,7 +752,7 @@ defmodule SgAdminWeb.ProfileLive do
               <span :if={@follow_up_cases == []} class="text-base-content/70">Sin casos</span>
               <ul :if={@follow_up_cases != []} id="follow-up-cases" class="flex flex-col gap-1">
                 <li :for={c <- @follow_up_cases}>
-                  <.link navigate={~p"/consolidacion/casos/#{c.id}"} class="link link-hover">
+                  <.link navigate={~p"/consolidation/cases/#{c.id}"} class="link link-hover">
                     {c.track.name}
                   </.link>
                   <span class="text-[11px] text-base-content/70">

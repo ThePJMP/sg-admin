@@ -1,6 +1,6 @@
 defmodule SgAdminWeb.AdminEventLive do
   @moduledoc """
-  Alta (`/admin/eventos/nuevo`) y detalle (`/admin/eventos/:id`) de un evento —
+  Alta (`/admin/events/new`) y detalle (`/admin/events/:id`) de un evento —
   `design_handoff_admin` §5, PLAN.md Etapa 5. Un evento agrupa registros
   comparables entre sí; cambiar quién lo reporta cambia el denominador de todos
   sus porcentajes.
@@ -128,7 +128,7 @@ defmodule SgAdminWeb.AdminEventLive do
         {:noreply,
          socket
          |> put_flash(:info, "Evento creado. Ahora define quién lo reporta.")
-         |> push_navigate(to: ~p"/admin/eventos/#{event.id}")}
+         |> push_navigate(to: ~p"/admin/events/#{event.id}")}
 
       {:error, error} ->
         {:noreply, put_flash(socket, :error, error_message(error))}
@@ -168,7 +168,7 @@ defmodule SgAdminWeb.AdminEventLive do
 
   def handle_event("archive", _params, socket) do
     Groups.destroy_event!(socket.assigns.event, actor: socket.assigns.current_user)
-    {:noreply, push_navigate(socket, to: ~p"/admin/eventos")}
+    {:noreply, push_navigate(socket, to: ~p"/admin/events")}
   end
 
   def handle_event("unarchive", _params, socket) do
@@ -180,7 +180,7 @@ defmodule SgAdminWeb.AdminEventLive do
 
   def handle_event("delete", _params, socket) do
     Groups.delete_event_permanently!(socket.assigns.event, actor: socket.assigns.current_user)
-    {:noreply, push_navigate(socket, to: ~p"/admin/eventos")}
+    {:noreply, push_navigate(socket, to: ~p"/admin/events")}
   end
 
   defp event_dialog("archive", event) do
@@ -255,7 +255,7 @@ defmodule SgAdminWeb.AdminEventLive do
       current_profile={@current_profile}
       badges={@admin_health.badges}
       active={:events}
-      back={~p"/admin/eventos"}
+      back={~p"/admin/events"}
       back_label="Eventos"
       page_title={(@new? && "Nuevo evento") || @event.title || "Evento"}
       subtitle="Un evento agrupa registros comparables entre sí. Cambiar quién lo reporta cambia el denominador de todos sus porcentajes."

@@ -1,4 +1,4 @@
-defmodule SgAdminWeb.CasoLiveTest do
+defmodule SgAdminWeb.CaseLiveTest do
   @moduledoc """
   Detalle del caso (`design_handoff_asistencia/ETAPA_10.md` §6c): el líder
   propone el cierre, la coordinación aprueba/devuelve/cierra por
@@ -39,7 +39,7 @@ defmodule SgAdminWeb.CasoLiveTest do
     {:ok, view, _html} =
       build_conn()
       |> log_in_user(ctx.leader)
-      |> live(~p"/consolidacion/casos/#{ctx.follow_up.id}")
+      |> live(~p"/consolidation/cases/#{ctx.follow_up.id}")
 
     refute has_element?(view, "#approve-closure")
     refute has_element?(view, "#close-by-exception")
@@ -59,7 +59,7 @@ defmodule SgAdminWeb.CasoLiveTest do
     {:ok, view, _html} =
       build_conn()
       |> log_in_user(ctx.coordinator)
-      |> live(~p"/consolidacion/casos/#{ctx.follow_up.id}")
+      |> live(~p"/consolidation/cases/#{ctx.follow_up.id}")
 
     view
     |> form("#approve-closure-form", %{
@@ -82,7 +82,7 @@ defmodule SgAdminWeb.CasoLiveTest do
     {:ok, view, _html} =
       build_conn()
       |> log_in_user(ctx.coordinator)
-      |> live(~p"/consolidacion/casos/#{ctx.follow_up.id}")
+      |> live(~p"/consolidation/cases/#{ctx.follow_up.id}")
 
     view |> form("#return-form", %{note: "Falta el curso"}) |> render_submit()
 
@@ -96,7 +96,7 @@ defmodule SgAdminWeb.CasoLiveTest do
     {:ok, view, _html} =
       build_conn()
       |> log_in_user(ctx.coordinator)
-      |> live(~p"/consolidacion/casos/#{ctx.follow_up.id}")
+      |> live(~p"/consolidation/cases/#{ctx.follow_up.id}")
 
     view |> form("#case-owner-form", %{owner_id: other_profile.id}) |> render_change()
     assert has_element?(view, "#case-timeline", "Lider Uno → Lider Dos")
@@ -112,10 +112,10 @@ defmodule SgAdminWeb.CasoLiveTest do
     other_group = create_group!(ctx.admin, "Otra red", ctx.group.organization_id)
     {outsider, _} = leader_of!(ctx.admin, other_group, "Lider Ajeno")
 
-    assert {:error, {:live_redirect, %{to: "/consolidacion"}}} =
+    assert {:error, {:live_redirect, %{to: "/consolidation"}}} =
              build_conn()
              |> log_in_user(outsider)
-             |> live(~p"/consolidacion/casos/#{ctx.follow_up.id}")
+             |> live(~p"/consolidation/cases/#{ctx.follow_up.id}")
   end
 
   describe "requisitos de cierre" do
@@ -142,7 +142,7 @@ defmodule SgAdminWeb.CasoLiveTest do
 
     defp open_caso(ctx, user) do
       {:ok, view, _html} =
-        build_conn() |> log_in_user(user) |> live(~p"/consolidacion/casos/#{ctx.follow_up.id}")
+        build_conn() |> log_in_user(user) |> live(~p"/consolidation/cases/#{ctx.follow_up.id}")
 
       view
     end

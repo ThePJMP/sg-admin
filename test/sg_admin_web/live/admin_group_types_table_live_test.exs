@@ -1,6 +1,6 @@
 defmodule SgAdminWeb.AdminGroupTypesTableLiveTest do
   @moduledoc """
-  `/admin/tipos` (`design_handoff_admin` §3, PLAN.md Etapa 4): flags a type
+  `/admin/group-types` (`design_handoff_admin` §3, PLAN.md Etapa 4): flags a type
   with no reporting event, and archive/restore through Etapa 2a.
   """
   use SgAdminWeb.ConnCase, async: true
@@ -64,7 +64,7 @@ defmodule SgAdminWeb.AdminGroupTypesTableLiveTest do
     )
     |> Ash.create!()
 
-    {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/admin/tipos")
+    {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/admin/group-types")
 
     assert html =~ "Culto"
     assert html =~ "Sin eventos asignados"
@@ -75,7 +75,7 @@ defmodule SgAdminWeb.AdminGroupTypesTableLiveTest do
     org = org!(admin)
     type = type!(admin, org, "Zona")
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/tipos")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/group-types")
 
     view
     |> element("button[phx-click='toggle_archive'][phx-value-id='#{type.id}']")
@@ -117,7 +117,7 @@ defmodule SgAdminWeb.AdminGroupTypesTableLiveTest do
     )
     |> Ash.create!()
 
-    {:ok, view, _} = conn |> log_in_user(admin) |> live(~p"/admin/tipos")
+    {:ok, view, _} = conn |> log_in_user(admin) |> live(~p"/admin/group-types")
 
     view
     |> form("#admin-group-types-filter-form", %{"filters" => %{"sin_eventos" => "true"}})

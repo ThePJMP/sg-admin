@@ -1,6 +1,6 @@
 defmodule SgAdminWeb.AdminMergeLiveTest do
   @moduledoc """
-  Pantalla de fusión (`/admin/personas/fusionar/:a/:b`) —
+  Pantalla de fusión (`/admin/people/merge/:a/:b`) —
   `design_handoff_admin` §6, PLAN.md Etapa 11: comparar dos fichas, elegir
   cuál se conserva, fusionar. Bloqueada cuando alguna tiene usuario.
   """
@@ -24,7 +24,7 @@ defmodule SgAdminWeb.AdminMergeLiveTest do
     dup = Ash.Seed.seed!(Profile, %{name: "Sofia Martinez R.", phone: "5551842773"})
 
     {:ok, view, html} =
-      conn |> log_in_user(admin) |> live(~p"/admin/personas/fusionar/#{dup.id}/#{keep.id}")
+      conn |> log_in_user(admin) |> live(~p"/admin/people/merge/#{dup.id}/#{keep.id}")
 
     assert html =~ "Sofía Martínez"
     assert html =~ "Sofia Martinez R."
@@ -54,7 +54,7 @@ defmodule SgAdminWeb.AdminMergeLiveTest do
     dup = Ash.Seed.seed!(Profile, %{name: "Sofia R."})
 
     {:ok, view, _html} =
-      conn |> log_in_user(admin) |> live(~p"/admin/personas/fusionar/#{dup.id}/#{keep.id}")
+      conn |> log_in_user(admin) |> live(~p"/admin/people/merge/#{dup.id}/#{keep.id}")
 
     assert render(view) =~ "tiene un usuario vinculado"
     assert has_element?(view, "button[phx-click='dialog_open'][disabled]")
@@ -67,6 +67,6 @@ defmodule SgAdminWeb.AdminMergeLiveTest do
     b = Ash.Seed.seed!(Profile, %{name: "B"})
 
     assert {:error, {:redirect, %{to: "/"}}} =
-             conn |> log_in_user(reg) |> live(~p"/admin/personas/fusionar/#{a.id}/#{b.id}")
+             conn |> log_in_user(reg) |> live(~p"/admin/people/merge/#{a.id}/#{b.id}")
   end
 end

@@ -33,12 +33,12 @@ defmodule SgAdminWeb.Router do
         {SgAdminWeb.LiveUserAuth, :assign_can_take_attendance}
       ] do
       live "/", HomeLive, :index
-      live "/alertas", AttendanceAlertsLive, :index
-      live "/asistencia", AsistenciaLive, :index
-      live "/personas", PersonasLive, :index
-      live "/consolidacion", ConsolidacionLive, :index
-      live "/consolidacion/casos/:id", CasoLive, :show
-      live "/consolidacion/captura", CapturaLive, :new
+      live "/alerts", AttendanceAlertsLive, :index
+      live "/attendance", AttendanceEntryLive, :index
+      live "/people", PeopleLive, :index
+      live "/consolidation", ConsolidationLive, :index
+      live "/consolidation/cases/:id", CaseLive, :show
+      live "/consolidation/capture", CaptureLive, :new
       live "/onboarding", OnboardingLive, :index
       live "/profiles/:id", ProfileLive, :show
       live "/events/:id/dashboard", EventDashboardLive, :show
@@ -58,32 +58,32 @@ defmodule SgAdminWeb.Router do
       ] do
       live "/admin", AdminLive, :index
 
-      live "/admin/eventos", AdminEventsLive, :index
-      live "/admin/eventos/nuevo", AdminEventLive, :new
-      live "/admin/eventos/:id", AdminEventLive, :show
-      live "/admin/tipos", AdminGroupTypesTableLive, :index
-      live "/admin/tipos/nueva", AdminGroupTypeLive, :new
-      live "/admin/tipos/:id", AdminGroupTypeLive, :show
-      live "/admin/grupos", AdminGroupsLive, :index
-      live "/admin/grupos/nueva", AdminGroupCreateLive, :new
-      live "/admin/grupos/:id", AdminGroupLive, :show
-      live "/admin/cargos", AdminTitlesLive, :index
-      live "/admin/cargos/nuevo", AdminTitleLive, :new
-      live "/admin/cargos/:id", AdminTitleLive, :show
+      live "/admin/events", AdminEventsLive, :index
+      live "/admin/events/new", AdminEventLive, :new
+      live "/admin/events/:id", AdminEventLive, :show
+      live "/admin/group-types", AdminGroupTypesTableLive, :index
+      live "/admin/group-types/new", AdminGroupTypeLive, :new
+      live "/admin/group-types/:id", AdminGroupTypeLive, :show
+      live "/admin/groups", AdminGroupsLive, :index
+      live "/admin/groups/new", AdminGroupCreateLive, :new
+      live "/admin/groups/:id", AdminGroupLive, :show
+      live "/admin/titles", AdminTitlesLive, :index
+      live "/admin/titles/new", AdminTitleLive, :new
+      live "/admin/titles/:id", AdminTitleLive, :show
 
-      live "/admin/personas", AdminPeopleLive, :index
-      live "/admin/personas/fusionar/:a/:b", AdminMergeLive, :show
+      live "/admin/people", AdminPeopleLive, :index
+      live "/admin/people/merge/:a/:b", AdminMergeLive, :show
       live "/admin/users", AdminUsersLive, :index
 
       # `mostrarAuditoria` (design_handoff_admin §10): set
       # `config :sg_admin, admin_audit_log: false` to drop the section.
       if Application.compile_env(:sg_admin, :admin_audit_log, true) do
-        live "/admin/auditoria", AdminAuditLive, :index
+        live "/admin/audit", AdminAuditLive, :index
       end
 
-      live "/admin/motivos", AdminAbsenceReasonsLive, :index
-      live "/admin/consolidacion", AdminConsolidationStagesLive, :index
-      live "/admin/alertas", AdminAlertsConfigLive, :index
+      live "/admin/absence-reasons", AdminAbsenceReasonsLive, :index
+      live "/admin/consolidation", AdminConsolidationStagesLive, :index
+      live "/admin/alerts", AdminAlertsConfigLive, :index
     end
   end
 
@@ -92,7 +92,7 @@ defmodule SgAdminWeb.Router do
 
     # Alta pública sin login (ETAPA_9.md §5e) — fuera de todo
     # `live_session` autenticado a propósito.
-    live "/registro/:token", SignupLive, :new
+    live "/signup/:token", SignupLive, :new
   end
 
   scope "/api/json" do

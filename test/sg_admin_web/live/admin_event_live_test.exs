@@ -1,6 +1,6 @@
 defmodule SgAdminWeb.AdminEventLiveTest do
   @moduledoc """
-  `/admin/eventos/:id` (`design_handoff_admin` §5, PLAN.md Etapa 5): edit
+  `/admin/events/:id` (`design_handoff_admin` §5, PLAN.md Etapa 5): edit
   name / cadence / presence flag / reporting type, the live "Alcance
   resultante" recompute, and the destructive zone.
   """
@@ -71,7 +71,7 @@ defmodule SgAdminWeb.AdminEventLiveTest do
     group!(admin, org, "Célula B", cell)
     event = event!(admin, org, cell)
 
-    {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/admin/eventos/#{event.id}")
+    {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/admin/events/#{event.id}")
 
     assert html =~ "Culto dominical"
     assert html =~ "Alcance resultante"
@@ -90,7 +90,7 @@ defmodule SgAdminWeb.AdminEventLiveTest do
     group!(admin, org, "Disc C", disc)
     event = event!(admin, org, cell)
 
-    {:ok, view, html} = conn |> log_in_user(admin) |> live(~p"/admin/eventos/#{event.id}")
+    {:ok, view, html} = conn |> log_in_user(admin) |> live(~p"/admin/events/#{event.id}")
     assert html =~ ~r/tabular-nums">\s*1\s*</
 
     html =
@@ -110,7 +110,7 @@ defmodule SgAdminWeb.AdminEventLiveTest do
     cell = type!(admin, org, "Célula")
     event = event!(admin, org, cell)
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/eventos/#{event.id}")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/events/#{event.id}")
 
     view
     |> form("#event-form", %{
@@ -129,14 +129,14 @@ defmodule SgAdminWeb.AdminEventLiveTest do
     admin = admin_actor()
     org!(admin)
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/eventos/nuevo")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/events/new")
 
     {:error, {:live_redirect, %{to: to}}} =
       view
       |> form("#event-form", %{"title" => "Vigilia", "weekday" => "6"})
       |> render_submit()
 
-    assert to =~ ~r"^/admin/eventos/[0-9a-f-]+$"
+    assert to =~ ~r"^/admin/events/[0-9a-f-]+$"
 
     created =
       Event
@@ -155,11 +155,11 @@ defmodule SgAdminWeb.AdminEventLiveTest do
     cell = type!(admin, org, "Célula")
     event = event!(admin, org, cell)
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/eventos/#{event.id}")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/events/#{event.id}")
 
     render_click(view, "dialog_open", %{"which" => "archive"})
 
-    assert {:error, {:live_redirect, %{to: "/admin/eventos"}}} = render_click(view, "archive")
+    assert {:error, {:live_redirect, %{to: "/admin/events"}}} = render_click(view, "archive")
 
     assert Ash.get!(Event, event.id, actor: admin, not_found_error?: false) == nil
   end

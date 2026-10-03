@@ -1,6 +1,6 @@
 defmodule SgAdminWeb.AdminAbsenceReasonsLiveTest do
   @moduledoc """
-  Tabla de Motivos de ausencia (`/admin/motivos`) — `design_handoff_admin`
+  Tabla de Motivos de ausencia (`/admin/absence-reasons`) — `design_handoff_admin`
   §3, PLAN.md Etapa 8: crear un motivo, alternar si corta la racha, y
   archivarlo (sale del bottom sheet, el historial lo conserva).
 
@@ -46,7 +46,7 @@ defmodule SgAdminWeb.AdminAbsenceReasonsLiveTest do
     Ash.Seed.seed!(Profile, %{name: "Reg", user_id: user.id})
 
     assert {:error, {:redirect, %{to: "/"}}} =
-             conn |> log_in_user(user) |> live(~p"/admin/motivos")
+             conn |> log_in_user(user) |> live(~p"/admin/absence-reasons")
   end
 
   test "lists the org's reasons with their streak effect", %{conn: conn} do
@@ -55,7 +55,7 @@ defmodule SgAdminWeb.AdminAbsenceReasonsLiveTest do
     reason!(admin, org, "Enfermedad ZZ", true)
     reason!(admin, org, "Trabajo ZZ", false)
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/motivos")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/absence-reasons")
 
     html = render_async(view)
     assert html =~ "Enfermedad ZZ"
@@ -68,7 +68,7 @@ defmodule SgAdminWeb.AdminAbsenceReasonsLiveTest do
     admin = admin_actor()
     _org = org!(admin)
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/motivos")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/absence-reasons")
 
     view |> element("button", "Nuevo motivo") |> render_click()
 
@@ -88,7 +88,7 @@ defmodule SgAdminWeb.AdminAbsenceReasonsLiveTest do
     org = org!(admin)
     reason = reason!(admin, org, "Congreso YY", true)
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/motivos")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/absence-reasons")
     render_async(view)
 
     view
@@ -103,7 +103,7 @@ defmodule SgAdminWeb.AdminAbsenceReasonsLiveTest do
     org = org!(admin)
     reason = reason!(admin, org, "Mudanza XX", true)
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/motivos")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/absence-reasons")
     render_async(view)
 
     assert render(view) =~ "Mudanza XX"

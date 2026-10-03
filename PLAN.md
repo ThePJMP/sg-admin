@@ -138,7 +138,7 @@ nullable (nil = nivel org). `AshArchival` + paper trail.
   evento / red. `AttendanceThresholds` es la fuente única de los umbrales
   de color (80 / 65).
 - **`AuditLog`** — lectura combinada de las tablas `*_versions` para
-  `/admin/auditoria`.
+  `/admin/audit`.
 - **`NetworkPeople`** — el directorio de la pantalla Personas del líder.
 
 ---
@@ -164,9 +164,9 @@ nullable (nil = nivel org). `AshArchival` + paper trail.
 | Ruta | LiveView |
 |---|---|
 | `/` | `HomeLive` — panel de red / selector |
-| `/asistencia` | `AsistenciaLive` |
-| `/alertas` | `AttendanceAlertsLive` (regla en solo-lectura; carriles de silencio y recién llegados) |
-| `/personas` | `PersonasLive` — directorio con pulso de 6 semanas |
+| `/attendance` | `AttendanceEntryLive` |
+| `/alerts` | `AttendanceAlertsLive` (regla en solo-lectura; carriles de silencio y recién llegados) |
+| `/people` | `PeopleLive` — directorio con pulso de 6 semanas |
 | `/profiles/:id` | `ProfileLive` |
 | `/events/:id/attendance` · `/groups/:id/attendance` | `AttendanceLive` |
 | `/groups/:id/members` | `MembersLive` |
@@ -178,15 +178,15 @@ nullable (nil = nivel org). `AshArchival` + paper trail.
 | Ruta | LiveView |
 |---|---|
 | `/admin` | `AdminLive` — Salud del sistema |
-| `/admin/eventos` · `/admin/eventos/:id` | tabla + detalle de evento |
-| `/admin/tipos` · `/admin/tipos/nueva` · `/admin/tipos/:id` | tabla + alta + detalle de tipo |
-| `/admin/grupos` · `/admin/grupos/:id` | tabla + detalle de grupo (con "Personas del grupo") |
-| `/admin/personas` | `AdminPeopleLive` — tabla de fichas |
-| `/admin/personas/fusionar/:a/:b` | `AdminMergeLive` — fusión de duplicados |
+| `/admin/events` · `/admin/events/:id` | tabla + detalle de evento |
+| `/admin/group-types` · `/admin/group-types/new` · `/admin/group-types/:id` | tabla + alta + detalle de tipo |
+| `/admin/groups` · `/admin/groups/:id` | tabla + detalle de grupo (con "Personas del grupo") |
+| `/admin/people` | `AdminPeopleLive` — tabla de fichas |
+| `/admin/people/merge/:a/:b` | `AdminMergeLive` — fusión de duplicados |
 | `/admin/users` | `AdminUsersLive` — tabla de credenciales, invitar usuario |
-| `/admin/alertas` | `AdminAlertsConfigLive` — la regla base |
-| `/admin/motivos` | `AdminAbsenceReasonsLive` |
-| `/admin/auditoria` | `AdminAuditLive` |
+| `/admin/alerts` | `AdminAlertsConfigLive` — la regla base |
+| `/admin/absence-reasons` | `AdminAbsenceReasonsLive` |
+| `/admin/audit` | `AdminAuditLive` |
 | `/admin/catalog` · `/admin/titles/*` | catálogo y cargos |
 
 Las cinco tablas de `/admin` usan `Cinder.collection` (paginación, orden,
@@ -215,7 +215,7 @@ Plan de 12 etapas (`design_handoff_admin/README.md` §§). Estado:
 | 12 · Formularios de alta (Tipos/Grupos/Personas/Usuarios/Motivos) | ✅ |
 
 **Etapa 12**: sin mockup, se resolvió por precedente. Tipos y Grupos van a
-página propia (`/admin/tipos/nueva`, `/admin/grupos/nueva`) que redirige al
+página propia (`/admin/group-types/new`, `/admin/groups/new`) que redirige al
 detalle para el resto. Usuarios usa el modal de invitar (§4). Personas usa
 un modal que **busca primero** — "Crear ficha de «X»" solo aparece sin
 resultados — para no hacer de teclear un nombre el camino de menor
@@ -247,7 +247,7 @@ Fuera del plan de etapas, esta tanda de trabajo también:
 
 | `config :sg_admin, ...` | Efecto |
 |---|---|
-| `admin_audit_log: false` | Retira `/admin/auditoria` de la nav y la ruta (`mostrarAuditoria`) |
+| `admin_audit_log: false` | Retira `/admin/audit` de la nav y la ruta (`mostrarAuditoria`) |
 | `admin_permanent_delete: false` | Oculta "Borrar definitivamente" en las páginas de detalle (`permitirBorrado`) |
 
 ---

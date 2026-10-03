@@ -2,7 +2,7 @@ defmodule SgAdmin.FollowUp.ConsolidationStage do
   @moduledoc """
   Una etapa del embudo de consolidación (`design_handoff_asistencia`
   ETAPA_9.md §3/9a), configurable por `Organization` — nada de nombres de
-  etapa hardcodeados. Las columnas de `ConsolidacionLive` son las etapas no
+  etapa hardcodeados. Las columnas de `ConsolidationLive` son las etapas no
   archivadas, ordenadas por `position`.
 
   Desde la Etapa 10 las etapas cuelgan de una `FollowUpTrack` y quien está
@@ -125,7 +125,7 @@ defmodule SgAdmin.FollowUp.ConsolidationStage do
   end
 
   aggregates do
-    # "Personas" en /admin/consolidacion: cuántos casos abiertos están hoy en esta etapa.
+    # "Personas" en /admin/consolidation: cuántos casos abiertos están hoy en esta etapa.
     count :profiles_count, :cases do
       filter expr(status != :closed)
     end

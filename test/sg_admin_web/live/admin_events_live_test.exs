@@ -1,6 +1,6 @@
 defmodule SgAdminWeb.AdminEventsLiveTest do
   @moduledoc """
-  `/admin/eventos` (`design_handoff_admin` §3, PLAN.md Etapa 4): search,
+  `/admin/events` (`design_handoff_admin` §3, PLAN.md Etapa 4): search,
   Activos/Todos, and archive/restore through the real `Event` archival
   actions from Etapa 2b.
   """
@@ -67,7 +67,7 @@ defmodule SgAdminWeb.AdminEventsLiveTest do
     Ash.Seed.seed!(Profile, %{name: "Regular", user_id: user.id})
 
     assert {:error, {:redirect, %{to: "/"}}} =
-             conn |> log_in_user(user) |> live(~p"/admin/eventos")
+             conn |> log_in_user(user) |> live(~p"/admin/events")
   end
 
   test "lists events and filters by search", %{conn: conn} do
@@ -78,7 +78,7 @@ defmodule SgAdminWeb.AdminEventsLiveTest do
     event!(admin, group, type, "Culto dominical", 7)
     event!(admin, group, type, "Reunión de grupo", 3)
 
-    {:ok, view, html} = conn |> log_in_user(admin) |> live(~p"/admin/eventos")
+    {:ok, view, html} = conn |> log_in_user(admin) |> live(~p"/admin/events")
 
     assert html =~ "Culto dominical"
     assert html =~ "Reunión de grupo"
@@ -102,10 +102,10 @@ defmodule SgAdminWeb.AdminEventsLiveTest do
     group = group!(admin, org, "Célula Centro", type)
     event = event!(admin, group, type, "Culto dominical", 7)
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/eventos")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/events")
 
     assert has_element?(view, "td", "Culto dominical")
-    assert has_element?(view, "a[href='/admin/eventos/#{event.id}']", "Abrir")
+    assert has_element?(view, "a[href='/admin/events/#{event.id}']", "Abrir")
   end
 
   test "archiving an event hides it from Activos and shows it under Todos", %{conn: conn} do
@@ -115,7 +115,7 @@ defmodule SgAdminWeb.AdminEventsLiveTest do
     group = group!(admin, org, "Célula Centro", type)
     event = event!(admin, group, type, "Culto dominical")
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/eventos")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/events")
 
     view
     |> element("button[phx-click='toggle_archive'][phx-value-id='#{event.id}']")
@@ -123,7 +123,7 @@ defmodule SgAdminWeb.AdminEventsLiveTest do
 
     refute has_element?(view, "td", "Culto dominical")
 
-    {:ok, view, html} = conn |> log_in_user(admin) |> live(~p"/admin/eventos?filtro=todos")
+    {:ok, view, html} = conn |> log_in_user(admin) |> live(~p"/admin/events?filtro=todos")
     assert html =~ "Culto dominical"
     assert html =~ "Archivado"
 
@@ -158,7 +158,7 @@ defmodule SgAdminWeb.AdminEventsLiveTest do
 
     event!(admin, group, type, "No define", 3)
 
-    {:ok, view, _} = conn |> log_in_user(admin) |> live(~p"/admin/eventos")
+    {:ok, view, _} = conn |> log_in_user(admin) |> live(~p"/admin/events")
 
     view
     |> form("#admin-events-filter-form", %{"filters" => %{"defines_presence?" => "true"}})

@@ -1,6 +1,6 @@
 defmodule SgAdminWeb.AdminGroupsLive do
   @moduledoc """
-  Tabla de Grupos y líderes (`/admin/grupos`) — `design_handoff_admin` §3,
+  Tabla de Grupos y líderes (`/admin/groups`) — `design_handoff_admin` §3,
   PLAN.md Etapa 4. Un grupo sin líder no puede registrar asistencia: aparece
   en el panel como sin datos, no como ausente (misma regla que
   `SystemHealth`'s `:groups_without_leader`).
@@ -190,7 +190,7 @@ defmodule SgAdminWeb.AdminGroupsLive do
   defp responsables_label(%{leaders: [first]}), do: first.name
   defp responsables_label(_), do: nil
 
-  defp personas_label(count), do: "#{count} #{if count == 1, do: "persona", else: "personas"}"
+  defp people_label(count), do: "#{count} #{if count == 1, do: "persona", else: "personas"}"
 
   defp type_name(%{group_type: %{name: name}}), do: name
   defp type_name(_), do: "—"
@@ -210,7 +210,7 @@ defmodule SgAdminWeb.AdminGroupsLive do
       subtitle="Un grupo sin líder no puede registrar asistencia: aparece en el panel como sin datos, no como ausente."
     >
       <:primary_action>
-        <.link navigate={~p"/admin/grupos/nueva"} class="btn btn-primary btn-sm">
+        <.link navigate={~p"/admin/groups/new"} class="btn btn-primary btn-sm">
           Nuevo grupo
         </.link>
       </:primary_action>
@@ -219,7 +219,7 @@ defmodule SgAdminWeb.AdminGroupsLive do
         <div class="-mx-1 flex gap-0.5 overflow-x-auto rounded-[7px] border border-base-300 bg-base-200 p-0.5 lg:mx-0 lg:inline-flex">
           <.link
             :for={{key, label} <- [{:activos, "Activos"}, {:todos, "Todos"}]}
-            patch={if key == :todos, do: ~p"/admin/grupos?filtro=todos", else: ~p"/admin/grupos"}
+            patch={if key == :todos, do: ~p"/admin/groups?filtro=todos", else: ~p"/admin/groups"}
             class={[
               "whitespace-nowrap rounded-[5px] px-3 py-1.5 text-xs transition-colors lg:px-2.5 lg:py-1",
               (@segment == key && "bg-base-100 font-semibold shadow-sm") ||
@@ -310,7 +310,7 @@ defmodule SgAdminWeb.AdminGroupsLive do
                 </.admin_pill>
               </td>
               <td class="text-base-content/70">{type_name(group)}</td>
-              <td class="text-base-content/70">{personas_label(group.active_members_count)}</td>
+              <td class="text-base-content/70">{people_label(group.active_members_count)}</td>
               <td>
                 <.admin_pill kind={(group.archived_at && :alert) || :plain}>
                   {(group.archived_at && "Archivado") || "Activo"}
@@ -319,7 +319,7 @@ defmodule SgAdminWeb.AdminGroupsLive do
               <td>
                 <.admin_row_actions
                   id={group.id}
-                  open_href={~p"/admin/grupos/#{group.id}"}
+                  open_href={~p"/admin/groups/#{group.id}"}
                   archived?={!!group.archived_at}
                   on_toggle_archive="toggle_archive"
                   confirm={

@@ -1,6 +1,6 @@
 defmodule SgAdminWeb.AdminGroupLive do
   @moduledoc """
-  Detalle de un grupo (`/admin/grupos/:id`) — `design_handoff_admin` §§
+  Detalle de un grupo (`/admin/groups/:id`) — `design_handoff_admin` §§
   "Detalle de grupo" y "5b. Personas del grupo". Quién lo lidera y quién lo
   compone: el tipo decide a qué eventos responde, el grupo solo decide quién
   está dentro.
@@ -398,7 +398,7 @@ defmodule SgAdminWeb.AdminGroupLive do
 
   def handle_event("archive", _params, socket) do
     Groups.destroy_group!(socket.assigns.group, actor: socket.assigns.current_user)
-    {:noreply, push_navigate(socket, to: ~p"/admin/grupos")}
+    {:noreply, push_navigate(socket, to: ~p"/admin/groups")}
   end
 
   def handle_event("unarchive", _params, socket) do
@@ -408,7 +408,7 @@ defmodule SgAdminWeb.AdminGroupLive do
 
   def handle_event("delete", _params, socket) do
     Groups.delete_group_permanently!(socket.assigns.group, actor: socket.assigns.current_user)
-    {:noreply, push_navigate(socket, to: ~p"/admin/grupos")}
+    {:noreply, push_navigate(socket, to: ~p"/admin/groups")}
   end
 
   defp group_dialog("archive", group) do
@@ -558,7 +558,7 @@ defmodule SgAdminWeb.AdminGroupLive do
       current_profile={@current_profile}
       badges={@admin_health.badges}
       active={:groups}
-      back={~p"/admin/grupos"}
+      back={~p"/admin/groups"}
       back_label="Grupos y líderes"
       page_title={@group.name}
       subtitle="Quién lo lidera y quién lo compone. El tipo decide a qué eventos responde; el grupo solo decide quién está dentro."
@@ -829,7 +829,7 @@ defmodule SgAdminWeb.AdminGroupLive do
             </div>
             <.link
               :if={@group.group_type_id}
-              navigate={~p"/admin/tipos/#{@group.group_type_id}"}
+              navigate={~p"/admin/group-types/#{@group.group_type_id}"}
               class="btn btn-outline btn-sm mt-3 w-full"
             >
               Editar tipo {@group.group_type && @group.group_type.name}

@@ -1,6 +1,6 @@
 defmodule SgAdminWeb.AdminAuditLiveTest do
   @moduledoc """
-  Registro de auditoría (`/admin/auditoria`) — `design_handoff_admin` §8,
+  Registro de auditoría (`/admin/audit`) — `design_handoff_admin` §8,
   PLAN.md Etapa 9: solo admins, lectura del paper trail con quién / cuándo /
   qué.
   """
@@ -26,7 +26,7 @@ defmodule SgAdminWeb.AdminAuditLiveTest do
     Ash.Seed.seed!(Accounts.Profile, %{name: "Reg", user_id: user.id})
 
     assert {:error, {:redirect, %{to: "/"}}} =
-             conn |> log_in_user(user) |> live(~p"/admin/auditoria")
+             conn |> log_in_user(user) |> live(~p"/admin/audit")
   end
 
   test "an admin sees recent changes with who / what / the concrete diff", %{conn: conn} do
@@ -35,7 +35,7 @@ defmodule SgAdminWeb.AdminAuditLiveTest do
     group = Groups.create_group!(%{name: "Célula Vieja", organization_id: org.id}, actor: admin)
     Groups.update_group!(group, %{name: "Célula Nueva"}, actor: admin)
 
-    {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/admin/auditoria")
+    {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/admin/audit")
 
     assert html =~ "Registro de auditoría"
     assert html =~ to_string(admin.email)
@@ -46,7 +46,7 @@ defmodule SgAdminWeb.AdminAuditLiveTest do
   test "the empty state shows when there is nothing recorded", %{conn: conn} do
     admin = admin_actor()
 
-    {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/admin/auditoria")
+    {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/admin/audit")
 
     assert html =~ "Todavía no hay nada registrado"
   end

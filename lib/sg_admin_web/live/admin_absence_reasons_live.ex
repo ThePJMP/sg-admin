@@ -1,6 +1,6 @@
 defmodule SgAdminWeb.AdminAbsenceReasonsLive do
   @moduledoc """
-  Tabla de Motivos de ausencia (`/admin/motivos`) — `design_handoff_admin`
+  Tabla de Motivos de ausencia (`/admin/absence-reasons`) — `design_handoff_admin`
   §3, PLAN.md Etapa 8. El motivo que elige el líder al marcar una falta.
   Solo los que **cortan la racha** interrumpen una racha de ausencias
   seguidas (lo lee `SgAdmin.Groups.AttendanceAlerts` por fila).
@@ -152,7 +152,7 @@ defmodule SgAdminWeb.AdminAbsenceReasonsLive do
       </form>
 
       <div class="mb-4">
-        <.admin_segment segment={@segment} base_path="/admin/motivos" url_state={@url_state} />
+        <.admin_segment segment={@segment} base_path="/admin/absence-reasons" url_state={@url_state} />
       </div>
 
       <Cinder.collection

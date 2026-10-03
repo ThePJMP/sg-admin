@@ -1,6 +1,6 @@
 defmodule SgAdmin.Groups.PublicSignup do
   @moduledoc """
-  Public sign-up flow (`/registro/:token`, `design_handoff_asistencia`
+  Public sign-up flow (`/signup/:token`, `design_handoff_asistencia`
   ETAPA_9.md §5e). Creates the `Profile` and then everything Groups-side that
   hangs off it, all in one transaction so a failure anywhere rolls the whole
   sign-up back.
@@ -22,7 +22,7 @@ defmodule SgAdmin.Groups.PublicSignup do
   Deviates from the doc on one point (confirmed with the user): it also
   creates a `Membership{kind: :guest}` in the token's group, reusing guest
   tracking so the new `Profile` actually shows up somewhere (`MembersLive`,
-  `PersonasLive`) instead of floating with no way to find it — the doc's
+  `PeopleLive`) instead of floating with no way to find it — the doc's
   "no crea Membership" predates guest tracking.
   """
 

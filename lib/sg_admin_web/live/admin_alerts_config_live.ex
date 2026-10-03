@@ -1,6 +1,6 @@
 defmodule SgAdminWeb.AdminAlertsConfigLive do
   @moduledoc """
-  Configuración de alertas (`/admin/alertas`) — `design_handoff_admin` §7,
+  Configuración de alertas (`/admin/alerts`) — `design_handoff_admin` §7,
   PLAN.md Etapa 7. La regla base de toda la iglesia: cuántas ausencias
   seguidas marcan riesgo, la ventana que mira el motor, y dos conmutadores
   (avisar de grupos en silencio, vigilar a los recién llegados).

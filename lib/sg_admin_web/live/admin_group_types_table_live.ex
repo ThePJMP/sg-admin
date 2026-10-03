@@ -1,6 +1,6 @@
 defmodule SgAdminWeb.AdminGroupTypesTableLive do
   @moduledoc """
-  Tabla de Tipos de grupo (`/admin/tipos`) — `design_handoff_admin` §3,
+  Tabla de Tipos de grupo (`/admin/group-types`) — `design_handoff_admin` §3,
   PLAN.md Etapa 4. El tipo decide a qué eventos responde un grupo; un tipo
   sin eventos deja a sus grupos fuera de todo panel (misma regla que
   `SystemHealth`'s `:types_without_events`).
@@ -10,7 +10,7 @@ defmodule SgAdminWeb.AdminGroupTypesTableLive do
   param `?filtro=`.
 
   El nombre del tipo enlaza a su detalle (`AdminGroupTypeLive`,
-  `/admin/tipos/:id`) y "Nuevo tipo" a su alta (`/admin/tipos/nueva`).
+  `/admin/group-types/:id`) y "Nuevo tipo" a su alta (`/admin/group-types/new`).
   """
   use SgAdminWeb, :live_view
   use Cinder.UrlSync
@@ -101,13 +101,13 @@ defmodule SgAdminWeb.AdminGroupTypesTableLive do
       subtitle="El tipo decide a qué eventos responde un grupo. Un tipo sin eventos deja a sus grupos fuera de todo panel."
     >
       <:primary_action :if={@organization_id}>
-        <.link navigate={~p"/admin/tipos/nueva"} class="btn btn-primary btn-sm">
+        <.link navigate={~p"/admin/group-types/new"} class="btn btn-primary btn-sm">
           Nuevo tipo
         </.link>
       </:primary_action>
 
       <div class="mb-4">
-        <.admin_segment segment={@segment} base_path="/admin/tipos" url_state={@url_state} />
+        <.admin_segment segment={@segment} base_path="/admin/group-types" url_state={@url_state} />
       </div>
 
       <Cinder.collection
@@ -149,7 +149,7 @@ defmodule SgAdminWeb.AdminGroupTypesTableLive do
         <:col :let={type} label="">
           <.admin_row_actions
             id={type.id}
-            open_href={~p"/admin/tipos/#{type.id}"}
+            open_href={~p"/admin/group-types/#{type.id}"}
             archived?={!!type.archived_at}
             on_toggle_archive="toggle_archive"
             confirm={

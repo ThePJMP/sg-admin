@@ -4,7 +4,7 @@ defmodule SgAdmin.Groups.Changes.SeedAbsenceReasons do
   `Organization` (PLAN.md Etapa 8) — así el bottom sheet de captura y el
   motor de alertas tienen con qué trabajar desde el primer día. El
   administrador los renombra, archiva o cambia `breaks_streak?` después
-  desde `/admin/motivos`.
+  desde `/admin/absence-reasons`.
 
   Los motivos de las organizaciones que ya existían los siembra la migración
   `add_absence_reason_resource`; este change cubre las que se crean después.

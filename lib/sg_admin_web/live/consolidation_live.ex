@@ -1,6 +1,6 @@
-defmodule SgAdminWeb.ConsolidacionLive do
+defmodule SgAdminWeb.ConsolidationLive do
   @moduledoc """
-  Tablero de consolidación (`/consolidacion`) — `design_handoff_asistencia`
+  Tablero de consolidación (`/consolidation`) — `design_handoff_asistencia`
   ETAPA_9.md §5a y ETAPA_10.md §6b. Un selector de **ruta**
   (`FollowUpTrack`); las columnas son las etapas de esa ruta y las tarjetas
   son los `FollowUpCase` no cerrados. Qué casos ve cada quien lo decide la
@@ -9,7 +9,7 @@ defmodule SgAdminWeb.ConsolidacionLive do
 
   Avanzar/retroceder usa `FollowUpCase.set_stage`, que deja la fila
   `:stage_change` en el timeline. Sin drag. Cerrar, devolver, reasignar y
-  demás transiciones viven en `CasoLive`.
+  demás transiciones viven en `CaseLive`.
 
   "+ persona" crea un `Profile` roster-only como invitado (`kind: :guest`)
   en un grupo de la red y abre un caso en la primera etapa de la ruta —
@@ -284,10 +284,10 @@ defmodule SgAdminWeb.ConsolidacionLive do
     |> Map.new()
   end
 
-  defp board_path(track, "todas"), do: ~p"/consolidacion?#{track_params(track)}"
+  defp board_path(track, "todas"), do: ~p"/consolidation?#{track_params(track)}"
 
   defp board_path(track, filtro),
-    do: ~p"/consolidacion?#{track_params(track) ++ [filtro: filtro]}"
+    do: ~p"/consolidation?#{track_params(track) ++ [filtro: filtro]}"
 
   defp track_params(nil), do: []
   defp track_params(track), do: [ruta: track.id]
@@ -349,7 +349,7 @@ defmodule SgAdminWeb.ConsolidacionLive do
       page_title="Consolidación"
       crumb={"#{length(@cases)} #{(length(@cases) == 1 && "caso abierto") || "casos abiertos"}"}
       active={:consolidation}
-      back={~p"/personas"}
+      back={~p"/people"}
     >
       <:controls>
         <form :if={length(@tracks) > 1} phx-change="select_track" id="track-form">
@@ -376,7 +376,7 @@ defmodule SgAdminWeb.ConsolidacionLive do
         </div>
         <.link
           :if={@can_capture?}
-          navigate={~p"/consolidacion/captura"}
+          navigate={~p"/consolidation/capture"}
           class="btn btn-outline btn-sm"
         >
           Capturar decisión
@@ -432,7 +432,7 @@ defmodule SgAdminWeb.ConsolidacionLive do
           do: "Esta ruta todavía no tiene etapas.",
           else: "Todavía no hay rutas de seguimiento."}
         <span :if={@current_profile.admin}>
-          <.link navigate={~p"/admin/consolidacion"} class="link link-primary">
+          <.link navigate={~p"/admin/consolidation"} class="link link-primary">
             Configúralas en administración.
           </.link>
         </span>
@@ -489,7 +489,7 @@ defmodule SgAdminWeb.ConsolidacionLive do
                 />
                 <div class="min-w-0 flex-1">
                   <.link
-                    navigate={~p"/consolidacion/casos/#{follow_up.id}"}
+                    navigate={~p"/consolidation/cases/#{follow_up.id}"}
                     class="block truncate text-[13px] font-semibold hover:text-primary"
                   >
                     {follow_up.profile.name}

@@ -1,6 +1,6 @@
 defmodule SgAdminWeb.AdminGroupTypeLive do
   @moduledoc """
-  Tipo de grupo — alta (`/admin/tipos/nueva`) y detalle (`/admin/tipos/:id`),
+  Tipo de grupo — alta (`/admin/group-types/new`) y detalle (`/admin/group-types/:id`),
   `design_handoff_admin` "Detalle de tipo de grupo". Un tipo de grupo es una
   plantilla de comportamiento: lo que se decide aquí gobierna a todos sus
   grupos a la vez.
@@ -185,7 +185,7 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
         {:noreply,
          socket
          |> put_flash(:info, "Tipo creado. Ahora configura su comportamiento.")
-         |> push_navigate(to: ~p"/admin/tipos/#{type.id}")}
+         |> push_navigate(to: ~p"/admin/group-types/#{type.id}")}
 
       {:error, _} ->
         {:noreply,
@@ -245,7 +245,7 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
 
   def handle_event("archive", _params, socket) do
     Groups.destroy_group_type!(socket.assigns.type, actor: socket.assigns.current_user)
-    {:noreply, push_navigate(socket, to: ~p"/admin/tipos")}
+    {:noreply, push_navigate(socket, to: ~p"/admin/group-types")}
   end
 
   def handle_event("unarchive", _params, socket) do
@@ -258,7 +258,7 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
            actor: socket.assigns.current_user
          ) do
       :ok ->
-        {:noreply, push_navigate(socket, to: ~p"/admin/tipos")}
+        {:noreply, push_navigate(socket, to: ~p"/admin/group-types")}
 
       {:error, _} ->
         {:noreply,
@@ -323,7 +323,7 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
       current_profile={@current_profile}
       badges={@admin_health.badges}
       active={:group_types}
-      back={~p"/admin/tipos"}
+      back={~p"/admin/group-types"}
       back_label="Tipos de grupo"
       page_title={(@new? && "Nuevo tipo de grupo") || @type.name}
       subtitle="Un tipo de grupo es una plantilla de comportamiento. Lo que decidas aquí gobierna a todos sus grupos a la vez."
@@ -516,7 +516,7 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
             <div class="mt-3 flex flex-col gap-2">
               <.link
                 :for={event <- @reporting_events}
-                navigate={~p"/admin/eventos/#{event.id}"}
+                navigate={~p"/admin/events/#{event.id}"}
                 class="rounded-[7px] border border-base-300 px-3 py-2 text-[13px] font-semibold text-base-content/70 hover:border-base-content/30"
               >
                 {event.title || "Evento"}
@@ -525,7 +525,7 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
                 Ningún evento reporta este tipo. Sus grupos no aparecen en ningún panel.
               </p>
             </div>
-            <.link navigate={~p"/admin/eventos"} class="btn btn-outline btn-sm mt-3 w-full">
+            <.link navigate={~p"/admin/events"} class="btn btn-outline btn-sm mt-3 w-full">
               Editar desde Eventos
             </.link>
           </div>

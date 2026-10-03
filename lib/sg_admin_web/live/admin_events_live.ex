@@ -1,6 +1,6 @@
 defmodule SgAdminWeb.AdminEventsLive do
   @moduledoc """
-  Tabla de Eventos (`/admin/eventos`) — `design_handoff_admin` §3,
+  Tabla de Eventos (`/admin/events`) — `design_handoff_admin` §3,
   PLAN.md Etapa 4. Cada porcentaje del sistema está acotado a un evento; esto
   es lo que decide qué puede medirse después.
 
@@ -9,8 +9,8 @@ defmodule SgAdminWeb.AdminEventsLive do
   Activos/Todos no es un concepto de Cinder: lo lleva el segmento propio y el
   param `?filtro=`, alternando la acción de lectura de la query.
 
-  El nombre de cada fila abre su detalle (`AdminEventLive`, `/admin/eventos/:id`)
-  y "Nuevo evento" su alta (`/admin/eventos/nuevo`).
+  El nombre de cada fila abre su detalle (`AdminEventLive`, `/admin/events/:id`)
+  y "Nuevo evento" su alta (`/admin/events/new`).
   """
   use SgAdminWeb, :live_view
   use Cinder.UrlSync
@@ -108,13 +108,13 @@ defmodule SgAdminWeb.AdminEventsLive do
       subtitle="Cada porcentaje del sistema está acotado a un evento. Lo que se define aquí determina qué puede medirse después."
     >
       <:primary_action>
-        <.link navigate={~p"/admin/eventos/nuevo"} class="btn btn-primary btn-sm">
+        <.link navigate={~p"/admin/events/new"} class="btn btn-primary btn-sm">
           Nuevo evento
         </.link>
       </:primary_action>
 
       <div class="mb-4">
-        <.admin_segment segment={@segment} base_path="/admin/eventos" url_state={@url_state} />
+        <.admin_segment segment={@segment} base_path="/admin/events" url_state={@url_state} />
       </div>
 
       <Cinder.collection
@@ -168,7 +168,7 @@ defmodule SgAdminWeb.AdminEventsLive do
         <:col :let={event} label="">
           <.admin_row_actions
             id={event.id}
-            open_href={~p"/admin/eventos/#{event.id}"}
+            open_href={~p"/admin/events/#{event.id}"}
             archived?={!!event.archived_at}
             on_toggle_archive="toggle_archive"
             confirm={

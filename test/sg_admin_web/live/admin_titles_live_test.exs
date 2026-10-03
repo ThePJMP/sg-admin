@@ -1,6 +1,6 @@
 defmodule SgAdminWeb.AdminTitlesLiveTest do
   @moduledoc """
-  Covers the Cargos table (`/admin/cargos`), `design_handoff_admin` §12.
+  Covers the Cargos table (`/admin/titles`), `design_handoff_admin` §12.
   """
   use SgAdminWeb.ConnCase, async: true
 
@@ -43,7 +43,7 @@ defmodule SgAdminWeb.AdminTitlesLiveTest do
     assert {:error, {:redirect, %{to: "/"}}} =
              conn
              |> log_in_user(user)
-             |> live(~p"/admin/cargos")
+             |> live(~p"/admin/titles")
   end
 
   test "lists titles and links to their detail page", %{conn: conn} do
@@ -54,10 +54,10 @@ defmodule SgAdminWeb.AdminTitlesLiveTest do
     {:ok, view, _html} =
       conn
       |> log_in_user(admin)
-      |> live(~p"/admin/cargos")
+      |> live(~p"/admin/titles")
 
     assert has_element?(view, "td", "Anciano")
-    assert has_element?(view, "a[href='/admin/cargos/#{title.id}']", "Abrir")
+    assert has_element?(view, "a[href='/admin/titles/#{title.id}']", "Abrir")
   end
 
   test "an admin can archive a title and restore it from the Todos segment", %{conn: conn} do
@@ -68,7 +68,7 @@ defmodule SgAdminWeb.AdminTitlesLiveTest do
     {:ok, view, _html} =
       conn
       |> log_in_user(admin)
-      |> live(~p"/admin/cargos")
+      |> live(~p"/admin/titles")
 
     view
     |> element("button[phx-click='toggle_archive'][phx-value-id='#{title.id}']")
@@ -80,7 +80,7 @@ defmodule SgAdminWeb.AdminTitlesLiveTest do
     {:ok, view, _html} =
       conn
       |> log_in_user(admin)
-      |> live(~p"/admin/cargos?filtro=todos")
+      |> live(~p"/admin/titles?filtro=todos")
 
     assert has_element?(view, "*", "Archivado")
 

@@ -1,6 +1,6 @@
 defmodule SgAdminWeb.AdminGroupLiveTest do
   @moduledoc """
-  `/admin/grupos/:id` (`design_handoff_admin` §§ "Detalle de grupo" y "5b"):
+  `/admin/groups/:id` (`design_handoff_admin` §§ "Detalle de grupo" y "5b"):
   edit name/type/red, the Responsables read-out, per-row role assignment,
   add/remove members, and the destructive zone.
   """
@@ -82,7 +82,7 @@ defmodule SgAdminWeb.AdminGroupLiveTest do
     member!(admin, group, leader, :leader)
     member!(admin, group, member)
 
-    {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos/#{group.id}")
+    {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/admin/groups/#{group.id}")
 
     assert html =~ "Célula Centro"
     assert html =~ "Responsables"
@@ -99,7 +99,7 @@ defmodule SgAdminWeb.AdminGroupLiveTest do
     member!(admin, group, person!(admin, "Ana"), :leader)
     member!(admin, group, person!(admin, "Bea"), :leader)
 
-    {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos/#{group.id}")
+    {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/admin/groups/#{group.id}")
 
     assert html =~ "Ana"
     assert html =~ "Bea"
@@ -114,7 +114,7 @@ defmodule SgAdminWeb.AdminGroupLiveTest do
     type_b = type!(admin, org, "Discipulado")
     group = group!(admin, org, "Grupo A", group_type_id: type_a.id)
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos/#{group.id}")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/groups/#{group.id}")
 
     view
     |> form("#group-form", %{"name" => "Grupo Renombrado", "group_type_id" => type_b.id})
@@ -134,7 +134,7 @@ defmodule SgAdminWeb.AdminGroupLiveTest do
     keep_m = member!(admin, group, keep, :leader)
     promote_m = member!(admin, group, promote)
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos/#{group.id}")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/groups/#{group.id}")
 
     view
     |> element("#role-#{promote_m.id}")
@@ -152,7 +152,7 @@ defmodule SgAdminWeb.AdminGroupLiveTest do
     other = group!(admin, org, "Red Sur")
     group = group!(admin, org, "Célula 1", parent_id: home.id)
 
-    {:ok, view, html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos/#{group.id}")
+    {:ok, view, html} = conn |> log_in_user(admin) |> live(~p"/admin/groups/#{group.id}")
 
     assert html =~ "Dentro de"
     assert html =~ "Red Norte"
@@ -172,7 +172,7 @@ defmodule SgAdminWeb.AdminGroupLiveTest do
     home = group!(admin, org, "Red Norte")
     group = group!(admin, org, "Célula 1", parent_id: home.id)
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos/#{group.id}")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/groups/#{group.id}")
 
     view |> element("button[phx-click='toggle_move']") |> render_click()
 
@@ -190,7 +190,7 @@ defmodule SgAdminWeb.AdminGroupLiveTest do
     p = person!(admin, "Persona")
     m = member!(admin, group, p)
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos/#{group.id}")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/groups/#{group.id}")
 
     view
     |> element("button[phx-click='ask_remove'][phx-value-id='#{m.id}']")
@@ -213,7 +213,7 @@ defmodule SgAdminWeb.AdminGroupLiveTest do
     group = group!(admin, org, "Grupo A")
     _outside = person!(admin, "María González")
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos/#{group.id}")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/groups/#{group.id}")
 
     view |> element("button[phx-click='open_add_modal']") |> render_click()
 
@@ -231,7 +231,7 @@ defmodule SgAdminWeb.AdminGroupLiveTest do
     group = group!(admin, org, "Grupo A")
     person = person!(admin, "Nuevo Miembro")
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos/#{group.id}")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/groups/#{group.id}")
 
     view |> element("button[phx-click='open_add_modal']") |> render_click()
 
@@ -267,7 +267,7 @@ defmodule SgAdminWeb.AdminGroupLiveTest do
     person = person!(admin, "Persona Móvil")
     origin_m = member!(admin, origin, person)
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos/#{target.id}")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/groups/#{target.id}")
 
     view |> element("button[phx-click='open_add_modal']") |> render_click()
 
@@ -296,7 +296,7 @@ defmodule SgAdminWeb.AdminGroupLiveTest do
     org = org!(admin)
     group = group!(admin, org, "Grupo A")
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos/#{group.id}")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/groups/#{group.id}")
 
     view |> element("button[phx-click='open_add_modal']") |> render_click()
 
@@ -332,10 +332,10 @@ defmodule SgAdminWeb.AdminGroupLiveTest do
     org = org!(admin)
     group = group!(admin, org, "Grupo A")
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos/#{group.id}")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/groups/#{group.id}")
 
     render_click(view, "dialog_open", %{"which" => "archive"})
-    assert {:error, {:live_redirect, %{to: "/admin/grupos"}}} = render_click(view, "archive")
+    assert {:error, {:live_redirect, %{to: "/admin/groups"}}} = render_click(view, "archive")
 
     assert Ash.get!(Group, group.id, actor: admin, not_found_error?: false) == nil
   end
@@ -345,7 +345,7 @@ defmodule SgAdminWeb.AdminGroupLiveTest do
     org = org!(admin)
     group = group!(admin, org, "Célula Bosques")
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/grupos/#{group.id}")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/groups/#{group.id}")
 
     render_click(view, "dialog_open", %{"which" => "delete"})
     refute has_element?(view, "button[phx-click='delete']")
@@ -360,7 +360,7 @@ defmodule SgAdminWeb.AdminGroupLiveTest do
     |> form("form[phx-change='dialog_type']", %{"confirmation" => "Célula Bosques"})
     |> render_change()
 
-    assert {:error, {:live_redirect, %{to: "/admin/grupos"}}} = render_click(view, "delete")
+    assert {:error, {:live_redirect, %{to: "/admin/groups"}}} = render_click(view, "delete")
 
     assert Ash.get!(Group, group.id,
              actor: admin,

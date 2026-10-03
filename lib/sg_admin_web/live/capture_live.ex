@@ -1,6 +1,6 @@
-defmodule SgAdminWeb.CapturaLive do
+defmodule SgAdminWeb.CaptureLive do
   @moduledoc """
-  Captura de una decisión en la celebración (`/consolidacion/captura`) —
+  Captura de una decisión en la celebración (`/consolidation/capture`) —
   `design_handoff_asistencia/ETAPA_10.md` §6a. Una pantalla móvil para el
   equipo de la ruta (cualquier rol) y los admins: nombre, teléfono, de qué
   celebración viene, fecha de la decisión y, si el capturista lo sabe, a
@@ -36,7 +36,7 @@ defmodule SgAdminWeb.CapturaLive do
         {:ok,
          socket
          |> put_flash(:error, "No formas parte del equipo de ninguna ruta de seguimiento.")
-         |> push_navigate(to: ~p"/consolidacion")}
+         |> push_navigate(to: ~p"/consolidation")}
 
       tracks ->
         {:ok,
@@ -280,7 +280,7 @@ defmodule SgAdminWeb.CapturaLive do
       page_title="Capturar decisión"
       crumb="Equipo de consolidación"
       active={:consolidation}
-      back={~p"/consolidacion"}
+      back={~p"/consolidation"}
     >
       <div class="mx-auto flex max-w-xl flex-col gap-4">
         <form
