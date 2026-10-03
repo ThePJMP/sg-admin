@@ -3,6 +3,8 @@ defmodule SgAdmin.Groups do
     otp_app: :sg_admin,
     extensions: [AshPhoenix, AshPaperTrail.Domain]
 
+  require Ash.Query
+
   forms do
     form :create_group, args: [:organization_id]
     form :update_group
@@ -35,6 +37,7 @@ defmodule SgAdmin.Groups do
     resource SgAdmin.Groups.Group do
       define :get_group, action: :read, get_by: :id
       define :get_group_including_archived, action: :all_including_archived, get_by: :id
+      define :list_groups_including_archived, action: :all_including_archived
       define :list_groups, action: :read
       define :list_groups_led_by, action: :read
       define :create_group, action: :create
@@ -141,6 +144,16 @@ defmodule SgAdmin.Groups do
       define :unarchive_absence_reason, action: :unarchive
       define :delete_absence_reason_permanently, action: :delete_permanently
     end
+  end
+
+  @doc """
+  How many groups (archived ones excluded, like any default read) have
+  `group_type_id`. Takes the usual Ash options (`:actor`, `:authorize?`).
+  """
+  def count_groups_of_type!(group_type_id, opts \\ []) do
+    SgAdmin.Groups.Group
+    |> Ash.Query.filter(group_type_id == ^group_type_id)
+    |> Ash.count!(opts)
   end
 
   @doc """

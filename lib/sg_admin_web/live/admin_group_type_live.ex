@@ -21,10 +21,8 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
   """
   use SgAdminWeb, :live_view
 
-  require Ash.Query
-
   alias SgAdmin.Groups
-  alias SgAdmin.Groups.{Event, Group, GroupType, GroupTypeNesting, GroupTypeSettings}
+  alias SgAdmin.Groups.{GroupTypeNesting, GroupTypeSettings}
 
   @setting_flags [
     :allow_direct_members?,
@@ -106,34 +104,22 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
     actor = socket.assigns.current_user
     id = socket.assigns.type_id
 
-    type =
-      GroupType
-      |> Ash.Query.for_read(:all_including_archived, %{}, actor: actor)
-      |> Ash.Query.filter(id == ^id)
-      |> Ash.read_one!()
+    type = Groups.get_group_type_including_archived!(id, actor: actor)
 
     siblings =
-      GroupType
-      |> Ash.Query.filter(organization_id == ^type.organization_id)
-      |> Ash.read!(actor: actor)
+      [actor: actor, query: [filter: [organization_id: type.organization_id]]]
+      |> Groups.list_group_types!()
       |> Enum.sort_by(& &1.name)
 
     allowed_child_ids =
-      GroupTypeNesting
-      |> Ash.Query.filter(parent_type_id == ^id)
-      |> Ash.read!(actor: actor)
+      Groups.list_group_type_nestings!(actor: actor, query: [filter: [parent_type_id: id]])
       |> MapSet.new(& &1.child_type_id)
 
     reporting_events =
-      Event
-      |> Ash.Query.filter(reporting_group_type_id == ^id)
-      |> Ash.read!(actor: actor)
+      Groups.list_events!(actor: actor, query: [filter: [reporting_group_type_id: id]])
       |> Enum.sort_by(&(&1.title || ""))
 
-    group_count =
-      Group
-      |> Ash.Query.filter(group_type_id == ^id)
-      |> Ash.count!(actor: actor)
+    group_count = Groups.count_groups_of_type!(id, actor: actor)
 
     settings = type.settings || %GroupTypeSettings{}
 
@@ -216,14 +202,13 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
     actor = socket.assigns.current_user
     parent_id = socket.assigns.type_id
 
-    GroupTypeNesting
-    |> Ash.Query.filter(parent_type_id == ^parent_id and child_type_id == ^child_id)
-    |> Ash.read_one(actor: actor)
+    [actor: actor, query: [filter: [parent_type_id: parent_id, child_type_id: child_id]]]
+    |> Groups.list_group_type_nestings!()
     |> case do
-      {:ok, %GroupTypeNesting{} = rule} ->
+      [%GroupTypeNesting{} = rule | _] ->
         Groups.destroy_group_type_nesting!(rule, actor: actor)
 
-      _ ->
+      [] ->
         Groups.create_group_type_nesting!(
           %{parent_type_id: parent_id, child_type_id: child_id},
           actor: actor

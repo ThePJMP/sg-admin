@@ -13,10 +13,7 @@ defmodule SgAdminWeb.AdminEventLive do
   """
   use SgAdminWeb, :live_view
 
-  require Ash.Query
-
   alias SgAdmin.Groups
-  alias SgAdmin.Groups.{Event, Group, GroupType}
 
   @weekday_names %{
     1 => "Lunes",
@@ -58,18 +55,16 @@ defmodule SgAdminWeb.AdminEventLive do
     id = socket.assigns.event_id
 
     event =
-      Event
-      |> Ash.Query.for_read(:all_including_archived, %{}, actor: actor)
-      |> Ash.Query.filter(id == ^id)
-      |> Ash.Query.load([:reporting_group_type, :group, :organization])
-      |> Ash.read_one!()
+      Groups.get_event_including_archived!(id,
+        actor: actor,
+        load: [:reporting_group_type, :group, :organization]
+      )
 
     organization_id = event.organization_id || (event.group && event.group.organization_id)
 
     types =
-      GroupType
-      |> Ash.Query.filter(organization_id == ^organization_id)
-      |> Ash.read!(actor: actor)
+      [actor: actor, query: [filter: [organization_id: organization_id]]]
+      |> Groups.list_group_types!()
       |> Enum.sort_by(& &1.name)
 
     group_counts = group_counts_by_type(actor)
@@ -88,9 +83,7 @@ defmodule SgAdminWeb.AdminEventLive do
   end
 
   defp group_counts_by_type(actor) do
-    Group
-    |> Ash.Query.for_read(:all_including_archived, %{}, actor: actor)
-    |> Ash.read!()
+    Groups.list_groups_including_archived!(actor: actor)
     |> Enum.reject(& &1.archived_at)
     |> Enum.group_by(& &1.group_type_id)
     |> Map.new(fn {type_id, groups} -> {type_id, length(groups)} end)

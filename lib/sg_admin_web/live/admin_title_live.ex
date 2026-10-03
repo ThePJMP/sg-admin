@@ -13,11 +13,8 @@ defmodule SgAdminWeb.AdminTitleLive do
   """
   use SgAdminWeb, :live_view
 
-  require Ash.Query
-
   alias SgAdmin.Accounts
   alias SgAdmin.Groups
-  alias SgAdmin.Groups.Title
 
   @impl true
   def mount(%{"id" => id}, _session, socket) do
@@ -54,11 +51,7 @@ defmodule SgAdminWeb.AdminTitleLive do
   defp load(socket, id) do
     actor = socket.assigns.current_user
 
-    title =
-      Title
-      |> Ash.Query.for_read(:all_including_archived, %{}, actor: actor)
-      |> Ash.Query.filter(id == ^id)
-      |> Ash.read_one!()
+    title = Groups.get_title_including_archived!(id, actor: actor)
 
     profiles = Accounts.list_profiles!(actor: actor) |> Enum.sort_by(& &1.name)
 
@@ -68,10 +61,11 @@ defmodule SgAdminWeb.AdminTitleLive do
       |> Enum.sort_by(& &1.name)
 
     grants =
-      Groups.ProfileTitle
-      |> Ash.Query.filter(title_id == ^title.id)
-      |> Ash.Query.load([:profile, :scope_group])
-      |> Ash.read!(actor: actor)
+      Groups.list_profile_titles!(
+        actor: actor,
+        query: [filter: [title_id: title.id]],
+        load: [:profile, :scope_group]
+      )
       |> Enum.sort_by(& &1.profile.name)
 
     assign(socket,

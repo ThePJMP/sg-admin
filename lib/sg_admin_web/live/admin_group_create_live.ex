@@ -7,10 +7,7 @@ defmodule SgAdminWeb.AdminGroupCreateLive do
   """
   use SgAdminWeb, :live_view
 
-  require Ash.Query
-
   alias SgAdmin.Groups
-  alias SgAdmin.Groups.{Group, GroupType}
 
   @impl true
   def mount(_params, _session, socket) do
@@ -20,9 +17,8 @@ defmodule SgAdminWeb.AdminGroupCreateLive do
 
     types =
       if organization do
-        GroupType
-        |> Ash.Query.filter(organization_id == ^organization.id)
-        |> Ash.read!(actor: actor)
+        [actor: actor, query: [filter: [organization_id: organization.id]]]
+        |> Groups.list_group_types!()
         |> Enum.sort_by(& &1.name)
       else
         []
@@ -30,10 +26,11 @@ defmodule SgAdminWeb.AdminGroupCreateLive do
 
     parents =
       if organization do
-        Group
-        |> Ash.Query.filter(organization_id == ^organization.id)
-        |> Ash.Query.load(:group_type)
-        |> Ash.read!(actor: actor)
+        Groups.list_groups!(
+          actor: actor,
+          query: [filter: [organization_id: organization.id]],
+          load: [:group_type]
+        )
         |> Enum.map(fn g ->
           %{id: g.id, label: (g.group_type && "#{g.name} · #{g.group_type.name}") || g.name}
         end)

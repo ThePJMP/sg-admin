@@ -9,7 +9,6 @@ defmodule SgAdminWeb.ProfileLive do
   `SgAdmin.Groups.Checks.ActorManagesProfileGroups`.
   """
   use SgAdminWeb, :live_view
-  require Ash.Query
 
   alias SgAdmin.Accounts
   alias SgAdmin.FollowUp

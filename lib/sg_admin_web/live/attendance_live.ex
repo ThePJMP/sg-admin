@@ -268,9 +268,9 @@ defmodule SgAdminWeb.AttendanceLive do
   # non-bang update so a stale render still shows a flash instead of
   # crashing the LiveView.
   def handle_event("skip_meeting", _params, socket) do
-    case socket.assigns.current_mag
-         |> Ash.Changeset.for_update(:skip, %{}, actor: socket.assigns.current_user)
-         |> Ash.update() do
+    case Groups.skip_meeting_attendance_group(socket.assigns.current_mag,
+           actor: socket.assigns.current_user
+         ) do
       {:ok, mag} ->
         {:noreply,
          socket
@@ -284,9 +284,9 @@ defmodule SgAdminWeb.AttendanceLive do
 
   def handle_event("restore_meeting", _params, socket) do
     mag =
-      socket.assigns.current_mag
-      |> Ash.Changeset.for_update(:restore, %{}, actor: socket.assigns.current_user)
-      |> Ash.update!()
+      Groups.restore_meeting_attendance_group!(socket.assigns.current_mag,
+        actor: socket.assigns.current_user
+      )
 
     {:noreply, assign(socket, current_mag: mag)}
   end
@@ -389,9 +389,7 @@ defmodule SgAdminWeb.AttendanceLive do
       case Integer.parse(value) do
         {count, _} when count >= 0 ->
           updated_mag =
-            mag
-            |> Ash.Changeset.for_update(:update, %{visitor_count: count}, actor: actor)
-            |> Ash.update!()
+            Groups.update_meeting_attendance_group!(mag, %{visitor_count: count}, actor: actor)
 
           {:noreply, assign(socket, current_mag: updated_mag)}
 
@@ -411,9 +409,7 @@ defmodule SgAdminWeb.AttendanceLive do
       new_count = max(mag.visitor_count + String.to_integer(delta), 0)
 
       updated_mag =
-        mag
-        |> Ash.Changeset.for_update(:update, %{visitor_count: new_count}, actor: actor)
-        |> Ash.update!()
+        Groups.update_meeting_attendance_group!(mag, %{visitor_count: new_count}, actor: actor)
 
       {:noreply, assign(socket, current_mag: updated_mag)}
     end
