@@ -15,11 +15,8 @@ defmodule SgAdminWeb.AdminMergeLive do
   """
   use SgAdminWeb, :live_view
 
-  require Ash.Query
-
   alias SgAdmin.Accounts
-  alias SgAdmin.Accounts.Profile
-  alias SgAdmin.Groups.{Attendance, Membership}
+  alias SgAdmin.Groups
   alias SgAdminWeb.Helpers.EsDate
 
   @leader_roles [:leader, :sub_leader, :coordinator]
@@ -62,11 +59,12 @@ defmodule SgAdminWeb.AdminMergeLive do
   end
 
   defp fetch(id, actor) do
-    Profile
-    |> Ash.Query.for_read(:all_including_archived, %{}, actor: actor)
-    |> Ash.Query.filter(id == ^id)
-    |> Ash.Query.load(:user)
-    |> Ash.read_one()
+    id
+    |> Accounts.get_profile_including_archived(
+      actor: actor,
+      load: [:user],
+      not_found_error?: false
+    )
     |> case do
       {:ok, nil} -> :error
       {:ok, profile} -> {:ok, profile}
@@ -75,6 +73,8 @@ defmodule SgAdminWeb.AdminMergeLive do
   end
 
   defp card(profile) do
+    attended = attended_meetings(profile.id)
+
     %{
       id: profile.id,
       name: profile.name,
@@ -84,19 +84,18 @@ defmodule SgAdminWeb.AdminMergeLive do
       phone: profile.phone || "—",
       since:
         EsDate.short(DateTime.to_date(profile.inserted_at)) <> " #{profile.inserted_at.year}",
-      records: attendance_count(profile.id),
-      last_attendance: last_attendance(profile.id),
+      records: length(attended),
+      last_attendance: last_attendance(attended),
       access: access_label(profile)
     }
   end
 
   defp primary_group_name(profile_id) do
-    Membership
-    |> Ash.Query.filter(
-      profile_id == ^profile_id and active == true and approval_status == :approved
+    Groups.list_group_memberships!(
+      authorize?: false,
+      query: [filter: [profile_id: profile_id, active: true, approval_status: :approved]],
+      load: [:group]
     )
-    |> Ash.Query.load(:group)
-    |> Ash.read!(authorize?: false)
     |> Enum.min_by(&{(&1.role in @leader_roles && 1) || 0, &1.group.name}, fn -> nil end)
     |> case do
       nil -> "Sin grupo"
@@ -104,17 +103,17 @@ defmodule SgAdminWeb.AdminMergeLive do
     end
   end
 
-  defp attendance_count(profile_id) do
-    Attendance
-    |> Ash.Query.filter(profile_id == ^profile_id and status in [:present, :justified])
-    |> Ash.count!(authorize?: false)
+  # Marks that count as having attended, with their meeting loaded.
+  defp attended_meetings(profile_id) do
+    Groups.list_meeting_attendances!(
+      authorize?: false,
+      query: [filter: [profile_id: profile_id, status: [in: [:present, :justified]]]],
+      load: [:meeting]
+    )
   end
 
-  defp last_attendance(profile_id) do
-    Attendance
-    |> Ash.Query.filter(profile_id == ^profile_id and status in [:present, :justified])
-    |> Ash.Query.load(:meeting)
-    |> Ash.read!(authorize?: false)
+  defp last_attendance(attended) do
+    attended
     |> Enum.map(& &1.meeting.week_date)
     |> case do
       [] -> "Nunca"

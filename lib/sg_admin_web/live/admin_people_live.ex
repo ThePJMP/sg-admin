@@ -30,7 +30,8 @@ defmodule SgAdminWeb.AdminPeopleLive do
 
   alias SgAdmin.Accounts
   alias SgAdmin.Accounts.Profile
-  alias SgAdmin.Groups.{Group, Membership}
+  alias SgAdmin.Groups
+  alias SgAdmin.Groups.Membership
   alias SgAdminWeb.AdminPeopleHelpers, as: H
   alias SgAdminWeb.Helpers.EsDate
 
@@ -76,19 +77,14 @@ defmodule SgAdminWeb.AdminPeopleLive do
   end
 
   defp groups_by_id(actor) do
-    Group
-    |> Ash.Query.for_read(:all_including_archived, %{}, actor: actor)
-    |> Ash.read!()
+    Groups.list_groups_including_archived!(actor: actor)
     |> Map.new(&{&1.id, &1})
   end
 
   # `%{profile_id => partner_id}` for active fichas sharing a normalized phone
   # (same fingerprint as SystemHealth). Cheap: one read of id+phone.
   defp duplicate_partners(actor) do
-    Profile
-    |> Ash.Query.for_read(:read, %{}, actor: actor)
-    |> Ash.Query.select([:id, :phone])
-    |> Ash.read!()
+    Accounts.list_profiles!(actor: actor, query: [select: [:id, :phone]])
     |> Enum.filter(&normalized_phone(&1.phone))
     |> Enum.group_by(&normalized_phone(&1.phone))
     |> Enum.filter(fn {_phone, matches} -> length(matches) > 1 end)
@@ -176,14 +172,14 @@ defmodule SgAdminWeb.AdminPeopleLive do
   # or "Sin grupo".
   defp people_catalog(actor) do
     group_by_profile =
-      Membership
-      |> Ash.Query.filter(active == true and approval_status == :approved)
-      |> Ash.Query.load(:group)
-      |> Ash.read!(authorize?: false)
+      Groups.list_group_memberships!(
+        authorize?: false,
+        query: [filter: [active: true, approval_status: :approved]],
+        load: [:group]
+      )
       |> Map.new(&{&1.profile_id, &1.group.name})
 
-    Profile
-    |> Ash.read!(actor: actor)
+    Accounts.list_profiles!(actor: actor)
     |> Enum.map(fn p ->
       %{
         id: p.id,
