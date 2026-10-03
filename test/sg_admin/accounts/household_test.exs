@@ -77,6 +77,7 @@ defmodule SgAdmin.Accounts.HouseholdTest do
 
     %{
       admin: admin,
+      org_id: org.id,
       leader_user: leader_user,
       leader_profile: leader_profile,
       target_profile: target_profile,
@@ -88,13 +89,13 @@ defmodule SgAdmin.Accounts.HouseholdTest do
 
   describe "create" do
     test "a leader can start a household with a member they manage" do
-      %{leader_user: leader_user, target_profile: target} = setup!()
+      %{org_id: org_id, leader_user: leader_user, target_profile: target} = setup!()
 
       assert {:ok, household} =
                Household
                |> Ash.Changeset.for_create(
                  :create,
-                 %{name: "Familia Target", profile_id: target.id},
+                 %{name: "Familia Target", profile_id: target.id, organization_id: org_id},
                  actor: leader_user
                )
                |> Ash.create()
@@ -106,13 +107,13 @@ defmodule SgAdmin.Accounts.HouseholdTest do
     end
 
     test "a leader cannot start a household with someone outside their scope" do
-      %{leader_user: leader_user, outsider_profile: outsider} = setup!()
+      %{org_id: org_id, leader_user: leader_user, outsider_profile: outsider} = setup!()
 
       assert {:error, %Ash.Error.Forbidden{}} =
                Household
                |> Ash.Changeset.for_create(
                  :create,
-                 %{name: "Familia Outsider", profile_id: outsider.id},
+                 %{name: "Familia Outsider", profile_id: outsider.id, organization_id: org_id},
                  actor: leader_user
                )
                |> Ash.create()
@@ -121,11 +122,18 @@ defmodule SgAdmin.Accounts.HouseholdTest do
 
   describe "update/destroy scope after members exist" do
     test "a leader can rename a household through any of its members" do
-      %{leader_user: leader_user, target_profile: target, target2_profile: target2} = setup!()
+      %{
+        org_id: org_id,
+        leader_user: leader_user,
+        target_profile: target,
+        target2_profile: target2
+      } = setup!()
 
       household =
         Household
-        |> Ash.Changeset.for_create(:create, %{name: "Familia", profile_id: target.id},
+        |> Ash.Changeset.for_create(
+          :create,
+          %{name: "Familia", profile_id: target.id, organization_id: org_id},
           actor: leader_user
         )
         |> Ash.create!()
@@ -147,12 +155,18 @@ defmodule SgAdmin.Accounts.HouseholdTest do
     end
 
     test "an outsider cannot edit or destroy a household with no members they manage" do
-      %{leader_user: leader_user, outsider_user: outsider_user, target_profile: target} =
-        setup!()
+      %{
+        org_id: org_id,
+        leader_user: leader_user,
+        outsider_user: outsider_user,
+        target_profile: target
+      } = setup!()
 
       household =
         Household
-        |> Ash.Changeset.for_create(:create, %{name: "Familia", profile_id: target.id},
+        |> Ash.Changeset.for_create(
+          :create,
+          %{name: "Familia", profile_id: target.id, organization_id: org_id},
           actor: leader_user
         )
         |> Ash.create!()
@@ -166,11 +180,13 @@ defmodule SgAdmin.Accounts.HouseholdTest do
     end
 
     test "an admin can always edit or destroy a household" do
-      %{admin: admin, leader_user: leader_user, target_profile: target} = setup!()
+      %{org_id: org_id, admin: admin, leader_user: leader_user, target_profile: target} = setup!()
 
       household =
         Household
-        |> Ash.Changeset.for_create(:create, %{name: "Familia", profile_id: target.id},
+        |> Ash.Changeset.for_create(
+          :create,
+          %{name: "Familia", profile_id: target.id, organization_id: org_id},
           actor: leader_user
         )
         |> Ash.create!()
@@ -186,20 +202,20 @@ defmodule SgAdmin.Accounts.HouseholdTest do
 
   describe "join_household / leave_household" do
     test "leaving clears both household_id and household_role" do
-      %{leader_user: leader_user, target_profile: target} = setup!()
+      %{org_id: org_id, leader_user: leader_user, target_profile: target} = setup!()
 
       household =
         Household
-        |> Ash.Changeset.for_create(:create, %{name: "Familia", profile_id: target.id},
+        |> Ash.Changeset.for_create(
+          :create,
+          %{name: "Familia", profile_id: target.id, organization_id: org_id},
           actor: leader_user
         )
         |> Ash.create!()
 
       target =
         Ash.get!(Profile, target.id, authorize?: false)
-        |> Ash.Changeset.for_update(:join_household, %{household_role: :head},
-          actor: leader_user
-        )
+        |> Ash.Changeset.for_update(:join_household, %{household_role: :head}, actor: leader_user)
         |> Ash.update!()
 
       assert target.household_id == household.id

@@ -179,7 +179,13 @@ defmodule SgAdminWeb.ProfileLive do
         actor = socket.assigns.current_user
         profile = socket.assigns.profile
 
-        case Accounts.create_household(profile.id, %{name: trimmed}, actor: actor) do
+        organization = Groups.current_organization!(authorize?: false)
+
+        case Accounts.create_household(
+               profile.id,
+               %{name: trimmed, organization_id: organization.id},
+               actor: actor
+             ) do
           {:ok, _household} ->
             {:noreply,
              socket

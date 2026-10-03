@@ -109,29 +109,36 @@ dominios Ash y 33 LiveViews. Una sola iglesia por despliegue.
 - Los reportes están en módulos de solo lectura.
 - Hay un solo punto de entrada a datos por dominio (`Groups`, `Accounts`) y los tests cubren autorización, jerarquía y rate limiter.
 
-## Frontera Accounts ↔ Groups
+## Frontera Accounts ↔ Groups / FollowUp
 
-Groups depende de Accounts (`Profile` y `User` son sujeto y actor de todo).
-Accounts puede conocer Groups **solo** por estos motivos:
+Groups y FollowUp dependen de Accounts (`Profile` y `User` son sujeto y actor
+de todo). Accounts conoce a los otros dominios **solo** por:
 
-1. **Relaciones de `Profile`** hacia `Membership`, `Attendance`, `FollowUpCase`
-   y `ConsolidationStage`, y `Household.organization`. Son inherentes al modelo
+1. **Relaciones de `Profile`** hacia `Membership`, `Attendance`, `FollowUpCase` y
+   `ConsolidationStage`, y `Household.organization`. Son inherentes al modelo
    relacional.
-2. **Checks de alcance** que dependen de la jerarquía
-   (`ActorManagesProfileGroups`, `ActorManagesMembershipGroup`): quién ve o edita
-   un `Profile` depende de los grupos que lidera.
-3. **Orquestación heredada**, aceptada por ahora: `merge_profile_into`, `log_follow_up_owner_change`, `send_task_digest_email`,
-   `no_open_follow_up_case`, `normalize_phone` y `set_household_organization`.
-   Los demás casos de esta lista siguen en Accounts; si se quiere eliminar el
-   ciclo del todo, son los siguientes candidatos.
+2. **Checks de alcance** que dependen de la jerarquía (`ActorManagesProfileGroups`,
+   `ActorManagesMembershipGroup` en las policies de `Profile` y `Household`):
+   quién ve o edita un `Profile` depende de los grupos que lidera.
+3. **Un único disparador**: `Profile.send_task_digest` (el trigger de AshOban itera
+   perfiles) delega en `FollowUp.TaskDigest.deliver/1`, que es quien consulta y
+   envía.
 
-El registro público ya salió de Accounts: `Groups.PublicSignup.register/1`
-crea el `Profile` (acción mínima `create_public_signup`) y luego la membresía de
-invitado, el caso y la nota, todo en una transacción (`Ash.transact`).
+Todo lo demás que antes vivía en Accounts y orquestaba otros dominios se movió
+a quien lo posee:
 
-Hecho en el paso 2: `ActorIsAdmin` y `ActorProfile` pasaron a `Accounts.Checks`,
-porque solo hablan de `User`/`Profile`. **Regla nueva:** no añadir lógica de
-seguimiento, asistencia ni membresías a Accounts fuera de los tres casos de arriba.
+| Antes (Accounts) | Ahora |
+|---|---|
+| `Changes.MergeProfileInto` | `SgAdmin.ProfileMerge.run/3` (valida y archiva con `Accounts.merge_profile_into`, mueve el historial en la misma transacción) |
+| `Validations.NoOpenFollowUpCase`, `FollowUpOwnerInScope`, `Changes.LogFollowUpOwnerChange` | `SgAdmin.FollowUp.assign_profile_owner/3` (`FollowUp.OwnerAssignment`) |
+| `Changes.NormalizePhone` buscaba la organización | recibe el argumento `default_country_code` (`Groups.default_country_code/1`) |
+| `Changes.SetHouseholdOrganization` | `Household.create` acepta `organization_id`; lo pasa el LiveView |
+| Registro público | `Groups.PublicSignup.register/1` |
+
+**Regla:** no añadir a Accounts lógica de seguimiento, asistencia ni membresías.
+`Accounts.merge_profile_into/3` y `Accounts.assign_follow_up_owner/3` son solo la
+parte autorizada y de escritura: llamarlas siempre a través de `ProfileMerge.run/3`
+y `FollowUp.assign_profile_owner/3`.
 
 ## Orden recomendado
 1. Quitar la dependencia Groups → Web (cambio pequeño y de bajo riesgo).
@@ -142,7 +149,7 @@ seguimiento, asistencia ni membresías a Accounts fuera de los tres casos de arr
 ## Control de progreso
 
 - [x] 1. Quitar la dependencia inversa Groups -> Web (`EventScope` y `RoleLabels`).
-- [x] 2. Resolver el ciclo bidireccional Accounts <-> Groups (opción 1: acoplamiento acotado y declarado; ver «Frontera Accounts ↔ Groups»).
+- [x] 2. Resolver el ciclo bidireccional Accounts <-> Groups. Acotado a relaciones, checks de jerarquía y un disparador; la orquestación se movió a `ProfileMerge`, `FollowUp.OwnerAssignment`, `Groups.PublicSignup` (ver «Frontera Accounts ↔ Groups / FollowUp»).
 - [x] 3. Refactorizar `AttendanceLive` (el monolito de 1.889 líneas) en LiveComponents. Resultado: 850 líneas; lógica en `Groups.AttendanceNetwork` y `Groups.WeekMeeting`, piezas de vista en `AttendanceComponents` (funcionales) y `AttachedGroupsModal` (LiveComponent, el único con estado propio).
 - [x] 4. Extraer el subdominio `SgAdmin.FollowUp`: 10 recursos, 71 funciones de code interface y 46 módulos movidos a `lib/sg_admin/follow_up/`. Sin migraciones. Groups solo referencia FollowUp desde `PublicSignup`, `Changes.GenerateNextRecurrence`, `GroupTypeSettings` y `OrganizationSeed`.
 - [x] 5. Migrar las consultas Ash directas en LiveViews a funciones de Code Interface en el dominio. Quedan solo las que exige Cinder (`Ash.Query.for_read` y filtros de columna) y 5 `Ash.load!` sobre registros ya cargados.

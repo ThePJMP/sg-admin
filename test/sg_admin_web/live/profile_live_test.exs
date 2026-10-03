@@ -275,7 +275,9 @@ defmodule SgAdminWeb.ProfileLiveTest do
       add_member!(admin, group, profile)
 
       SgAdmin.Accounts.Household
-      |> Ash.Changeset.for_create(:create, %{name: "Familia Pérez", profile_id: profile.id},
+      |> Ash.Changeset.for_create(
+        :create,
+        %{name: "Familia Pérez", profile_id: profile.id, organization_id: group.organization_id},
         actor: leader
       )
       |> Ash.create!()
@@ -456,7 +458,13 @@ defmodule SgAdminWeb.ProfileLiveTest do
       %{ana: ana, leader: leader} = leader_viewing_ana!(conn)
 
       SgAdmin.Accounts.Household
-      |> Ash.Changeset.for_create(:create, %{name: "Familia Pérez", profile_id: ana.id},
+      |> Ash.Changeset.for_create(
+        :create,
+        %{
+          name: "Familia Pérez",
+          profile_id: ana.id,
+          organization_id: SgAdmin.Groups.current_organization!(authorize?: false).id
+        },
         actor: leader
       )
       |> Ash.create!()

@@ -175,6 +175,7 @@ defmodule SgAdmin.Accounts.Profile do
     create :create_roster_member do
       description "Creates a Profile with no linked User — a roster-only person added directly from an activity's member list."
       accept [:first_name, :paternal_last_name, :maternal_last_name, :phone]
+      argument :default_country_code, :string, allow_nil?: true
       validate present(:first_name)
       change SgAdmin.Accounts.Changes.ComposeFullName
       change SgAdmin.Accounts.Changes.NormalizePhone
@@ -184,8 +185,9 @@ defmodule SgAdmin.Accounts.Profile do
       description """
       Alta pública sin login (`/signup/:token`, design_handoff_asistencia
       ETAPA_9.md §4/§5e/§8). Superficie mínima a propósito: nada de `admin`,
-      `user_id` ni rol. `group_id` es un argumento, no un atributo aceptado
-      — el LiveView lo deriva del token en el server, nunca del form.
+      `user_id` ni rol; el prefijo telefónico llega como argumento
+      (`default_country_code`), que `PublicSignup` deriva del grupo del token
+      en el server, nunca del form.
 
       Solo crea la ficha. Llamar siempre vía `SgAdmin.Groups.PublicSignup.register/1`,
       que añade la membresía de invitado, el caso de seguimiento y la nota
@@ -193,8 +195,7 @@ defmodule SgAdmin.Accounts.Profile do
       """
 
       accept [:first_name, :paternal_last_name, :phone, :photo_consent]
-      argument :group_id, :uuid, allow_nil?: false
-      argument :how_did_you_hear, :string, allow_nil?: true
+      argument :default_country_code, :string, allow_nil?: true
 
       validate present(:first_name), message: "es obligatorio"
       validate present(:paternal_last_name), message: "es obligatorio"

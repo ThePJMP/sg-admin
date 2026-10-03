@@ -1,4 +1,4 @@
-defmodule SgAdmin.Accounts.Profile.Senders.SendTaskDigestEmail do
+defmodule SgAdmin.FollowUp.TaskDigestEmail do
   @moduledoc """
   Sends the daily overdue-task digest email (`design_handoff_asistencia`
   ETAPA_9.md §5f) — one email per `Profile`, listing their `:pending`

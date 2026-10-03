@@ -171,6 +171,27 @@ defmodule SgAdmin.Groups do
   end
 
   @doc """
+  The dialling prefix (`"+52"`) phone numbers are normalized with: the one of
+  the organization `group_id` belongs to, or of the pilot's organization when
+  no group is given. `"+52"` when there is no organization yet.
+  """
+  def default_country_code(group_id \\ nil) do
+    organization =
+      case group_id do
+        nil -> current_organization!(authorize?: false)
+        id -> id |> get_group(authorize?: false, load: [:organization]) |> group_organization()
+      end
+
+    case organization do
+      %{default_country_code: code} when is_binary(code) -> code
+      _ -> "+52"
+    end
+  end
+
+  defp group_organization({:ok, group}), do: group.organization
+  defp group_organization(_), do: nil
+
+  @doc """
   The single organization this pilot runs under. Deterministic (oldest first)
   so an unordered read can't accidentally surface a stray/empty org row.
   """

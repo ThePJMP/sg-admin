@@ -28,9 +28,8 @@ defmodule SgAdmin.Accounts.Household do
 
     create :create do
       description "Starts a household with one founding member (the 'agregar a hogar' flow in ProfileLive)."
-      accept [:name]
+      accept [:name, :organization_id]
       argument :profile_id, :uuid, allow_nil?: false
-      change SgAdmin.Accounts.Changes.SetHouseholdOrganization
       change SgAdmin.Accounts.Changes.AddFoundingHouseholdMember
     end
   end

@@ -40,7 +40,10 @@ defmodule SgAdmin.Groups.PublicSignup do
   def register(%{group_id: group_id} = attrs) do
     Ash.transact(Accounts.Profile, fn ->
       with {:ok, profile} <-
-             Accounts.create_public_signup(attrs, actor: nil, authorize?: false),
+             Accounts.create_public_signup(profile_attrs(attrs, group_id),
+               actor: nil,
+               authorize?: false
+             ),
            {:ok, _membership} <-
              Groups.create_membership(
                %{profile_id: profile.id, group_id: group_id, kind: :guest},
@@ -51,6 +54,13 @@ defmodule SgAdmin.Groups.PublicSignup do
         profile
       end
     end)
+  end
+
+  # The ficha's own fields, plus the phone prefix of the token's organization.
+  defp profile_attrs(attrs, group_id) do
+    attrs
+    |> Map.take([:first_name, :paternal_last_name, :phone, :photo_consent])
+    |> Map.put(:default_country_code, Groups.default_country_code(group_id))
   end
 
   # El responsable es el único líder activo del grupo, si además es elegible

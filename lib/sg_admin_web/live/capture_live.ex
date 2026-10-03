@@ -163,7 +163,8 @@ defmodule SgAdminWeb.CaptureLive do
       %{
         first_name: String.trim(params["first_name"]),
         paternal_last_name: blank_to_nil(String.trim(params["paternal_last_name"])),
-        phone: blank_to_nil(String.trim(params["phone"]))
+        phone: blank_to_nil(String.trim(params["phone"])),
+        default_country_code: Groups.default_country_code()
       },
       actor: actor
     )
