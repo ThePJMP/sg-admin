@@ -88,7 +88,7 @@ defmodule SgAdminWeb.Layouts do
   attr :active, :atom,
     default: nil,
     doc:
-      "which nav item to mark active (:panel, :metricas, :attendance, :people, :consolidation, :alerts, :admin)"
+      "which nav item to mark active (:panel, :metrics, :attendance, :people, :consolidation, :alerts, :admin)"
 
   slot :inner_block, required: true
 
@@ -152,7 +152,7 @@ defmodule SgAdminWeb.Layouts do
           </div>
 
           <nav class="flex flex-col gap-0.5 px-2.5">
-            <.nav_item label="Panel" href={~p"/"} active={@active in [:panel, :metricas]} />
+            <.nav_item label="Panel" href={~p"/"} active={@active in [:panel, :metrics]} />
             <.nav_item label="Alertas" href={~p"/alerts"} active={@active == :alerts} />
             <.nav_item
               :if={@can_take_attendance?}
@@ -203,7 +203,7 @@ defmodule SgAdminWeb.Layouts do
         label="Hoy"
         href={~p"/"}
         icon="hero-home"
-        active={@active in [:panel, :metricas, :alerts]}
+        active={@active in [:panel, :metrics, :alerts]}
       />
       <.bottom_nav_item
         :if={@can_take_attendance?}

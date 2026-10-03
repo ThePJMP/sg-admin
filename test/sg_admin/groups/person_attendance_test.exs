@@ -88,11 +88,11 @@ defmodule SgAdmin.Groups.PersonAttendanceTest do
     |> Ash.Changeset.for_create(:create, %{profile_id: ana.id, group_id: group.id}, actor: actor)
     |> Ash.create!()
 
-    culto = event!(actor, group, type, "Culto", 7)
-    casa = event!(actor, group, type, "Reunión de casa", 3)
+    service = event!(actor, group, type, "Culto", 7)
+    house = event!(actor, group, type, "Reunión de casa", 3)
 
-    history!(actor, group, culto, ana, [:present, :absent, :absent, :absent])
-    history!(actor, group, casa, ana, [:present, :present, :present, :present])
+    history!(actor, group, service, ana, [:present, :absent, :absent, :absent])
+    history!(actor, group, house, ana, [:present, :present, :present, :present])
 
     result = PersonAttendance.by_event(ana.id, actor)
 
@@ -101,9 +101,9 @@ defmodule SgAdmin.Groups.PersonAttendanceTest do
     assert result.divergence.dropped |> Enum.map(& &1.event.title) == ["Culto"]
     assert result.divergence.kept |> Enum.map(& &1.event.title) == ["Reunión de casa"]
 
-    culto_entry = Enum.find(result.events, &(&1.event.title == "Culto"))
-    assert culto_entry.streak == 3
-    assert culto_entry.percent == 25
+    service_entry = Enum.find(result.events, &(&1.event.title == "Culto"))
+    assert service_entry.streak == 3
+    assert service_entry.percent == 25
   end
 
   defp event!(actor, group, type, title, weekday) do

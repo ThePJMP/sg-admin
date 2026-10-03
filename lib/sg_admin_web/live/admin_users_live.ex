@@ -141,7 +141,7 @@ defmodule SgAdminWeb.AdminUsersLive do
     {:noreply,
      assign(socket,
        invite_email: params["email"] || "",
-       invite_person_q: params["persona_q"] || ""
+       invite_person_q: params["person_q"] || ""
      )}
   end
 
@@ -407,7 +407,7 @@ defmodule SgAdminWeb.AdminUsersLive do
           </p>
           <input
             type="text"
-            name="persona_q"
+            name="person_q"
             value={@person_q}
             autocomplete="off"
             phx-debounce="150"

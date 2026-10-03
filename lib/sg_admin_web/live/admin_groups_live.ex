@@ -31,7 +31,7 @@ defmodule SgAdminWeb.AdminGroupsLive do
        segment: :active,
        search: "",
        type_filter: nil,
-       sin_lider: false,
+       no_leader: false,
        groups: [],
        type_options: []
      )}
@@ -69,12 +69,12 @@ defmodule SgAdminWeb.AdminGroupsLive do
     {:noreply, assign(socket, search: query)}
   end
 
-  def handle_event("filter_type", %{"tipo" => tipo}, socket) do
-    {:noreply, assign(socket, type_filter: if(tipo == "", do: nil, else: tipo))}
+  def handle_event("filter_type", %{"type" => type}, socket) do
+    {:noreply, assign(socket, type_filter: if(type == "", do: nil, else: type))}
   end
 
-  def handle_event("toggle_sin_lider", params, socket) do
-    {:noreply, assign(socket, sin_lider: Map.has_key?(params, "sin_lider"))}
+  def handle_event("toggle_no_leader", params, socket) do
+    {:noreply, assign(socket, no_leader: Map.has_key?(params, "no_leader"))}
   end
 
   def handle_event("toggle_archive", %{"id" => id}, socket) do
@@ -101,15 +101,15 @@ defmodule SgAdminWeb.AdminGroupsLive do
   # With no active filter every group is visible; with one, a group is
   # visible if it matches, or is an ancestor/descendant of one that does, so
   # the tree around a match stays legible instead of collapsing to orphans.
-  defp visible_rows(groups, search, type_filter, sin_lider) do
+  defp visible_rows(groups, search, type_filter, no_leader) do
     by_id = Map.new(groups, &{&1.id, &1})
     by_parent = Enum.group_by(groups, & &1.parent_id)
     search = search |> to_string() |> String.trim() |> String.downcase()
-    active? = search != "" or type_filter not in [nil, ""] or sin_lider
+    active? = search != "" or type_filter not in [nil, ""] or no_leader
 
     visible_ids =
       if active? do
-        matches = Enum.filter(groups, &group_matches?(&1, search, type_filter, sin_lider))
+        matches = Enum.filter(groups, &group_matches?(&1, search, type_filter, no_leader))
 
         matches
         |> Enum.flat_map(&ancestor_ids(&1, by_id))
@@ -126,15 +126,15 @@ defmodule SgAdminWeb.AdminGroupsLive do
     |> flatten(by_parent, visible_ids, 0)
   end
 
-  defp group_matches?(group, search, type_filter, sin_lider) do
+  defp group_matches?(group, search, type_filter, no_leader) do
     search_ok =
       search == "" or String.contains?(String.downcase(group.name), search) or
         Enum.any?(group.leaders, &String.contains?(String.downcase(&1.name), search))
 
     type_ok = type_filter in [nil, ""] or type_name(group) == type_filter
-    lider_ok = !sin_lider or group.leaders == []
+    leader_ok = !no_leader or group.leaders == []
 
-    search_ok and type_ok and lider_ok
+    search_ok and type_ok and leader_ok
   end
 
   defp sort_siblings(groups), do: Enum.sort_by(groups, &String.downcase(&1.name))
@@ -174,11 +174,11 @@ defmodule SgAdminWeb.AdminGroupsLive do
     descendant_ids(child_ids, by_parent, hops - 1, child_ids ++ acc)
   end
 
-  defp responsables_label(%{leaders: [first | rest]}) when rest != [],
+  defp leaders_label(%{leaders: [first | rest]}) when rest != [],
     do: "#{first.name} +#{length(rest)}"
 
-  defp responsables_label(%{leaders: [first]}), do: first.name
-  defp responsables_label(_), do: nil
+  defp leaders_label(%{leaders: [first]}), do: first.name
+  defp leaders_label(_), do: nil
 
   defp people_label(count), do: "#{count} #{if count == 1, do: "persona", else: "personas"}"
 
@@ -187,7 +187,7 @@ defmodule SgAdminWeb.AdminGroupsLive do
 
   @impl true
   def render(assigns) do
-    rows = visible_rows(assigns.groups, assigns.search, assigns.type_filter, assigns.sin_lider)
+    rows = visible_rows(assigns.groups, assigns.search, assigns.type_filter, assigns.no_leader)
     assigns = assign(assigns, rows: rows)
 
     ~H"""
@@ -235,7 +235,7 @@ defmodule SgAdminWeb.AdminGroupsLive do
         <form id="admin-groups-filter-type" phx-change="filter_type">
           <select
             aria-label="Filtrar por tipo de grupo"
-            name="tipo"
+            name="type"
             class="select select-bordered select-sm"
           >
             <option value="" selected={is_nil(@type_filter)}>Todos los tipos</option>
@@ -246,14 +246,14 @@ defmodule SgAdminWeb.AdminGroupsLive do
         </form>
 
         <form
-          id="admin-groups-sin-lider"
-          phx-change="toggle_sin_lider"
+          id="admin-groups-no-leader"
+          phx-change="toggle_no_leader"
           class="flex items-center gap-1.5 text-sm"
         >
           <input
             type="checkbox"
-            name="sin_lider"
-            checked={@sin_lider}
+            name="no_leader"
+            checked={@no_leader}
             class="checkbox checkbox-sm"
             aria-label="Solo sin líder"
           /> Solo sin líder
@@ -295,8 +295,8 @@ defmodule SgAdminWeb.AdminGroupsLive do
                 <span :if={depth == 0}>{group.name}</span>
               </td>
               <td>
-                <.admin_pill kind={if responsables_label(group), do: :plain, else: :alert}>
-                  {responsables_label(group) || "Sin líder"}
+                <.admin_pill kind={if leaders_label(group), do: :plain, else: :alert}>
+                  {leaders_label(group) || "Sin líder"}
                 </.admin_pill>
               </td>
               <td class="text-base-content/70">{type_name(group)}</td>
@@ -322,7 +322,7 @@ defmodule SgAdminWeb.AdminGroupsLive do
             </tr>
             <tr :if={@rows == []}>
               <td colspan="6" class="py-8 text-center text-sm text-base-content/70">
-                {if (@search != "" or @type_filter) || @sin_lider,
+                {if (@search != "" or @type_filter) || @no_leader,
                   do: "Nadie coincide con esta búsqueda.",
                   else: "Todavía no hay grupos."}
               </td>

@@ -116,7 +116,7 @@ defmodule SgAdmin.Groups.SystemHealthTest do
     actor = admin_actor()
     org = org!(actor)
 
-    zona =
+    zone =
       GroupType
       |> Ash.Changeset.for_create(
         :create,
@@ -131,7 +131,7 @@ defmodule SgAdmin.Groups.SystemHealthTest do
       |> Ash.create!()
 
     _empty = type!(actor, org, "Sin grupos")
-    group!(actor, org, "Zona Norte", zona)
+    group!(actor, org, "Zona Norte", zone)
 
     report = SystemHealth.report(actor)
 

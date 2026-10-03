@@ -11,7 +11,7 @@ defmodule SgAdminWeb.HomeLive do
   lead nothing get a small catalog summary instead.
 
   `SgAdmin.Groups.NetworkAttendancePanel` does the aggregation; this module
-  is query-param plumbing (`?event_id`, `?rango`, `?week`) and rendering.
+  is query-param plumbing (`?event_id`, `?range`, `?week`) and rendering.
   """
   use SgAdminWeb, :live_view
 
@@ -58,7 +58,7 @@ defmodule SgAdminWeb.HomeLive do
     panel =
       NetworkAttendancePanel.build(socket.assigns.scope_groups, socket.assigns.current_user,
         event_id: params["event_id"],
-        period: params["rango"],
+        period: params["range"],
         compliance_week: parse_date(params["week"])
       )
 
@@ -66,10 +66,10 @@ defmodule SgAdminWeb.HomeLive do
   end
 
   # The mobile bottom nav splits the panel into two tabs ("Hoy" / "Métricas");
-  # `?view=metricas` selects the analytics half. Desktop ignores it and shows
+  # `?view=metrics` selects the analytics half. Desktop ignores it and shows
   # the whole panel. See `design_handoff_asistencia` Fase 1.
-  defp parse_view("metricas"), do: :metricas
-  defp parse_view(_), do: :hoy
+  defp parse_view("metrics"), do: :metrics
+  defp parse_view(_), do: :today
 
   defp parse_date(nil), do: nil
 
@@ -86,8 +86,8 @@ defmodule SgAdminWeb.HomeLive do
     {:noreply, push_patch(socket, to: panel_path(socket, event_id: event_id))}
   end
 
-  def handle_event("pick-period", %{"rango" => rango}, socket) do
-    {:noreply, push_patch(socket, to: panel_path(socket, rango: rango))}
+  def handle_event("pick-period", %{"range" => range}, socket) do
+    {:noreply, push_patch(socket, to: panel_path(socket, range: range))}
   end
 
   def handle_event("shift-week", %{"by" => by}, socket) do
@@ -130,12 +130,12 @@ defmodule SgAdminWeb.HomeLive do
     params =
       %{
         "event_id" => panel.selected_event && panel.selected_event.id,
-        "rango" => panel.period,
+        "range" => panel.period,
         "week" => Date.to_iso8601(panel.compliance_week),
-        "view" => (assigns[:view] == :metricas && "metricas") || nil
+        "view" => (assigns[:view] == :metrics && "metrics") || nil
       }
       |> Map.merge(Map.new(overrides, fn {k, v} -> {to_string(k), v} end))
-      |> Enum.reject(fn {_, v} -> v in [nil, "hoy"] end)
+      |> Enum.reject(fn {_, v} -> v in [nil, "today"] end)
 
     ~p"/?#{params}"
   end
@@ -225,13 +225,13 @@ defmodule SgAdminWeb.HomeLive do
       can_take_attendance?={@can_take_attendance?}
       page_title="Panel"
       crumb={@panel.selected_event && HomeMetricsComponents.week_label(@panel.compliance_week)}
-      active={(@view == :metricas && :metricas) || :panel}
+      active={(@view == :metrics && :metrics) || :panel}
     >
       <:controls>
         <HomeComponents.controls panel={@panel} view={@view} cta_path={@cta_path} />
       </:controls>
 
-      <div :if={@view != :metricas} class="mb-4 flex flex-col gap-4">
+      <div :if={@view != :metrics} class="mb-4 flex flex-col gap-4">
         <HomeComponents.pending_tasks_card tasks={@pending_tasks} />
         <HomeComponents.my_activities_card activities={@my_activities} me={@current_profile.id} />
       </div>
@@ -249,7 +249,7 @@ defmodule SgAdminWeb.HomeLive do
         class="mb-4 flex gap-0.5 rounded-[7px] border border-base-300 bg-base-200 p-0.5 lg:hidden"
       >
         <.link
-          :for={{key, label} <- [{"hoy", "Hoy"}, {"metricas", "Métricas"}]}
+          :for={{key, label} <- [{"today", "Hoy"}, {"metrics", "Métricas"}]}
           patch={panel_path(assigns, view: key)}
           aria-current={(to_string(@view) == key && "page") || nil}
           class={[
@@ -264,7 +264,7 @@ defmodule SgAdminWeb.HomeLive do
 
       <details
         :if={@panel.selected_event}
-        open={@leads_network? or @view == :metricas}
+        open={@leads_network? or @view == :metrics}
         class="flex flex-col gap-4.5"
       >
         <summary class="hidden cursor-pointer select-none list-none items-center gap-1.5 text-[13px] font-semibold text-base-content/70 lg:flex [&::-webkit-details-marker]:hidden">

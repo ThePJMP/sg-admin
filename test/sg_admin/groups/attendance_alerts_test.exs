@@ -149,10 +149,10 @@ defmodule SgAdmin.Groups.AttendanceAlertsTest do
     org = org!(actor)
     type = type!(actor, org, "Grupo pequeño")
     group = group!(actor, org, "Los Olivos", type)
-    culto = event!(actor, group, type, "Culto")
+    service = event!(actor, group, type, "Culto")
     nuevo = member!(actor, group, "Nuevo")
 
-    history!(actor, group, culto, nuevo, [:present, :absent, :absent, :present])
+    history!(actor, group, service, nuevo, [:present, :absent, :absent, :present])
 
     off = run(group)
     assert off.newcomers == []
@@ -167,7 +167,7 @@ defmodule SgAdmin.Groups.AttendanceAlertsTest do
     org = org!(actor)
     type = type!(actor, org, "Grupo pequeño")
     group = group!(actor, org, "Los Olivos", type)
-    culto = event!(actor, group, type, "Culto")
+    service = event!(actor, group, type, "Culto")
 
     veteran = member!(actor, group, "Veterana")
 
@@ -179,7 +179,7 @@ defmodule SgAdmin.Groups.AttendanceAlertsTest do
     )
     |> Ash.update!()
 
-    history!(actor, group, culto, veteran, [:present, :absent, :absent, :present])
+    history!(actor, group, service, veteran, [:present, :absent, :absent, :present])
 
     assert run(group, settings: %AttendanceAlertSettings{watch_newcomers?: true}).newcomers == []
   end
@@ -189,7 +189,7 @@ defmodule SgAdmin.Groups.AttendanceAlertsTest do
     org = org!(actor)
     type = type!(actor, org, "Grupo pequeño")
     group = group!(actor, org, "Los Olivos", type)
-    _culto = event!(actor, group, type, "Culto")
+    _service = event!(actor, group, type, "Culto")
     _member = member!(actor, group, "Ana")
 
     assert run(group).silent_groups == []
@@ -205,10 +205,10 @@ defmodule SgAdmin.Groups.AttendanceAlertsTest do
     org = org!(actor)
     type = type!(actor, org, "Grupo pequeño")
     group = group!(actor, org, "Los Olivos", type)
-    culto = event!(actor, group, type, "Culto")
+    service = event!(actor, group, type, "Culto")
     ana = member!(actor, group, "Ana")
 
-    history!(actor, group, culto, ana, [nil, nil, nil, :present])
+    history!(actor, group, service, ana, [nil, nil, nil, :present])
 
     assert run(group, settings: %AttendanceAlertSettings{notify_network_leader_on_silence?: true}).silent_groups ==
              []
@@ -219,12 +219,12 @@ defmodule SgAdmin.Groups.AttendanceAlertsTest do
     org = org!(actor)
     type = type!(actor, org, "Grupo pequeño")
     group = group!(actor, org, "Los Olivos", type)
-    culto = event!(actor, group, type, "Culto")
-    casa = event!(actor, group, type, "Reunión de casa", 3)
+    service = event!(actor, group, type, "Culto")
+    house = event!(actor, group, type, "Reunión de casa", 3)
     ana = member!(actor, group, "Ana")
 
-    history!(actor, group, culto, ana, [:present, :absent, :absent, :absent])
-    history!(actor, group, casa, ana, [:present, :present, :present, :present])
+    history!(actor, group, service, ana, [:present, :absent, :absent, :absent])
+    history!(actor, group, house, ana, [:present, :present, :present, :present])
 
     %{alerts: [alert]} = run(group)
 
@@ -238,12 +238,12 @@ defmodule SgAdmin.Groups.AttendanceAlertsTest do
     org = org!(actor)
     type = type!(actor, org, "Grupo pequeño")
     group = group!(actor, org, "Los Olivos", type)
-    culto = event!(actor, group, type, "Culto")
-    casa = event!(actor, group, type, "Reunión de casa", 3)
+    service = event!(actor, group, type, "Culto")
+    house = event!(actor, group, type, "Reunión de casa", 3)
     ana = member!(actor, group, "Ana")
 
-    history!(actor, group, culto, ana, [:present, :absent, :absent, :absent])
-    history!(actor, group, casa, ana, [:present, :absent, :absent, :absent])
+    history!(actor, group, service, ana, [:present, :absent, :absent, :absent])
+    history!(actor, group, house, ana, [:present, :absent, :absent, :absent])
 
     %{alerts: [alert]} = run(group)
 
@@ -257,10 +257,10 @@ defmodule SgAdmin.Groups.AttendanceAlertsTest do
     org = org!(actor)
     type = type!(actor, org, "Grupo pequeño")
     group = group!(actor, org, "Los Olivos", type)
-    culto = event!(actor, group, type, "Culto")
+    service = event!(actor, group, type, "Culto")
     ana = member!(actor, group, "Ana")
 
-    history!(actor, group, culto, ana, [:present, nil, nil, nil])
+    history!(actor, group, service, ana, [:present, nil, nil, nil])
 
     %{alerts: alerts, no_data: no_data} = run(group)
 
@@ -273,18 +273,18 @@ defmodule SgAdmin.Groups.AttendanceAlertsTest do
     org = org!(actor)
     type = type!(actor, org, "Grupo pequeño")
     group = group!(actor, org, "Los Olivos", type)
-    culto = event!(actor, group, type, "Culto")
+    service = event!(actor, group, type, "Culto")
     ana = member!(actor, group, "Ana")
 
     # "Trabajo o estudio" is switched to count toward the streak like a plain
     # absence, even though the status stays :justified.
-    trabajo =
+    work =
       SgAdmin.Groups.list_absence_reasons!(authorize?: false)
       |> Enum.find(&(&1.organization_id == org.id and &1.name == "Trabajo o estudio"))
 
-    SgAdmin.Groups.update_absence_reason!(trabajo, %{breaks_streak?: false}, actor: actor)
+    SgAdmin.Groups.update_absence_reason!(work, %{breaks_streak?: false}, actor: actor)
 
-    history!(actor, group, culto, ana, [
+    history!(actor, group, service, ana, [
       :present,
       {:justified, :work_or_study},
       {:justified, :work_or_study},
@@ -299,11 +299,11 @@ defmodule SgAdmin.Groups.AttendanceAlertsTest do
     org = org!(actor)
     type = type!(actor, org, "Grupo pequeño")
     group = group!(actor, org, "Los Olivos", type)
-    culto = event!(actor, group, type, "Culto")
+    service = event!(actor, group, type, "Culto")
     ana = member!(actor, group, "Ana")
 
     # "Enfermedad" keeps its seeded default (breaks_streak?: true).
-    history!(actor, group, culto, ana, [
+    history!(actor, group, service, ana, [
       :present,
       {:justified, :illness},
       {:justified, :illness},
@@ -318,13 +318,13 @@ defmodule SgAdmin.Groups.AttendanceAlertsTest do
     org = org!(actor)
     type = type!(actor, org, "Grupo pequeño")
     group = group!(actor, org, "Los Olivos", type)
-    culto = event!(actor, group, type, "Culto")
-    casa = event!(actor, group, type, "Reunión de casa", 3)
+    service = event!(actor, group, type, "Culto")
+    house = event!(actor, group, type, "Reunión de casa", 3)
     ana = member!(actor, group, "Ana")
 
     # Never present at Culto → no base line there.
-    history!(actor, group, culto, ana, [:absent, :absent, :absent, :absent])
-    history!(actor, group, casa, ana, [:present, :absent, :absent, :absent])
+    history!(actor, group, service, ana, [:absent, :absent, :absent, :absent])
+    history!(actor, group, house, ana, [:present, :absent, :absent, :absent])
 
     %{alerts: [alert]} = run(group)
 
@@ -337,10 +337,10 @@ defmodule SgAdmin.Groups.AttendanceAlertsTest do
     org = org!(actor)
     type = type!(actor, org, "Grupo pequeño")
     group = group!(actor, org, "Los Olivos", type)
-    culto = event!(actor, group, type, "Culto")
+    service = event!(actor, group, type, "Culto")
     ana = member!(actor, group, "Ana")
 
-    history!(actor, group, culto, ana, [
+    history!(actor, group, service, ana, [
       :present,
       :present,
       {:justified, :illness},
@@ -365,10 +365,10 @@ defmodule SgAdmin.Groups.AttendanceAlertsTest do
     org = org!(actor)
     type = type!(actor, org, "Grupo pequeño")
     group = group!(actor, org, "Los Olivos", type)
-    culto = event!(actor, group, type, "Culto")
+    service = event!(actor, group, type, "Culto")
     ana = member!(actor, group, "Ana")
 
-    history!(actor, group, culto, ana, [:present, :present, :justified, :justified])
+    history!(actor, group, service, ana, [:present, :present, :justified, :justified])
 
     assert %{alerts: [], followups: []} = run(group)
   end
@@ -378,10 +378,10 @@ defmodule SgAdmin.Groups.AttendanceAlertsTest do
     org = org!(actor)
     type = type!(actor, org, "Grupo pequeño")
     group = group!(actor, org, "Los Olivos", type)
-    culto = event!(actor, group, type, "Culto")
+    service = event!(actor, group, type, "Culto")
     ana = member!(actor, group, "Ana")
 
-    history!(actor, group, culto, ana, [
+    history!(actor, group, service, ana, [
       :present,
       {:absent, :illness},
       {:absent, :illness},
@@ -406,11 +406,11 @@ defmodule SgAdmin.Groups.AttendanceAlertsTest do
 
     type = type!(actor, org, "Grupo pequeño")
     group = group!(actor, org, "Los Olivos", type)
-    culto = event!(actor, group, type, "Culto")
+    service = event!(actor, group, type, "Culto")
     ana = member!(actor, group, "Ana")
 
     # Two absences — below the default 3, at the org's configured 2.
-    history!(actor, group, culto, ana, [:present, :present, :absent, :absent])
+    history!(actor, group, service, ana, [:present, :present, :absent, :absent])
 
     %{alerts: [%{level: :disconnecting}], settings: settings} = run(group)
     assert settings.consecutive_absences_threshold == 2

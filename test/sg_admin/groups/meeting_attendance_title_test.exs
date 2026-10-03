@@ -86,27 +86,27 @@ defmodule SgAdmin.Groups.MeetingAttendanceTitleTest do
   test "attaching a title generates attendance rows only for profiles holding it at that exact scope" do
     admin = admin_actor()
     org = create_organization!(admin)
-    culto = create_group!(admin, org.id, "Culto")
-    red = create_group!(admin, org.id, "Red Juvenil")
-    otra_red = create_group!(admin, org.id, "Otra Red")
+    service = create_group!(admin, org.id, "Culto")
+    network = create_group!(admin, org.id, "Red Juvenil")
+    other_network = create_group!(admin, org.id, "Otra Red")
 
     title = create_title!(admin, org.id, "Anciano")
 
     juan = create_profile!("Juan")
-    grant_title!(admin, juan.id, title.id, red.id)
+    grant_title!(admin, juan.id, title.id, network.id)
 
     pedro = create_profile!("Pedro")
-    grant_title!(admin, pedro.id, title.id, otra_red.id)
+    grant_title!(admin, pedro.id, title.id, other_network.id)
 
     maria = create_profile!("Maria")
     grant_title!(admin, maria.id, title.id, nil)
 
-    meeting = create_meeting!(admin, culto)
+    meeting = create_meeting!(admin, service)
 
     MeetingAttendanceTitle
     |> Ash.Changeset.for_create(
       :create,
-      %{meeting_id: meeting.id, title_id: title.id, scope_group_id: red.id},
+      %{meeting_id: meeting.id, title_id: title.id, scope_group_id: network.id},
       actor: admin
     )
     |> Ash.create!()
@@ -121,15 +121,15 @@ defmodule SgAdmin.Groups.MeetingAttendanceTitleTest do
   test "a meeting_attendance_title cannot be created twice for the same meeting+title+scope" do
     admin = admin_actor()
     org = create_organization!(admin)
-    culto = create_group!(admin, org.id, "Culto")
-    red = create_group!(admin, org.id, "Red Juvenil")
+    service = create_group!(admin, org.id, "Culto")
+    network = create_group!(admin, org.id, "Red Juvenil")
     title = create_title!(admin, org.id, "Anciano")
-    meeting = create_meeting!(admin, culto)
+    meeting = create_meeting!(admin, service)
 
     MeetingAttendanceTitle
     |> Ash.Changeset.for_create(
       :create,
-      %{meeting_id: meeting.id, title_id: title.id, scope_group_id: red.id},
+      %{meeting_id: meeting.id, title_id: title.id, scope_group_id: network.id},
       actor: admin
     )
     |> Ash.create!()
@@ -138,7 +138,7 @@ defmodule SgAdmin.Groups.MeetingAttendanceTitleTest do
              MeetingAttendanceTitle
              |> Ash.Changeset.for_create(
                :create,
-               %{meeting_id: meeting.id, title_id: title.id, scope_group_id: red.id},
+               %{meeting_id: meeting.id, title_id: title.id, scope_group_id: network.id},
                actor: admin
              )
              |> Ash.create()
@@ -147,21 +147,21 @@ defmodule SgAdmin.Groups.MeetingAttendanceTitleTest do
   test "a leader who manages the meeting's organizing group can attach a title" do
     admin = admin_actor()
     org = create_organization!(admin)
-    culto = create_group!(admin, org.id, "Culto")
-    red = create_group!(admin, org.id, "Red Juvenil")
+    service = create_group!(admin, org.id, "Culto")
+    network = create_group!(admin, org.id, "Red Juvenil")
     title = create_title!(admin, org.id, "Anciano")
 
     leader_profile = create_profile!("Lider")
-    assign_leader!(admin, culto, leader_profile)
+    assign_leader!(admin, service, leader_profile)
     leader = SgAdmin.Accounts.User |> Ash.get!(leader_profile.user_id, actor: admin)
 
-    meeting = create_meeting!(admin, culto)
+    meeting = create_meeting!(admin, service)
 
     assert {:ok, _} =
              MeetingAttendanceTitle
              |> Ash.Changeset.for_create(
                :create,
-               %{meeting_id: meeting.id, title_id: title.id, scope_group_id: red.id},
+               %{meeting_id: meeting.id, title_id: title.id, scope_group_id: network.id},
                actor: leader
              )
              |> Ash.create()
@@ -170,22 +170,22 @@ defmodule SgAdmin.Groups.MeetingAttendanceTitleTest do
   test "an actor who does not manage the meeting's organizing group cannot attach a title" do
     admin = admin_actor()
     org = create_organization!(admin)
-    culto = create_group!(admin, org.id, "Culto")
-    otro_grupo = create_group!(admin, org.id, "Otro Grupo")
-    red = create_group!(admin, org.id, "Red Juvenil")
+    service = create_group!(admin, org.id, "Culto")
+    other_group = create_group!(admin, org.id, "Otro Grupo")
+    network = create_group!(admin, org.id, "Red Juvenil")
     title = create_title!(admin, org.id, "Anciano")
 
     leader_profile = create_profile!("Lider")
-    assign_leader!(admin, otro_grupo, leader_profile)
+    assign_leader!(admin, other_group, leader_profile)
     leader = SgAdmin.Accounts.User |> Ash.get!(leader_profile.user_id, actor: admin)
 
-    meeting = create_meeting!(admin, culto)
+    meeting = create_meeting!(admin, service)
 
     assert {:error, %Ash.Error.Forbidden{}} =
              MeetingAttendanceTitle
              |> Ash.Changeset.for_create(
                :create,
-               %{meeting_id: meeting.id, title_id: title.id, scope_group_id: red.id},
+               %{meeting_id: meeting.id, title_id: title.id, scope_group_id: network.id},
                actor: leader
              )
              |> Ash.create()

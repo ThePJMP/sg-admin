@@ -209,7 +209,7 @@ defmodule SgAdminWeb.HomeLiveTest do
     refute has_element?(view, "a", "Tomar asistencia")
   end
 
-  test "picking a different period patches the ?rango param", %{conn: conn} do
+  test "picking a different period patches the ?range param", %{conn: conn} do
     admin = admin_actor()
     group = create_group!(admin, "Grupo Periodo")
     leader = leader_actor(group)
@@ -235,11 +235,11 @@ defmodule SgAdminWeb.HomeLiveTest do
 
     assert_patched(
       view,
-      ~p"/?event_id=#{event.id}&rango=3m&week=#{Date.to_iso8601(Date.beginning_of_week(SgAdmin.LocalDate.today()))}"
+      ~p"/?event_id=#{event.id}&range=3m&week=#{Date.to_iso8601(Date.beginning_of_week(SgAdmin.LocalDate.today()))}"
     )
   end
 
-  test "?view=metricas selects the Métricas segment and shows only its sections", %{conn: conn} do
+  test "?view=metrics selects the Métricas segment and shows only its sections", %{conn: conn} do
     admin = admin_actor()
     group = create_group!(admin, "Grupo Segmento")
     leader = leader_actor(group)
@@ -257,7 +257,7 @@ defmodule SgAdminWeb.HomeLiveTest do
     {:ok, view, _html} =
       conn
       |> log_in_user(leader)
-      |> live(~p"/?view=metricas")
+      |> live(~p"/?view=metrics")
 
     assert has_element?(view, "#panel-view-segment a[aria-current='page']", "Métricas")
     refute has_element?(view, "#panel-view-segment a[aria-current='page']", "Hoy")
@@ -267,7 +267,7 @@ defmodule SgAdminWeb.HomeLiveTest do
 
     assert_patched(
       view,
-      ~p"/?event_id=#{event.id}&rango=6w&week=#{Date.to_iso8601(Date.beginning_of_week(SgAdmin.LocalDate.today()))}"
+      ~p"/?event_id=#{event.id}&range=6w&week=#{Date.to_iso8601(Date.beginning_of_week(SgAdmin.LocalDate.today()))}"
     )
   end
 

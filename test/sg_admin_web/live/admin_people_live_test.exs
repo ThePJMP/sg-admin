@@ -47,8 +47,8 @@ defmodule SgAdminWeb.AdminPeopleLiveTest do
   test "a person's group, its root as red, and 'Sin acceso' in plain text", %{conn: conn} do
     admin = admin_actor()
     org = org!(admin)
-    red = group!(admin, org, "Red Norte")
-    cell = group!(admin, org, "Célula Centro", red.id)
+    network = group!(admin, org, "Red Norte")
+    cell = group!(admin, org, "Célula Centro", network.id)
 
     profile = Ash.Seed.seed!(Profile, %{name: "Andrés Guzmán"})
 

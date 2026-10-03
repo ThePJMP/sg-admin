@@ -10,9 +10,9 @@ defmodule SgAdminWeb.ContactLinksTest do
   test "interpolates placeholders and URL-encodes the text" do
     link =
       ContactLinks.whatsapp("+525551234567", :first_contact, %{
-        nombre: "Ana",
-        lider: "Pablo",
-        grupo: "Los Olivos"
+        name: "Ana",
+        leader: "Pablo",
+        group: "Los Olivos"
       })
 
     assert link =~ "https://wa.me/525551234567?text="
@@ -22,16 +22,16 @@ defmodule SgAdminWeb.ContactLinksTest do
   end
 
   test "strips non-digit characters from the phone" do
-    link = ContactLinks.whatsapp("+52 555 123 4567", :invite, %{nombre: "Ana", grupo: "G"})
+    link = ContactLinks.whatsapp("+52 555 123 4567", :invite, %{name: "Ana", group: "G"})
     assert String.starts_with?(link, "https://wa.me/525551234567?text=")
   end
 
   test "leaves an unmatched placeholder as-is instead of crashing" do
-    link = ContactLinks.whatsapp("+525551234567", :follow_up, %{nombre: "Ana"})
-    assert link =~ "%7Blider%7D" or link =~ "{lider}"
+    link = ContactLinks.whatsapp("+525551234567", :follow_up, %{name: "Ana"})
+    assert link =~ "%7Bleader%7D" or link =~ "{leader}"
   end
 
   test "template/1 returns the raw, uninterpolated body" do
-    assert ContactLinks.template(:invite) =~ "{nombre}"
+    assert ContactLinks.template(:invite) =~ "{name}"
   end
 end

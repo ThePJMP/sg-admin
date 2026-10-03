@@ -88,13 +88,13 @@ defmodule SgAdminWeb.AdminEventsLive do
 
   defp reporting_label(_), do: "—"
 
-  defp cadencia(%{is_recurring?: true, weekday: weekday}),
+  defp cadence(%{is_recurring?: true, weekday: weekday}),
     do: "Semanal · #{Map.get(@weekday_names, weekday, "?")}"
 
-  defp cadencia(%{is_recurring?: false, date: date}) when not is_nil(date),
+  defp cadence(%{is_recurring?: false, date: date}) when not is_nil(date),
     do: "Único · #{SgAdminWeb.Helpers.EsDate.day_month(date)}"
 
-  defp cadencia(_), do: "Sin cadencia fija"
+  defp cadence(_), do: "Sin cadencia fija"
 
   @impl true
   def render(assigns) do
@@ -136,7 +136,7 @@ defmodule SgAdminWeb.AdminEventsLive do
           {event.title || reporting_label(event)}
         </:col>
         <:col :let={event} label="Cadencia" class="text-base-content/70">
-          {cadencia(event)}
+          {cadence(event)}
         </:col>
         <:col
           :let={event}

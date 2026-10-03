@@ -228,14 +228,14 @@ defmodule SgAdminWeb.AdminEventLive do
   defp error_message(_), do: "No se pudo guardar. Revisa los campos."
 
   # groups reached by the (possibly unsaved) reporting type
-  defp alcance(nil, _counts), do: 0
-  defp alcance(type_id, counts), do: Map.get(counts, type_id, 0)
+  defp reach(nil, _counts), do: 0
+  defp reach(type_id, counts), do: Map.get(counts, type_id, 0)
 
-  defp alcance_nota(true),
+  defp reach_note(true),
     do:
       "Sus registros entran en los promedios del Panel de red y alimentan las rachas de ausencia."
 
-  defp alcance_nota(false),
+  defp reach_note(false),
     do: "No entra en promedios ni dispara alertas: se registra, pero no mide compromiso."
 
   defp weekday_options, do: Enum.sort_by(@weekday_names, &elem(&1, 0))
@@ -396,12 +396,12 @@ defmodule SgAdminWeb.AdminEventLive do
               Alcance resultante
             </div>
             <div class="mt-2 text-4xl font-extrabold tracking-tight tabular-nums">
-              {alcance(@reporting_group_type_id, @group_counts)}
+              {reach(@reporting_group_type_id, @group_counts)}
             </div>
             <div class="mt-0.5 text-xs text-base-content/70">grupos reportarán este evento</div>
             <div class="my-4 h-px bg-base-200"></div>
             <p class="text-[13px] leading-relaxed text-base-content/70">
-              {alcance_nota(@defines_presence?)}
+              {reach_note(@defines_presence?)}
             </p>
           </div>
 

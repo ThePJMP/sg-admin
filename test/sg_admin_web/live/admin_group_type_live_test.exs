@@ -126,25 +126,25 @@ defmodule SgAdminWeb.AdminGroupTypeLiveTest do
   test "toggling a child type creates and destroys the nesting rule", %{conn: conn} do
     admin = admin_actor()
     org = org!(admin)
-    red = type!(admin, org, "Red")
-    zona = type!(admin, org, "Zona")
+    network = type!(admin, org, "Red")
+    zone = type!(admin, org, "Zona")
 
-    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/group-types/#{red.id}")
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/group-types/#{network.id}")
 
     view
-    |> element("input[phx-click='toggle_child_type'][phx-value-child-id='#{zona.id}']")
+    |> element("input[phx-click='toggle_child_type'][phx-value-child-id='#{zone.id}']")
     |> render_click()
 
     assert GroupTypeNesting
-           |> Ash.Query.filter(parent_type_id == ^red.id and child_type_id == ^zona.id)
+           |> Ash.Query.filter(parent_type_id == ^network.id and child_type_id == ^zone.id)
            |> Ash.read!(actor: admin) != []
 
     view
-    |> element("input[phx-click='toggle_child_type'][phx-value-child-id='#{zona.id}']")
+    |> element("input[phx-click='toggle_child_type'][phx-value-child-id='#{zone.id}']")
     |> render_click()
 
     assert GroupTypeNesting
-           |> Ash.Query.filter(parent_type_id == ^red.id and child_type_id == ^zona.id)
+           |> Ash.Query.filter(parent_type_id == ^network.id and child_type_id == ^zone.id)
            |> Ash.read!(actor: admin) == []
   end
 

@@ -7,16 +7,16 @@ defmodule SgAdminWeb.ContactLinks do
 
   @templates %{
     first_contact:
-      "Hola {nombre}, soy {lider} de {grupo}. ¡Qué gusto que nos visitaste! ¿Cómo estás?",
+      "Hola {name}, soy {leader} de {group}. ¡Qué gusto que nos visitaste! ¿Cómo estás?",
     follow_up:
-      "Hola {nombre}, te escribe {lider}. Hace tiempo no te vemos por {grupo}, ¿todo bien?",
-    invite: "Hola {nombre}, este domingo tenemos reunión en {grupo}. ¡Te esperamos!"
+      "Hola {name}, te escribe {leader}. Hace tiempo no te vemos por {group}, ¿todo bien?",
+    invite: "Hola {name}, este domingo tenemos reunión en {group}. ¡Te esperamos!"
   }
 
   @doc """
   Builds a `https://wa.me/<e164>?text=<plantilla interpolada>` link. `phone`
   is expected already E.164-normalized (`Changes.NormalizePhone`).
-  `assigns` supplies `:nombre`, `:lider`, `:grupo` for interpolation —
+  `assigns` supplies `:name`, `:leader`, `:group` for interpolation —
   missing keys are left as literal `{placeholders}`.
   """
   def whatsapp(phone, template_key, assigns) when is_map_key(@templates, template_key) do

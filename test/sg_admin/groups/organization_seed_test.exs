@@ -33,7 +33,7 @@ defmodule SgAdmin.Groups.OrganizationSeedTest do
     assert event.defines_presence?
     assert event.tracks_attendance?
 
-    red =
+    network =
       Group
       |> Ash.Changeset.for_create(
         :create,
@@ -42,7 +42,7 @@ defmodule SgAdmin.Groups.OrganizationSeedTest do
       )
       |> Ash.create!()
 
-    zona =
+    zone =
       Group
       |> Ash.Changeset.for_create(
         :create,
@@ -50,7 +50,7 @@ defmodule SgAdmin.Groups.OrganizationSeedTest do
           name: "Zona 1",
           organization_id: org.id,
           group_type_id: types["Zona"].id,
-          parent_id: red.id
+          parent_id: network.id
         },
         authorize?: false
       )
@@ -64,7 +64,7 @@ defmodule SgAdmin.Groups.OrganizationSeedTest do
                  name: "Célula 1",
                  organization_id: org.id,
                  group_type_id: types["Grupo pequeño"].id,
-                 parent_id: zona.id
+                 parent_id: zone.id
                },
                authorize?: false
              )

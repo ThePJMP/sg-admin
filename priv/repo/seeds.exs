@@ -177,7 +177,7 @@ end
 # disciple on their mentor's own attendance card/roster, not just as the
 # leader of their own nested one.
 build_mentorship = fn build_mentorship, parent_group, {leader_name, leader_email, disciples} ->
-  mentoria =
+  mentoring =
     Group
     |> Ash.Changeset.for_create(
       :create,
@@ -191,7 +191,7 @@ build_mentorship = fn build_mentorship, parent_group, {leader_name, leader_email
     )
     |> Ash.create!()
 
-  leader_profile = leader_member.(mentoria, leader_name, leader_email, :leader)
+  leader_profile = leader_member.(mentoring, leader_name, leader_email, :leader)
 
   if parent_group.group_type_id == Map.fetch!(types, "Mentoría").id do
     Membership
@@ -205,13 +205,13 @@ build_mentorship = fn build_mentorship, parent_group, {leader_name, leader_email
 
   Enum.each(disciples, fn
     {_sub_leader_name, _sub_leader_email, _sub_disciples} = sub_node ->
-      build_mentorship.(build_mentorship, mentoria, sub_node)
+      build_mentorship.(build_mentorship, mentoring, sub_node)
 
     disciple_name when is_binary(disciple_name) ->
-      member.(mentoria, disciple_name, :member)
+      member.(mentoring, disciple_name, :member)
   end)
 
-  mentoria
+  mentoring
 end
 
 build_mentorship = &build_mentorship.(build_mentorship, &1, &2)
@@ -223,7 +223,7 @@ build_network = fn %{
                      mentorship: mentorship,
                      small_group_leads: small_group_leads
                    } ->
-  red =
+  network =
     Group
     |> Ash.Changeset.for_create(
       :create,
@@ -236,7 +236,7 @@ build_network = fn %{
     )
     |> Ash.create!()
 
-  zona =
+  zone =
     Group
     |> Ash.Changeset.for_create(
       :create,
@@ -244,7 +244,7 @@ build_network = fn %{
         name: zone_name,
         group_type_id: Map.fetch!(types, "Zona").id,
         organization_id: org.id,
-        parent_id: red.id
+        parent_id: network.id
       },
       authorize?: false
     )
@@ -259,14 +259,14 @@ build_network = fn %{
           name: name,
           group_type_id: Map.fetch!(types, "Grupo pequeño").id,
           organization_id: org.id,
-          parent_id: zona.id
+          parent_id: zone.id
         },
         authorize?: false
       )
       |> Ash.create!()
     end)
 
-  mentoria = if mentorship, do: build_mentorship.(red, mentorship)
+  mentoring = if mentorship, do: build_mentorship.(network, mentorship)
 
   Enum.zip(small_groups, small_group_leads)
   |> Enum.each(fn {group, {leader_name, leader_email, members}} ->
@@ -274,10 +274,10 @@ build_network = fn %{
     Enum.each(members, fn {name, role} -> member.(group, name, role) end)
   end)
 
-  %{red: red, zona: zona, small_groups: small_groups, mentoria: mentoria}
+  %{network: network, zone: zone, small_groups: small_groups, mentoring: mentoring}
 end
 
-norte =
+north =
   build_network.(%{
     network_name: "Red Norte",
     zone_name: "Zona Centro",
@@ -319,7 +319,7 @@ norte =
     ]
   })
 
-sur =
+south =
   build_network.(%{
     network_name: "Red Sur",
     zone_name: "Zona Sur",
@@ -335,7 +335,7 @@ sur =
     ]
   })
 
-grupos_pequenos =
+small_groups_event =
   Event
   |> Ash.Changeset.for_create(
     :create,
@@ -351,7 +351,7 @@ grupos_pequenos =
   )
   |> Ash.create!()
 
-celebracion =
+celebration =
   Event
   |> Ash.Changeset.for_create(
     :create,
@@ -368,7 +368,7 @@ celebracion =
   )
   |> Ash.create!()
 
-tabernaculo_de_oracion =
+prayer_tabernacle_event =
   Event
   |> Ash.Changeset.for_create(
     :create,
@@ -415,14 +415,14 @@ alert_weeks =
 # Gets-or-creates the org-scoped Meeting for that week and attaches every
 # "Grupo pequeño" roster to it, the same way the daily AshOban trigger does.
 meeting_for_week = fn week ->
-  grupos_pequenos
+  small_groups_event
   |> Ash.Changeset.for_update(:generate_meeting, %{week_date: week}, authorize?: false)
   |> Ash.update!()
 
   Meeting
   |> Ash.Query.filter(
     organization_id == ^org.id and week_date == ^Date.beginning_of_week(week) and
-      event_id == ^grupos_pequenos.id
+      event_id == ^small_groups_event.id
   )
   |> Ash.read_one!(authorize?: false)
 end
@@ -499,7 +499,7 @@ Activity
 Ash.Changeset.for_update(carlos, :update, %{phone: "9991234567"}, authorize?: false)
 |> Ash.update!()
 
-carlos_duplicado =
+carlos_duplicate =
   Profile
   |> Ash.Changeset.for_create(
     :create,
@@ -511,7 +511,7 @@ carlos_duplicado =
 Activity
 |> Ash.Changeset.for_create(
   :log,
-  %{kind: :note, body: "Ficha duplicada de prueba.", profile_id: carlos_duplicado.id},
+  %{kind: :note, body: "Ficha duplicada de prueba.", profile_id: carlos_duplicate.id},
   authorize?: false
 )
 |> Ash.create!()
@@ -523,8 +523,8 @@ Activity
 # cumplido solo; los demás avances manuales los marcamos aquí.
 follow_up =
   SgAdmin.FollowUp.FollowUpSeed.seed_track(org,
-    celebration: celebracion,
-    group_meeting: grupos_pequenos
+    celebration: celebration,
+    group_meeting: small_groups_event
   )
 
 [_captured, following, in_classes] = follow_up.stages
@@ -593,24 +593,24 @@ Seeded:
   Cargos: #{Enum.join(title_names, ", ")}
   Nesting rules: Red>Zona, Zona>Grupo pequeño, Red>Mentoría, Mentoría>Mentoría
 
-  #{norte.red.name} > #{norte.zona.name} > #{Enum.map_join(norte.small_groups, ", ", & &1.name)}
-  #{norte.red.name} > #{norte.mentoria.name} (ver jerarquía completa de mentoría en la app)
+  #{north.network.name} > #{north.zone.name} > #{Enum.map_join(north.small_groups, ", ", & &1.name)}
+  #{north.network.name} > #{north.mentoring.name} (ver jerarquía completa de mentoría en la app)
 
-  #{sur.red.name} > #{sur.zona.name} > #{Enum.map_join(sur.small_groups, ", ", & &1.name)}
+  #{south.network.name} > #{south.zone.name} > #{Enum.map_join(south.small_groups, ", ", & &1.name)}
 
   Leader logins (magic link at /auth/user/magic_link):
-    #{norte.red.name}: juan.perez@example.com, pedro.sanchez@example.com, rosa.medina@example.com, elba.martinez@example.com, pablo.may@example.com, martin.avelino@example.com, abraham.medina@example.com, eduardo.uc@example.com, abdias.ricardez@example.com
-    #{sur.red.name}: sofia.guzman@example.com, ignacio.soto@example.com, paula.aguirre@example.com
+    #{north.network.name}: juan.perez@example.com, pedro.sanchez@example.com, rosa.medina@example.com, elba.martinez@example.com, pablo.may@example.com, martin.avelino@example.com, abraham.medina@example.com, eduardo.uc@example.com, abdias.ricardez@example.com
+    #{south.network.name}: sofia.guzman@example.com, ignacio.soto@example.com, paula.aguirre@example.com
 
-  Recurring event: #{grupos_pequenos.title} (organization-scoped, every Wednesday)
+  Recurring event: #{small_groups_event.title} (organization-scoped, every Wednesday)
     Attendance reported by leaders of each Grupo pequeño, rolled up across both independent networks
     Visitor count tracked per group, summed at organization level
 
-  Recurring event: #{celebracion.title} (organization-scoped, every Sunday)
+  Recurring event: #{celebration.title} (organization-scoped, every Sunday)
     Attendance reported at Mentoría level
     Visitor count disabled (counted globally, not per group)
 
-  Recurring event: #{tabernaculo_de_oracion.title} (organization-scoped, every Sunday 5am)
+  Recurring event: #{prayer_tabernacle_event.title} (organization-scoped, every Sunday 5am)
     Attendance reported at Mentoría level
     Visitor count disabled (counted globally, not per group)
 

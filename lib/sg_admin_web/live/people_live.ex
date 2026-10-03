@@ -118,7 +118,7 @@ defmodule SgAdminWeb.PeopleLive do
             </.link>
           </div>
           <div class="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center">
-            <form id="personas-search" phx-change="search" phx-submit="search">
+            <form id="people-search" phx-change="search" phx-submit="search">
               <input
                 type="text"
                 name="q"

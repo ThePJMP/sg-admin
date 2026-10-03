@@ -145,8 +145,8 @@ defmodule SgAdminWeb.AttendanceAlertsLiveTest do
     group = group!(admin, org, "Los Olivos", type)
     leader = leader_of(group)
     ana = member!(admin, group, "Ana")
-    culto = event!(admin, group, type, "Culto", 7)
-    history!(admin, group, culto, ana, [:present, :absent, :absent, :absent])
+    service = event!(admin, group, type, "Culto", 7)
+    history!(admin, group, service, ana, [:present, :absent, :absent, :absent])
     %{admin: admin, group: group, leader: leader, ana: ana}
   end
 
@@ -188,9 +188,9 @@ defmodule SgAdminWeb.AttendanceAlertsLiveTest do
     group = group!(admin, org, "Los Olivos", type)
     leader = leader_of(group)
     beto = member!(admin, group, "Beto")
-    culto = event!(admin, group, type, "Culto", 7)
+    service = event!(admin, group, type, "Culto", 7)
 
-    history!(admin, group, culto, beto, [
+    history!(admin, group, service, beto, [
       :present,
       :present,
       {:justified, :illness},

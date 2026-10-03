@@ -128,16 +128,16 @@ defmodule SgAdmin.Groups.EventTest do
     test "a coordinator can create a one-off event with title, description, date and time" do
       admin = admin_actor()
       org = create_organization!(admin)
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
       {coordinator_user, coordinator_profile} = actor_with_profile!("Coordinador")
-      add_membership!(admin, culto.id, coordinator_profile.id, :coordinator)
+      add_membership!(admin, service.id, coordinator_profile.id, :coordinator)
 
       assert {:ok, event} =
                Event
                |> Ash.Changeset.for_create(
                  :create,
                  %{
-                   group_id: culto.id,
+                   group_id: service.id,
                    is_recurring?: false,
                    title: "Retiro de jóvenes",
                    description: "Fin de semana en las montañas",
@@ -152,21 +152,21 @@ defmodule SgAdmin.Groups.EventTest do
       assert event.description == "Fin de semana en las montañas"
       assert event.date == ~D[2026-08-15]
       assert event.time == ~T[10:00:00]
-      assert event.group_id == culto.id
+      assert event.group_id == service.id
       assert event.tracks_attendance? == false
     end
 
     test "description and time are optional" do
       admin = admin_actor()
       org = create_organization!(admin)
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
 
       assert {:ok, event} =
                Event
                |> Ash.Changeset.for_create(
                  :create,
                  %{
-                   group_id: culto.id,
+                   group_id: service.id,
                    is_recurring?: false,
                    title: "Ayuno",
                    date: ~D[2026-09-01]
@@ -182,13 +182,13 @@ defmodule SgAdmin.Groups.EventTest do
     test "a one-off event must declare a date" do
       admin = admin_actor()
       org = create_organization!(admin)
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
 
       assert {:error, %Ash.Error.Invalid{}} =
                Event
                |> Ash.Changeset.for_create(
                  :create,
-                 %{group_id: culto.id, is_recurring?: false, title: "Ayuno"},
+                 %{group_id: service.id, is_recurring?: false, title: "Ayuno"},
                  actor: admin
                )
                |> Ash.create()
@@ -197,14 +197,14 @@ defmodule SgAdmin.Groups.EventTest do
     test "a one-off event cannot declare a weekday" do
       admin = admin_actor()
       org = create_organization!(admin)
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
 
       assert {:error, %Ash.Error.Invalid{}} =
                Event
                |> Ash.Changeset.for_create(
                  :create,
                  %{
-                   group_id: culto.id,
+                   group_id: service.id,
                    is_recurring?: false,
                    title: "Ayuno",
                    date: ~D[2026-09-01],
@@ -218,15 +218,15 @@ defmodule SgAdmin.Groups.EventTest do
     test "a coordinator can update and destroy an event they created" do
       admin = admin_actor()
       org = create_organization!(admin)
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
       {coordinator_user, coordinator_profile} = actor_with_profile!("Coordinador")
-      add_membership!(admin, culto.id, coordinator_profile.id, :coordinator)
+      add_membership!(admin, service.id, coordinator_profile.id, :coordinator)
 
       event =
         Event
         |> Ash.Changeset.for_create(
           :create,
-          %{group_id: culto.id, is_recurring?: false, title: "Ayuno", date: ~D[2026-09-01]},
+          %{group_id: service.id, is_recurring?: false, title: "Ayuno", date: ~D[2026-09-01]},
           actor: coordinator_user
         )
         |> Ash.create!()
@@ -249,16 +249,16 @@ defmodule SgAdmin.Groups.EventTest do
     test "a leader of the organizing group cannot create an event for it" do
       admin = admin_actor()
       org = create_organization!(admin)
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
       {leader_user, leader_profile} = actor_with_profile!("Encargado")
-      add_membership!(admin, culto.id, leader_profile.id, :leader)
+      add_membership!(admin, service.id, leader_profile.id, :leader)
 
       assert {:error, %Ash.Error.Forbidden{}} =
                Event
                |> Ash.Changeset.for_create(
                  :create,
                  %{
-                   group_id: culto.id,
+                   group_id: service.id,
                    is_recurring?: false,
                    title: "Ayuno",
                    date: ~D[2026-09-01]
@@ -271,7 +271,7 @@ defmodule SgAdmin.Groups.EventTest do
     test "a coordinator who does not manage the organizing group cannot create an event for it" do
       admin = admin_actor()
       org = create_organization!(admin)
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
       other_group = create_group!(admin, name: "Otro Grupo", organization_id: org.id)
       {coordinator_user, coordinator_profile} = actor_with_profile!("Coordinador Ajeno")
       add_membership!(admin, other_group.id, coordinator_profile.id, :coordinator)
@@ -281,7 +281,7 @@ defmodule SgAdmin.Groups.EventTest do
                |> Ash.Changeset.for_create(
                  :create,
                  %{
-                   group_id: culto.id,
+                   group_id: service.id,
                    is_recurring?: false,
                    title: "Ayuno",
                    date: ~D[2026-09-01]
@@ -294,17 +294,20 @@ defmodule SgAdmin.Groups.EventTest do
     test "a coordinator of an ancestor group can create an event for a descendant" do
       admin = admin_actor()
       org = create_organization!(admin)
-      red = create_group!(admin, name: "Red", organization_id: org.id)
-      culto = create_group!(admin, name: "Culto", organization_id: org.id, parent_id: red.id)
+      network = create_group!(admin, name: "Red", organization_id: org.id)
+
+      service =
+        create_group!(admin, name: "Culto", organization_id: org.id, parent_id: network.id)
+
       {coordinator_user, coordinator_profile} = actor_with_profile!("Coordinador Red")
-      add_membership!(admin, red.id, coordinator_profile.id, :coordinator)
+      add_membership!(admin, network.id, coordinator_profile.id, :coordinator)
 
       assert {:ok, _} =
                Event
                |> Ash.Changeset.for_create(
                  :create,
                  %{
-                   group_id: culto.id,
+                   group_id: service.id,
                    is_recurring?: false,
                    title: "Ayuno",
                    date: ~D[2026-09-01]
@@ -317,12 +320,12 @@ defmodule SgAdmin.Groups.EventTest do
     test "anyone can read events" do
       admin = admin_actor()
       org = create_organization!(admin)
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
 
       Event
       |> Ash.Changeset.for_create(
         :create,
-        %{group_id: culto.id, is_recurring?: false, title: "Ayuno", date: ~D[2026-09-01]},
+        %{group_id: service.id, is_recurring?: false, title: "Ayuno", date: ~D[2026-09-01]},
         actor: admin
       )
       |> Ash.create!()
@@ -335,14 +338,14 @@ defmodule SgAdmin.Groups.EventTest do
     test "tracking attendance on a one-off event without a reporting source is rejected" do
       admin = admin_actor()
       org = create_organization!(admin)
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
 
       assert {:error, %Ash.Error.Invalid{}} =
                Event
                |> Ash.Changeset.for_create(
                  :create,
                  %{
-                   group_id: culto.id,
+                   group_id: service.id,
                    is_recurring?: false,
                    title: "Retiro",
                    date: ~D[2026-09-01],
@@ -356,20 +359,20 @@ defmodule SgAdmin.Groups.EventTest do
     test "generate_meeting on a one-off tracked event creates a single meeting dated to its own date" do
       admin = admin_actor()
       org = create_organization!(admin)
-      mentoria_type = create_group_type!(admin, org.id, "Mentoria")
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
+      mentoring_type = create_group_type!(admin, org.id, "Mentoria")
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
 
       event =
         Event
         |> Ash.Changeset.for_create(
           :create,
           %{
-            group_id: culto.id,
+            group_id: service.id,
             is_recurring?: false,
             title: "Retiro",
             date: ~D[2026-08-17],
             tracks_attendance?: true,
-            reporting_group_type_id: mentoria_type.id
+            reporting_group_type_id: mentoring_type.id
           },
           actor: admin
         )
@@ -386,198 +389,199 @@ defmodule SgAdmin.Groups.EventTest do
     test "attaches every descendant group matching the reporting type, at any depth" do
       admin = admin_actor()
       org = create_organization!(admin)
-      mentoria_type = create_group_type!(admin, org.id, "Mentoria")
+      mentoring_type = create_group_type!(admin, org.id, "Mentoria")
 
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
 
-      red = create_group!(admin, name: "Red Norte", organization_id: org.id, parent_id: culto.id)
+      network =
+        create_group!(admin, name: "Red Norte", organization_id: org.id, parent_id: service.id)
 
-      mentor_directo =
+      mentor_direct =
         create_group!(admin,
           name: "Mentoria Directa",
           organization_id: org.id,
-          parent_id: culto.id,
-          group_type_id: mentoria_type.id
+          parent_id: service.id,
+          group_type_id: mentoring_type.id
         )
 
-      mentor_nieto =
+      mentor_grandchild =
         create_group!(admin,
           name: "Mentoria Nieta",
           organization_id: org.id,
-          parent_id: red.id,
-          group_type_id: mentoria_type.id
+          parent_id: network.id,
+          group_type_id: mentoring_type.id
         )
 
       event =
         create_recurring_event!(admin,
-          group_id: culto.id,
-          reporting_group_type_id: mentoria_type.id
+          group_id: service.id,
+          reporting_group_type_id: mentoring_type.id
         )
 
       generated = generate!(event, admin)
       assert generated.id == event.id
 
-      [meeting] = Meeting |> Ash.Query.filter(group_id == ^culto.id) |> Ash.read!(actor: admin)
+      [meeting] = Meeting |> Ash.Query.filter(group_id == ^service.id) |> Ash.read!(actor: admin)
 
       attached = attendance_group_ids(meeting, admin)
 
-      assert culto.id in attached
-      assert mentor_directo.id in attached
-      assert mentor_nieto.id in attached
-      refute red.id in attached
+      assert service.id in attached
+      assert mentor_direct.id in attached
+      assert mentor_grandchild.id in attached
+      refute network.id in attached
     end
 
     test "does not attach a descendant group of a non-matching type" do
       admin = admin_actor()
       org = create_organization!(admin)
-      mentoria_type = create_group_type!(admin, org.id, "Mentoria")
-      ministerio_type = create_group_type!(admin, org.id, "Ministerio")
+      mentoring_type = create_group_type!(admin, org.id, "Mentoria")
+      ministry_type = create_group_type!(admin, org.id, "Ministerio")
 
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
 
-      ministerio =
+      ministry =
         create_group!(admin,
           name: "Ministerio de Alabanza",
           organization_id: org.id,
-          parent_id: culto.id,
-          group_type_id: ministerio_type.id
+          parent_id: service.id,
+          group_type_id: ministry_type.id
         )
 
       event =
         create_recurring_event!(admin,
-          group_id: culto.id,
-          reporting_group_type_id: mentoria_type.id
+          group_id: service.id,
+          reporting_group_type_id: mentoring_type.id
         )
 
       generate!(event, admin)
 
-      [meeting] = Meeting |> Ash.Query.filter(group_id == ^culto.id) |> Ash.read!(actor: admin)
+      [meeting] = Meeting |> Ash.Query.filter(group_id == ^service.id) |> Ash.read!(actor: admin)
       attached = attendance_group_ids(meeting, admin)
 
-      refute ministerio.id in attached
+      refute ministry.id in attached
     end
 
     test "does not attach a matching-type group outside the organizing group's subtree" do
       admin = admin_actor()
       org = create_organization!(admin)
-      mentoria_type = create_group_type!(admin, org.id, "Mentoria")
+      mentoring_type = create_group_type!(admin, org.id, "Mentoria")
 
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
-      otro_culto = create_group!(admin, name: "Otro Culto", organization_id: org.id)
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
+      other_service = create_group!(admin, name: "Otro Culto", organization_id: org.id)
 
-      unrelated_mentoria =
+      unrelated_mentoring =
         create_group!(admin,
           name: "Mentoria Ajena",
           organization_id: org.id,
-          parent_id: otro_culto.id,
-          group_type_id: mentoria_type.id
+          parent_id: other_service.id,
+          group_type_id: mentoring_type.id
         )
 
       event =
         create_recurring_event!(admin,
-          group_id: culto.id,
-          reporting_group_type_id: mentoria_type.id
+          group_id: service.id,
+          reporting_group_type_id: mentoring_type.id
         )
 
       generate!(event, admin)
 
-      [meeting] = Meeting |> Ash.Query.filter(group_id == ^culto.id) |> Ash.read!(actor: admin)
+      [meeting] = Meeting |> Ash.Query.filter(group_id == ^service.id) |> Ash.read!(actor: admin)
       attached = attendance_group_ids(meeting, admin)
 
-      refute unrelated_mentoria.id in attached
+      refute unrelated_mentoring.id in attached
     end
 
     test "running generation twice in the same week is idempotent" do
       admin = admin_actor()
       org = create_organization!(admin)
-      mentoria_type = create_group_type!(admin, org.id, "Mentoria")
+      mentoring_type = create_group_type!(admin, org.id, "Mentoria")
 
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
 
-      mentoria =
+      mentoring =
         create_group!(admin,
           name: "Mentoria",
           organization_id: org.id,
-          parent_id: culto.id,
-          group_type_id: mentoria_type.id
+          parent_id: service.id,
+          group_type_id: mentoring_type.id
         )
 
       event =
         create_recurring_event!(admin,
-          group_id: culto.id,
-          reporting_group_type_id: mentoria_type.id
+          group_id: service.id,
+          reporting_group_type_id: mentoring_type.id
         )
 
       generate!(event, admin)
       generate!(event, admin)
 
-      meetings = Meeting |> Ash.Query.filter(group_id == ^culto.id) |> Ash.read!(actor: admin)
+      meetings = Meeting |> Ash.Query.filter(group_id == ^service.id) |> Ash.read!(actor: admin)
       assert length(meetings) == 1
 
       [meeting] = meetings
       attached = attendance_group_ids(meeting, admin)
 
-      assert Enum.count(attached, &(&1 == mentoria.id)) == 1
+      assert Enum.count(attached, &(&1 == mentoring.id)) == 1
     end
 
     test "a group created after the first run is picked up on the next run, not retroactively" do
       admin = admin_actor()
       org = create_organization!(admin)
-      mentoria_type = create_group_type!(admin, org.id, "Mentoria")
+      mentoring_type = create_group_type!(admin, org.id, "Mentoria")
 
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
 
       event =
         create_recurring_event!(admin,
-          group_id: culto.id,
-          reporting_group_type_id: mentoria_type.id
+          group_id: service.id,
+          reporting_group_type_id: mentoring_type.id
         )
 
       generate!(event, admin)
 
-      [meeting] = Meeting |> Ash.Query.filter(group_id == ^culto.id) |> Ash.read!(actor: admin)
-      assert attendance_group_ids(meeting, admin) == [culto.id]
+      [meeting] = Meeting |> Ash.Query.filter(group_id == ^service.id) |> Ash.read!(actor: admin)
+      assert attendance_group_ids(meeting, admin) == [service.id]
 
-      new_mentoria =
+      new_mentoring =
         create_group!(admin,
           name: "Mentoria Nueva",
           organization_id: org.id,
-          parent_id: culto.id,
-          group_type_id: mentoria_type.id
+          parent_id: service.id,
+          group_type_id: mentoring_type.id
         )
 
       generate!(event, admin)
 
       attached = attendance_group_ids(meeting, admin)
-      assert new_mentoria.id in attached
+      assert new_mentoring.id in attached
     end
 
     test "attaching a matching group generates attendance rows for its active memberships" do
       admin = admin_actor()
       org = create_organization!(admin)
-      mentoria_type = create_group_type!(admin, org.id, "Mentoria")
+      mentoring_type = create_group_type!(admin, org.id, "Mentoria")
 
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
 
-      mentoria =
+      mentoring =
         create_group!(admin,
           name: "Mentoria",
           organization_id: org.id,
-          parent_id: culto.id,
-          group_type_id: mentoria_type.id
+          parent_id: service.id,
+          group_type_id: mentoring_type.id
         )
 
-      membership = create_membership!(admin, mentoria)
+      membership = create_membership!(admin, mentoring)
 
       event =
         create_recurring_event!(admin,
-          group_id: culto.id,
-          reporting_group_type_id: mentoria_type.id
+          group_id: service.id,
+          reporting_group_type_id: mentoring_type.id
         )
 
       generate!(event, admin)
 
-      [meeting] = Meeting |> Ash.Query.filter(group_id == ^culto.id) |> Ash.read!(actor: admin)
+      [meeting] = Meeting |> Ash.Query.filter(group_id == ^service.id) |> Ash.read!(actor: admin)
       attendances = Ash.load!(meeting, [:attendances], actor: admin).attendances
 
       assert Enum.any?(attendances, &(&1.profile_id == membership.profile_id))
@@ -586,12 +590,12 @@ defmodule SgAdmin.Groups.EventTest do
     test "a recurring event cannot be created twice for the same group and weekday" do
       admin = admin_actor()
       org = create_organization!(admin)
-      mentoria_type = create_group_type!(admin, org.id, "Mentoria")
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
+      mentoring_type = create_group_type!(admin, org.id, "Mentoria")
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
 
       create_recurring_event!(admin,
-        group_id: culto.id,
-        reporting_group_type_id: mentoria_type.id,
+        group_id: service.id,
+        reporting_group_type_id: mentoring_type.id,
         weekday: 7
       )
 
@@ -600,10 +604,10 @@ defmodule SgAdmin.Groups.EventTest do
                |> Ash.Changeset.for_create(
                  :create,
                  %{
-                   group_id: culto.id,
+                   group_id: service.id,
                    is_recurring?: true,
                    tracks_attendance?: true,
-                   reporting_group_type_id: mentoria_type.id,
+                   reporting_group_type_id: mentoring_type.id,
                    weekday: 7
                  },
                  actor: admin
@@ -614,21 +618,21 @@ defmodule SgAdmin.Groups.EventTest do
     test "a coordinator of the organizing group can create a recurring event for it" do
       admin = admin_actor()
       org = create_organization!(admin)
-      mentoria_type = create_group_type!(admin, org.id, "Mentoria")
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
+      mentoring_type = create_group_type!(admin, org.id, "Mentoria")
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
 
       {coordinator_user, coordinator_profile} = actor_with_profile!("Coordinador Culto")
-      add_membership!(admin, culto.id, coordinator_profile.id, :coordinator)
+      add_membership!(admin, service.id, coordinator_profile.id, :coordinator)
 
       assert {:ok, _} =
                Event
                |> Ash.Changeset.for_create(
                  :create,
                  %{
-                   group_id: culto.id,
+                   group_id: service.id,
                    is_recurring?: true,
                    tracks_attendance?: true,
-                   reporting_group_type_id: mentoria_type.id,
+                   reporting_group_type_id: mentoring_type.id,
                    weekday: 7
                  },
                  actor: coordinator_user
@@ -639,21 +643,21 @@ defmodule SgAdmin.Groups.EventTest do
     test "a leader of the organizing group cannot create a recurring event for it" do
       admin = admin_actor()
       org = create_organization!(admin)
-      mentoria_type = create_group_type!(admin, org.id, "Mentoria")
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
+      mentoring_type = create_group_type!(admin, org.id, "Mentoria")
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
 
       {leader_user, leader_profile} = actor_with_profile!("Encargado Culto")
-      add_membership!(admin, culto.id, leader_profile.id, :leader)
+      add_membership!(admin, service.id, leader_profile.id, :leader)
 
       assert {:error, %Ash.Error.Forbidden{}} =
                Event
                |> Ash.Changeset.for_create(
                  :create,
                  %{
-                   group_id: culto.id,
+                   group_id: service.id,
                    is_recurring?: true,
                    tracks_attendance?: true,
-                   reporting_group_type_id: mentoria_type.id,
+                   reporting_group_type_id: mentoring_type.id,
                    weekday: 7
                  },
                  actor: leader_user
@@ -664,30 +668,32 @@ defmodule SgAdmin.Groups.EventTest do
     test "generation attaches a reporting title's holders at the event's scope" do
       admin = admin_actor()
       org = create_organization!(admin)
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
-      red = create_group!(admin, name: "Red Norte", organization_id: org.id, parent_id: culto.id)
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
 
-      otra_red =
-        create_group!(admin, name: "Otra Red", organization_id: org.id, parent_id: culto.id)
+      network =
+        create_group!(admin, name: "Red Norte", organization_id: org.id, parent_id: service.id)
+
+      other_network =
+        create_group!(admin, name: "Otra Red", organization_id: org.id, parent_id: service.id)
 
       title = create_title!(admin, org.id, "Anciano")
 
       {_, in_scope_profile} = actor_with_profile!("Juan")
-      grant_title!(admin, in_scope_profile.id, title.id, red.id)
+      grant_title!(admin, in_scope_profile.id, title.id, network.id)
 
       {_, out_of_scope_profile} = actor_with_profile!("Pedro")
-      grant_title!(admin, out_of_scope_profile.id, title.id, otra_red.id)
+      grant_title!(admin, out_of_scope_profile.id, title.id, other_network.id)
 
       event =
         create_recurring_event!(admin,
-          group_id: culto.id,
+          group_id: service.id,
           reporting_title_id: title.id,
-          reporting_title_scope_group_id: red.id
+          reporting_title_scope_group_id: network.id
         )
 
       generate!(event, admin)
 
-      [meeting] = Meeting |> Ash.Query.filter(group_id == ^culto.id) |> Ash.read!(actor: admin)
+      [meeting] = Meeting |> Ash.Query.filter(group_id == ^service.id) |> Ash.read!(actor: admin)
 
       assert MeetingAttendanceTitle
              |> Ash.Query.filter(meeting_id == ^meeting.id and title_id == ^title.id)
@@ -703,21 +709,24 @@ defmodule SgAdmin.Groups.EventTest do
     test "running title-based generation twice in the same week is idempotent" do
       admin = admin_actor()
       org = create_organization!(admin)
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
-      red = create_group!(admin, name: "Red Norte", organization_id: org.id, parent_id: culto.id)
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
+
+      network =
+        create_group!(admin, name: "Red Norte", organization_id: org.id, parent_id: service.id)
+
       title = create_title!(admin, org.id, "Anciano")
 
       event =
         create_recurring_event!(admin,
-          group_id: culto.id,
+          group_id: service.id,
           reporting_title_id: title.id,
-          reporting_title_scope_group_id: red.id
+          reporting_title_scope_group_id: network.id
         )
 
       generate!(event, admin)
       generate!(event, admin)
 
-      [meeting] = Meeting |> Ash.Query.filter(group_id == ^culto.id) |> Ash.read!(actor: admin)
+      [meeting] = Meeting |> Ash.Query.filter(group_id == ^service.id) |> Ash.read!(actor: admin)
 
       attached =
         MeetingAttendanceTitle
@@ -730,14 +739,14 @@ defmodule SgAdmin.Groups.EventTest do
     test "a tracked recurring event must declare a reporting group type or a reporting title" do
       admin = admin_actor()
       org = create_organization!(admin)
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
 
       assert {:error, %Ash.Error.Invalid{}} =
                Event
                |> Ash.Changeset.for_create(
                  :create,
                  %{
-                   group_id: culto.id,
+                   group_id: service.id,
                    is_recurring?: true,
                    tracks_attendance?: true,
                    weekday: 7
@@ -750,13 +759,13 @@ defmodule SgAdmin.Groups.EventTest do
     test "a recurring event without tracking does not require a reporting source" do
       admin = admin_actor()
       org = create_organization!(admin)
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
 
       assert {:ok, event} =
                Event
                |> Ash.Changeset.for_create(
                  :create,
-                 %{group_id: culto.id, is_recurring?: true, weekday: 7},
+                 %{group_id: service.id, is_recurring?: true, weekday: 7},
                  actor: admin
                )
                |> Ash.create()
@@ -772,32 +781,32 @@ defmodule SgAdmin.Groups.EventTest do
       # own event_id instead of colliding on group_id+week_date alone.
       admin = admin_actor()
       org = create_organization!(admin)
-      mentoria_type = create_group_type!(admin, org.id, "Mentoria")
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
+      mentoring_type = create_group_type!(admin, org.id, "Mentoria")
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
 
-      culto_event =
+      service_event =
         create_recurring_event!(admin,
-          group_id: culto.id,
-          reporting_group_type_id: mentoria_type.id,
+          group_id: service.id,
+          reporting_group_type_id: mentoring_type.id,
           weekday: 7
         )
 
-      oracion_event =
+      prayer_event =
         create_recurring_event!(admin,
-          group_id: culto.id,
-          reporting_group_type_id: mentoria_type.id,
+          group_id: service.id,
+          reporting_group_type_id: mentoring_type.id,
           weekday: 3
         )
 
-      generate!(culto_event, admin)
-      generate!(oracion_event, admin)
+      generate!(service_event, admin)
+      generate!(prayer_event, admin)
 
-      meetings = Meeting |> Ash.Query.filter(group_id == ^culto.id) |> Ash.read!(actor: admin)
+      meetings = Meeting |> Ash.Query.filter(group_id == ^service.id) |> Ash.read!(actor: admin)
 
       assert length(meetings) == 2
 
       assert Enum.map(meetings, & &1.event_id) |> Enum.sort() ==
-               Enum.sort([culto_event.id, oracion_event.id])
+               Enum.sort([service_event.id, prayer_event.id])
     end
   end
 
@@ -805,7 +814,7 @@ defmodule SgAdmin.Groups.EventTest do
     test "an admin can create a recurring event scoped to the organization instead of a group" do
       admin = admin_actor()
       org = create_organization!(admin)
-      mentoria_type = create_group_type!(admin, org.id, "Mentoria")
+      mentoring_type = create_group_type!(admin, org.id, "Mentoria")
 
       assert {:ok, event} =
                Event
@@ -815,7 +824,7 @@ defmodule SgAdmin.Groups.EventTest do
                    organization_id: org.id,
                    is_recurring?: true,
                    tracks_attendance?: true,
-                   reporting_group_type_id: mentoria_type.id,
+                   reporting_group_type_id: mentoring_type.id,
                    weekday: 7
                  },
                  actor: admin
@@ -829,11 +838,11 @@ defmodule SgAdmin.Groups.EventTest do
     test "a coordinator (non-admin) cannot create an organization-scoped event" do
       admin = admin_actor()
       org = create_organization!(admin)
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
-      mentoria_type = create_group_type!(admin, org.id, "Mentoria")
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
+      mentoring_type = create_group_type!(admin, org.id, "Mentoria")
 
       {coordinator_user, coordinator_profile} = actor_with_profile!("Coordinador")
-      add_membership!(admin, culto.id, coordinator_profile.id, :coordinator)
+      add_membership!(admin, service.id, coordinator_profile.id, :coordinator)
 
       assert {:error, %Ash.Error.Forbidden{}} =
                Event
@@ -843,7 +852,7 @@ defmodule SgAdmin.Groups.EventTest do
                    organization_id: org.id,
                    is_recurring?: true,
                    tracks_attendance?: true,
-                   reporting_group_type_id: mentoria_type.id,
+                   reporting_group_type_id: mentoring_type.id,
                    weekday: 7
                  },
                  actor: coordinator_user
@@ -854,14 +863,14 @@ defmodule SgAdmin.Groups.EventTest do
     test "an event cannot declare both a group and an organization" do
       admin = admin_actor()
       org = create_organization!(admin)
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
 
       assert {:error, %Ash.Error.Invalid{}} =
                Event
                |> Ash.Changeset.for_create(
                  :create,
                  %{
-                   group_id: culto.id,
+                   group_id: service.id,
                    organization_id: org.id,
                    is_recurring?: true,
                    weekday: 7
@@ -887,7 +896,7 @@ defmodule SgAdmin.Groups.EventTest do
     test "two organization-scoped events can share the same weekday" do
       admin = admin_actor()
       org = create_organization!(admin)
-      mentoria_type = create_group_type!(admin, org.id, "Mentoria")
+      mentoring_type = create_group_type!(admin, org.id, "Mentoria")
 
       Event
       |> Ash.Changeset.for_create(
@@ -896,7 +905,7 @@ defmodule SgAdmin.Groups.EventTest do
           organization_id: org.id,
           is_recurring?: true,
           tracks_attendance?: true,
-          reporting_group_type_id: mentoria_type.id,
+          reporting_group_type_id: mentoring_type.id,
           weekday: 7
         },
         actor: admin
@@ -911,7 +920,7 @@ defmodule SgAdmin.Groups.EventTest do
                    organization_id: org.id,
                    is_recurring?: true,
                    tracks_attendance?: true,
-                   reporting_group_type_id: mentoria_type.id,
+                   reporting_group_type_id: mentoring_type.id,
                    weekday: 7
                  },
                  actor: admin
@@ -922,12 +931,12 @@ defmodule SgAdmin.Groups.EventTest do
     test "a group-scoped and an organization-scoped event can share the same weekday" do
       admin = admin_actor()
       org = create_organization!(admin)
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
-      mentoria_type = create_group_type!(admin, org.id, "Mentoria")
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
+      mentoring_type = create_group_type!(admin, org.id, "Mentoria")
 
       create_recurring_event!(admin,
-        group_id: culto.id,
-        reporting_group_type_id: mentoria_type.id,
+        group_id: service.id,
+        reporting_group_type_id: mentoring_type.id,
         weekday: 7
       )
 
@@ -939,7 +948,7 @@ defmodule SgAdmin.Groups.EventTest do
                    organization_id: org.id,
                    is_recurring?: true,
                    tracks_attendance?: true,
-                   reporting_group_type_id: mentoria_type.id,
+                   reporting_group_type_id: mentoring_type.id,
                    weekday: 7
                  },
                  actor: admin
@@ -950,30 +959,30 @@ defmodule SgAdmin.Groups.EventTest do
     test "rolls up attendance from descendant groups across independent root groups" do
       admin = admin_actor()
       org = create_organization!(admin)
-      pequeno_type = create_group_type!(admin, org.id, "Grupo pequeño")
+      small_type = create_group_type!(admin, org.id, "Grupo pequeño")
 
-      red_norte = create_group!(admin, name: "Red Norte", organization_id: org.id)
-      red_sur = create_group!(admin, name: "Red Sur", organization_id: org.id)
+      network_north = create_group!(admin, name: "Red Norte", organization_id: org.id)
+      network_sur = create_group!(admin, name: "Red Sur", organization_id: org.id)
 
       olivos =
         create_group!(admin,
           name: "Los Olivos",
           organization_id: org.id,
-          parent_id: red_norte.id,
-          group_type_id: pequeno_type.id
+          parent_id: network_north.id,
+          group_type_id: small_type.id
         )
 
       girasoles =
         create_group!(admin,
           name: "Girasoles",
           organization_id: org.id,
-          parent_id: red_sur.id,
-          group_type_id: pequeno_type.id
+          parent_id: network_sur.id,
+          group_type_id: small_type.id
         )
 
-      {_norte_user, norte_profile} = actor_with_profile!("Miembro Norte")
+      {_north_user, north_profile} = actor_with_profile!("Miembro Norte")
       {_sur_user, sur_profile} = actor_with_profile!("Miembro Sur")
-      add_membership!(admin, olivos.id, norte_profile.id)
+      add_membership!(admin, olivos.id, north_profile.id)
       add_membership!(admin, girasoles.id, sur_profile.id)
 
       event =
@@ -984,7 +993,7 @@ defmodule SgAdmin.Groups.EventTest do
             organization_id: org.id,
             is_recurring?: true,
             tracks_attendance?: true,
-            reporting_group_type_id: pequeno_type.id,
+            reporting_group_type_id: small_type.id,
             weekday: SgAdmin.LocalDate.today() |> Date.day_of_week()
           },
           actor: admin
@@ -1016,15 +1025,15 @@ defmodule SgAdmin.Groups.EventTest do
     test "a group under one root discovers the shared organization-scoped event" do
       admin = admin_actor()
       org = create_organization!(admin)
-      pequeno_type = create_group_type!(admin, org.id, "Grupo pequeño")
-      red_norte = create_group!(admin, name: "Red Norte", organization_id: org.id)
+      small_type = create_group_type!(admin, org.id, "Grupo pequeño")
+      network_north = create_group!(admin, name: "Red Norte", organization_id: org.id)
 
       olivos =
         create_group!(admin,
           name: "Los Olivos",
           organization_id: org.id,
-          parent_id: red_norte.id,
-          group_type_id: pequeno_type.id
+          parent_id: network_north.id,
+          group_type_id: small_type.id
         )
 
       event =
@@ -1035,7 +1044,7 @@ defmodule SgAdmin.Groups.EventTest do
             organization_id: org.id,
             is_recurring?: true,
             tracks_attendance?: true,
-            reporting_group_type_id: pequeno_type.id,
+            reporting_group_type_id: small_type.id,
             weekday: 7
           },
           actor: admin
@@ -1057,10 +1066,10 @@ defmodule SgAdmin.Groups.EventTest do
     test "a second active presence-defining event for the same group type in the same org is rejected" do
       admin = admin_actor()
       org = create_organization!(admin)
-      pequeno = create_group_type!(admin, org.id, "Grupo pequeño")
+      small = create_group_type!(admin, org.id, "Grupo pequeño")
       network = create_group!(admin, name: "Red Norte", organization_id: org.id)
 
-      _culto =
+      _service =
         Event
         |> Ash.Changeset.for_create(
           :create,
@@ -1069,7 +1078,7 @@ defmodule SgAdmin.Groups.EventTest do
             is_recurring?: true,
             tracks_attendance?: true,
             defines_presence?: true,
-            reporting_group_type_id: pequeno.id,
+            reporting_group_type_id: small.id,
             weekday: 7
           },
           actor: admin
@@ -1085,7 +1094,7 @@ defmodule SgAdmin.Groups.EventTest do
                    is_recurring?: true,
                    tracks_attendance?: true,
                    defines_presence?: true,
-                   reporting_group_type_id: pequeno.id,
+                   reporting_group_type_id: small.id,
                    weekday: 3
                  },
                  actor: admin
@@ -1098,8 +1107,8 @@ defmodule SgAdmin.Groups.EventTest do
     test "a presence-defining event for a different group type is allowed" do
       admin = admin_actor()
       org = create_organization!(admin)
-      pequeno = create_group_type!(admin, org.id, "Grupo pequeño")
-      mentoria = create_group_type!(admin, org.id, "Mentoría")
+      small = create_group_type!(admin, org.id, "Grupo pequeño")
+      mentoring = create_group_type!(admin, org.id, "Mentoría")
       network = create_group!(admin, name: "Red Norte", organization_id: org.id)
 
       make = fn type_id, weekday ->
@@ -1119,8 +1128,8 @@ defmodule SgAdmin.Groups.EventTest do
         |> Ash.create!()
       end
 
-      assert %Event{defines_presence?: true} = make.(pequeno.id, 7)
-      assert %Event{defines_presence?: true} = make.(mentoria.id, 3)
+      assert %Event{defines_presence?: true} = make.(small.id, 7)
+      assert %Event{defines_presence?: true} = make.(mentoring.id, 3)
     end
 
     test "defines_presence? requires a reporting group type" do
@@ -1150,7 +1159,7 @@ defmodule SgAdmin.Groups.EventTest do
     test "an archived presence-defining event does not block a new one" do
       admin = admin_actor()
       org = create_organization!(admin)
-      pequeno = create_group_type!(admin, org.id, "Grupo pequeño")
+      small = create_group_type!(admin, org.id, "Grupo pequeño")
       network = create_group!(admin, name: "Red Norte", organization_id: org.id)
 
       old =
@@ -1162,7 +1171,7 @@ defmodule SgAdmin.Groups.EventTest do
             is_recurring?: true,
             tracks_attendance?: true,
             defines_presence?: true,
-            reporting_group_type_id: pequeno.id,
+            reporting_group_type_id: small.id,
             weekday: 7
           },
           actor: admin
@@ -1180,7 +1189,7 @@ defmodule SgAdmin.Groups.EventTest do
                    is_recurring?: true,
                    tracks_attendance?: true,
                    defines_presence?: true,
-                   reporting_group_type_id: pequeno.id,
+                   reporting_group_type_id: small.id,
                    weekday: 3
                  },
                  actor: admin

@@ -201,7 +201,7 @@ defmodule SgAdminWeb.EventDashboardLiveTest do
       )
       |> Ash.create!()
 
-    red_1 =
+    network_1 =
       Group
       |> Ash.Changeset.for_create(
         :create,
@@ -210,7 +210,7 @@ defmodule SgAdminWeb.EventDashboardLiveTest do
       )
       |> Ash.create!()
 
-    red_2 =
+    network_2 =
       Group
       |> Ash.Changeset.for_create(
         :create,
@@ -219,8 +219,8 @@ defmodule SgAdminWeb.EventDashboardLiveTest do
       )
       |> Ash.create!()
 
-    _ana = create_member!(admin, red_1, "Ana")
-    _beto = create_member!(admin, red_2, "Beto")
+    _ana = create_member!(admin, network_1, "Ana")
+    _beto = create_member!(admin, network_2, "Beto")
 
     event =
       Event
@@ -271,7 +271,7 @@ defmodule SgAdminWeb.EventDashboardLiveTest do
       )
       |> Ash.create!()
 
-    red_1 =
+    network_1 =
       Group
       |> Ash.Changeset.for_create(
         :create,
@@ -280,7 +280,7 @@ defmodule SgAdminWeb.EventDashboardLiveTest do
       )
       |> Ash.create!()
 
-    red_2 =
+    network_2 =
       Group
       |> Ash.Changeset.for_create(
         :create,
@@ -297,13 +297,13 @@ defmodule SgAdminWeb.EventDashboardLiveTest do
     Membership
     |> Ash.Changeset.for_create(
       :create,
-      %{profile_id: leader1_profile.id, group_id: red_1.id, role: :leader},
+      %{profile_id: leader1_profile.id, group_id: network_1.id, role: :leader},
       actor: admin
     )
     |> Ash.create!()
 
-    ana = create_member!(admin, red_1, "Ana")
-    _beto = create_member!(admin, red_2, "Beto")
+    ana = create_member!(admin, network_1, "Ana")
+    _beto = create_member!(admin, network_2, "Beto")
 
     event =
       Event
@@ -334,7 +334,7 @@ defmodule SgAdminWeb.EventDashboardLiveTest do
           )
           |> Ash.create!()
 
-        for group <- [red_1, red_2] do
+        for group <- [network_1, network_2] do
           mag =
             SgAdmin.Groups.MeetingAttendanceGroup
             |> Ash.Changeset.for_create(
@@ -372,7 +372,7 @@ defmodule SgAdminWeb.EventDashboardLiveTest do
     # guests, Red 2 had 5 — admin should see both summed (7), Red 1's
     # leader should see only their own group's count (2).
     Enum.each(week2_mags, fn {_week_date, mag} ->
-      count = if mag.group_id == red_1.id, do: 2, else: 5
+      count = if mag.group_id == network_1.id, do: 2, else: 5
 
       mag
       |> Ash.Changeset.for_update(:update, %{visitor_count: count}, actor: admin)

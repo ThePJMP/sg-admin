@@ -37,7 +37,7 @@ defmodule SgAdminWeb.HomeComponents do
 
     <div
       :if={@panel.selected_event}
-      class={["flex items-center gap-2", @view != :metricas && "max-lg:hidden"]}
+      class={["flex items-center gap-2", @view != :metrics && "max-lg:hidden"]}
     >
       <span class="text-[11px] font-semibold text-base-content/70">Periodo</span>
       <div class="flex gap-0.5 rounded-[7px] border border-base-300 bg-base-200 p-0.5">
@@ -45,7 +45,7 @@ defmodule SgAdminWeb.HomeComponents do
           :for={key <- ~w(6w 3m 12m)}
           type="button"
           phx-click="pick-period"
-          phx-value-rango={key}
+          phx-value-range={key}
           class={[
             "rounded-[5px] px-2.5 py-1 text-xs font-medium transition-colors",
             @panel.period == key && "bg-base-100 font-semibold shadow-sm",

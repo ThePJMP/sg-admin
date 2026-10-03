@@ -102,21 +102,21 @@ defmodule SgAdmin.Accounts do
     email = String.trim(email)
 
     with {:ok, user} <- invite_user_credential(%{email: email}, authorize?: false),
-         {:ok, _} <- attach_ficha(link, user, actor),
+         {:ok, _} <- attach_profile(link, user, actor),
          :ok <- request_magic_link(email, authorize?: false) do
       {:ok, user}
     end
   end
 
-  defp attach_ficha(:none, _user, _actor), do: {:ok, nil}
+  defp attach_profile(:none, _user, _actor), do: {:ok, nil}
 
-  defp attach_ficha({:existing, profile_id}, user, actor) do
+  defp attach_profile({:existing, profile_id}, user, actor) do
     with {:ok, profile} <- get_profile(profile_id, actor: actor) do
       link_profile_user(profile, %{user_id: user.id}, actor: actor)
     end
   end
 
-  defp attach_ficha({:new, attrs}, user, actor) do
+  defp attach_profile({:new, attrs}, user, actor) do
     attrs
     |> Map.new()
     |> Map.put(:user_id, user.id)

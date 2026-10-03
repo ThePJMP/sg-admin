@@ -140,7 +140,7 @@ defmodule SgAdminWeb.CaseLiveTest do
       Map.merge(ctx, %{fiesta: fiesta, lessons: lessons})
     end
 
-    defp open_caso(ctx, user) do
+    defp open_case(ctx, user) do
       {:ok, view, _html} =
         build_conn() |> log_in_user(user) |> live(~p"/consolidation/cases/#{ctx.follow_up.id}")
 
@@ -148,7 +148,7 @@ defmodule SgAdminWeb.CaseLiveTest do
     end
 
     test "the checklist shows what is missing and blocks proposing the closure", ctx do
-      view = open_caso(ctx, ctx.leader)
+      view = open_case(ctx, ctx.leader)
 
       assert has_element?(view, "#criterion-#{ctx.fiesta.id}", "Fiesta de bienvenida")
       assert has_element?(view, "#criterion-#{ctx.lessons.id}", "0 de 3")
@@ -157,7 +157,7 @@ defmodule SgAdminWeb.CaseLiveTest do
     end
 
     test "the leader marks a check and updates the lesson counter until closure unlocks", ctx do
-      view = open_caso(ctx, ctx.leader)
+      view = open_case(ctx, ctx.leader)
 
       view
       |> element("#criterion-#{ctx.fiesta.id} button", "Marcar")
@@ -178,7 +178,7 @@ defmodule SgAdminWeb.CaseLiveTest do
     end
 
     test "unchecking undoes the mark", ctx do
-      view = open_caso(ctx, ctx.leader)
+      view = open_case(ctx, ctx.leader)
       view |> element("#criterion-#{ctx.fiesta.id} button", "Marcar") |> render_click()
       view |> element("#criterion-#{ctx.fiesta.id} button", "Desmarcar") |> render_click()
 
@@ -193,7 +193,7 @@ defmodule SgAdminWeb.CaseLiveTest do
         actor: ctx.admin
       )
 
-      view = open_caso(ctx, ctx.coordinator)
+      view = open_case(ctx, ctx.coordinator)
 
       assert has_element?(view, "#case-closure-criteria", "Fiesta de bienvenida")
       refute has_element?(view, "#case-criteria")

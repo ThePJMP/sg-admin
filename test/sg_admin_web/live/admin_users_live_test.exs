@@ -124,7 +124,7 @@ defmodule SgAdminWeb.AdminUsersLiveTest do
 
     # searching offers the existing ficha
     view
-    |> form("#invite-form", %{"email" => "marcela@iglesia.mx", "persona_q" => "marcela"})
+    |> form("#invite-form", %{"email" => "marcela@iglesia.mx", "person_q" => "marcela"})
     |> render_change()
 
     view |> element("button[phx-value-id='#{ficha.id}']") |> render_click()

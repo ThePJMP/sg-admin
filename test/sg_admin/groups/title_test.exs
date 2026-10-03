@@ -116,14 +116,14 @@ defmodule SgAdmin.Groups.TitleTest do
     admin = admin_actor()
     org = create_organization!(admin)
     title = create_title!(admin, "Anciano", org.id)
-    red = create_group!(admin, org.id, "Red Juvenil")
+    network = create_group!(admin, org.id, "Red Juvenil")
     profile = create_profile!("Juan")
 
     org_level = grant_title!(admin, profile.id, title.id, nil)
-    red_level = grant_title!(admin, profile.id, title.id, red.id)
+    network_level = grant_title!(admin, profile.id, title.id, network.id)
 
     assert org_level.scope_group_id == nil
-    assert red_level.scope_group_id == red.id
+    assert network_level.scope_group_id == network.id
   end
 
   test "granting the same title at the same scope twice is rejected" do
@@ -148,19 +148,19 @@ defmodule SgAdmin.Groups.TitleTest do
     admin = admin_actor()
     org = create_organization!(admin)
     title = create_title!(admin, "Anciano", org.id)
-    red = create_group!(admin, org.id, "Red Juvenil")
+    network = create_group!(admin, org.id, "Red Juvenil")
     profile = create_profile!("Juan")
 
     membership =
       Membership
       |> Ash.Changeset.for_create(
         :create,
-        %{profile_id: profile.id, group_id: red.id, role: :leader},
+        %{profile_id: profile.id, group_id: network.id, role: :leader},
         actor: admin
       )
       |> Ash.create!()
 
-    profile_title = grant_title!(admin, profile.id, title.id, red.id)
+    profile_title = grant_title!(admin, profile.id, title.id, network.id)
 
     assert membership.role == :leader
     assert profile_title.title_id == title.id

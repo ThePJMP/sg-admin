@@ -64,7 +64,7 @@ defmodule SgAdminWeb.AdminGroupLive do
 
     # design "Responsables": every leadership role, each with its people
     # (roles are named by the GroupType — see role_label/2).
-    responsables =
+    leadership =
       for role <- [:coordinator, :leader, :sub_leader] do
         {role, Enum.filter(memberships, &(&1.role == role))}
       end
@@ -110,7 +110,7 @@ defmodule SgAdminWeb.AdminGroupLive do
       page_title: group.name,
       group: group,
       memberships: memberships,
-      responsables: responsables,
+      leadership: leadership,
       group_type_settings: group.group_type && group.group_type.settings,
       type_options: type_options,
       parent_options: parent_options,
@@ -118,7 +118,7 @@ defmodule SgAdminWeb.AdminGroupLive do
       member_profile_ids: member_profile_ids,
       catalog: GroupRoster.catalog(actor, group.organization_id),
       last_attendance: GroupRoster.last_attendance(id),
-      registro: registro(id, memberships),
+      attendance_record: attendance_record(id, memberships),
       form:
         to_form(%{
           "name" => group.name,
@@ -127,7 +127,7 @@ defmodule SgAdminWeb.AdminGroupLive do
     )
   end
 
-  defp registro(group_id, memberships) do
+  defp attendance_record(group_id, memberships) do
     anchor = Date.beginning_of_week(SgAdmin.LocalDate.today())
     cutoff = Date.add(anchor, -7 * 6)
 
@@ -418,10 +418,10 @@ defmodule SgAdminWeb.AdminGroupLive do
             parent_options={@parent_options}
           />
 
-          <AdminGroupComponents.responsables_section
+          <AdminGroupComponents.leadership_section
             group={@group}
             group_type_settings={@group_type_settings}
-            responsables={@responsables}
+            leadership={@leadership}
           />
 
           <AdminGroupComponents.members_section
@@ -433,9 +433,9 @@ defmodule SgAdminWeb.AdminGroupLive do
           />
         </div>
 
-        <AdminGroupComponents.registro_aside
+        <AdminGroupComponents.attendance_record_card
           group={@group}
-          registro={@registro}
+          attendance_record={@attendance_record}
           reporting_events={@reporting_events}
         />
       </div>

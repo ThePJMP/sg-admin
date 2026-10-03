@@ -312,39 +312,39 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       )
       |> Ash.create!()
 
-    red =
+    parent_network =
       Group
       |> Ash.Changeset.for_create(:create, %{name: "Red Norte", organization_id: org.id},
         actor: admin
       )
       |> Ash.create!()
 
-    grupo =
+    group =
       Group
       |> Ash.Changeset.for_create(
         :create,
         %{
           name: "Los Olivos",
           organization_id: org.id,
-          parent_id: red.id,
+          parent_id: parent_network.id,
           group_type_id: small_type.id
         },
         actor: admin
       )
       |> Ash.create!()
 
-    create_member!(admin, grupo)
-    grupo_leader = leader_actor(grupo)
-    red_leader = leader_actor(red)
-    event = create_tracked_event!(admin, grupo)
+    create_member!(admin, group)
+    group_leader = leader_actor(group)
+    parent_network_leader = leader_actor(parent_network)
+    event = create_tracked_event!(admin, group)
 
     {:ok, own_view, _} =
-      conn |> log_in_user(grupo_leader) |> live(~p"/events/#{event.id}/attendance")
+      conn |> log_in_user(group_leader) |> live(~p"/events/#{event.id}/attendance")
 
     refute render(own_view) =~ "Estás marcando en nombre de"
 
     {:ok, sup_view, _} =
-      conn |> log_in_user(red_leader) |> live(~p"/groups/#{grupo.id}/attendance")
+      conn |> log_in_user(parent_network_leader) |> live(~p"/groups/#{group.id}/attendance")
 
     assert render(sup_view) =~ "Estás marcando en nombre de"
     assert has_element?(sup_view, "strong", "Lider")
@@ -354,13 +354,13 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     conn: conn
   } do
     admin = admin_actor()
-    culto = create_group!(admin)
-    leader = leader_actor(culto)
-    event = create_tracked_event!(admin, culto)
+    service = create_group!(admin)
+    leader = leader_actor(service)
+    event = create_tracked_event!(admin, service)
 
-    org_id = culto.organization_id
+    org_id = service.organization_id
 
-    mentoria =
+    mentoring_group =
       SgAdmin.Groups.Group
       |> Ash.Changeset.for_create(
         :create,
@@ -369,25 +369,25 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       )
       |> Ash.create!()
 
-    mentoria_member = create_member!(admin, mentoria)
+    mentoring_group_member = create_member!(admin, mentoring_group)
 
     {:ok, view, _html} =
       conn
       |> log_in_user(leader)
       |> live(~p"/events/#{event.id}/attendance")
 
-    refute has_element?(view, "span", mentoria_member.profile.name)
+    refute has_element?(view, "span", mentoring_group_member.profile.name)
 
     view
-    |> form("form[phx-submit='attach_group']", %{"group_id" => mentoria.id})
+    |> form("form[phx-submit='attach_group']", %{"group_id" => mentoring_group.id})
     |> render_submit()
 
-    assert has_element?(view, "span", mentoria_member.profile.name)
+    assert has_element?(view, "span", mentoring_group_member.profile.name)
     assert has_element?(view, "li", "Mentoria")
 
     attached =
       SgAdmin.Groups.MeetingAttendanceGroup
-      |> Ash.Query.filter(group_id == ^mentoria.id)
+      |> Ash.Query.filter(group_id == ^mentoring_group.id)
       |> Ash.read!(actor: admin)
 
     assert [meeting_attendance_group] = attached
@@ -405,14 +405,14 @@ defmodule SgAdminWeb.AttendanceLiveTest do
   test "a mentor visiting their own group's page lands on the shared meeting, seeing only their roster",
        %{conn: conn} do
     admin = admin_actor()
-    culto = create_group!(admin)
-    culto_leader = leader_actor(culto)
-    culto_member = create_member!(admin, culto, name: "Miembro Culto")
-    culto_event = create_tracked_event!(admin, culto)
+    service = create_group!(admin)
+    service_leader = leader_actor(service)
+    service_member = create_member!(admin, service, name: "Miembro Culto")
+    service_event = create_tracked_event!(admin, service)
 
-    org_id = culto.organization_id
+    org_id = service.organization_id
 
-    mentoria =
+    mentoring_group =
       SgAdmin.Groups.Group
       |> Ash.Changeset.for_create(
         :create,
@@ -421,49 +421,49 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       )
       |> Ash.create!()
 
-    mentor = leader_actor(mentoria)
-    mentoria_member = create_member!(admin, mentoria, name: "Miembro Mentoria")
+    mentor = leader_actor(mentoring_group)
+    mentoring_group_member = create_member!(admin, mentoring_group, name: "Miembro Mentoria")
 
-    {:ok, culto_view, _html} =
+    {:ok, service_view, _html} =
       conn
-      |> log_in_user(culto_leader)
-      |> live(~p"/events/#{culto_event.id}/attendance")
+      |> log_in_user(service_leader)
+      |> live(~p"/events/#{service_event.id}/attendance")
 
-    culto_view
-    |> form("form[phx-submit='attach_group']", %{"group_id" => mentoria.id})
+    service_view
+    |> form("form[phx-submit='attach_group']", %{"group_id" => mentoring_group.id})
     |> render_submit()
 
     {:ok, mentor_view, _html} =
       conn
       |> log_in_user(mentor)
-      |> live(~p"/groups/#{mentoria.id}/attendance")
+      |> live(~p"/groups/#{mentoring_group.id}/attendance")
 
-    assert has_element?(mentor_view, "span", mentoria_member.profile.name)
-    refute has_element?(mentor_view, "span", culto_member.profile.name)
+    assert has_element?(mentor_view, "span", mentoring_group_member.profile.name)
+    refute has_element?(mentor_view, "span", service_member.profile.name)
     refute has_element?(mentor_view, "h2", "Grupos que aportan asistencia")
-    assert has_element?(mentor_view, "p", mentoria.name)
+    assert has_element?(mentor_view, "p", mentoring_group.name)
 
     all_meetings =
       SgAdmin.Groups.Meeting
-      |> Ash.Query.filter(group_id == ^mentoria.id)
+      |> Ash.Query.filter(group_id == ^mentoring_group.id)
       |> Ash.read!(actor: admin)
 
     assert all_meetings == []
 
-    assert has_element?(culto_view, "span", mentoria_member.profile.name)
-    assert has_element?(culto_view, "span", culto_member.profile.name)
+    assert has_element?(service_view, "span", mentoring_group_member.profile.name)
+    assert has_element?(service_view, "span", service_member.profile.name)
   end
 
   test "a mentor can mark attendance for their own roster in a meeting organized by another group",
        %{conn: conn} do
     admin = admin_actor()
-    culto = create_group!(admin)
-    culto_leader = leader_actor(culto)
-    culto_event = create_tracked_event!(admin, culto)
+    service = create_group!(admin)
+    service_leader = leader_actor(service)
+    service_event = create_tracked_event!(admin, service)
 
-    org_id = culto.organization_id
+    org_id = service.organization_id
 
-    mentoria =
+    mentoring_group =
       SgAdmin.Groups.Group
       |> Ash.Changeset.for_create(
         :create,
@@ -472,26 +472,26 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       )
       |> Ash.create!()
 
-    mentor = leader_actor(mentoria)
-    mentoria_member = create_member!(admin, mentoria, name: "Miembro Mentoria")
+    mentor = leader_actor(mentoring_group)
+    mentoring_group_member = create_member!(admin, mentoring_group, name: "Miembro Mentoria")
 
-    {:ok, culto_view, _html} =
+    {:ok, service_view, _html} =
       conn
-      |> log_in_user(culto_leader)
-      |> live(~p"/events/#{culto_event.id}/attendance")
+      |> log_in_user(service_leader)
+      |> live(~p"/events/#{service_event.id}/attendance")
 
-    culto_view
-    |> form("form[phx-submit='attach_group']", %{"group_id" => mentoria.id})
+    service_view
+    |> form("form[phx-submit='attach_group']", %{"group_id" => mentoring_group.id})
     |> render_submit()
 
-    to = ~p"/events/#{culto_event.id}/attendance?viewing_group_id=#{mentoria.id}"
+    to = ~p"/events/#{service_event.id}/attendance?viewing_group_id=#{mentoring_group.id}"
     {:ok, mentor_view, _html} = conn |> log_in_user(mentor) |> live(to)
 
-    assert has_element?(mentor_view, "span", mentoria_member.profile.name)
+    assert has_element?(mentor_view, "span", mentoring_group_member.profile.name)
 
     [attendance] =
       SgAdmin.Groups.Attendance
-      |> Ash.Query.filter(profile_id == ^mentoria_member.profile_id)
+      |> Ash.Query.filter(profile_id == ^mentoring_group_member.profile_id)
       |> Ash.read!(actor: admin)
 
     assert attendance.status == :unmarked
@@ -509,13 +509,13 @@ defmodule SgAdminWeb.AttendanceLiveTest do
 
   test "the group switcher only lists attached groups the actor manages", %{conn: conn} do
     admin = admin_actor()
-    culto = create_group!(admin)
-    culto_leader = leader_actor(culto)
-    culto_event = create_tracked_event!(admin, culto)
+    service = create_group!(admin)
+    service_leader = leader_actor(service)
+    service_event = create_tracked_event!(admin, service)
 
-    org_id = culto.organization_id
+    org_id = service.organization_id
 
-    mentoria =
+    mentoring_group =
       SgAdmin.Groups.Group
       |> Ash.Changeset.for_create(
         :create,
@@ -524,9 +524,9 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       )
       |> Ash.create!()
 
-    mentor = leader_actor(mentoria)
+    mentor = leader_actor(mentoring_group)
 
-    jovenes =
+    youth =
       SgAdmin.Groups.Group
       |> Ash.Changeset.for_create(
         :create,
@@ -535,36 +535,36 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       )
       |> Ash.create!()
 
-    {:ok, culto_view, _html} =
+    {:ok, service_view, _html} =
       conn
-      |> log_in_user(culto_leader)
-      |> live(~p"/events/#{culto_event.id}/attendance")
+      |> log_in_user(service_leader)
+      |> live(~p"/events/#{service_event.id}/attendance")
 
-    culto_view
-    |> form("form[phx-submit='attach_group']", %{"group_id" => mentoria.id})
+    service_view
+    |> form("form[phx-submit='attach_group']", %{"group_id" => mentoring_group.id})
     |> render_submit()
 
-    culto_view
-    |> form("form[phx-submit='attach_group']", %{"group_id" => jovenes.id})
+    service_view
+    |> form("form[phx-submit='attach_group']", %{"group_id" => youth.id})
     |> render_submit()
 
     # The culto leader manages the organizing group plus every group in its
     # ancestor chain, but not Mentoria or Jovenes (unrelated peer groups) —
     # so the switcher should only ever offer Grupo A itself, i.e. not render
     # (there is nothing else the actor could switch to).
-    refute has_element?(culto_view, "#group-switcher a", jovenes.name)
+    refute has_element?(service_view, "#group-switcher a", youth.name)
 
-    to = ~p"/events/#{culto_event.id}/attendance?viewing_group_id=#{mentoria.id}"
+    to = ~p"/events/#{service_event.id}/attendance?viewing_group_id=#{mentoring_group.id}"
     {:ok, mentor_view, _html} = conn |> log_in_user(mentor) |> live(to)
 
-    refute has_element?(mentor_view, "#group-switcher a", jovenes.name)
+    refute has_element?(mentor_view, "#group-switcher a", youth.name)
 
-    admin_to = ~p"/events/#{culto_event.id}/attendance?viewing_group_id=#{mentoria.id}"
+    admin_to = ~p"/events/#{service_event.id}/attendance?viewing_group_id=#{mentoring_group.id}"
     {:ok, admin_view, _html} = conn |> log_in_user(admin) |> live(admin_to)
 
-    assert has_element?(admin_view, "#group-switcher a", culto.name)
-    assert has_element?(admin_view, "#group-switcher a", mentoria.name)
-    assert has_element?(admin_view, "#group-switcher a", jovenes.name)
+    assert has_element?(admin_view, "#group-switcher a", service.name)
+    assert has_element?(admin_view, "#group-switcher a", mentoring_group.name)
+    assert has_element?(admin_view, "#group-switcher a", youth.name)
   end
 
   test "clicking a sibling group in the switcher, from the group-first entry, actually switches the group",
@@ -630,7 +630,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       )
       |> Ash.create!()
 
-    mentoria_type =
+    mentoring_group_type =
       GroupType
       |> Ash.Changeset.for_create(
         :create,
@@ -639,18 +639,22 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       )
       |> Ash.create!()
 
-    grupo_pequeno =
+    group_small =
       Group
       |> Ash.Changeset.for_create(:create, %{name: "HdC 94", organization_id: org.id},
         actor: admin
       )
       |> Ash.create!()
 
-    mentoria =
+    mentoring_group =
       Group
       |> Ash.Changeset.for_create(
         :create,
-        %{name: "Mentoria del Lider", organization_id: org.id, group_type_id: mentoria_type.id},
+        %{
+          name: "Mentoria del Lider",
+          organization_id: org.id,
+          group_type_id: mentoring_group_type.id
+        },
         actor: admin
       )
       |> Ash.create!()
@@ -658,7 +662,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     leader_user = Ash.Seed.seed!(User, %{email: "leader-#{System.unique_integer()}@example.com"})
     leader_profile = Ash.Seed.seed!(Profile, %{name: "Lider", user_id: leader_user.id})
 
-    for group <- [grupo_pequeno, mentoria] do
+    for group <- [group_small, mentoring_group] do
       Membership
       |> Ash.Changeset.for_create(
         :create,
@@ -671,24 +675,24 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     # Two unrelated events (different `reporting_group_type_id`, no shared
     # ancestor) — Mentoria's own event never attaches Grupo Pequeño's
     # meeting, mirroring "Reunión de Grupos Pequeños" vs. "Celebración".
-    create_tracked_event!(admin, grupo_pequeno)
-    create_tracked_event!(admin, mentoria)
+    create_tracked_event!(admin, group_small)
+    create_tracked_event!(admin, mentoring_group)
 
     authed_conn = log_in_user(conn, leader_user)
-    {:ok, view, _html} = live(authed_conn, ~p"/groups/#{grupo_pequeno.id}/attendance")
+    {:ok, view, _html} = live(authed_conn, ~p"/groups/#{group_small.id}/attendance")
 
     assert has_element?(view, "#group-switcher", "Otros grupos que lideras")
-    assert has_element?(view, "#group-switcher a", mentoria.name)
+    assert has_element?(view, "#group-switcher a", mentoring_group.name)
 
     # A cross-context row (different event/entry) always does a full
     # `navigate`, not a `patch` — see `GroupSwitcher.row_kind/2`.
-    {:ok, mentoria_view, _html} =
+    {:ok, mentoring_group_view, _html} =
       view
-      |> element("#group-switcher a", mentoria.name)
+      |> element("#group-switcher a", mentoring_group.name)
       |> render_click()
       |> follow_redirect(authed_conn)
 
-    assert has_element?(mentoria_view, "p", "Mentoria del Lider")
+    assert has_element?(mentoring_group_view, "p", "Mentoria del Lider")
   end
 
   test "jumping to another group from the event-first entry actually switches, instead of silently staying put",
@@ -702,7 +706,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       )
       |> Ash.create!()
 
-    mentoria_type =
+    mentoring_group_type =
       GroupType
       |> Ash.Changeset.for_create(
         :create,
@@ -711,21 +715,21 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       )
       |> Ash.create!()
 
-    grupo_pequeno =
+    group_small =
       Group
       |> Ash.Changeset.for_create(:create, %{name: "HdC 94", organization_id: org.id},
         actor: admin
       )
       |> Ash.create!()
 
-    mentoria =
+    mentoring_group =
       Group
       |> Ash.Changeset.for_create(
         :create,
         %{
           name: "Mentoria del Lider",
           organization_id: org.id,
-          group_type_id: mentoria_type.id
+          group_type_id: mentoring_group_type.id
         },
         actor: admin
       )
@@ -734,7 +738,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     leader_user = Ash.Seed.seed!(User, %{email: "leader-#{System.unique_integer()}@example.com"})
     leader_profile = Ash.Seed.seed!(Profile, %{name: "Lider", user_id: leader_user.id})
 
-    for group <- [grupo_pequeno, mentoria] do
+    for group <- [group_small, mentoring_group] do
       Membership
       |> Ash.Changeset.for_create(
         :create,
@@ -744,8 +748,8 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       |> Ash.create!()
     end
 
-    event = create_tracked_event!(admin, grupo_pequeno)
-    create_tracked_event!(admin, mentoria)
+    event = create_tracked_event!(admin, group_small)
+    create_tracked_event!(admin, mentoring_group)
 
     # Event-first entry (`/events/:event_id/attendance`), not group-first —
     # `socket.assigns.entry` is `:event` here, so a `patch` to
@@ -756,15 +760,15 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     authed_conn = log_in_user(conn, leader_user)
     {:ok, view, _html} = live(authed_conn, ~p"/events/#{event.id}/attendance")
 
-    assert has_element?(view, "#group-switcher a", mentoria.name)
+    assert has_element?(view, "#group-switcher a", mentoring_group.name)
 
-    {:ok, mentoria_view, _html} =
+    {:ok, mentoring_group_view, _html} =
       view
-      |> element("#group-switcher a", mentoria.name)
+      |> element("#group-switcher a", mentoring_group.name)
       |> render_click()
       |> follow_redirect(authed_conn)
 
-    assert has_element?(mentoria_view, "p", "Mentoria del Lider")
+    assert has_element?(mentoring_group_view, "p", "Mentoria del Lider")
   end
 
   test "an umbrella group (Red/Zona) the leader manages with no attendance event of its own doesn't clutter 'Otros grupos que lideras'",
@@ -778,7 +782,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       )
       |> Ash.create!()
 
-    red_type =
+    parent_network_type =
       GroupType
       |> Ash.Changeset.for_create(
         :create,
@@ -789,20 +793,20 @@ defmodule SgAdminWeb.AttendanceLiveTest do
 
     # No `Event` anywhere reports to `red_type` — this umbrella never takes
     # its own attendance, only its descendant small groups do.
-    red =
+    parent_network =
       Group
       |> Ash.Changeset.for_create(
         :create,
-        %{name: "Red Neftalí", organization_id: org.id, group_type_id: red_type.id},
+        %{name: "Red Neftalí", organization_id: org.id, group_type_id: parent_network_type.id},
         actor: admin
       )
       |> Ash.create!()
 
-    grupo_pequeno =
+    group_small =
       Group
       |> Ash.Changeset.for_create(
         :create,
-        %{name: "HdC 94", organization_id: org.id, parent_id: red.id},
+        %{name: "HdC 94", organization_id: org.id, parent_id: parent_network.id},
         actor: admin
       )
       |> Ash.create!()
@@ -813,7 +817,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     # The leader is a literal `leader` Membership on both the small group and
     # the Red above it (common in this app's hierarchy — a network leader
     # holds a direct leadership row at more than one level).
-    for group <- [grupo_pequeno, red] do
+    for group <- [group_small, parent_network] do
       Membership
       |> Ash.Changeset.for_create(
         :create,
@@ -823,15 +827,15 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       |> Ash.create!()
     end
 
-    create_tracked_event!(admin, grupo_pequeno)
+    create_tracked_event!(admin, group_small)
 
     {:ok, view, _html} =
       conn
       |> log_in_user(leader_user)
-      |> live(~p"/groups/#{grupo_pequeno.id}/attendance")
+      |> live(~p"/groups/#{group_small.id}/attendance")
 
     refute has_element?(view, "#group-switcher", "Otros grupos que lideras")
-    refute has_element?(view, "#group-switcher a", red.name)
+    refute has_element?(view, "#group-switcher a", parent_network.name)
   end
 
   test "a network coordinator sees the network's attendance-taking descendant groups grouped under its name",
@@ -845,7 +849,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       )
       |> Ash.create!()
 
-    mentoria_type =
+    mentoring_group_type =
       GroupType
       |> Ash.Changeset.for_create(
         :create,
@@ -854,7 +858,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       )
       |> Ash.create!()
 
-    red_type =
+    parent_network_type =
       GroupType
       |> Ash.Changeset.for_create(
         :create,
@@ -863,24 +867,28 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       )
       |> Ash.create!()
 
-    mentoria =
+    mentoring_group =
       Group
       |> Ash.Changeset.for_create(
         :create,
         %{
           name: "Mentoria de la Coordinadora",
           organization_id: org.id,
-          group_type_id: mentoria_type.id
+          group_type_id: mentoring_group_type.id
         },
         actor: admin
       )
       |> Ash.create!()
 
-    red =
+    parent_network =
       Group
       |> Ash.Changeset.for_create(
         :create,
-        %{name: "Hogares de Companerismo", organization_id: org.id, group_type_id: red_type.id},
+        %{
+          name: "Hogares de Companerismo",
+          organization_id: org.id,
+          group_type_id: parent_network_type.id
+        },
         actor: admin
       )
       |> Ash.create!()
@@ -889,7 +897,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       Group
       |> Ash.Changeset.for_create(
         :create,
-        %{name: "HdC 94", organization_id: org.id, parent_id: red.id},
+        %{name: "HdC 94", organization_id: org.id, parent_id: parent_network.id},
         actor: admin
       )
       |> Ash.create!()
@@ -898,7 +906,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       Group
       |> Ash.Changeset.for_create(
         :create,
-        %{name: "HdC 95", organization_id: org.id, parent_id: red.id},
+        %{name: "HdC 95", organization_id: org.id, parent_id: parent_network.id},
         actor: admin
       )
       |> Ash.create!()
@@ -915,7 +923,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     Membership
     |> Ash.Changeset.for_create(
       :create,
-      %{group_id: mentoria.id, profile_id: coordinator_profile.id, role: :leader},
+      %{group_id: mentoring_group.id, profile_id: coordinator_profile.id, role: :leader},
       actor: admin
     )
     |> Ash.create!()
@@ -923,22 +931,22 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     Membership
     |> Ash.Changeset.for_create(
       :create,
-      %{group_id: red.id, profile_id: coordinator_profile.id, role: :coordinator},
+      %{group_id: parent_network.id, profile_id: coordinator_profile.id, role: :coordinator},
       actor: admin
     )
     |> Ash.create!()
 
-    create_tracked_event!(admin, mentoria)
+    create_tracked_event!(admin, mentoring_group)
     create_tracked_event!(admin, hdc_94)
     create_tracked_event!(admin, hdc_95)
 
     authed_conn = log_in_user(conn, coordinator_user)
-    {:ok, view, _html} = live(authed_conn, ~p"/groups/#{mentoria.id}/attendance")
+    {:ok, view, _html} = live(authed_conn, ~p"/groups/#{mentoring_group.id}/attendance")
 
     # The Red itself never takes attendance — it shows up only as the
     # grouping label, not as a clickable row.
-    refute has_element?(view, "#group-switcher a", red.name)
-    assert has_element?(view, "#group-switcher", red.name)
+    refute has_element?(view, "#group-switcher a", parent_network.name)
+    assert has_element?(view, "#group-switcher", parent_network.name)
     assert has_element?(view, "#group-switcher a", hdc_94.name)
     assert has_element?(view, "#group-switcher a", hdc_95.name)
 
@@ -1013,39 +1021,39 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       |> Ash.Changeset.for_create(:create, %{name: "Iglesia"}, actor: admin)
       |> Ash.create!()
 
-    mentoria_type =
+    mentoring_group_type =
       SgAdmin.Groups.GroupType
       |> Ash.Changeset.for_create(:create, %{name: "Mentoria", organization_id: org.id},
         actor: admin
       )
       |> Ash.create!()
 
-    culto =
+    service =
       SgAdmin.Groups.Group
       |> Ash.Changeset.for_create(:create, %{name: "Culto", organization_id: org.id},
         actor: admin
       )
       |> Ash.create!()
 
-    mentoria =
+    mentoring_group =
       SgAdmin.Groups.Group
       |> Ash.Changeset.for_create(
         :create,
         %{
           name: "Mentoria A",
           organization_id: org.id,
-          parent_id: culto.id,
-          group_type_id: mentoria_type.id
+          parent_id: service.id,
+          group_type_id: mentoring_group_type.id
         },
         actor: admin
       )
       |> Ash.create!()
 
-    leader = leader_actor(culto)
+    leader = leader_actor(service)
 
     event =
-      create_tracked_event!(admin, culto,
-        reporting_group_type_id: mentoria_type.id,
+      create_tracked_event!(admin, service,
+        reporting_group_type_id: mentoring_group_type.id,
         weekday: 1
       )
 
@@ -1062,7 +1070,9 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     |> render_click()
 
     [meeting] =
-      SgAdmin.Groups.Meeting |> Ash.Query.filter(group_id == ^culto.id) |> Ash.read!(actor: admin)
+      SgAdmin.Groups.Meeting
+      |> Ash.Query.filter(group_id == ^service.id)
+      |> Ash.read!(actor: admin)
 
     attached_group_ids =
       SgAdmin.Groups.MeetingAttendanceGroup
@@ -1070,7 +1080,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       |> Ash.read!(actor: admin)
       |> Enum.map(& &1.group_id)
 
-    assert mentoria.id in attached_group_ids
+    assert mentoring_group.id in attached_group_ids
   end
 
   test "prev/next week navigation changes the displayed date without creating meetings for weeks not visited",
@@ -1160,7 +1170,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       |> Ash.Changeset.for_create(:create, %{name: "Iglesia"}, actor: admin)
       |> Ash.create!()
 
-    mentoria_type =
+    mentoring_group_type =
       GroupType
       |> Ash.Changeset.for_create(:create, %{name: "Mentoria", organization_id: org.id},
         actor: admin
@@ -1176,7 +1186,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       )
       |> Ash.create!()
 
-    mentoria =
+    mentoring_group =
       Group
       |> Ash.Changeset.for_create(
         :create,
@@ -1184,13 +1194,13 @@ defmodule SgAdminWeb.AttendanceLiveTest do
           name: "Mentoria A",
           organization_id: org.id,
           parent_id: network.id,
-          group_type_id: mentoria_type.id
+          group_type_id: mentoring_group_type.id
         },
         actor: admin
       )
       |> Ash.create!()
 
-    member = create_member!(admin, mentoria)
+    member = create_member!(admin, mentoring_group)
 
     event =
       SgAdmin.Groups.Event
@@ -1200,7 +1210,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
           organization_id: org.id,
           is_recurring?: true,
           tracks_attendance?: true,
-          reporting_group_type_id: mentoria_type.id,
+          reporting_group_type_id: mentoring_group_type.id,
           weekday: SgAdmin.LocalDate.today() |> Date.day_of_week()
         },
         actor: admin
@@ -1237,7 +1247,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       |> Ash.Changeset.for_create(:create, %{name: "Iglesia"}, actor: admin)
       |> Ash.create!()
 
-    mentoria_type =
+    mentoring_group_type =
       GroupType
       |> Ash.Changeset.for_create(:create, %{name: "Mentoria", organization_id: org.id},
         actor: admin
@@ -1253,7 +1263,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       )
       |> Ash.create!()
 
-    mentoria =
+    mentoring_group =
       Group
       |> Ash.Changeset.for_create(
         :create,
@@ -1261,13 +1271,13 @@ defmodule SgAdminWeb.AttendanceLiveTest do
           name: "Mentoria A",
           organization_id: org.id,
           parent_id: network.id,
-          group_type_id: mentoria_type.id
+          group_type_id: mentoring_group_type.id
         },
         actor: admin
       )
       |> Ash.create!()
 
-    member = create_member!(admin, mentoria)
+    member = create_member!(admin, mentoring_group)
 
     event =
       SgAdmin.Groups.Event
@@ -1277,7 +1287,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
           organization_id: org.id,
           is_recurring?: true,
           tracks_attendance?: true,
-          reporting_group_type_id: mentoria_type.id,
+          reporting_group_type_id: mentoring_group_type.id,
           weekday: SgAdmin.LocalDate.today() |> Date.day_of_week()
         },
         actor: admin
@@ -1291,7 +1301,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       conn
       |> log_in_user(admin)
       |> live(
-        ~p"/events/#{event.id}/attendance?week=#{past_week}&viewing_group_id=#{mentoria.id}"
+        ~p"/events/#{event.id}/attendance?week=#{past_week}&viewing_group_id=#{mentoring_group.id}"
       )
 
     refute has_element?(view, "span", member.profile.name)
@@ -1329,7 +1339,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       )
       |> Ash.create!()
 
-    red_norte =
+    parent_network_north =
       Group
       |> Ash.Changeset.for_create(
         :create,
@@ -1338,7 +1348,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       )
       |> Ash.create!()
 
-    red_sur =
+    parent_network_sur =
       Group
       |> Ash.Changeset.for_create(
         :create,
@@ -1354,7 +1364,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
         %{
           name: "Los Olivos",
           organization_id: org.id,
-          parent_id: red_norte.id,
+          parent_id: parent_network_north.id,
           group_type_id: small_group_type.id
         },
         actor: admin
@@ -1368,7 +1378,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
         %{
           name: "Las Higueras",
           organization_id: org.id,
-          parent_id: red_sur.id,
+          parent_id: parent_network_sur.id,
           group_type_id: small_group_type.id
         },
         actor: admin
@@ -1427,7 +1437,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       |> Ash.Changeset.for_create(:create, %{name: "Iglesia"}, actor: admin)
       |> Ash.create!()
 
-    mentoria_type =
+    mentoring_group_type =
       GroupType
       |> Ash.Changeset.for_create(:create, %{name: "Mentoria", organization_id: org.id},
         actor: admin
@@ -1441,7 +1451,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       )
       |> Ash.create!()
 
-    make_mentoria = fn name ->
+    make_mentoring_group = fn name ->
       Group
       |> Ash.Changeset.for_create(
         :create,
@@ -1449,17 +1459,17 @@ defmodule SgAdminWeb.AttendanceLiveTest do
           name: name,
           organization_id: org.id,
           parent_id: network.id,
-          group_type_id: mentoria_type.id
+          group_type_id: mentoring_group_type.id
         },
         actor: admin
       )
       |> Ash.create!()
     end
 
-    mentoria_a = make_mentoria.("Mentoria A")
-    mentoria_b = make_mentoria.("Mentoria B")
-    member_a = create_member!(admin, mentoria_a, name: "Miembro A")
-    create_member!(admin, mentoria_b, name: "Miembro B")
+    mentoring_group_a = make_mentoring_group.("Mentoria A")
+    mentoring_group_b = make_mentoring_group.("Mentoria B")
+    member_a = create_member!(admin, mentoring_group_a, name: "Miembro A")
+    create_member!(admin, mentoring_group_b, name: "Miembro B")
 
     event =
       SgAdmin.Groups.Event
@@ -1469,7 +1479,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
           organization_id: org.id,
           is_recurring?: true,
           tracks_attendance?: true,
-          reporting_group_type_id: mentoria_type.id,
+          reporting_group_type_id: mentoring_group_type.id,
           weekday: SgAdmin.LocalDate.today() |> Date.day_of_week()
         },
         actor: admin
@@ -1477,7 +1487,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       |> Ash.create!()
 
     # Mark Mentoria A fully, from A's own view.
-    a_to = ~p"/events/#{event.id}/attendance?viewing_group_id=#{mentoria_a.id}"
+    a_to = ~p"/events/#{event.id}/attendance?viewing_group_id=#{mentoring_group_a.id}"
     {:ok, view_a, _html} = conn |> log_in_user(admin) |> live(a_to)
 
     [attendance_a] =
@@ -1490,7 +1500,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     |> render_click()
 
     # From Mentoria B's view, A's tag must still read "Listo" and B's "Sin marcar".
-    b_to = ~p"/events/#{event.id}/attendance?viewing_group_id=#{mentoria_b.id}"
+    b_to = ~p"/events/#{event.id}/attendance?viewing_group_id=#{mentoring_group_b.id}"
     {:ok, view_b, _html} = conn |> log_in_user(admin) |> live(b_to)
 
     assert view_b |> element("#group-switcher a", "Mentoria A") |> render() =~ "Listo"
@@ -1529,18 +1539,18 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     admin = admin_actor()
     org = Ash.Seed.seed!(Organization, %{name: "Iglesia #{System.unique_integer()}"})
 
-    culto =
+    service =
       Group
       |> Ash.Changeset.for_create(:create, %{name: "Culto", organization_id: org.id},
         actor: admin
       )
       |> Ash.create!()
 
-    _red =
+    _parent_network =
       Group
       |> Ash.Changeset.for_create(
         :create,
-        %{name: "Red Norte", organization_id: org.id, parent_id: culto.id},
+        %{name: "Red Norte", organization_id: org.id, parent_id: service.id},
         actor: admin
       )
       |> Ash.create!()
@@ -1551,13 +1561,13 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     Membership
     |> Ash.Changeset.for_create(
       :create,
-      %{group_id: culto.id, profile_id: leader_profile.id, role: :leader},
+      %{group_id: service.id, profile_id: leader_profile.id, role: :leader},
       actor: admin
     )
     |> Ash.create!()
 
-    create_member!(admin, culto)
-    event = create_tracked_event!(admin, culto)
+    create_member!(admin, service)
+    event = create_tracked_event!(admin, service)
 
     :telemetry.detach(:attendance_live_test_hierarchy_walk)
     {:ok, leader_profile_binary_id} = Ecto.UUID.dump(leader_profile.id)
@@ -1584,7 +1594,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     {:ok, _view, _html} =
       conn
       |> log_in_user(leader_user)
-      |> live(~p"/groups/#{culto.id}/attendance?event_id=#{event.id}")
+      |> live(~p"/groups/#{service.id}/attendance?event_id=#{event.id}")
 
     seed_query_count =
       Stream.repeatedly(fn ->

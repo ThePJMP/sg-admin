@@ -165,15 +165,15 @@ defmodule SgAdminWeb.AdminGroupsLiveTest do
   test "filters by tipo (select) and by 'solo sin líder' (checkbox)", %{conn: conn} do
     admin = admin_actor()
     org = org!(admin)
-    celula = type!(admin, org, "Célula")
-    zona = type!(admin, org, "Zona")
-    con_lider = group!(admin, org, "Con Líder", group_type_id: celula.id)
-    _sin_lider = group!(admin, org, "Sin Líder", group_type_id: zona.id)
-    leader!(admin, con_lider)
+    cell = type!(admin, org, "Célula")
+    zone = type!(admin, org, "Zona")
+    with_leader = group!(admin, org, "Con Líder", group_type_id: cell.id)
+    _no_leader = group!(admin, org, "Sin Líder", group_type_id: zone.id)
+    leader!(admin, with_leader)
 
     {:ok, view, _} = conn |> log_in_user(admin) |> live(~p"/admin/groups")
 
-    view |> form("form[phx-change='filter_type']", %{"tipo" => "Zona"}) |> render_change()
+    view |> form("form[phx-change='filter_type']", %{"type" => "Zona"}) |> render_change()
 
     html = render(view)
     assert html =~ "Sin Líder"
@@ -182,7 +182,7 @@ defmodule SgAdminWeb.AdminGroupsLiveTest do
     {:ok, view, _} = conn |> log_in_user(admin) |> live(~p"/admin/groups")
 
     view
-    |> form("form[phx-change='toggle_sin_lider']", %{"sin_lider" => "on"})
+    |> form("form[phx-change='toggle_no_leader']", %{"no_leader" => "on"})
     |> render_change()
 
     html = render(view)

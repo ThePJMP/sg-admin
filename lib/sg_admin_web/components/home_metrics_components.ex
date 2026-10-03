@@ -3,7 +3,7 @@ defmodule SgAdminWeb.HomeMetricsComponents do
   The «Métricas» block of `SgAdminWeb.HomeLive` for a network leader: KPIs,
   compliance by group, ranking, people in alert and absence reasons. Every
   piece reads the `NetworkAttendancePanel` map (`panel`) and the current
-  `view` (`:hoy` | `:metricas`, which decides what shows on mobile).
+  `view` (`:today` | `:metrics`, which decides what shows on mobile).
   """
   use SgAdminWeb, :html
 
@@ -21,7 +21,7 @@ defmodule SgAdminWeb.HomeMetricsComponents do
     <div
       class={[
         "grid gap-3",
-        @view != :metricas && "max-lg:hidden"
+        @view != :metrics && "max-lg:hidden"
       ]}
       style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"
     >
@@ -75,7 +75,7 @@ defmodule SgAdminWeb.HomeMetricsComponents do
     <%!-- compliance --%>
     <div class={[
       "rounded-lg border border-base-300 bg-base-100",
-      @view != :hoy && "max-lg:hidden"
+      @view != :today && "max-lg:hidden"
     ]}>
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-base-200 px-4 py-3">
         <div>
@@ -241,7 +241,7 @@ defmodule SgAdminWeb.HomeMetricsComponents do
       :if={@panel.ranking != []}
       class={[
         "rounded-lg border border-base-300 bg-base-100 px-4 pb-4.5 pt-3.5",
-        @view != :metricas && "max-lg:hidden"
+        @view != :metrics && "max-lg:hidden"
       ]}
     >
       <div class="mb-3.5 text-sm font-semibold">
@@ -321,7 +321,7 @@ defmodule SgAdminWeb.HomeMetricsComponents do
     <%!-- absence reasons --%>
     <div class={[
       "rounded-lg border border-base-300 bg-base-100 px-4 pb-4 pt-3.5",
-      @view != :metricas && "max-lg:hidden"
+      @view != :metrics && "max-lg:hidden"
     ]}>
       <div class="mb-3 text-sm font-semibold">
         Razones de ausencia · {period_label(@panel.period)}

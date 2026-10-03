@@ -110,18 +110,18 @@ defmodule SgAdmin.Groups.NetworkAttendancePanelTest do
     cell = group!(actor, org, "Grupo Los Olivos", cell_type)
     choir = group!(actor, org, "Coro Central", choir_type)
 
-    culto = event!(actor, cell, cell_type, "Culto dominical")
-    _ensayo = event!(actor, choir, choir_type, "Ensayo")
+    service = event!(actor, cell, cell_type, "Culto dominical")
+    _rehearsal = event!(actor, choir, choir_type, "Ensayo")
 
     cell_member = member!(actor, cell, "Ana")
     _choir_member = member!(actor, choir, "Beto")
 
-    m = meeting!(actor, cell, culto, ~D[2026-08-24])
+    m = meeting!(actor, cell, service, ~D[2026-08-24])
     mark!(actor, m, cell_member, :present)
 
-    panel = NetworkAttendancePanel.build([cell, choir], actor, event_id: culto.id)
+    panel = NetworkAttendancePanel.build([cell, choir], actor, event_id: service.id)
 
-    assert panel.selected_event.id == culto.id
+    assert panel.selected_event.id == service.id
     group_names = Enum.map(panel.compliance, & &1.group.name)
     assert "Grupo Los Olivos" in group_names
     refute "Coro Central" in group_names
@@ -135,11 +135,13 @@ defmodule SgAdmin.Groups.NetworkAttendancePanelTest do
     _member = member!(actor, cell, "Ana")
 
     _reunion = event!(actor, cell, cell_type, "Reunión de grupo", weekday: 3)
-    culto = event!(actor, cell, cell_type, "Culto dominical", defines_presence?: true, weekday: 7)
+
+    service =
+      event!(actor, cell, cell_type, "Culto dominical", defines_presence?: true, weekday: 7)
 
     panel = NetworkAttendancePanel.build([cell], actor, [])
 
-    assert panel.selected_event.id == culto.id
+    assert panel.selected_event.id == service.id
   end
 
   test "changing the period leaves the compliance week untouched" do
@@ -148,8 +150,8 @@ defmodule SgAdmin.Groups.NetworkAttendancePanelTest do
     cell_type = type!(actor, org, "Grupo")
     cell = group!(actor, org, "Grupo", cell_type)
     _member = member!(actor, cell, "Ana")
-    culto = event!(actor, cell, cell_type, "Culto", defines_presence?: true)
-    _m = meeting!(actor, cell, culto, ~D[2026-08-24])
+    service = event!(actor, cell, cell_type, "Culto", defines_presence?: true)
+    _m = meeting!(actor, cell, service, ~D[2026-08-24])
 
     week = ~D[2026-08-24]
 
@@ -167,10 +169,10 @@ defmodule SgAdmin.Groups.NetworkAttendancePanelTest do
     cell_type = type!(actor, org, "Grupo")
     cell = group!(actor, org, "Grupo Los Olivos", cell_type)
     _member = member!(actor, cell, "Ana")
-    culto = event!(actor, cell, cell_type, "Culto dominical", defines_presence?: true)
+    service = event!(actor, cell, cell_type, "Culto dominical", defines_presence?: true)
 
     week = ~D[2026-08-24]
-    m = meeting!(actor, cell, culto, week)
+    m = meeting!(actor, cell, service, week)
 
     mag =
       SgAdmin.Groups.MeetingAttendanceGroup
@@ -182,7 +184,7 @@ defmodule SgAdmin.Groups.NetworkAttendancePanelTest do
     |> Ash.update!()
 
     panel =
-      NetworkAttendancePanel.build([cell], actor, event_id: culto.id, compliance_week: week)
+      NetworkAttendancePanel.build([cell], actor, event_id: service.id, compliance_week: week)
 
     {reported, total} = panel.kpis.groups_reported
     assert reported == 1

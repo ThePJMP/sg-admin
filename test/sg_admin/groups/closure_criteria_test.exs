@@ -177,7 +177,7 @@ defmodule SgAdmin.Groups.ClosureCriteriaTest do
         )
         |> Ash.create!()
 
-      hogar =
+      household =
         SgAdmin.Groups.Group
         |> Ash.Changeset.for_create(
           :create,
@@ -197,7 +197,7 @@ defmodule SgAdmin.Groups.ClosureCriteriaTest do
       SgAdmin.Groups.Membership
       |> Ash.Changeset.for_create(
         :create,
-        %{profile_id: ctx.person.id, group_id: hogar.id, kind: :guest},
+        %{profile_id: ctx.person.id, group_id: household.id, kind: :guest},
         actor: ctx.admin
       )
       |> Ash.create!()

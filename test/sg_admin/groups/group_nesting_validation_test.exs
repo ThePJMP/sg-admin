@@ -54,12 +54,12 @@ defmodule SgAdmin.Groups.GroupNestingValidationTest do
   test "a root group is accepted when its type allows allow_root?" do
     admin = admin_actor()
     org = create_organization!(admin)
-    red = create_group_type!(admin, "Red", org.id, allow_root?: true)
+    parent_network = create_group_type!(admin, "Red", org.id, allow_root?: true)
 
     assert %Group{} =
              create_group!(admin, %{
                name: "Red Norte",
-               group_type_id: red.id,
+               group_type_id: parent_network.id,
                organization_id: org.id,
                parent_id: nil
              })
@@ -68,7 +68,7 @@ defmodule SgAdmin.Groups.GroupNestingValidationTest do
   test "a root group is rejected when its type does not allow allow_root?" do
     admin = admin_actor()
     org = create_organization!(admin)
-    zona = create_group_type!(admin, "Zona", org.id)
+    zone = create_group_type!(admin, "Zona", org.id)
 
     assert {:error, %Ash.Error.Invalid{}} =
              Group
@@ -76,7 +76,7 @@ defmodule SgAdmin.Groups.GroupNestingValidationTest do
                :create,
                %{
                  name: "Zona Suelta",
-                 group_type_id: zona.id,
+                 group_type_id: zone.id,
                  organization_id: org.id,
                  parent_id: nil
                },
@@ -88,13 +88,13 @@ defmodule SgAdmin.Groups.GroupNestingValidationTest do
   test "a child group is rejected when no nesting rule allows its type under the parent's type" do
     admin = admin_actor()
     org = create_organization!(admin)
-    red = create_group_type!(admin, "Red", org.id, allow_root?: true)
-    zona = create_group_type!(admin, "Zona", org.id)
+    parent_network = create_group_type!(admin, "Red", org.id, allow_root?: true)
+    zone = create_group_type!(admin, "Zona", org.id)
 
     network =
       create_group!(admin, %{
         name: "Red Norte",
-        group_type_id: red.id,
+        group_type_id: parent_network.id,
         organization_id: org.id,
         parent_id: nil
       })
@@ -105,7 +105,7 @@ defmodule SgAdmin.Groups.GroupNestingValidationTest do
                :create,
                %{
                  name: "Zona 1",
-                 group_type_id: zona.id,
+                 group_type_id: zone.id,
                  organization_id: org.id,
                  parent_id: network.id
                },
@@ -117,14 +117,14 @@ defmodule SgAdmin.Groups.GroupNestingValidationTest do
   test "a child group is accepted once a matching nesting rule exists" do
     admin = admin_actor()
     org = create_organization!(admin)
-    red = create_group_type!(admin, "Red", org.id, allow_root?: true)
-    zona = create_group_type!(admin, "Zona", org.id)
-    allow_nesting!(admin, red.id, zona.id)
+    parent_network = create_group_type!(admin, "Red", org.id, allow_root?: true)
+    zone = create_group_type!(admin, "Zona", org.id)
+    allow_nesting!(admin, parent_network.id, zone.id)
 
     network =
       create_group!(admin, %{
         name: "Red Norte",
-        group_type_id: red.id,
+        group_type_id: parent_network.id,
         organization_id: org.id,
         parent_id: nil
       })
@@ -132,7 +132,7 @@ defmodule SgAdmin.Groups.GroupNestingValidationTest do
     assert %Group{} =
              create_group!(admin, %{
                name: "Zona 1",
-               group_type_id: zona.id,
+               group_type_id: zone.id,
                organization_id: org.id,
                parent_id: network.id
              })
@@ -141,13 +141,13 @@ defmodule SgAdmin.Groups.GroupNestingValidationTest do
   test "a type can nest under itself when the admin allows it" do
     admin = admin_actor()
     org = create_organization!(admin)
-    zona = create_group_type!(admin, "Zona", org.id, allow_root?: true)
-    allow_nesting!(admin, zona.id, zona.id)
+    zone = create_group_type!(admin, "Zona", org.id, allow_root?: true)
+    allow_nesting!(admin, zone.id, zone.id)
 
-    parent_zona =
+    parent_zone =
       create_group!(admin, %{
         name: "Zona Padre",
-        group_type_id: zona.id,
+        group_type_id: zone.id,
         organization_id: org.id,
         parent_id: nil
       })
@@ -155,24 +155,24 @@ defmodule SgAdmin.Groups.GroupNestingValidationTest do
     assert %Group{} =
              create_group!(admin, %{
                name: "Zona Hija",
-               group_type_id: zona.id,
+               group_type_id: zone.id,
                organization_id: org.id,
-               parent_id: parent_zona.id
+               parent_id: parent_zone.id
              })
   end
 
   test "updating a group's parent or type re-validates the nesting rule" do
     admin = admin_actor()
     org = create_organization!(admin)
-    red = create_group_type!(admin, "Red", org.id, allow_root?: true)
-    zona = create_group_type!(admin, "Zona", org.id)
-    ministerio = create_group_type!(admin, "Ministerio", org.id, allow_root?: true)
-    allow_nesting!(admin, red.id, zona.id)
+    parent_network = create_group_type!(admin, "Red", org.id, allow_root?: true)
+    zone = create_group_type!(admin, "Zona", org.id)
+    ministry = create_group_type!(admin, "Ministerio", org.id, allow_root?: true)
+    allow_nesting!(admin, parent_network.id, zone.id)
 
     network =
       create_group!(admin, %{
         name: "Red Norte",
-        group_type_id: red.id,
+        group_type_id: parent_network.id,
         organization_id: org.id,
         parent_id: nil
       })
@@ -180,7 +180,7 @@ defmodule SgAdmin.Groups.GroupNestingValidationTest do
     standalone =
       create_group!(admin, %{
         name: "Ministerio de Alabanza",
-        group_type_id: ministerio.id,
+        group_type_id: ministry.id,
         organization_id: org.id,
         parent_id: nil
       })
@@ -190,17 +190,17 @@ defmodule SgAdmin.Groups.GroupNestingValidationTest do
              |> Ash.Changeset.for_update(:update, %{parent_id: network.id}, actor: admin)
              |> Ash.update()
 
-    zona_group =
+    zone_group =
       create_group!(admin, %{
         name: "Zona 1",
-        group_type_id: zona.id,
+        group_type_id: zone.id,
         organization_id: org.id,
         parent_id: network.id
       })
 
     assert {:error, %Ash.Error.Invalid{}} =
-             zona_group
-             |> Ash.Changeset.for_update(:update, %{group_type_id: ministerio.id}, actor: admin)
+             zone_group
+             |> Ash.Changeset.for_update(:update, %{group_type_id: ministry.id}, actor: admin)
              |> Ash.update()
   end
 end

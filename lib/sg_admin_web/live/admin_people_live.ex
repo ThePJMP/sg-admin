@@ -219,9 +219,9 @@ defmodule SgAdminWeb.AdminPeopleLive do
   defp memberships(%{memberships: m}) when is_list(m), do: m
   defp memberships(_), do: []
 
-  defp red_name(nil, _by_id), do: nil
-  defp red_name(%{parent_id: nil}, _by_id), do: nil
-  defp red_name(group, by_id), do: root(group, by_id, 0) |> then(&(&1 && &1.name))
+  defp network_name(nil, _by_id), do: nil
+  defp network_name(%{parent_id: nil}, _by_id), do: nil
+  defp network_name(group, by_id), do: root(group, by_id, 0) |> then(&(&1 && &1.name))
 
   defp root(%{parent_id: nil} = group, _by_id, _hops), do: group
   defp root(group, _by_id, hops) when hops >= 10, do: group
@@ -277,7 +277,7 @@ defmodule SgAdminWeb.AdminPeopleLive do
           <.admin_pill :if={!group} kind={:alert}>Sin grupo</.admin_pill>
         </:col>
         <:col :let={profile} label="Red" class="text-base-content/70">
-          {red_name(primary_group(profile), @groups_by_id) || "—"}
+          {network_name(primary_group(profile), @groups_by_id) || "—"}
         </:col>
         <:col
           :let={profile}

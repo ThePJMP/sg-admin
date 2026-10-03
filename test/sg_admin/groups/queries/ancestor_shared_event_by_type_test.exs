@@ -70,121 +70,121 @@ defmodule SgAdmin.Groups.Queries.AncestorSharedEventByTypeTest do
     test "finds an event on the group's own organizing group" do
       admin = admin_actor()
       org = create_organization!(admin)
-      mentoria_type = create_group_type!(admin, org.id, "Mentoria")
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
+      mentoring_type = create_group_type!(admin, org.id, "Mentoria")
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
 
       event =
         create_recurring_event!(admin,
-          group_id: culto.id,
-          reporting_group_type_id: mentoria_type.id
+          group_id: service.id,
+          reporting_group_type_id: mentoring_type.id
         )
 
-      assert [found] = AncestorSharedEventByType.find(culto.id, mentoria_type.id)
+      assert [found] = AncestorSharedEventByType.find(service.id, mentoring_type.id)
       assert found.id == event.id
     end
 
     test "finds more than one event on the group's own organizing group when the GroupType feeds several" do
       admin = admin_actor()
       org = create_organization!(admin)
-      mentoria_type = create_group_type!(admin, org.id, "Mentoria")
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
+      mentoring_type = create_group_type!(admin, org.id, "Mentoria")
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
 
       event_a =
         create_recurring_event!(admin,
-          group_id: culto.id,
-          reporting_group_type_id: mentoria_type.id
+          group_id: service.id,
+          reporting_group_type_id: mentoring_type.id
         )
 
       event_b =
         create_recurring_event!(admin,
-          group_id: culto.id,
-          reporting_group_type_id: mentoria_type.id,
+          group_id: service.id,
+          reporting_group_type_id: mentoring_type.id,
           weekday: 3
         )
 
-      found = AncestorSharedEventByType.find(culto.id, mentoria_type.id)
+      found = AncestorSharedEventByType.find(service.id, mentoring_type.id)
       assert Enum.map(found, & &1.id) |> Enum.sort() == Enum.sort([event_a.id, event_b.id])
     end
 
     test "finds an event declared on an ancestor group" do
       admin = admin_actor()
       org = create_organization!(admin)
-      mentoria_type = create_group_type!(admin, org.id, "Mentoria")
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
-      red = create_group!(admin, name: "Red", organization_id: org.id, parent_id: culto.id)
+      mentoring_type = create_group_type!(admin, org.id, "Mentoria")
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
+      network = create_group!(admin, name: "Red", organization_id: org.id, parent_id: service.id)
 
-      mentoria =
+      mentoring =
         create_group!(admin,
           name: "Mentoria",
           organization_id: org.id,
-          parent_id: red.id,
-          group_type_id: mentoria_type.id
+          parent_id: network.id,
+          group_type_id: mentoring_type.id
         )
 
       event =
         create_recurring_event!(admin,
-          group_id: culto.id,
-          reporting_group_type_id: mentoria_type.id
+          group_id: service.id,
+          reporting_group_type_id: mentoring_type.id
         )
 
-      assert [found] = AncestorSharedEventByType.find(mentoria.id, mentoria_type.id)
+      assert [found] = AncestorSharedEventByType.find(mentoring.id, mentoring_type.id)
       assert found.id == event.id
     end
 
     test "returns an empty list when no ancestor has a matching event" do
       admin = admin_actor()
       org = create_organization!(admin)
-      mentoria_type = create_group_type!(admin, org.id, "Mentoria")
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
+      mentoring_type = create_group_type!(admin, org.id, "Mentoria")
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
 
-      assert AncestorSharedEventByType.find(culto.id, mentoria_type.id) == []
+      assert AncestorSharedEventByType.find(service.id, mentoring_type.id) == []
     end
 
     test "returns an empty list when the ancestor's event is archived" do
       admin = admin_actor()
       org = create_organization!(admin)
-      mentoria_type = create_group_type!(admin, org.id, "Mentoria")
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
+      mentoring_type = create_group_type!(admin, org.id, "Mentoria")
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
 
       create_recurring_event!(admin,
-        group_id: culto.id,
-        reporting_group_type_id: mentoria_type.id,
+        group_id: service.id,
+        reporting_group_type_id: mentoring_type.id,
         archived: true
       )
 
-      assert AncestorSharedEventByType.find(culto.id, mentoria_type.id) == []
+      assert AncestorSharedEventByType.find(service.id, mentoring_type.id) == []
     end
 
     test "does not see an event on an unrelated group outside the ancestor chain" do
       admin = admin_actor()
       org = create_organization!(admin)
-      mentoria_type = create_group_type!(admin, org.id, "Mentoria")
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
-      otro_culto = create_group!(admin, name: "Otro Culto", organization_id: org.id)
+      mentoring_type = create_group_type!(admin, org.id, "Mentoria")
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
+      other_service = create_group!(admin, name: "Otro Culto", organization_id: org.id)
 
       create_recurring_event!(admin,
-        group_id: otro_culto.id,
-        reporting_group_type_id: mentoria_type.id
+        group_id: other_service.id,
+        reporting_group_type_id: mentoring_type.id
       )
 
-      assert AncestorSharedEventByType.find(culto.id, mentoria_type.id) == []
+      assert AncestorSharedEventByType.find(service.id, mentoring_type.id) == []
     end
 
     test "returns an empty list when group_id is nil" do
       admin = admin_actor()
       org = create_organization!(admin)
-      mentoria_type = create_group_type!(admin, org.id, "Mentoria")
+      mentoring_type = create_group_type!(admin, org.id, "Mentoria")
       _ = org
 
-      assert AncestorSharedEventByType.find(nil, mentoria_type.id) == []
+      assert AncestorSharedEventByType.find(nil, mentoring_type.id) == []
     end
 
     test "returns an empty list when group_type_id is nil" do
       admin = admin_actor()
       org = create_organization!(admin)
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
 
-      assert AncestorSharedEventByType.find(culto.id, nil) == []
+      assert AncestorSharedEventByType.find(service.id, nil) == []
     end
   end
 
@@ -192,13 +192,13 @@ defmodule SgAdmin.Groups.Queries.AncestorSharedEventByTypeTest do
     test "prefers a group-scoped ancestor event over the organization-scoped one" do
       admin = admin_actor()
       org = create_organization!(admin)
-      mentoria_type = create_group_type!(admin, org.id, "Mentoria")
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
+      mentoring_type = create_group_type!(admin, org.id, "Mentoria")
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
 
       group_event =
         create_recurring_event!(admin,
-          group_id: culto.id,
-          reporting_group_type_id: mentoria_type.id
+          group_id: service.id,
+          reporting_group_type_id: mentoring_type.id
         )
 
       Event
@@ -208,7 +208,7 @@ defmodule SgAdmin.Groups.Queries.AncestorSharedEventByTypeTest do
           organization_id: org.id,
           is_recurring?: true,
           tracks_attendance?: true,
-          reporting_group_type_id: mentoria_type.id,
+          reporting_group_type_id: mentoring_type.id,
           weekday: 3
         },
         actor: admin
@@ -217,8 +217,8 @@ defmodule SgAdmin.Groups.Queries.AncestorSharedEventByTypeTest do
 
       assert [found] =
                AncestorSharedEventByType.find_with_org_fallback(
-                 culto.id,
-                 mentoria_type.id,
+                 service.id,
+                 mentoring_type.id,
                  org.id
                )
 
@@ -228,15 +228,15 @@ defmodule SgAdmin.Groups.Queries.AncestorSharedEventByTypeTest do
     test "falls back to an organization-scoped event when no ancestor matches" do
       admin = admin_actor()
       org = create_organization!(admin)
-      mentoria_type = create_group_type!(admin, org.id, "Mentoria")
-      red = create_group!(admin, name: "Red Norte", organization_id: org.id)
+      mentoring_type = create_group_type!(admin, org.id, "Mentoria")
+      network = create_group!(admin, name: "Red Norte", organization_id: org.id)
 
-      mentoria =
+      mentoring =
         create_group!(admin,
           name: "Mentoria",
           organization_id: org.id,
-          parent_id: red.id,
-          group_type_id: mentoria_type.id
+          parent_id: network.id,
+          group_type_id: mentoring_type.id
         )
 
       org_event =
@@ -247,7 +247,7 @@ defmodule SgAdmin.Groups.Queries.AncestorSharedEventByTypeTest do
             organization_id: org.id,
             is_recurring?: true,
             tracks_attendance?: true,
-            reporting_group_type_id: mentoria_type.id,
+            reporting_group_type_id: mentoring_type.id,
             weekday: 3
           },
           actor: admin
@@ -256,8 +256,8 @@ defmodule SgAdmin.Groups.Queries.AncestorSharedEventByTypeTest do
 
       assert [found] =
                AncestorSharedEventByType.find_with_org_fallback(
-                 mentoria.id,
-                 mentoria_type.id,
+                 mentoring.id,
+                 mentoring_type.id,
                  org.id
                )
 
@@ -267,15 +267,15 @@ defmodule SgAdmin.Groups.Queries.AncestorSharedEventByTypeTest do
     test "returns every matching organization-scoped event when no ancestor matches" do
       admin = admin_actor()
       org = create_organization!(admin)
-      mentoria_type = create_group_type!(admin, org.id, "Mentoria")
-      red = create_group!(admin, name: "Red Norte", organization_id: org.id)
+      mentoring_type = create_group_type!(admin, org.id, "Mentoria")
+      network = create_group!(admin, name: "Red Norte", organization_id: org.id)
 
-      mentoria =
+      mentoring =
         create_group!(admin,
           name: "Mentoria",
           organization_id: org.id,
-          parent_id: red.id,
-          group_type_id: mentoria_type.id
+          parent_id: network.id,
+          group_type_id: mentoring_type.id
         )
 
       event_a =
@@ -286,7 +286,7 @@ defmodule SgAdmin.Groups.Queries.AncestorSharedEventByTypeTest do
             organization_id: org.id,
             is_recurring?: true,
             tracks_attendance?: true,
-            reporting_group_type_id: mentoria_type.id,
+            reporting_group_type_id: mentoring_type.id,
             weekday: 3
           },
           actor: admin
@@ -301,7 +301,7 @@ defmodule SgAdmin.Groups.Queries.AncestorSharedEventByTypeTest do
             organization_id: org.id,
             is_recurring?: true,
             tracks_attendance?: true,
-            reporting_group_type_id: mentoria_type.id,
+            reporting_group_type_id: mentoring_type.id,
             weekday: 7
           },
           actor: admin
@@ -309,7 +309,7 @@ defmodule SgAdmin.Groups.Queries.AncestorSharedEventByTypeTest do
         |> Ash.create!()
 
       found =
-        AncestorSharedEventByType.find_with_org_fallback(mentoria.id, mentoria_type.id, org.id)
+        AncestorSharedEventByType.find_with_org_fallback(mentoring.id, mentoring_type.id, org.id)
 
       assert Enum.map(found, & &1.id) |> Enum.sort() == Enum.sort([event_a.id, event_b.id])
     end
@@ -317,10 +317,14 @@ defmodule SgAdmin.Groups.Queries.AncestorSharedEventByTypeTest do
     test "returns an empty list when neither a group-scoped nor an organization-scoped event matches" do
       admin = admin_actor()
       org = create_organization!(admin)
-      mentoria_type = create_group_type!(admin, org.id, "Mentoria")
-      culto = create_group!(admin, name: "Culto", organization_id: org.id)
+      mentoring_type = create_group_type!(admin, org.id, "Mentoria")
+      service = create_group!(admin, name: "Culto", organization_id: org.id)
 
-      assert AncestorSharedEventByType.find_with_org_fallback(culto.id, mentoria_type.id, org.id) ==
+      assert AncestorSharedEventByType.find_with_org_fallback(
+               service.id,
+               mentoring_type.id,
+               org.id
+             ) ==
                []
     end
   end

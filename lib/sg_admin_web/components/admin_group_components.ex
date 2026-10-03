@@ -1,7 +1,7 @@
 defmodule SgAdminWeb.AdminGroupComponents do
   @moduledoc """
   Sections of the admin group detail (`SgAdminWeb.AdminGroupLive`): identity
-  form, «Dentro de», responsables, people, the registro card and the
+  form, «Dentro de», leadership, people, the registro card and the
   «Añadir personas» modal. Events (`phx-click`, `phx-submit`) go to the
   parent LiveView.
   """
@@ -109,9 +109,9 @@ defmodule SgAdminWeb.AdminGroupComponents do
   @doc "Leadership roles and their people, flagging leaders with no account."
   attr :group, :map, required: true
   attr :group_type_settings, :any, required: true
-  attr :responsables, :list, required: true
+  attr :leadership, :list, required: true
 
-  def responsables_section(assigns) do
+  def leadership_section(assigns) do
     ~H"""
     <section>
       <h3 class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
@@ -128,7 +128,7 @@ defmodule SgAdminWeb.AdminGroupComponents do
 
       <div class="mt-2 rounded-lg border border-base-300 bg-base-100">
         <div
-          :for={{role, people} <- @responsables}
+          :for={{role, people} <- @leadership}
           class="flex gap-4 border-b border-base-200 px-4 py-3.5"
         >
           <div class="w-[104px] flex-none pt-0.5 text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
@@ -138,7 +138,7 @@ defmodule SgAdminWeb.AdminGroupComponents do
             <p :if={people == []} class="text-sm text-base-content/70">Sin asignar</p>
             <div :for={m <- people} class="flex flex-wrap items-center gap-2">
               <span class="text-sm font-semibold">{m.profile.name}</span>
-              <% {kind, text} = responsable_status(m) %>
+              <% {kind, text} = leadership_status(m) %>
               <.admin_pill kind={kind}>{text}</.admin_pill>
             </div>
           </div>
@@ -280,10 +280,10 @@ defmodule SgAdminWeb.AdminGroupComponents do
 
   @doc "Side card with the group's attendance record and the events its type reports to."
   attr :group, :map, required: true
-  attr :registro, :map, required: true
+  attr :attendance_record, :map, required: true
   attr :reporting_events, :list, required: true
 
-  def registro_aside(assigns) do
+  def attendance_record_card(assigns) do
     ~H"""
     <aside class="space-y-5">
       <div class="rounded-lg border border-base-300 bg-base-100 p-4">
@@ -318,17 +318,17 @@ defmodule SgAdminWeb.AdminGroupComponents do
           Registro
         </div>
         <div class="mt-2 text-4xl font-extrabold tracking-tight tabular-nums">
-          {@registro.weeks_with_meeting}/{@registro.window}
+          {@attendance_record.weeks_with_meeting}/{@attendance_record.window}
         </div>
         <div class="mt-0.5 text-xs text-base-content/70">
-          de las últimas {@registro.window} semanas con registro
+          de las últimas {@attendance_record.window} semanas con registro
         </div>
         <div class="my-4 h-px bg-base-200"></div>
         <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[13px]">
           <dt class="text-base-content/70">Personas activas</dt>
-          <dd class="font-semibold">{@registro.active_people}</dd>
+          <dd class="font-semibold">{@attendance_record.active_people}</dd>
           <dt class="text-base-content/70">En riesgo hoy</dt>
-          <dd class="font-semibold">{@registro.at_risk}</dd>
+          <dd class="font-semibold">{@attendance_record.at_risk}</dd>
         </dl>
         <p class="mt-3 text-xs text-base-content/70">
           Los porcentajes de asistencia viven en el Panel de red, acotados a un evento.
@@ -495,11 +495,11 @@ defmodule SgAdminWeb.AdminGroupComponents do
 
   # Account status of a person in a leadership role, for the Responsables card.
   # A leader with no user can't take attendance — that's the one flagged red.
-  defp responsable_status(%{profile: %{user: %{id: _}}} = m), do: {:tag, access_label(m)}
+  defp leadership_status(%{profile: %{user: %{id: _}}} = m), do: {:tag, access_label(m)}
 
-  defp responsable_status(%{role: :leader}), do: {:alert, "Sin cuenta: no puede registrar"}
+  defp leadership_status(%{role: :leader}), do: {:alert, "Sin cuenta: no puede registrar"}
 
-  defp responsable_status(_m), do: {:tag, "Sin cuenta"}
+  defp leadership_status(_m), do: {:tag, "Sin cuenta"}
 
   defp access_label(%{profile: %{user: %{id: _}}} = m) do
     case m.role do

@@ -54,7 +54,7 @@ defmodule SgAdminWeb.MembersLive do
       )
       |> Enum.sort_by(&{row_rank(&1), &1.profile.name})
 
-    responsables =
+    leadership =
       for role <- [:coordinator, :leader, :sub_leader] do
         {role,
          Enum.filter(
@@ -87,14 +87,14 @@ defmodule SgAdminWeb.MembersLive do
     |> assign(
       group: group,
       memberships: memberships,
-      responsables: responsables,
+      leadership: leadership,
       group_type_settings: group.group_type && group.group_type.settings,
       tracked_events: tracked_events,
       reporting_events: reporting_events,
       member_profile_ids: member_profile_ids,
       catalog: GroupRoster.catalog(actor, group.organization_id),
       last_attendance: GroupRoster.last_attendance(id),
-      registro: registro(id, memberships),
+      attendance_record: attendance_record(id, memberships),
       switcher_rows: switcher_rows(actor, group.id),
       page_title: "Miembros — #{group.name}"
     )
@@ -136,7 +136,7 @@ defmodule SgAdminWeb.MembersLive do
   defp row_rank(%{active: true}), do: 1
   defp row_rank(_), do: 2
 
-  defp registro(group_id, memberships) do
+  defp attendance_record(group_id, memberships) do
     anchor = Date.beginning_of_week(SgAdmin.LocalDate.today())
     cutoff = Date.add(anchor, -7 * 6)
 
@@ -351,10 +351,10 @@ defmodule SgAdminWeb.MembersLive do
                 tracked_events={@tracked_events}
               />
 
-              <MembersComponents.responsables_section
+              <MembersComponents.leadership_section
                 group={@group}
                 group_type_settings={@group_type_settings}
-                responsables={@responsables}
+                leadership={@leadership}
               />
 
               <MembersComponents.people_section
@@ -367,8 +367,8 @@ defmodule SgAdminWeb.MembersLive do
               />
             </div>
 
-            <MembersComponents.registro_aside
-              registro={@registro}
+            <MembersComponents.attendance_record_card
+              attendance_record={@attendance_record}
               reporting_events={@reporting_events}
             />
           </div>

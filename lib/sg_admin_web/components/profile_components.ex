@@ -224,9 +224,9 @@ defmodule SgAdminWeb.ProfileComponents do
             :if={@profile.phone}
             href={
               ContactLinks.whatsapp(@profile.phone, :first_contact, %{
-                nombre: @profile.first_name || @profile.name,
-                lider: @current_profile.name,
-                grupo: first_group_name(@memberships) || "tu grupo"
+                name: @profile.first_name || @profile.name,
+                leader: @current_profile.name,
+                group: first_group_name(@memberships) || "tu grupo"
               })
             }
             target="_blank"

@@ -655,9 +655,9 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
         :if={!@contact && @profile.phone}
         href={
           ContactLinks.whatsapp(@profile.phone, :first_contact, %{
-            nombre: @profile.first_name || @profile.name,
-            lider: @leader_name,
-            grupo: @group_name
+            name: @profile.first_name || @profile.name,
+            leader: @leader_name,
+            group: @group_name
           })
         }
         target="_blank"

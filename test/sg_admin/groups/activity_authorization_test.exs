@@ -35,38 +35,38 @@ defmodule SgAdmin.Groups.ActivityAuthorizationTest do
   defp setup! do
     admin = admin_actor()
     org = create_organization!(admin)
-    norte = create_group!(admin, "Norte", org.id)
+    north = create_group!(admin, "Norte", org.id)
 
     a =
       Ash.Seed.seed!(Groups.Group, %{
         name: "A",
         organization_id: org.id,
-        parent_id: norte.id
+        parent_id: north.id
       })
 
     b =
       Ash.Seed.seed!(Groups.Group, %{
         name: "B",
         organization_id: org.id,
-        parent_id: norte.id
+        parent_id: north.id
       })
 
-    {boss, _} = leader_of!(admin, norte, "Boss")
-    {lider_a, _} = leader_of!(admin, a, "Lider A")
-    {lider_b, _} = leader_of!(admin, b, "Lider B")
-    {_, persona_a} = profile_user!("Persona A")
-    add_member!(admin, a, persona_a)
+    {boss, _} = leader_of!(admin, north, "Boss")
+    {leader_a, _} = leader_of!(admin, a, "Lider A")
+    {leader_b, _} = leader_of!(admin, b, "Lider B")
+    {_, person_a} = profile_user!("Persona A")
+    add_member!(admin, a, person_a)
 
     %{
       admin: admin,
       org: org,
-      norte: norte,
+      north: north,
       a: a,
       b: b,
       boss: boss,
-      lider_a: lider_a,
-      lider_b: lider_b,
-      persona_a: persona_a
+      leader_a: leader_a,
+      leader_b: leader_b,
+      person_a: person_a
     }
   end
 
@@ -74,13 +74,13 @@ defmodule SgAdmin.Groups.ActivityAuthorizationTest do
     test "the leader of the person's group can log, a sibling leader cannot" do
       ctx = setup!()
 
-      assert {:ok, _} = log!(ctx.lider_a, %{profile_id: ctx.persona_a.id})
-      assert {:error, %Ash.Error.Forbidden{}} = log!(ctx.lider_b, %{profile_id: ctx.persona_a.id})
+      assert {:ok, _} = log!(ctx.leader_a, %{profile_id: ctx.person_a.id})
+      assert {:error, %Ash.Error.Forbidden{}} = log!(ctx.leader_b, %{profile_id: ctx.person_a.id})
     end
 
     test "a leader of an ancestor group can log" do
       ctx = setup!()
-      assert {:ok, _} = log!(ctx.boss, %{profile_id: ctx.persona_a.id})
+      assert {:ok, _} = log!(ctx.boss, %{profile_id: ctx.person_a.id})
     end
   end
 
@@ -88,14 +88,14 @@ defmodule SgAdmin.Groups.ActivityAuthorizationTest do
     test "leader of the group or an ancestor can log, a sibling leader cannot" do
       ctx = setup!()
 
-      assert {:ok, _} = log!(ctx.lider_a, %{group_id: ctx.a.id})
+      assert {:ok, _} = log!(ctx.leader_a, %{group_id: ctx.a.id})
       assert {:ok, _} = log!(ctx.boss, %{group_id: ctx.a.id})
-      assert {:error, %Ash.Error.Forbidden{}} = log!(ctx.lider_b, %{group_id: ctx.a.id})
+      assert {:error, %Ash.Error.Forbidden{}} = log!(ctx.leader_b, %{group_id: ctx.a.id})
     end
 
     test "a leader of a child group cannot log against the parent group" do
       ctx = setup!()
-      assert {:error, %Ash.Error.Forbidden{}} = log!(ctx.lider_a, %{group_id: ctx.norte.id})
+      assert {:error, %Ash.Error.Forbidden{}} = log!(ctx.leader_a, %{group_id: ctx.north.id})
     end
   end
 
@@ -113,9 +113,9 @@ defmodule SgAdmin.Groups.ActivityAuthorizationTest do
       ctx = setup!()
       event = event_in!(ctx.a)
 
-      assert {:ok, _} = log!(ctx.lider_a, %{event_id: event.id})
+      assert {:ok, _} = log!(ctx.leader_a, %{event_id: event.id})
       assert {:ok, _} = log!(ctx.boss, %{event_id: event.id})
-      assert {:error, %Ash.Error.Forbidden{}} = log!(ctx.lider_b, %{event_id: event.id})
+      assert {:error, %Ash.Error.Forbidden{}} = log!(ctx.leader_b, %{event_id: event.id})
     end
 
     test "an organization-scoped event (no group) is admin-only" do
@@ -137,7 +137,7 @@ defmodule SgAdmin.Groups.ActivityAuthorizationTest do
   describe "personal activity (no target)" do
     test "any actor with a profile may log their own" do
       ctx = setup!()
-      assert {:ok, _} = log!(ctx.lider_b, %{})
+      assert {:ok, _} = log!(ctx.leader_b, %{})
     end
   end
 
@@ -149,18 +149,18 @@ defmodule SgAdmin.Groups.ActivityAuthorizationTest do
         Activity
         |> Ash.Changeset.for_create(
           :add_task,
-          %{body: "Visitar", profile_id: ctx.persona_a.id, assigned_to_id: ctx.persona_a.id},
-          actor: ctx.lider_a
+          %{body: "Visitar", profile_id: ctx.person_a.id, assigned_to_id: ctx.person_a.id},
+          actor: ctx.leader_a
         )
         |> Ash.create()
 
       assert {:error, %Ash.Error.Forbidden{}} =
-               FollowUp.complete_activity(task, actor: ctx.lider_b)
+               FollowUp.complete_activity(task, actor: ctx.leader_b)
 
       assert {:error, %Ash.Error.Forbidden{}} =
-               FollowUp.postpone_activity(task, actor: ctx.lider_b)
+               FollowUp.postpone_activity(task, actor: ctx.leader_b)
 
-      assert {:ok, _} = FollowUp.complete_activity(task, actor: ctx.lider_a)
+      assert {:ok, _} = FollowUp.complete_activity(task, actor: ctx.leader_a)
     end
   end
 
@@ -170,7 +170,7 @@ defmodule SgAdmin.Groups.ActivityAuthorizationTest do
       ghost = Ash.Seed.seed!(User, %{email: "ghost-#{System.unique_integer()}@example.com"})
 
       assert {:error, %Ash.Error.Forbidden{}} = log!(ghost, %{group_id: ctx.a.id})
-      assert {:error, %Ash.Error.Forbidden{}} = log!(ghost, %{profile_id: ctx.persona_a.id})
+      assert {:error, %Ash.Error.Forbidden{}} = log!(ghost, %{profile_id: ctx.person_a.id})
     end
   end
 end

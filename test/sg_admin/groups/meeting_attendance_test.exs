@@ -349,19 +349,19 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
 
     test "attaching a second group generates attendances for that group too, without touching the first" do
       actor = admin_actor()
-      culto = create_group!(actor, name: "Culto")
-      mentoria = create_group!(actor, name: "Mentoria")
-      mentoria_membership = create_membership!(actor, mentoria)
+      service = create_group!(actor, name: "Culto")
+      mentoring = create_group!(actor, name: "Mentoria")
+      mentoring_membership = create_membership!(actor, mentoring)
 
       meeting =
         Meeting
-        |> Ash.Changeset.for_create(:create, %{group_id: culto.id, week_date: ~D[2026-07-20]},
+        |> Ash.Changeset.for_create(:create, %{group_id: service.id, week_date: ~D[2026-07-20]},
           actor: actor
         )
         |> Ash.create!()
 
       MeetingAttendanceGroup
-      |> Ash.Changeset.for_create(:create, %{meeting_id: meeting.id, group_id: mentoria.id},
+      |> Ash.Changeset.for_create(:create, %{meeting_id: meeting.id, group_id: mentoring.id},
         actor: actor
       )
       |> Ash.create!()
@@ -370,26 +370,26 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
 
       assert length(attendances) == 1
       assert [%Attendance{profile_id: profile_id}] = attendances
-      assert profile_id == mentoria_membership.profile_id
+      assert profile_id == mentoring_membership.profile_id
     end
 
     test "a meeting can have multiple attendance groups, each contributing its own roster" do
       actor = admin_actor()
-      culto = create_group!(actor, name: "Culto")
-      mentoria_a = create_group!(actor, name: "Mentoria A")
-      mentoria_b = create_group!(actor, name: "Mentoria B")
+      service = create_group!(actor, name: "Culto")
+      mentoring_a = create_group!(actor, name: "Mentoria A")
+      mentoring_b = create_group!(actor, name: "Mentoria B")
 
-      membership_a = create_membership!(actor, mentoria_a)
-      membership_b = create_membership!(actor, mentoria_b)
+      membership_a = create_membership!(actor, mentoring_a)
+      membership_b = create_membership!(actor, mentoring_b)
 
       meeting =
         Meeting
-        |> Ash.Changeset.for_create(:create, %{group_id: culto.id, week_date: ~D[2026-07-20]},
+        |> Ash.Changeset.for_create(:create, %{group_id: service.id, week_date: ~D[2026-07-20]},
           actor: actor
         )
         |> Ash.create!()
 
-      for group <- [mentoria_a, mentoria_b] do
+      for group <- [mentoring_a, mentoring_b] do
         MeetingAttendanceGroup
         |> Ash.Changeset.for_create(:create, %{meeting_id: meeting.id, group_id: group.id},
           actor: actor
@@ -407,18 +407,18 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
 
     test "a meeting_attendance_group cannot be created twice for the same meeting+group pair" do
       actor = admin_actor()
-      culto = create_group!(actor, name: "Culto")
-      mentoria = create_group!(actor, name: "Mentoria")
+      service = create_group!(actor, name: "Culto")
+      mentoring = create_group!(actor, name: "Mentoria")
 
       meeting =
         Meeting
-        |> Ash.Changeset.for_create(:create, %{group_id: culto.id, week_date: ~D[2026-07-20]},
+        |> Ash.Changeset.for_create(:create, %{group_id: service.id, week_date: ~D[2026-07-20]},
           actor: actor
         )
         |> Ash.create!()
 
       MeetingAttendanceGroup
-      |> Ash.Changeset.for_create(:create, %{meeting_id: meeting.id, group_id: mentoria.id},
+      |> Ash.Changeset.for_create(:create, %{meeting_id: meeting.id, group_id: mentoring.id},
         actor: actor
       )
       |> Ash.create!()
@@ -427,7 +427,7 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
                MeetingAttendanceGroup
                |> Ash.Changeset.for_create(
                  :create,
-                 %{meeting_id: meeting.id, group_id: mentoria.id},
+                 %{meeting_id: meeting.id, group_id: mentoring.id},
                  actor: actor
                )
                |> Ash.create()
@@ -436,13 +436,13 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
     test "a leader of the meeting's organizing group can attach an unrelated group" do
       admin = admin_actor()
       {leader_user, leader_profile} = actor_with_profile!("Encargado Culto")
-      culto = create_group!(admin, name: "Culto")
-      assign_leader!(admin, culto, leader_profile)
-      mentoria = create_group!(admin, name: "Mentoria")
+      service = create_group!(admin, name: "Culto")
+      assign_leader!(admin, service, leader_profile)
+      mentoring = create_group!(admin, name: "Mentoria")
 
       meeting =
         Meeting
-        |> Ash.Changeset.for_create(:create, %{group_id: culto.id, week_date: ~D[2026-07-20]},
+        |> Ash.Changeset.for_create(:create, %{group_id: service.id, week_date: ~D[2026-07-20]},
           actor: admin
         )
         |> Ash.create!()
@@ -451,7 +451,7 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
                MeetingAttendanceGroup
                |> Ash.Changeset.for_create(
                  :create,
-                 %{meeting_id: meeting.id, group_id: mentoria.id},
+                 %{meeting_id: meeting.id, group_id: mentoring.id},
                  actor: leader_user
                )
                |> Ash.create()
@@ -459,14 +459,14 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
 
     test "a leader who only manages the attached group, not the organizing group, cannot attach it" do
       admin = admin_actor()
-      culto = create_group!(admin, name: "Culto")
+      service = create_group!(admin, name: "Culto")
       {mentor_user, mentor_profile} = actor_with_profile!("Mentor")
-      mentoria = create_group!(admin, name: "Mentoria")
-      assign_leader!(admin, mentoria, mentor_profile)
+      mentoring = create_group!(admin, name: "Mentoria")
+      assign_leader!(admin, mentoring, mentor_profile)
 
       meeting =
         Meeting
-        |> Ash.Changeset.for_create(:create, %{group_id: culto.id, week_date: ~D[2026-07-20]},
+        |> Ash.Changeset.for_create(:create, %{group_id: service.id, week_date: ~D[2026-07-20]},
           actor: admin
         )
         |> Ash.create!()
@@ -475,7 +475,7 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
                MeetingAttendanceGroup
                |> Ash.Changeset.for_create(
                  :create,
-                 %{meeting_id: meeting.id, group_id: mentoria.id},
+                 %{meeting_id: meeting.id, group_id: mentoring.id},
                  actor: mentor_user
                )
                |> Ash.create()
