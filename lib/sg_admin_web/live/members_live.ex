@@ -17,11 +17,10 @@ defmodule SgAdminWeb.MembersLive do
   policy would technically allow a recursive leader to make them too.
   """
   use SgAdminWeb, :live_view
-  require Ash.Query
 
-  alias SgAdmin.Accounts.Profile
+  alias SgAdmin.Accounts
   alias SgAdmin.Groups
-  alias SgAdmin.Groups.{Attendance, AttendanceAlerts, Meeting, Membership}
+  alias SgAdmin.Groups.AttendanceAlerts
   alias SgAdminWeb.Components.GroupSwitcher
   alias SgAdminWeb.Helpers.EsDate
 
@@ -48,10 +47,11 @@ defmodule SgAdminWeb.MembersLive do
     group = Groups.get_group!(id, actor: actor, load: [:group_type])
 
     memberships =
-      Membership
-      |> Ash.Query.filter(group_id == ^id)
-      |> Ash.Query.load(:profile)
-      |> Ash.read!(actor: actor)
+      Groups.list_group_memberships!(
+        actor: actor,
+        query: [filter: [group_id: id]],
+        load: [:profile]
+      )
       |> Enum.sort_by(&{row_rank(&1), &1.profile.name})
 
     responsables =
@@ -138,17 +138,22 @@ defmodule SgAdminWeb.MembersLive do
 
   defp catalog(actor, organization_id) do
     current_group =
-      Membership
-      |> Ash.Query.filter(active == true and approval_status == :approved)
-      |> Ash.Query.filter(group.organization_id == ^organization_id)
-      |> Ash.Query.load(group: [:parent])
-      |> Ash.read!(authorize?: false)
+      Groups.list_group_memberships!(
+        authorize?: false,
+        query: [
+          filter: [
+            active: true,
+            approval_status: :approved,
+            group: [organization_id: organization_id]
+          ]
+        ],
+        load: [group: [:parent]]
+      )
       |> Map.new(fn m ->
         {m.profile_id, {m.group.name, m.group.parent && m.group.parent.name}}
       end)
 
-    Profile
-    |> Ash.read!(actor: actor)
+    Accounts.list_profiles!(actor: actor)
     |> Enum.map(fn p ->
       %{
         id: p.id,
@@ -176,10 +181,11 @@ defmodule SgAdminWeb.MembersLive do
   end
 
   defp last_attendance(group_id) do
-    Attendance
-    |> Ash.Query.filter(meeting.group_id == ^group_id and status in [:present, :justified])
-    |> Ash.Query.load(:meeting)
-    |> Ash.read!(authorize?: false)
+    Groups.list_meeting_attendances!(
+      authorize?: false,
+      query: [filter: [meeting: [group_id: group_id], status: [in: [:present, :justified]]]],
+      load: [:meeting]
+    )
     |> Enum.group_by(& &1.profile_id)
     |> Map.new(fn {profile_id, rows} ->
       {profile_id, rows |> Enum.map(& &1.meeting.week_date) |> Enum.max(Date)}
@@ -191,9 +197,10 @@ defmodule SgAdminWeb.MembersLive do
     cutoff = Date.add(anchor, -7 * 6)
 
     weeks_with_meeting =
-      Meeting
-      |> Ash.Query.filter(group_id == ^group_id and week_date >= ^cutoff)
-      |> Ash.read!(authorize?: false)
+      Groups.list_group_meetings!(
+        authorize?: false,
+        query: [filter: [group_id: group_id, week_date: [greater_than_or_equal: cutoff]]]
+      )
       |> Enum.map(& &1.week_date)
       |> Enum.uniq()
       |> length()
@@ -387,13 +394,10 @@ defmodule SgAdminWeb.MembersLive do
         [first, rest] -> {first, rest}
       end
 
-    Profile
-    |> Ash.Changeset.for_create(
-      :create_roster_member,
+    Accounts.create_roster_member!(
       %{first_name: first_name, paternal_last_name: last_name},
       actor: actor
     )
-    |> Ash.create!()
     |> Map.get(:id)
   end
 
@@ -404,9 +408,10 @@ defmodule SgAdminWeb.MembersLive do
   # created). Their attendance history stays untouched.
   defp move_to_group(profile_id, group_id, kind, actor) do
     existing =
-      Membership
-      |> Ash.Query.filter(profile_id == ^profile_id)
-      |> Ash.read!(authorize?: false)
+      Groups.list_group_memberships!(
+        authorize?: false,
+        query: [filter: [profile_id: profile_id]]
+      )
 
     for m <- existing, m.group_id != group_id, m.active do
       Groups.update_membership!(m, %{active: false}, actor: actor)
@@ -462,9 +467,7 @@ defmodule SgAdminWeb.MembersLive do
   end
 
   defp can_approve?(membership, actor) do
-    membership
-    |> Ash.Changeset.for_update(:approve, %{}, actor: actor)
-    |> Ash.can?(actor)
+    Groups.can_approve_membership?(actor, membership)
   end
 
   defp access_label(%{profile: %{user_id: user_id}} = m) when not is_nil(user_id) do
