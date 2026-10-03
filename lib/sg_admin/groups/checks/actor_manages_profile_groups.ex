@@ -16,7 +16,8 @@ defmodule SgAdmin.Groups.Checks.ActorManagesProfileGroups do
   use Ash.Policy.SimpleCheck
   require Ash.Query
 
-  alias SgAdmin.Groups.Checks.{ActorManagesMembershipGroup, ActorProfile}
+  alias SgAdmin.Accounts.Checks.ActorProfile
+  alias SgAdmin.Groups.Checks.ActorManagesMembershipGroup
 
   def describe(_opts), do: "actor manages a group this profile belongs to"
 

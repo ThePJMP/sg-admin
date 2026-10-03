@@ -8,7 +8,7 @@ defmodule SgAdmin.Groups.Checks.ActorCreatedActivity do
   """
   use Ash.Policy.SimpleCheck
 
-  alias SgAdmin.Groups.Checks.ActorProfile
+  alias SgAdmin.Accounts.Checks.ActorProfile
 
   def describe(_opts), do: "actor created this activity"
 

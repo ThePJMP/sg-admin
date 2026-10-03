@@ -80,7 +80,7 @@ defmodule SgAdmin.Groups.Checks.ActorManagesGroupRecursively do
     roles = Keyword.get(opts, :roles, @default_roles)
     include_self? = Keyword.get(opts, :relation, :any) != :ancestor
 
-    with profile_id when not is_nil(profile_id) <- SgAdmin.Groups.Checks.ActorProfile.id(actor) do
+    with profile_id when not is_nil(profile_id) <- SgAdmin.Accounts.Checks.ActorProfile.id(actor) do
       context
       |> group_ids(opts)
       |> Enum.any?(&leads?(&1, profile_id, roles, @max_hops, include_self?))

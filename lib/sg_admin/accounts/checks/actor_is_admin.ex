@@ -1,4 +1,4 @@
-defmodule SgAdmin.Groups.Checks.ActorIsAdmin do
+defmodule SgAdmin.Accounts.Checks.ActorIsAdmin do
   @moduledoc """
   Policy bypass check: true when the actor (a `SgAdmin.Accounts.User`) has
   `admin == true`. Administration authority is a property of the credential,

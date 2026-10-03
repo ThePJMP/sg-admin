@@ -9,7 +9,8 @@ defmodule SgAdmin.Groups.Checks.ActorCanWorkCase do
   use Ash.Policy.SimpleCheck
   require Ash.Query
 
-  alias SgAdmin.Groups.Checks.{ActorManagesMembershipGroup, ActorProfile}
+  alias SgAdmin.Accounts.Checks.ActorProfile
+  alias SgAdmin.Groups.Checks.ActorManagesMembershipGroup
 
   def describe(_opts), do: "actor owns, coordinates or manages the person of this case"
 

@@ -7,7 +7,7 @@ defmodule SgAdmin.Groups.Checks.ActorCapturedRecently do
   """
   use Ash.Policy.SimpleCheck
 
-  alias SgAdmin.Groups.Checks.ActorProfile
+  alias SgAdmin.Accounts.Checks.ActorProfile
 
   @window_minutes 30
 

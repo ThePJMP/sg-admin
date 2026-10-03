@@ -10,7 +10,8 @@ defmodule SgAdmin.Groups.Validations.ParticipantsInScope do
   """
   use Ash.Resource.Validation
 
-  alias SgAdmin.Groups.Checks.{ActorManagesMembershipGroup, ActorProfile}
+  alias SgAdmin.Accounts.Checks.ActorProfile
+  alias SgAdmin.Groups.Checks.ActorManagesMembershipGroup
 
   @impl true
   def atomic(_changeset, _opts, _context) do

@@ -109,7 +109,7 @@ defmodule SgAdminWeb.MembersLive do
   # gestionado (p. ej. un admin entrando directo por URL).
   # Sin estado de asistencia, que no aplica aquí; ver el módulo del componente.
   defp switcher_rows(actor, current_group_id) do
-    profile_id = SgAdmin.Groups.Checks.ActorProfile.id(actor)
+    profile_id = SgAdmin.Accounts.Checks.ActorProfile.id(actor)
 
     group_ids =
       [

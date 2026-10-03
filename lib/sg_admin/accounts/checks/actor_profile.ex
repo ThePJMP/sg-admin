@@ -1,4 +1,4 @@
-defmodule SgAdmin.Groups.Checks.ActorProfile do
+defmodule SgAdmin.Accounts.Checks.ActorProfile do
   @moduledoc """
   Shared helper for policy checks: resolves the `Profile` id belonging to
   the actor (a `SgAdmin.Accounts.User`), or `nil` if there is no actor or

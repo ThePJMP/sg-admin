@@ -6,7 +6,7 @@ defmodule SgAdmin.Groups.Changes.StampActivityAuthor do
   """
   use Ash.Resource.Change
 
-  alias SgAdmin.Groups.Checks.ActorProfile
+  alias SgAdmin.Accounts.Checks.ActorProfile
 
   @impl true
   def change(changeset, _opts, context) do

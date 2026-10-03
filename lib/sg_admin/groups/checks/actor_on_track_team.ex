@@ -8,7 +8,7 @@ defmodule SgAdmin.Groups.Checks.ActorOnTrackTeam do
   use Ash.Policy.SimpleCheck
   require Ash.Query
 
-  alias SgAdmin.Groups.Checks.ActorProfile
+  alias SgAdmin.Accounts.Checks.ActorProfile
 
   def describe(opts), do: "actor is on the track team (roles: #{inspect(roles(opts))})"
 

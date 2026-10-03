@@ -86,7 +86,7 @@ defmodule SgAdmin.Groups.ClosureCriterion do
   end
 
   policies do
-    bypass SgAdmin.Groups.Checks.ActorIsAdmin do
+    bypass SgAdmin.Accounts.Checks.ActorIsAdmin do
       authorize_if always()
     end
 
@@ -95,7 +95,7 @@ defmodule SgAdmin.Groups.ClosureCriterion do
     end
 
     policy action_type([:create, :update, :destroy]) do
-      authorize_if SgAdmin.Groups.Checks.ActorIsAdmin
+      authorize_if SgAdmin.Accounts.Checks.ActorIsAdmin
     end
   end
 

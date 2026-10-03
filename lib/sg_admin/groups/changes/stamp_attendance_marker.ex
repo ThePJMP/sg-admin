@@ -10,7 +10,7 @@ defmodule SgAdmin.Groups.Changes.StampAttendanceMarker do
   """
   use Ash.Resource.Change
 
-  alias SgAdmin.Groups.Checks.ActorProfile
+  alias SgAdmin.Accounts.Checks.ActorProfile
 
   @impl true
   def change(changeset, _opts, context) do

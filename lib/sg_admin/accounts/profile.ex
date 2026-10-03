@@ -234,7 +234,7 @@ defmodule SgAdmin.Accounts.Profile do
   end
 
   policies do
-    bypass SgAdmin.Groups.Checks.ActorIsAdmin do
+    bypass SgAdmin.Accounts.Checks.ActorIsAdmin do
       authorize_if always()
     end
 
@@ -265,7 +265,7 @@ defmodule SgAdmin.Accounts.Profile do
     end
 
     policy action([:link_user, :merge_into]) do
-      authorize_if SgAdmin.Groups.Checks.ActorIsAdmin
+      authorize_if SgAdmin.Accounts.Checks.ActorIsAdmin
     end
 
     policy action([:create, :destroy]) do

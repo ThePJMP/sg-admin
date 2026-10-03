@@ -2,7 +2,7 @@ defmodule SgAdmin.Groups.Changes.StampCaseActor do
   @moduledoc "Sets `field` to the actor's profile id (no-op when the actor has no profile)."
   use Ash.Resource.Change
 
-  alias SgAdmin.Groups.Checks.ActorProfile
+  alias SgAdmin.Accounts.Checks.ActorProfile
 
   @impl true
   def change(changeset, opts, context) do

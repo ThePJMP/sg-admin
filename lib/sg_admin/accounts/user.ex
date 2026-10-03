@@ -136,14 +136,14 @@ defmodule SgAdmin.Accounts.User do
       authorize_if always()
     end
 
-    bypass SgAdmin.Groups.Checks.ActorIsAdmin do
+    bypass SgAdmin.Accounts.Checks.ActorIsAdmin do
       authorize_if always()
     end
 
     # Explicit, so neither privileged mutation ever falls through to a broad
     # `action_type(:update)` policy added later — they are admin-only, period.
     policy action([:set_admin, :set_suspended]) do
-      authorize_if SgAdmin.Groups.Checks.ActorIsAdmin
+      authorize_if SgAdmin.Accounts.Checks.ActorIsAdmin
     end
   end
 
@@ -168,7 +168,7 @@ defmodule SgAdmin.Accounts.User do
 
     # System-administration authority lives on the credential, not the person
     # (`design_handoff_admin` §4). Checked by
-    # `SgAdmin.Groups.Checks.ActorIsAdmin`; `Profile.admin` is a read-only
+    # `SgAdmin.Accounts.Checks.ActorIsAdmin`; `Profile.admin` is a read-only
     # calculation that mirrors it for the layout and reports.
     attribute :admin, :boolean do
       allow_nil? false

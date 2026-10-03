@@ -168,7 +168,9 @@ defmodule SgAdminWeb.AttendanceLive do
     # every Membership read below instead of each re-walking the group tree
     # from scratch — see the moduledoc note above `ActorManagesMembershipGroup.filter/3`.
     managed_group_ids =
-      ActorManagesMembershipGroup.managed_group_ids(SgAdmin.Groups.Checks.ActorProfile.id(actor))
+      ActorManagesMembershipGroup.managed_group_ids(
+        SgAdmin.Accounts.Checks.ActorProfile.id(actor)
+      )
 
     socket =
       assign(socket,
@@ -600,7 +602,7 @@ defmodule SgAdminWeb.AttendanceLive do
   end
 
   defp leads_directly?(group, actor) do
-    case SgAdmin.Groups.Checks.ActorProfile.id(actor) do
+    case SgAdmin.Accounts.Checks.ActorProfile.id(actor) do
       nil ->
         false
 
@@ -822,7 +824,7 @@ defmodule SgAdminWeb.AttendanceLive do
   # Returns `{group, network_name}` pairs; `network_name` is `nil` for a
   # directly-led group shown as itself.
   defp other_led_groups(switchable_attendance_groups, organization_id, actor) do
-    profile_id = SgAdmin.Groups.Checks.ActorProfile.id(actor)
+    profile_id = SgAdmin.Accounts.Checks.ActorProfile.id(actor)
 
     if is_nil(profile_id) do
       []
@@ -956,10 +958,10 @@ defmodule SgAdminWeb.AttendanceLive do
   # chain against an in-memory id -> parent_id map built from one org-wide
   # projection — no per-group queries either way.
   defp managed_attendance_groups(attendance_groups, organization_id, actor) do
-    profile_id = SgAdmin.Groups.Checks.ActorProfile.id(actor)
+    profile_id = SgAdmin.Accounts.Checks.ActorProfile.id(actor)
 
     cond do
-      SgAdmin.Groups.Checks.ActorIsAdmin.match?(actor, nil, []) ->
+      SgAdmin.Accounts.Checks.ActorIsAdmin.match?(actor, nil, []) ->
         attendance_groups
 
       is_nil(profile_id) ->
@@ -1001,14 +1003,14 @@ defmodule SgAdminWeb.AttendanceLive do
   # Admins pass through all IDs unchanged.
   defp filter_actor_manageable(group_ids, organization_id, actor) do
     cond do
-      SgAdmin.Groups.Checks.ActorIsAdmin.match?(actor, nil, []) ->
+      SgAdmin.Accounts.Checks.ActorIsAdmin.match?(actor, nil, []) ->
         group_ids
 
-      is_nil(SgAdmin.Groups.Checks.ActorProfile.id(actor)) ->
+      is_nil(SgAdmin.Accounts.Checks.ActorProfile.id(actor)) ->
         []
 
       true ->
-        profile_id = SgAdmin.Groups.Checks.ActorProfile.id(actor)
+        profile_id = SgAdmin.Accounts.Checks.ActorProfile.id(actor)
 
         led_group_ids =
           Groups.list_groups_led_by!(

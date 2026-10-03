@@ -8,7 +8,8 @@ defmodule SgAdmin.Groups.Checks.ActorCanSeeCase do
   use Ash.Policy.FilterCheck
   require Ash.Query
 
-  alias SgAdmin.Groups.Checks.{ActorManagesMembershipGroup, ActorProfile}
+  alias SgAdmin.Accounts.Checks.ActorProfile
+  alias SgAdmin.Groups.Checks.ActorManagesMembershipGroup
 
   # The same rule, reached either on the case itself or through a
   # `follow_up_case` relationship (`CaseCheck`).

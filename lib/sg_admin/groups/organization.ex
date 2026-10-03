@@ -42,12 +42,12 @@ defmodule SgAdmin.Groups.Organization do
   end
 
   policies do
-    bypass SgAdmin.Groups.Checks.ActorIsAdmin do
+    bypass SgAdmin.Accounts.Checks.ActorIsAdmin do
       authorize_if always()
     end
 
     policy action(:update_attendance_alert_settings) do
-      authorize_if SgAdmin.Groups.Checks.ActorIsAdmin
+      authorize_if SgAdmin.Accounts.Checks.ActorIsAdmin
     end
 
     policy action_type(:read) do

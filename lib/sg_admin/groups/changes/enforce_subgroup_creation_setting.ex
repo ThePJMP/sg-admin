@@ -14,7 +14,8 @@ defmodule SgAdmin.Groups.Changes.EnforceSubgroupCreationSetting do
   """
   use Ash.Resource.Change
 
-  alias SgAdmin.Groups.Checks.{ActorManagesGroupRecursively, ActorProfile}
+  alias SgAdmin.Accounts.Checks.ActorProfile
+  alias SgAdmin.Groups.Checks.ActorManagesGroupRecursively
 
   @roles [:leader, :sub_leader, :coordinator]
 

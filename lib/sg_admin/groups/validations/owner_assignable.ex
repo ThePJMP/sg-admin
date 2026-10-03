@@ -12,7 +12,8 @@ defmodule SgAdmin.Groups.Validations.OwnerAssignable do
   use Ash.Resource.Validation
   require Ash.Query
 
-  alias SgAdmin.Groups.Checks.{ActorManagesMembershipGroup, ActorProfile}
+  alias SgAdmin.Accounts.Checks.ActorProfile
+  alias SgAdmin.Groups.Checks.ActorManagesMembershipGroup
   alias SgAdmin.Groups.EligibleOwners
 
   @impl true

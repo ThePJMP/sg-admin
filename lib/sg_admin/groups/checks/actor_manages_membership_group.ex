@@ -44,7 +44,7 @@ defmodule SgAdmin.Groups.Checks.ActorManagesMembershipGroup do
            %{@context_key => ids} <- query_context(authorizer) do
         ids
       else
-        _ -> managed_group_ids(SgAdmin.Groups.Checks.ActorProfile.id(actor), roles)
+        _ -> managed_group_ids(SgAdmin.Accounts.Checks.ActorProfile.id(actor), roles)
       end
 
     expr(group_id in ^group_ids)

@@ -18,11 +18,8 @@ defmodule SgAdmin.Groups.Checks.ActorManagesActivityTarget do
   """
   use Ash.Policy.SimpleCheck
 
-  alias SgAdmin.Groups.Checks.{
-    ActorManagesGroupRecursively,
-    ActorManagesProfileGroups,
-    ActorProfile
-  }
+  alias SgAdmin.Accounts.Checks.ActorProfile
+  alias SgAdmin.Groups.Checks.{ActorManagesGroupRecursively, ActorManagesProfileGroups}
 
   def describe(_opts), do: "actor manages this activity's target"
 

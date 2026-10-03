@@ -36,7 +36,7 @@ defmodule SgAdmin.Accounts.Household do
   end
 
   policies do
-    bypass SgAdmin.Groups.Checks.ActorIsAdmin do
+    bypass SgAdmin.Accounts.Checks.ActorIsAdmin do
       authorize_if always()
     end
 

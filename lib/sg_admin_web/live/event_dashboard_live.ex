@@ -61,7 +61,7 @@ defmodule SgAdminWeb.EventDashboardLive do
   end
 
   defp actor_led_group_id(tree, actor) do
-    profile_id = SgAdmin.Groups.Checks.ActorProfile.id(actor)
+    profile_id = SgAdmin.Accounts.Checks.ActorProfile.id(actor)
 
     if profile_id do
       tree
