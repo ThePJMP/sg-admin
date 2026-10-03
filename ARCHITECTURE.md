@@ -145,5 +145,5 @@ seguimiento, asistencia ni membresías a Accounts fuera de los tres casos de arr
 - [x] 2. Resolver el ciclo bidireccional Accounts <-> Groups (opción 1: acoplamiento acotado y declarado; ver «Frontera Accounts ↔ Groups»).
 - [x] 3. Refactorizar `AttendanceLive` (el monolito de 1.889 líneas) en LiveComponents. Resultado: 850 líneas; lógica en `Groups.AttendanceNetwork` y `Groups.WeekMeeting`, piezas de vista en `AttendanceComponents` (funcionales) y `AttachedGroupsModal` (LiveComponent, el único con estado propio).
 - [x] 4. Extraer el subdominio `SgAdmin.FollowUp`: 10 recursos, 71 funciones de code interface y 46 módulos movidos a `lib/sg_admin/follow_up/`. Sin migraciones. Groups solo referencia FollowUp desde `PublicSignup`, `Changes.GenerateNextRecurrence`, `GroupTypeSettings` y `OrganizationSeed`.
-- [ ] 5. Migrar las consultas Ash directas en LiveViews a funciones de Code Interface en el dominio.
+- [x] 5. Migrar las consultas Ash directas en LiveViews a funciones de Code Interface en el dominio. Quedan solo las que exige Cinder (`Ash.Query.for_read` y filtros de columna) y 5 `Ash.load!` sobre registros ya cargados.
 - [ ] 6. Dividir las LiveViews administrativas de más de 1.000 líneas.
