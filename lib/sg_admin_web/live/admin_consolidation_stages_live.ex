@@ -15,7 +15,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
   use SgAdminWeb, :live_view
 
   alias SgAdmin.{Accounts, FollowUp, Groups}
-  alias SgAdminWeb.ConsolidationAdminComponents
+  alias SgAdminWeb.ConsolidationAdmin.{CriteriaPanel, Helpers, TrackDetail, TrackList}
 
   @tabs ~w(stages criteria reasons sources team)
 
@@ -43,8 +43,8 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
        q: "",
        profiles: Accounts.list_profiles!(actor: actor, query: [sort: [name: :asc]]),
        outcomes: @outcomes,
-       criterion_kinds: ConsolidationAdminComponents.criterion_kinds(),
-       activity_kinds: ConsolidationAdminComponents.activity_kinds(),
+       criterion_kinds: CriteriaPanel.criterion_kinds(),
+       activity_kinds: CriteriaPanel.activity_kinds(),
        criterion_kind: :manual_check,
        events: Groups.list_events!(actor: actor),
        group_types: Groups.list_group_types!(actor: actor),
@@ -83,7 +83,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
          socket
          |> assign(creating_track?: false)
          |> put_flash(:info, "Ruta «#{attrs.name}» creada")
-         |> push_patch(to: ConsolidationAdminComponents.track_path(track.id))}
+         |> push_patch(to: Helpers.track_path(track.id))}
 
       {:error, _} ->
         {:noreply, put_flash(socket, :error, "Ese nombre ya existe o está vacío.")}
@@ -388,6 +388,46 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
   defp error_message(_), do: "No se pudo guardar."
 
   @impl true
-  def render(%{track: nil} = assigns), do: ConsolidationAdminComponents.track_list(assigns)
-  def render(assigns), do: ConsolidationAdminComponents.track_detail(assigns)
+  def render(%{track: nil} = assigns) do
+    ~H"""
+    <TrackList.track_list
+      tracks={@tracks}
+      seg={@seg}
+      q={@q}
+      creating_track?={@creating_track?}
+      organization_id={@organization_id}
+      flash={@flash}
+      current_profile={@current_profile}
+      admin_health={@admin_health}
+    />
+    """
+  end
+
+  def render(assigns) do
+    ~H"""
+    <TrackDetail.track_detail
+      track={@track}
+      tab={@tab}
+      flash={@flash}
+      current_profile={@current_profile}
+      admin_health={@admin_health}
+      stages={@stages}
+      show_archived?={@show_archived?}
+      form_key={@form_key}
+      criteria={@criteria}
+      criterion_kind={@criterion_kind}
+      creating_criterion?={@creating_criterion?}
+      events={@events}
+      group_types={@group_types}
+      criterion_kinds={@criterion_kinds}
+      activity_kinds={@activity_kinds}
+      reasons={@reasons}
+      outcomes={@outcomes}
+      sources={@sources}
+      team={@team}
+      profiles={@profiles}
+      roles={@roles}
+    />
+    """
+  end
 end
