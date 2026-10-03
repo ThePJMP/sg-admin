@@ -191,6 +191,10 @@ defmodule SgAdmin.Accounts.Profile do
       ETAPA_9.md §4/§5e/§8). Superficie mínima a propósito: nada de `admin`,
       `user_id` ni rol. `group_id` es un argumento, no un atributo aceptado
       — el LiveView lo deriva del token en el server, nunca del form.
+
+      Solo crea la ficha. Llamar siempre vía `SgAdmin.Groups.PublicSignup.register/1`,
+      que añade la membresía de invitado, el caso de seguimiento y la nota
+      en la misma transacción.
       """
 
       accept [:first_name, :paternal_last_name, :phone, :photo_consent]
@@ -202,7 +206,6 @@ defmodule SgAdmin.Accounts.Profile do
       change SgAdmin.Accounts.Changes.ComposeFullName
       change SgAdmin.Accounts.Changes.NormalizePhone
       change SgAdmin.Accounts.Changes.StampPhotoConsent
-      change SgAdmin.Accounts.Changes.CreatePublicSignupMembership
     end
 
     read :get_for_detail do

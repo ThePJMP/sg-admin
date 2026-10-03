@@ -9,7 +9,8 @@ defmodule SgAdminWeb.SignupLive do
   """
   use SgAdminWeb, :live_view
 
-  alias SgAdmin.{Accounts, Groups}
+  alias SgAdmin.Groups
+  alias SgAdmin.Groups.PublicSignup
 
   @rate_limit 5
   @rate_window :timer.minutes(10)
@@ -60,7 +61,7 @@ defmodule SgAdminWeb.SignupLive do
         photo_consent: params["photo_consent"] == "true"
       }
 
-      case Accounts.create_public_signup(attrs, actor: nil, authorize?: false) do
+      case PublicSignup.register(attrs) do
         {:ok, _profile} ->
           {:noreply, assign(socket, submitted?: true, errors: [])}
 

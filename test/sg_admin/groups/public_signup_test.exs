@@ -1,7 +1,7 @@
-defmodule SgAdmin.Accounts.ProfilePublicSignupTest do
+defmodule SgAdmin.Groups.PublicSignupTest do
   @moduledoc """
   Alta pública sin login (`design_handoff_asistencia` ETAPA_9.md §4/§5e):
-  `Profile.create_public_signup` acepta solo nombre/apellido/teléfono, deriva
+  `Groups.PublicSignup.register/1` (sobre `Profile.create_public_signup`) acepta solo nombre/apellido/teléfono, deriva
   `group_id` de un argumento (nunca del form), crea una
   `Membership{kind: :guest}` en ese grupo (desviación acordada del doc —
   reusa guest tracking para que la persona sea descubrible) y asigna
@@ -11,7 +11,7 @@ defmodule SgAdmin.Accounts.ProfilePublicSignupTest do
   use SgAdmin.DataCase, async: true
   require Ash.Query
 
-  alias SgAdmin.Accounts
+  alias SgAdmin.Groups.PublicSignup
   alias SgAdmin.Accounts.{Profile, User}
   alias SgAdmin.Groups.{Activity, Group, GroupType, Membership, Organization}
 
@@ -74,30 +74,42 @@ defmodule SgAdmin.Accounts.ProfilePublicSignupTest do
     group = setup_group!()
 
     assert {:ok, profile} =
-             Accounts.create_public_signup(
-               %{
-                 first_name: "Visita",
-                 paternal_last_name: "Nueva",
-                 phone: "5512345678",
-                 group_id: group.id
-               },
-               actor: nil,
-               authorize?: false
-             )
+             PublicSignup.register(%{
+               first_name: "Visita",
+               paternal_last_name: "Nueva",
+               phone: "5512345678",
+               group_id: group.id
+             })
 
     assert profile.name == "Visita Nueva"
     assert profile.phone == "+525512345678"
+  end
+
+  test "rolls the Profile back when a later step fails" do
+    missing_group_id = Ash.UUID.generate()
+
+    assert {:error, _} =
+             PublicSignup.register(%{
+               first_name: "Fantasma",
+               paternal_last_name: "Huérfano",
+               group_id: missing_group_id
+             })
+
+    assert [] =
+             Profile
+             |> Ash.Query.filter(first_name == "Fantasma")
+             |> Ash.read!(authorize?: false)
   end
 
   test "creates a guest Membership in the token's group" do
     group = setup_group!()
 
     {:ok, profile} =
-      Accounts.create_public_signup(
-        %{first_name: "Visita", paternal_last_name: "Nueva", group_id: group.id},
-        actor: nil,
-        authorize?: false
-      )
+      PublicSignup.register(%{
+        first_name: "Visita",
+        paternal_last_name: "Nueva",
+        group_id: group.id
+      })
 
     assert [membership] =
              Membership
@@ -112,11 +124,11 @@ defmodule SgAdmin.Accounts.ProfilePublicSignupTest do
     group = setup_group!(leader_roles: [:leader])
 
     {:ok, profile} =
-      Accounts.create_public_signup(
-        %{first_name: "Visita", paternal_last_name: "Nueva", group_id: group.id},
-        actor: nil,
-        authorize?: false
-      )
+      PublicSignup.register(%{
+        first_name: "Visita",
+        paternal_last_name: "Nueva",
+        group_id: group.id
+      })
 
     profile = Ash.load!(profile, :follow_up_owner, authorize?: false)
     assert profile.follow_up_owner != nil
@@ -141,11 +153,11 @@ defmodule SgAdmin.Accounts.ProfilePublicSignupTest do
     SgAdmin.Groups.set_public_signup_default!(chosen, actor: admin)
 
     {:ok, profile} =
-      Accounts.create_public_signup(
-        %{first_name: "Visita", paternal_last_name: "Nueva", group_id: group.id},
-        actor: nil,
-        authorize?: false
-      )
+      PublicSignup.register(%{
+        first_name: "Visita",
+        paternal_last_name: "Nueva",
+        group_id: group.id
+      })
 
     assert [follow_up] =
              SgAdmin.Groups.list_follow_up_cases_for_profile!(profile.id, authorize?: false)
@@ -172,11 +184,11 @@ defmodule SgAdmin.Accounts.ProfilePublicSignupTest do
     %{track: track} = SgAdmin.FollowUpFixtures.track!(admin, group.organization_id)
 
     assert {:ok, profile} =
-             Accounts.create_public_signup(
-               %{first_name: "Visita", paternal_last_name: "Nueva", group_id: group.id},
-               actor: nil,
-               authorize?: false
-             )
+             PublicSignup.register(%{
+               first_name: "Visita",
+               paternal_last_name: "Nueva",
+               group_id: group.id
+             })
 
     assert [follow_up] =
              SgAdmin.Groups.list_follow_up_cases_for_profile!(profile.id, authorize?: false)
@@ -193,11 +205,11 @@ defmodule SgAdmin.Accounts.ProfilePublicSignupTest do
     SgAdmin.Groups.set_public_signup_default!(empty, actor: admin)
 
     {:ok, profile} =
-      Accounts.create_public_signup(
-        %{first_name: "Visita", paternal_last_name: "Nueva", group_id: group.id},
-        actor: nil,
-        authorize?: false
-      )
+      PublicSignup.register(%{
+        first_name: "Visita",
+        paternal_last_name: "Nueva",
+        group_id: group.id
+      })
 
     assert [] = SgAdmin.Groups.list_follow_up_cases_for_profile!(profile.id, authorize?: false)
     assert Ash.get!(Profile, profile.id, authorize?: false).follow_up_owner_id
@@ -207,11 +219,11 @@ defmodule SgAdmin.Accounts.ProfilePublicSignupTest do
     group = setup_group!(leader_roles: [:leader, :sub_leader])
 
     {:ok, profile} =
-      Accounts.create_public_signup(
-        %{first_name: "Visita", paternal_last_name: "Nueva", group_id: group.id},
-        actor: nil,
-        authorize?: false
-      )
+      PublicSignup.register(%{
+        first_name: "Visita",
+        paternal_last_name: "Nueva",
+        group_id: group.id
+      })
 
     profile = Ash.load!(profile, :follow_up_owner, authorize?: false)
     assert profile.follow_up_owner == nil
@@ -221,16 +233,12 @@ defmodule SgAdmin.Accounts.ProfilePublicSignupTest do
     group = setup_group!()
 
     {:ok, profile} =
-      Accounts.create_public_signup(
-        %{
-          first_name: "Visita",
-          paternal_last_name: "Nueva",
-          group_id: group.id,
-          how_did_you_hear: "Por un amigo"
-        },
-        actor: nil,
-        authorize?: false
-      )
+      PublicSignup.register(%{
+        first_name: "Visita",
+        paternal_last_name: "Nueva",
+        group_id: group.id,
+        how_did_you_hear: "Por un amigo"
+      })
 
     assert [note] =
              Activity
@@ -244,10 +252,10 @@ defmodule SgAdmin.Accounts.ProfilePublicSignupTest do
     group = setup_group!()
 
     assert {:error, %Ash.Error.Invalid{}} =
-             Accounts.create_public_signup(
-               %{first_name: "", paternal_last_name: "Nueva", group_id: group.id},
-               actor: nil,
-               authorize?: false
-             )
+             PublicSignup.register(%{
+               first_name: "",
+               paternal_last_name: "Nueva",
+               group_id: group.id
+             })
   end
 end

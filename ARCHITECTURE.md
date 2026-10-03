@@ -120,11 +120,14 @@ Accounts puede conocer Groups **solo** por estos motivos:
 2. **Checks de alcance** que dependen de la jerarquía
    (`ActorManagesProfileGroups`, `ActorManagesMembershipGroup`): quién ve o edita
    un `Profile` depende de los grupos que lidera.
-3. **Orquestación heredada**, aceptada por ahora: `create_public_signup_membership`,
-   `merge_profile_into`, `log_follow_up_owner_change`, `send_task_digest_email`,
+3. **Orquestación heredada**, aceptada por ahora: `merge_profile_into`, `log_follow_up_owner_change`, `send_task_digest_email`,
    `no_open_follow_up_case`, `normalize_phone` y `set_household_organization`.
-   Si se quiere eliminar el ciclo del todo, el candidato principal es el registro
-   público (mover a un flujo de Groups).
+   Los demás casos de esta lista siguen en Accounts; si se quiere eliminar el
+   ciclo del todo, son los siguientes candidatos.
+
+El registro público ya salió de Accounts: `Groups.PublicSignup.register/1`
+crea el `Profile` (acción mínima `create_public_signup`) y luego la membresía de
+invitado, el caso y la nota, todo en una transacción (`Ash.transact`).
 
 Hecho en el paso 2: `ActorIsAdmin` y `ActorProfile` pasaron a `Accounts.Checks`,
 porque solo hablan de `User`/`Profile`. **Regla nueva:** no añadir lógica de
