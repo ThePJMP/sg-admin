@@ -270,8 +270,8 @@ defmodule SgAdmin.Groups.NetworkAttendancePanel do
     }
   end
 
-  # Small local alias so we don't pull the web helper into a domain module
-  # just for the event's display name.
+  # Local label helper: unlike `SgAdmin.Groups.EventScope` it prefers the event title
+  # and falls back to "Evento".
   defmodule EventScope do
     @moduledoc false
     def label(%{title: title}) when is_binary(title) and title != "", do: title

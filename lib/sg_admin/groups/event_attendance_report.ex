@@ -12,7 +12,7 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
   alias SgAdmin.Groups
   alias SgAdmin.Groups.AttendanceThresholds
   alias SgAdmin.Groups.Checks.ActorManagesMembershipGroup
-  alias SgAdminWeb.Helpers.EventScope
+  alias SgAdmin.Groups.EventScope
 
   @default_weeks 6
   @cross_event_streak_alert 3
@@ -21,7 +21,7 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
   For the given event's contributing group(s) active memberships — one
   organizing group for a group-scoped event, or the union of every attached
   `MeetingAttendanceGroup` roster for an organization-scoped event (see
-  `SgAdminWeb.Helpers.EventScope.attendee_group_ids/2`) — returns each
+  `SgAdmin.Groups.EventScope.attendee_group_ids/2`) — returns each
   member's last `:weeks` attendance statuses (oldest to newest) across this
   event's `Meeting`s, plus their overall percentage.
 

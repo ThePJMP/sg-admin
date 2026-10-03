@@ -1,4 +1,4 @@
-defmodule SgAdminWeb.Helpers.EventScope do
+defmodule SgAdmin.Groups.EventScope do
   @moduledoc """
   Centralizes the group-scoped vs organization-scoped branching that
   `AttendanceLive`, `EventDashboardLive`, and `GroupAttendanceLive` would
@@ -13,7 +13,9 @@ defmodule SgAdminWeb.Helpers.EventScope do
   `:organization` per its scope.
   """
   def scope_name(%{group_id: group_id, group: group}) when not is_nil(group_id), do: group.name
-  def scope_name(%{organization_id: organization_id, organization: org}) when not is_nil(organization_id), do: org.name
+
+  def scope_name(%{organization_id: organization_id, organization: org})
+      when not is_nil(organization_id), do: org.name
 
   @doc """
   Every `Group` currently contributing attendance to `event` — for a

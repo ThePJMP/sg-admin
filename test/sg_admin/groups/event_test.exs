@@ -1004,7 +1004,7 @@ defmodule SgAdmin.Groups.EventTest do
       assert attendance_group_ids(meeting, admin) |> Enum.sort() ==
                Enum.sort([olivos.id, girasoles.id])
 
-      assert SgAdminWeb.Helpers.EventScope.attendee_group_ids(event, admin) |> Enum.sort() ==
+      assert SgAdmin.Groups.EventScope.attendee_group_ids(event, admin) |> Enum.sort() ==
                Enum.sort([olivos.id, girasoles.id])
 
       report = SgAdmin.Groups.EventAttendanceReport.by_member(event, admin)

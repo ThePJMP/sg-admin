@@ -10,7 +10,8 @@ defmodule SgAdminWeb.GroupDashboardLive do
   alias SgAdmin.Groups
   alias SgAdmin.Groups.{AttendanceThresholds, EventAttendanceReport}
   alias SgAdminWeb.Components.GroupSwitcher
-  alias SgAdminWeb.Helpers.{EventScope, GroupTrackedEvents}
+  alias SgAdmin.Groups.EventScope
+  alias SgAdminWeb.Helpers.GroupTrackedEvents
 
   def handle_event("open_group_switcher", _params, socket) do
     {:noreply, assign(socket, group_switcher_open: true)}

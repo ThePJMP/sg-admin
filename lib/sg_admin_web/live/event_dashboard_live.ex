@@ -11,7 +11,7 @@ defmodule SgAdminWeb.EventDashboardLive do
 
   alias SgAdmin.Groups
   alias SgAdmin.Groups.{AttendanceThresholds, EventAttendanceReport}
-  alias SgAdminWeb.Helpers.EventScope
+  alias SgAdmin.Groups.EventScope
 
   def mount(%{"id" => event_id}, _session, socket) do
     actor = socket.assigns.current_user

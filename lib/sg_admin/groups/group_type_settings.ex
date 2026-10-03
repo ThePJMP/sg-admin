@@ -51,7 +51,7 @@ defmodule SgAdmin.Groups.GroupTypeSettings do
     cosmetic: `Membership.role` itself stays one of the four fixed atoms
     everywhere in policies/business logic — only the rendered text changes.
     `nil`/blank falls back to the generic Spanish label. See
-    `SgAdminWeb.RoleLabels.role_label/2`.
+    `RoleLabels.role_label/2` in the web layer.
   """
   use Ash.Resource, data_layer: :embedded
 

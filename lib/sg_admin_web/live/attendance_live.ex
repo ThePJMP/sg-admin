@@ -5,7 +5,8 @@ defmodule SgAdminWeb.AttendanceLive do
   alias SgAdmin.Groups
   alias SgAdmin.Groups.Checks.ActorManagesMembershipGroup
   alias SgAdminWeb.Components.GroupSwitcher
-  alias SgAdminWeb.Helpers.{EventScope, GroupTrackedEvents}
+  alias SgAdmin.Groups.EventScope
+  alias SgAdminWeb.Helpers.GroupTrackedEvents
 
   # Event-first entry (`/events/:event_id/attendance`): the event is fixed by
   # the route, the group comes from `?viewing_group_id`. Reached from an
