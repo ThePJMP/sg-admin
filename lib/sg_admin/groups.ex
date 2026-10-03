@@ -30,6 +30,7 @@ defmodule SgAdmin.Groups do
       define :get_organization, action: :read, get_by: :id
       define :list_organizations, action: :read
       define :create_organization, action: :create
+      define :update_organization_alert_settings, action: :update_attendance_alert_settings
       define :update_organization, action: :update
       define :destroy_organization, action: :destroy
     end
@@ -154,6 +155,19 @@ defmodule SgAdmin.Groups do
     SgAdmin.Groups.Group
     |> Ash.Query.filter(group_type_id == ^group_type_id)
     |> Ash.count!(opts)
+  end
+
+  @doc """
+  Whether `profile_id` is an active, approved leader or coordinator of at
+  least one group — i.e. someone for whom "take attendance" makes sense.
+  """
+  def leader_of_any_group?(profile_id, opts \\ []) do
+    SgAdmin.Groups.Membership
+    |> Ash.Query.filter(
+      profile_id == ^profile_id and active == true and approval_status == :approved and
+        role in [:leader, :coordinator]
+    )
+    |> Ash.exists?(opts)
   end
 
   @doc """

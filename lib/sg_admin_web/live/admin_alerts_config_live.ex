@@ -13,10 +13,8 @@ defmodule SgAdminWeb.AdminAlertsConfigLive do
   """
   use SgAdminWeb, :live_view
 
-  require Ash.Query
-
   alias SgAdmin.Groups
-  alias SgAdmin.Groups.{AttendanceAlerts, AttendanceAlertSettings, Group}
+  alias SgAdmin.Groups.{AttendanceAlerts, AttendanceAlertSettings}
 
   @impl true
   def mount(_params, _session, socket) do
@@ -31,9 +29,7 @@ defmodule SgAdminWeb.AdminAlertsConfigLive do
       end
 
     group_ids =
-      Group
-      |> Ash.Query.for_read(:read, %{}, actor: actor)
-      |> Ash.read!()
+      Groups.list_groups!(actor: actor)
       |> Enum.map(& &1.id)
 
     {:ok,
@@ -68,13 +64,10 @@ defmodule SgAdminWeb.AdminAlertsConfigLive do
   def handle_event("save", _params, socket) do
     org = socket.assigns.organization
 
-    case Ash.update(
-           Ash.Changeset.for_update(
-             org,
-             :update_attendance_alert_settings,
-             %{attendance_alert_settings: socket.assigns.pending},
-             actor: socket.assigns.current_user
-           )
+    case Groups.update_organization_alert_settings(
+           org,
+           %{attendance_alert_settings: socket.assigns.pending},
+           actor: socket.assigns.current_user
          ) do
       {:ok, _org} ->
         {:noreply,

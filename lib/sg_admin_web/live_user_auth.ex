@@ -6,8 +6,6 @@ defmodule SgAdminWeb.LiveUserAuth do
   import Phoenix.Component
   use SgAdminWeb, :verified_routes
 
-  require Ash.Query
-
   # This is used for nested liveviews to fetch the current user.
   # To use, place the following at the top of that liveview:
   # on_mount {SgAdminWeb.LiveUserAuth, :current_user}
@@ -111,13 +109,7 @@ defmodule SgAdminWeb.LiveUserAuth do
     profile = socket.assigns.current_profile
 
     can_take_attendance? =
-      profile.admin ||
-        SgAdmin.Groups.Membership
-        |> Ash.Query.filter(
-          profile_id == ^profile.id and active == true and approval_status == :approved and
-            role in [:leader, :coordinator]
-        )
-        |> Ash.exists?(authorize?: false)
+      profile.admin || SgAdmin.Groups.leader_of_any_group?(profile.id, authorize?: false)
 
     {:cont, assign(socket, :can_take_attendance?, can_take_attendance?)}
   end

@@ -114,9 +114,7 @@ defmodule SgAdminWeb.AdminUsersLive do
   end
 
   defp linkable_profiles(actor) do
-    Profile
-    |> Ash.Query.filter(is_nil(user_id))
-    |> Ash.read!(actor: actor)
+    Accounts.list_profiles!(actor: actor, query: [filter: [user_id: [is_nil: true]]])
     |> Enum.map(&%{id: &1.id, name: &1.name, norm: norm(&1.name)})
     |> Enum.sort_by(& &1.name)
   end
