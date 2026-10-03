@@ -279,6 +279,19 @@ defmodule SgAdmin.Groups.AttendanceNetwork do
   def source_group_id(_attendance), do: nil
 
   @doc """
+  Display name of the roster an `Attendance` was generated from — the source
+  group's name, or the title's name. Needs `:source_meeting_attendance_group`
+  (with `:group`) and `:source_meeting_attendance_title` (with `:title`) loaded.
+  """
+  def source_label(%{source_meeting_attendance_group: %{group: group}}) when not is_nil(group),
+    do: group.name
+
+  def source_label(%{source_meeting_attendance_title: %{title: title}}) when not is_nil(title),
+    do: title.name
+
+  def source_label(_attendance), do: ""
+
+  @doc """
   The group to land on when opening `event`. A group-scoped event's default
   viewing group is its own organizing group. An organization-scoped event has
   no single "own" group — default to the first attached attendance group the
