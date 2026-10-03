@@ -63,7 +63,7 @@ defmodule SgAdminWeb.AdminGroupTypesTableLive do
 
     case socket.assigns.segment do
       :all ->
-        type = Ash.get!(GroupType, id, actor: actor, action: :all_including_archived)
+        type = Groups.get_group_type_including_archived!(id, actor: actor)
 
         if type.archived_at,
           do: Groups.unarchive_group_type!(type, actor: actor),

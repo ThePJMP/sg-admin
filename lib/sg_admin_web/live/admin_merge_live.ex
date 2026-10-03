@@ -155,7 +155,7 @@ defmodule SgAdminWeb.AdminMergeLive do
 
     {target, source} = if keep_id == left.id, do: {left, right}, else: {right, left}
 
-    source_profile = Ash.get!(Profile, source.id, actor: actor, action: :all_including_archived)
+    source_profile = Accounts.get_profile_including_archived!(source.id, actor: actor)
 
     case Accounts.merge_profile_into(source_profile, target.id, actor: actor) do
       {:ok, _} ->

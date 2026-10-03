@@ -32,6 +32,7 @@ defmodule SgAdmin.Accounts do
       define :create_public_signup, action: :create_public_signup
       define :list_profiles, action: :read
       define :get_profile, action: :read, get_by: :id
+      define :get_profile_including_archived, action: :all_including_archived, get_by: :id
       define :get_profile_detail, action: :get_for_detail, args: [:id]
       define :update_profile, action: :update
       define :link_profile_user, action: :link_user

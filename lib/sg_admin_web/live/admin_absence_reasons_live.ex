@@ -94,7 +94,7 @@ defmodule SgAdminWeb.AdminAbsenceReasonsLive do
 
     case socket.assigns.segment do
       :all ->
-        reason = Ash.get!(AbsenceReason, id, actor: actor, action: :all_including_archived)
+        reason = Groups.get_absence_reason_including_archived!(id, actor: actor)
 
         if reason.archived_at,
           do: Groups.unarchive_absence_reason!(reason, actor: actor),

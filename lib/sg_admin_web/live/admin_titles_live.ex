@@ -65,7 +65,7 @@ defmodule SgAdminWeb.AdminTitlesLive do
 
     case socket.assigns.segment do
       :all ->
-        title = Ash.get!(Title, id, actor: actor, action: :all_including_archived)
+        title = Groups.get_title_including_archived!(id, actor: actor)
 
         if title.archived_at,
           do: Groups.unarchive_title!(title, actor: actor),

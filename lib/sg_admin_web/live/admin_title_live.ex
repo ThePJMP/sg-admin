@@ -157,8 +157,8 @@ defmodule SgAdminWeb.AdminTitleLive do
   def handle_event("revoke", %{"id" => id}, socket) do
     actor = socket.assigns.current_user
 
-    Groups.ProfileTitle
-    |> Ash.get!(id, actor: actor)
+    id
+    |> Groups.get_profile_title!(actor: actor)
     |> Groups.destroy_profile_title!(actor: actor)
 
     {:noreply,

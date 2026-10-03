@@ -34,6 +34,7 @@ defmodule SgAdmin.Groups do
 
     resource SgAdmin.Groups.Group do
       define :get_group, action: :read, get_by: :id
+      define :get_group_including_archived, action: :all_including_archived, get_by: :id
       define :list_groups, action: :read
       define :list_groups_led_by, action: :read
       define :create_group, action: :create
@@ -47,6 +48,7 @@ defmodule SgAdmin.Groups do
 
     resource SgAdmin.Groups.GroupType do
       define :get_group_type, action: :read, get_by: :id
+      define :get_group_type_including_archived, action: :all_including_archived, get_by: :id
       define :list_group_types, action: :read
       define :create_group_type, action: :create
       define :update_group_type, action: :update
@@ -86,6 +88,9 @@ defmodule SgAdmin.Groups do
 
     resource SgAdmin.Groups.MeetingAttendanceGroup do
       define :list_meeting_attendance_groups, action: :read
+      define :update_meeting_attendance_group, action: :update
+      define :skip_meeting_attendance_group, action: :skip
+      define :restore_meeting_attendance_group, action: :restore
       define :create_meeting_attendance_group, action: :create
       define :destroy_meeting_attendance_group, action: :destroy
     end
@@ -98,6 +103,7 @@ defmodule SgAdmin.Groups do
 
     resource SgAdmin.Groups.Event do
       define :get_event, action: :read, get_by: :id
+      define :get_event_including_archived, action: :all_including_archived, get_by: :id
       define :list_events, action: :read
       define :create_event, action: :create
       define :update_event, action: :update
@@ -109,6 +115,7 @@ defmodule SgAdmin.Groups do
 
     resource SgAdmin.Groups.Title do
       define :get_title, action: :read, get_by: :id
+      define :get_title_including_archived, action: :all_including_archived, get_by: :id
       define :list_titles, action: :read
       define :create_title, action: :create
       define :update_title, action: :update
@@ -118,6 +125,7 @@ defmodule SgAdmin.Groups do
     end
 
     resource SgAdmin.Groups.ProfileTitle do
+      define :get_profile_title, action: :read, get_by: :id
       define :list_profile_titles, action: :read
       define :create_profile_title, action: :create
       define :destroy_profile_title, action: :destroy
@@ -125,6 +133,7 @@ defmodule SgAdmin.Groups do
 
     resource SgAdmin.Groups.AbsenceReason do
       define :get_absence_reason, action: :read, get_by: :id
+      define :get_absence_reason_including_archived, action: :all_including_archived, get_by: :id
       define :list_absence_reasons, action: :read
       define :create_absence_reason, action: :create
       define :update_absence_reason, action: :update

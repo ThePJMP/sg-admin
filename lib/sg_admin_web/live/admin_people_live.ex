@@ -154,14 +154,14 @@ defmodule SgAdminWeb.AdminPeopleLive do
 
     case socket.assigns.segment do
       :all ->
-        profile = Ash.get!(Profile, id, actor: actor, action: :all_including_archived)
+        profile = Accounts.get_profile_including_archived!(id, actor: actor)
 
         if profile.archived_at,
           do: Accounts.unarchive_profile!(profile, actor: actor),
           else: Accounts.archive_profile!(profile, actor: actor)
 
       :active ->
-        Accounts.archive_profile!(Ash.get!(Profile, id, actor: actor), actor: actor)
+        Accounts.archive_profile!(Accounts.get_profile!(id, actor: actor), actor: actor)
     end
 
     {:noreply,

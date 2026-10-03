@@ -59,7 +59,7 @@ defmodule SgAdminWeb.AdminEventsLive do
 
     case socket.assigns.segment do
       :all ->
-        event = Ash.get!(Event, id, actor: actor, action: :all_including_archived)
+        event = Groups.get_event_including_archived!(id, actor: actor)
 
         if event.archived_at,
           do: Groups.unarchive_event!(event, actor: actor),
