@@ -153,8 +153,6 @@ defmodule SgAdminWeb.AttendanceLive do
        switchable_attendance_groups: [],
        other_led_groups: [],
        sidebar_group_counts: %{},
-       group_progress: [],
-       total_visitor_count: 0,
        current_mag: nil,
        member_history: %{},
        absence_reasons: [],
@@ -215,7 +213,6 @@ defmodule SgAdminWeb.AttendanceLive do
           socket
           |> assign_attendances()
           |> assign_attendance_groups()
-          |> assign_group_progress()
         else
           assign(socket,
             attendances: [],
@@ -225,8 +222,6 @@ defmodule SgAdminWeb.AttendanceLive do
             other_led_groups: [],
             group_leader_names: %{},
             sidebar_group_counts: %{},
-            group_progress: [],
-            total_visitor_count: 0,
             current_mag: nil,
             member_history: %{}
           )
@@ -306,7 +301,6 @@ defmodule SgAdminWeb.AttendanceLive do
     {:noreply,
      socket
      |> assign_attendances()
-     |> assign_group_progress()
      |> put_flash(:info, "Marcados los pendientes como presentes. Cambia los que falten.")}
   end
 
@@ -362,8 +356,7 @@ defmodule SgAdminWeb.AttendanceLive do
          socket
          |> assign(meeting: meeting)
          |> assign_attendances()
-         |> assign_attendance_groups()
-         |> assign_group_progress()}
+         |> assign_attendance_groups()}
 
       {:error, :not_supported} ->
         {:noreply,
@@ -512,8 +505,7 @@ defmodule SgAdminWeb.AttendanceLive do
      |> put_flash(:info, "Grupo adjuntado")
      |> assign(attachable_group_id: nil)
      |> assign_attendances()
-     |> assign_attendance_groups()
-     |> assign_group_progress()}
+     |> assign_attendance_groups()}
   end
 
   def handle_event("attach_group", _params, socket), do: {:noreply, socket}
@@ -528,8 +520,7 @@ defmodule SgAdminWeb.AttendanceLive do
     {:noreply,
      socket
      |> put_flash(:info, "Grupo desadjuntado")
-     |> assign_attendance_groups()
-     |> assign_group_progress()}
+     |> assign_attendance_groups()}
   end
 
   # A group-scoped event's `Meeting` belongs to one group the actor must
@@ -910,9 +901,8 @@ defmodule SgAdminWeb.AttendanceLive do
   end
 
   # One group's leader name each, for every attached group at once — shared
-  # by the sidebar (`sidebar_groups/5`, one row per switchable group) and
-  # `assign_group_progress/1` (the organizer's per-group breakdown), rather
-  # than each separately loading `Group.leaders` (a `Membership` read whose
+  # by the sidebar (`sidebar_groups/6`, one row per switchable group), rather
+  # than loading `Group.leaders` (a `Membership` read whose
   # authorization the `context:` optimization above can't reach, since it's
   # a nested relationship load rather than a direct `Groups.list_group_memberships!`
   # call — see the moduledoc note above `ActorManagesMembershipGroup.filter/3`).
@@ -1028,52 +1018,6 @@ defmodule SgAdminWeb.AttendanceLive do
           |> Map.new(&{&1.id, &1.parent_id})
 
         Enum.filter(group_ids, &manages?(&1, led_group_ids, parent_by_id, @max_hops))
-    end
-  end
-
-  # Per-group reporting progress for the organizer's dashboard: one row per
-  # attached group (excluding the organizer's own group, which has no
-  # separate leader to report), with its attendance counts and leader name.
-  #
-  # Only surfaced when the organizing group has no roster of its own (e.g.
-  # "Red Norte" exists purely to fan attendance out to its small groups) —
-  # otherwise the organizer *is* a reporting party too (e.g. "Culto" with a
-  # "Mentoria" group attached alongside its own members), and the flat
-  # person list below remains the better view for that handful of names.
-  defp assign_group_progress(socket) do
-    own_roster? =
-      Enum.any?(socket.assigns.attendances, &(source_group_id(&1) == socket.assigns.group.id))
-
-    reporting_groups =
-      Enum.reject(socket.assigns.attendance_groups, &(&1.group_id == socket.assigns.group.id))
-
-    if socket.assigns.organizer? && !own_roster? && length(reporting_groups) > 1 do
-      attendances_by_group = Enum.group_by(socket.assigns.attendances, &source_group_id/1)
-
-      group_progress =
-        reporting_groups
-        |> Enum.map(fn attendance_group ->
-          group_attendances = Map.get(attendances_by_group, attendance_group.group_id, [])
-
-          %{
-            id: attendance_group.group_id,
-            name: attendance_group.group.name,
-            leader_name: Map.get(socket.assigns.group_leader_names, attendance_group.group_id),
-            total: length(group_attendances),
-            present: count_by_status(group_attendances, :present),
-            absent: count_by_status(group_attendances, :absent),
-            justified: count_by_status(group_attendances, :justified),
-            unmarked: count_by_status(group_attendances, :unmarked)
-          }
-        end)
-        |> Enum.sort_by(& &1.name)
-
-      total_visitor_count =
-        Enum.sum_by(socket.assigns.attendance_groups, & &1.visitor_count)
-
-      assign(socket, group_progress: group_progress, total_visitor_count: total_visitor_count)
-    else
-      assign(socket, group_progress: [], total_visitor_count: 0)
     end
   end
 
