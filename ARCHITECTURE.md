@@ -146,4 +146,14 @@ seguimiento, asistencia ni membresías a Accounts fuera de los tres casos de arr
 - [x] 3. Refactorizar `AttendanceLive` (el monolito de 1.889 líneas) en LiveComponents. Resultado: 850 líneas; lógica en `Groups.AttendanceNetwork` y `Groups.WeekMeeting`, piezas de vista en `AttendanceComponents` (funcionales) y `AttachedGroupsModal` (LiveComponent, el único con estado propio).
 - [x] 4. Extraer el subdominio `SgAdmin.FollowUp`: 10 recursos, 71 funciones de code interface y 46 módulos movidos a `lib/sg_admin/follow_up/`. Sin migraciones. Groups solo referencia FollowUp desde `PublicSignup`, `Changes.GenerateNextRecurrence`, `GroupTypeSettings` y `OrganizationSeed`.
 - [x] 5. Migrar las consultas Ash directas en LiveViews a funciones de Code Interface en el dominio. Quedan solo las que exige Cinder (`Ash.Query.for_read` y filtros de columna) y 5 `Ash.load!` sobre registros ya cargados.
-- [x] 6. Dividir las LiveViews administrativas de más de 1.000 líneas. `AdminConsolidationStagesLive` 1.255 -> 393 (paneles en `ConsolidationAdminComponents`); `AdminGroupLive` 1.005 -> 861 y `MembersLive` 960 -> 819 (flujo «Añadir personas» compartido en `Helpers.GroupRoster`).
+- [x] 6. Dividir las LiveViews administrativas de más de 1.000 líneas. `AdminConsolidationStagesLive` 1.255 -> 393 (un módulo por panel en `components/consolidation_admin/`, con attrs declarados); `AdminGroupLive` 1.005 -> 456 (`AdminGroupComponents`); `MembersLive` 960 -> 396 (`MembersComponents`); flujo «Añadir personas» compartido en `Helpers.GroupRoster`.
+
+## Convenciones
+
+- **Idioma del código:** módulos, archivos, funciones, atributos, assigns, eventos, ids del DOM, rutas y parámetros de query van en inglés (`/people`, `?filter=all`, `leadership_section`). Solo el texto visible al usuario está en español.
+- **LiveViews grandes:** la vista se parte en componentes funcionales con `attr` declarados (`HomeComponents`, `HomeMetricsComponents`, `ProfileComponents`, `MembersComponents`, `AdminGroupComponents`, `AttendanceComponents`, `ConsolidationAdmin.*`); los eventos siguen en el LiveView. Solo `AttachedGroupsModal` es un LiveComponent, porque tiene estado propio.
+- **Consultas:** las LiveViews usan el code interface de los dominios (`Groups`, `Accounts`, `FollowUp`). Lo que queda de `Ash.Query` en la web es lo que exige Cinder.
+
+## Pendiente conocido
+
+- `AdminGroupComponents` y `MembersComponents` repiten casi igual las secciones de responsables (`leadership_section`), personas, tarjeta de registro (`attendance_record_card`) y el modal de añadir personas. Unificarlas queda para otra ronda.
