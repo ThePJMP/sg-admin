@@ -22,6 +22,7 @@ defmodule SgAdmin.FollowUp do
 
   resources do
     resource SgAdmin.FollowUp.Activity do
+      define :get_activity, action: :read, get_by: :id
       define :list_activities, action: :read
       define :list_activities_involving, action: :involving, args: [:profile_id]
       define :log_activity, action: :log

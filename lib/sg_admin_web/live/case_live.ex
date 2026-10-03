@@ -16,8 +16,6 @@ defmodule SgAdminWeb.CaseLive do
   """
   use SgAdminWeb, :live_view
 
-  require Ash.Query
-
   alias SgAdmin.FollowUp
 
   alias SgAdmin.FollowUp.{CaseCriteria, EligibleOwners}
@@ -194,19 +192,15 @@ defmodule SgAdminWeb.CaseLive do
   defp coordinator?(_follow_up, _profile, %{admin: true}), do: true
 
   defp coordinator?(follow_up, profile, _actor) do
-    FollowUp.TrackTeamMember
-    |> Ash.Query.filter(
-      track_id == ^follow_up.track_id and profile_id == ^profile.id and role == :coordinator
-    )
-    |> Ash.exists?(authorize?: false)
+    FollowUp.track_coordinator?(follow_up.track_id, profile.id, authorize?: false)
   end
 
   defp timeline(follow_up) do
-    SgAdmin.FollowUp.Activity
-    |> Ash.Query.filter(follow_up_case_id == ^follow_up.id)
-    |> Ash.Query.sort(inserted_at: :desc)
-    |> Ash.Query.load(:created_by)
-    |> Ash.read!(authorize?: false)
+    FollowUp.list_activities!(
+      authorize?: false,
+      query: [filter: [follow_up_case_id: follow_up.id], sort: [inserted_at: :desc]],
+      load: [:created_by]
+    )
   end
 
   defp progress_label(%{criterion: %{kind: kind}, current: current, target: target})

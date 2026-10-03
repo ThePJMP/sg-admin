@@ -20,7 +20,6 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
   page reloads or the leader navigates away, it's a fact like any other.
   """
   use SgAdminWeb, :live_view
-  require Ash.Query
 
   alias SgAdmin.FollowUp
 
@@ -122,7 +121,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
       ) do
     actor = socket.assigns.current_user
 
-    with {:ok, profile} <- Ash.get(SgAdmin.Accounts.Profile, profile_id, actor: actor),
+    with {:ok, profile} <- SgAdmin.Accounts.get_profile(profile_id, actor: actor),
          {:ok, _profile} <-
            SgAdmin.Accounts.assign_follow_up_owner(
              profile,
@@ -142,7 +141,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
     actor = socket.assigns.current_user
 
     with true <- MapSet.member?(socket.assigns.undoable, activity_id),
-         {:ok, activity} <- Ash.get(SgAdmin.FollowUp.Activity, activity_id, actor: actor),
+         {:ok, activity} <- FollowUp.get_activity(activity_id, actor: actor),
          :ok <- FollowUp.destroy_activity(activity, actor: actor) do
       {:noreply,
        socket
@@ -242,10 +241,11 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
   defp follow_up_owners([]), do: %{}
 
   defp follow_up_owners(profile_ids) do
-    SgAdmin.Accounts.Profile
-    |> Ash.Query.filter(id in ^profile_ids)
-    |> Ash.Query.load(:follow_up_owner)
-    |> Ash.read!(authorize?: false)
+    SgAdmin.Accounts.list_profiles!(
+      authorize?: false,
+      query: [filter: [id: [in: profile_ids]]],
+      load: [:follow_up_owner]
+    )
     |> Map.new(&{&1.id, &1.follow_up_owner})
   end
 

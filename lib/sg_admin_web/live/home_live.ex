@@ -14,7 +14,6 @@ defmodule SgAdminWeb.HomeLive do
   is query-param plumbing (`?event_id`, `?rango`, `?week`) and rendering.
   """
   use SgAdminWeb, :live_view
-  require Ash.Query
 
   alias SgAdmin.Accounts
   alias SgAdmin.FollowUp
@@ -104,7 +103,7 @@ defmodule SgAdminWeb.HomeLive do
   def handle_event("complete-task", %{"activity" => activity_id}, socket) do
     actor = socket.assigns.current_user
 
-    with {:ok, activity} <- Ash.get(SgAdmin.FollowUp.Activity, activity_id, actor: actor),
+    with {:ok, activity} <- FollowUp.get_activity(activity_id, actor: actor),
          {:ok, _} <- FollowUp.complete_activity(activity, actor: actor) do
       {:noreply, socket |> put_flash(:info, "Tarea completada.") |> assign_pending_tasks()}
     else
@@ -115,7 +114,7 @@ defmodule SgAdminWeb.HomeLive do
   def handle_event("postpone-task", %{"activity" => activity_id}, socket) do
     actor = socket.assigns.current_user
 
-    with {:ok, activity} <- Ash.get(SgAdmin.FollowUp.Activity, activity_id, actor: actor),
+    with {:ok, activity} <- FollowUp.get_activity(activity_id, actor: actor),
          {:ok, _} <- FollowUp.postpone_activity(activity, actor: actor) do
       {:noreply,
        socket |> put_flash(:info, "Tarea pospuesta una semana.") |> assign_pending_tasks()}
@@ -167,14 +166,20 @@ defmodule SgAdminWeb.HomeLive do
     profile_id = socket.assigns.current_profile.id
 
     tasks =
-      SgAdmin.FollowUp.Activity
-      |> Ash.Query.filter(kind == :task and status == :pending)
-      |> Ash.Query.filter(
-        assigned_to_id == ^profile_id or
-          (is_nil(assigned_to_id) and created_by_id == ^profile_id)
+      FollowUp.list_activities!(
+        authorize?: false,
+        query: [
+          filter: [
+            kind: :task,
+            status: :pending,
+            or: [
+              [assigned_to_id: profile_id],
+              [assigned_to_id: [is_nil: true], created_by_id: profile_id]
+            ]
+          ]
+        ],
+        load: [:profile, :group, :event, :created_by]
       )
-      |> Ash.Query.load([:profile, :group, :event, :created_by])
-      |> Ash.read!(authorize?: false)
       |> Enum.sort_by(&{&1.due_on == nil, &1.due_on || SgAdmin.LocalDate.today()})
 
     assign(socket, pending_tasks: tasks)
