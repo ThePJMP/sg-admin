@@ -158,11 +158,10 @@ defmodule SgAdmin.Accounts.Profile do
     update :merge_into do
       description """
       Fusión de duplicados (`design_handoff_admin` §6, PLAN.md Etapa 11):
-      mueve todo el historial de esta ficha (asistencias, membresías, notas,
-      cargos, contactos) a la ficha `target_id`, resuelve las colisiones y
-      archiva esta ficha con su rastro intacto. Caso simple solamente —
-      falla si cualquiera de las dos tiene un `User` vinculado (§4). Admin
-      only. Una transacción.
+      valida la fusión (admin; ninguna de las dos fichas con `User`
+      vinculado, §4) y archiva esta ficha con su rastro intacto. Mover el
+      historial a `target_id` lo hace `SgAdmin.ProfileMerge.run/3`, que llama
+      a esta acción dentro de una transacción: fusionar siempre por ahí.
       """
 
       accept []
@@ -173,7 +172,6 @@ defmodule SgAdmin.Accounts.Profile do
 
       validate SgAdmin.Accounts.Validations.MergeableProfiles
 
-      change SgAdmin.Accounts.Changes.MergeProfileInto
       change set_attribute(:archived_at, &DateTime.utc_now/0)
     end
 

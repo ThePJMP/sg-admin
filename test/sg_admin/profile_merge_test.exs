@@ -1,14 +1,13 @@
-defmodule SgAdmin.Accounts.ProfileMergeTest do
+defmodule SgAdmin.ProfileMergeTest do
   @moduledoc """
   Fusión de duplicados (`design_handoff_admin` §6, PLAN.md Etapa 11):
-  `Profile.merge_into` mueve el historial de una ficha a otra, resuelve
+  `SgAdmin.ProfileMerge.run/3` mueve el historial de una ficha a otra, resuelve
   colisiones (misma reunión, mismo grupo) y archiva la origen. Caso simple
   solamente: se bloquea si cualquiera de las dos tiene un `User` vinculado.
   """
   use SgAdmin.DataCase, async: true
   require Ash.Query
 
-  alias SgAdmin.Accounts
   alias SgAdmin.Accounts.{Profile, User}
   alias SgAdmin.Groups.{Attendance, Group, Meeting, Membership, Organization}
 
@@ -61,7 +60,7 @@ defmodule SgAdmin.Accounts.ProfileMergeTest do
     attendance!(dup, shared_meeting, :justified)
     attendance!(dup, dup_only_meeting, :present)
 
-    assert {:ok, merged} = Accounts.merge_profile_into(dup, keep.id, actor: admin)
+    assert {:ok, merged} = SgAdmin.ProfileMerge.run(dup, keep.id, actor: admin)
     assert merged.archived_at
 
     # dup gone from the active list, keep still there
@@ -114,7 +113,7 @@ defmodule SgAdmin.Accounts.ProfileMergeTest do
       open_case!(ctx.admin, a, dup)
       dup_in_b = open_case!(ctx.admin, b, dup)
 
-      assert {:ok, _} = Accounts.merge_profile_into(dup, keep.id, actor: ctx.admin)
+      assert {:ok, _} = SgAdmin.ProfileMerge.run(dup, keep.id, actor: ctx.admin)
 
       cases = SgAdmin.FollowUp.list_follow_up_cases_for_profile!(keep.id, authorize?: false)
       assert Enum.sort(Enum.map(cases, & &1.id)) == Enum.sort([keep_in_a.id, dup_in_b.id])
@@ -130,7 +129,7 @@ defmodule SgAdmin.Accounts.ProfileMergeTest do
       follow_up = open_case!(ctx.admin, track, person)
       SgAdmin.FollowUp.assign_case_owner!(follow_up, %{owner_id: owner.id}, actor: ctx.admin)
 
-      assert {:ok, _} = Accounts.merge_profile_into(owner, keep.id, actor: ctx.admin)
+      assert {:ok, _} = SgAdmin.ProfileMerge.run(owner, keep.id, actor: ctx.admin)
 
       assert Ash.get!(SgAdmin.FollowUp.FollowUpCase, follow_up.id, authorize?: false).owner_id ==
                keep.id
@@ -144,10 +143,26 @@ defmodule SgAdmin.Accounts.ProfileMergeTest do
     dup = Ash.Seed.seed!(Profile, %{name: "Sofia R."})
 
     assert {:error, %Ash.Error.Invalid{}} =
-             Accounts.merge_profile_into(dup, keep.id, actor: admin)
+             SgAdmin.ProfileMerge.run(dup, keep.id, actor: admin)
 
     # nothing archived
     assert Ash.get!(Profile, dup.id, actor: admin)
+  end
+
+  test "a failed merge leaves the source's history where it was" do
+    admin = admin()
+    org = org!(admin)
+    group = group!(admin, org, "Célula Centro")
+    user = Ash.Seed.seed!(User, %{email: "sofia-#{System.unique_integer()}@example.com"})
+    keep = Ash.Seed.seed!(Profile, %{name: "Sofía", user_id: user.id})
+    dup = Ash.Seed.seed!(Profile, %{name: "Sofia R."})
+
+    membership =
+      Ash.Seed.seed!(Membership, %{profile_id: dup.id, group_id: group.id, role: :member})
+
+    assert {:error, _} = SgAdmin.ProfileMerge.run(dup, keep.id, actor: admin)
+
+    assert Ash.get!(Membership, membership.id, authorize?: false).profile_id == dup.id
   end
 
   test "a non-admin cannot merge" do
@@ -158,6 +173,6 @@ defmodule SgAdmin.Accounts.ProfileMergeTest do
     dup = Ash.Seed.seed!(Profile, %{name: "B"})
 
     assert {:error, %Ash.Error.Forbidden{}} =
-             Accounts.merge_profile_into(dup, keep.id, actor: non_admin)
+             SgAdmin.ProfileMerge.run(dup, keep.id, actor: non_admin)
   end
 end

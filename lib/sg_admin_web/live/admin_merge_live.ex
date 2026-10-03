@@ -7,7 +7,7 @@ defmodule SgAdminWeb.AdminMergeLive do
   Las dos fichas se comparan lado a lado con los mismos cinco datos en el
   mismo orden para que la diferencia salte por posición. Al confirmar, el
   historial de la ficha no elegida se mueve bajo la elegida
-  (`Accounts.merge_profile_into/3`) y la origen queda archivada.
+  (`SgAdmin.ProfileMerge.run/3`) y la origen queda archivada.
 
   **Caso simple solamente**: si cualquiera de las dos tiene un `User`
   vinculado, la fusión se bloquea — resolver qué credencial sobrevive es un
@@ -156,7 +156,7 @@ defmodule SgAdminWeb.AdminMergeLive do
 
     source_profile = Accounts.get_profile_including_archived!(source.id, actor: actor)
 
-    case Accounts.merge_profile_into(source_profile, target.id, actor: actor) do
+    case SgAdmin.ProfileMerge.run(source_profile, target.id, actor: actor) do
       {:ok, _} ->
         {:noreply,
          socket

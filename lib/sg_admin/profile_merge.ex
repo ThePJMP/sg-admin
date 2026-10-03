@@ -1,39 +1,49 @@
-defmodule SgAdmin.Accounts.Changes.MergeProfileInto do
+defmodule SgAdmin.ProfileMerge do
   @moduledoc """
-  Moves every trace of the source `Profile` onto the target during a
-  duplicate merge (`design_handoff_admin` §6, PLAN.md Etapa 11): attendances,
-  memberships, church-office grants, activities (notes/contacts/tasks) and
-  follow-up cases (`ETAPA_10.md` §9).
-  Collisions —
-  both fichas marked at the same `Meeting`, both in the same `Group`, both
-  holding the same `Title` at the same scope — are resolved by dropping the
-  source row and keeping the target's. Runs inside `merge_into`'s
-  transaction, before the source is archived.
+  Duplicate merge (`design_handoff_admin` §6, PLAN.md Etapa 11): moves every
+  trace of the source `Profile` onto the target — attendances, memberships,
+  church-office grants, activities (notes/contacts/tasks) and follow-up cases
+  (`ETAPA_10.md` §9) — and archives the source with its trail intact.
+
+  Lives outside `SgAdmin.Accounts` because the history it moves belongs to
+  `SgAdmin.Groups` and `SgAdmin.FollowUp`. `Accounts.merge_profile_into/3` only
+  validates (admin, no linked `User` on either ficha) and archives; always
+  merge through `run/3`, which does both in one transaction.
+
+  Collisions — both fichas marked at the same `Meeting`, both in the same
+  `Group`, both holding the same `Title` at the same scope — are resolved by
+  dropping the source row and keeping the target's.
 
   Authored-by back-references (`marked_by`, `author_profile`) are left as
   they are: they record who *did* something, not who it was about.
   """
-  use Ash.Resource.Change
-
   require Ash.Query
 
-  alias SgAdmin.Groups.{Attendance, Membership, ProfileTitle}
+  alias SgAdmin.Accounts
   alias SgAdmin.FollowUp.{Activity, FollowUpCase}
+  alias SgAdmin.Groups.{Attendance, Membership, ProfileTitle}
 
-  @impl true
-  def change(changeset, _opts, _context) do
-    Ash.Changeset.before_action(changeset, fn changeset ->
-      source_id = changeset.data.id
-      target_id = Ash.Changeset.get_argument(changeset, :target_id)
-
-      merge_with_collision(Attendance, source_id, target_id, & &1.meeting_id)
-      merge_with_collision(Membership, source_id, target_id, & &1.group_id)
-      merge_with_collision(ProfileTitle, source_id, target_id, &{&1.title_id, &1.scope_group_id})
-      reassign_all(Activity, source_id, target_id)
-      merge_cases(source_id, target_id)
-
-      changeset
+  @doc """
+  Merges `source` (a `Profile`) into the profile `target_id`. Takes the usual
+  Ash options (`:actor`). Returns `{:ok, archived_source}` or `{:error, error}`;
+  on error nothing is changed.
+  """
+  def run(source, target_id, opts \\ []) do
+    Ash.transact(Accounts.Profile, fn ->
+      with {:ok, archived} <- Accounts.merge_profile_into(source, target_id, opts) do
+        move_history(source.id, target_id)
+        archived
+      end
     end)
+  end
+
+  defp move_history(source_id, target_id) do
+    merge_with_collision(Attendance, source_id, target_id, & &1.meeting_id)
+    merge_with_collision(Membership, source_id, target_id, & &1.group_id)
+    merge_with_collision(ProfileTitle, source_id, target_id, &{&1.title_id, &1.scope_group_id})
+    reassign_all(Activity, source_id, target_id)
+    merge_cases(source_id, target_id)
+    :ok
   end
 
   # A person has at most one *open* case per track. When both fichas have
