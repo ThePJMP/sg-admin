@@ -2,7 +2,7 @@ defmodule SgAdmin.FollowUp.FollowUpCase do
   @moduledoc """
   Una persona en una ruta de seguimiento, durante un ciclo
   (`design_handoff_asistencia/ETAPA_10.md` §3.1/§4). Reemplaza al par
-  suelto `Profile.consolidation_stage_id` + `follow_up_owner_id` de la
+  suelto `consolidation_stage_id` (ya eliminado de `Profile`) + `follow_up_owner_id` de la
   Etapa 9a: aquí "cerrado" es un estado real (con motivo, quién y cuándo) y
   una persona puede tener varios ciclos a lo largo del tiempo.
 

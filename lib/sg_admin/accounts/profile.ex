@@ -15,7 +15,6 @@ defmodule SgAdmin.Accounts.Profile do
     references do
       reference :follow_up_owner, on_delete: :nilify
       reference :household, on_delete: :nilify
-      reference :consolidation_stage, on_delete: :nilify
     end
   end
 
@@ -344,13 +343,6 @@ defmodule SgAdmin.Accounts.Profile do
     belongs_to :follow_up_owner, SgAdmin.Accounts.Profile do
       allow_nil? true
       public? true
-    end
-
-    # DEPRECADO (ETAPA_10.md §7): el embudo ahora es `FollowUpCase`. La
-    # columna se conserva un ciclo de despliegue tras el backfill y se
-    # elimina en una migración posterior; nada la escribe ni la lee.
-    belongs_to :consolidation_stage, SgAdmin.FollowUp.ConsolidationStage do
-      allow_nil? true
     end
 
     # Hogar (ETAPA_9.md §9c) — editado vía `join_household`/`leave_household`,
