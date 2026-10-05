@@ -39,3 +39,7 @@ Revisión de experto hecha sobre el código (rutas, layout, navegación y pantal
 - Estados vacíos, errores y modo sin conexión documentados por flujo.
 - Guía de una página por rol (líder de célula, líder de red, admin).
 - Confirmar que el correo (digest de tareas) funciona en producción con el mailer real.
+
+## Casos de uso
+
+Los 20 flujos están documentados en [casos_de_uso/](casos_de_uso/README.md). Al documentarlos salió una brecha: `/admin/users` muestra usuarios suspendidos pero no permite suspender ni reactivar (F18).
