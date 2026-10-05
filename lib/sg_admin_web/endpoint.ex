@@ -27,8 +27,16 @@ defmodule SgAdminWeb.Endpoint do
     only: SgAdminWeb.static_paths(),
     raise_on_missing_only: code_reloading?
 
+  # `TIDEWAVE_TOOLBAR=false` hides Tidewave's floating button (e.g. during
+  # usability sessions) while keeping its MCP endpoint. Read per request, so
+  # no recompile is needed — only restart the server with the variable set.
   if Mix.env() == :dev do
-    plug Tidewave
+    plug :tidewave
+
+    defp tidewave(conn, _opts) do
+      toolbar? = System.get_env("TIDEWAVE_TOOLBAR") not in ["0", "false", "off"]
+      Tidewave.call(conn, Tidewave.init(toolbar: toolbar?))
+    end
   end
 
   # Code reloading can be explicitly enabled under the
