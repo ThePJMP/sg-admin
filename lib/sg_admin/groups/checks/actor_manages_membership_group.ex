@@ -58,7 +58,8 @@ defmodule SgAdmin.Groups.Checks.ActorManagesMembershipGroup do
 
   @doc """
   The set of group ids `profile_id` manages: groups they directly lead
-  (`roles`, default leader/sub_leader/coordinator) plus all descendants of
+  through an active, approved `Membership` (`roles`, default
+  leader/sub_leader/coordinator) plus all descendants of
   those groups. Shared with `ActorManagesProfileGroups`, which needs the
   same "leads this subtree" semantics for a `Profile` (rather than a
   `Membership`) read policy.
@@ -69,7 +70,10 @@ defmodule SgAdmin.Groups.Checks.ActorManagesMembershipGroup do
   def managed_group_ids(profile_id, roles) do
     led_group_ids =
       SgAdmin.Groups.Membership
-      |> Ash.Query.filter(profile_id == ^profile_id and role in ^roles)
+      |> Ash.Query.filter(
+        profile_id == ^profile_id and role in ^roles and active == true and
+          approval_status == :approved
+      )
       |> Ash.Query.select([:group_id])
       |> Ash.read!(authorize?: false)
       |> Enum.map(& &1.group_id)

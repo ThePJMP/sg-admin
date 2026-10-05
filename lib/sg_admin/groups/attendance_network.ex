@@ -253,7 +253,11 @@ defmodule SgAdmin.Groups.AttendanceNetwork do
       actor: actor,
       context: %{ActorManagesMembershipGroup.context_key() => managed_group_ids},
       query: [
-        filter: [group_id: [in: group_ids], role: [in: [:leader, :sub_leader, :coordinator]]]
+        filter: [
+          group_id: [in: group_ids],
+          role: [in: [:leader, :sub_leader, :coordinator]],
+          active: true
+        ]
       ],
       load: [:profile]
     )

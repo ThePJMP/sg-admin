@@ -176,7 +176,11 @@ defmodule SgAdmin.Groups.Group do
     has_many :leader_memberships, SgAdmin.Groups.Membership do
       source_attribute :id
       destination_attribute :group_id
-      filter expr(role in [:leader, :sub_leader, :coordinator])
+
+      filter expr(
+               role in [:leader, :sub_leader, :coordinator] and active == true and
+                 approval_status == :approved
+             )
     end
 
     many_to_many :leaders, SgAdmin.Accounts.Profile do

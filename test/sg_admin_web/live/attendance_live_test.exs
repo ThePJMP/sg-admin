@@ -1576,13 +1576,13 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       :attendance_live_test_hierarchy_walk,
       [:sg_admin, :repo, :query],
       fn _event, _measurements, metadata, %{test: test_pid, profile_id: profile_id} ->
-        # Distinguishes `managed_group_ids/2`'s own seed query (selects
-        # `group_id` for every role the actor holds) from unrelated queries
-        # that also bind this profile's id, like the `can_take_attendance?`
-        # `on_mount` hook's `exists?` check — both match on `:source` and
-        # `profile_id` alone, but only ours omits `approval_status`.
+        # Distinguishes `managed_group_ids/2`'s own seed query (the only one
+        # that selects `group_id` rows) from unrelated queries that also bind
+        # this profile's id, like the `can_take_attendance?` `on_mount`
+        # hook's `exists?` check (`SELECT TRUE ... LIMIT 1`) — both match on
+        # `:source` and `profile_id` alone.
         if metadata[:source] == "memberships" and profile_id in (metadata[:params] || []) and
-             not String.contains?(metadata[:query] || "", "approval_status") do
+             String.contains?(metadata[:query] || "", ~s(m0."group_id")) do
           send(test_pid, :hierarchy_walk_seed_query)
         end
       end,

@@ -321,4 +321,76 @@ defmodule SgAdmin.Groups.HierarchyPoliciesTest do
              |> Ash.Changeset.for_update(:update, %{name: "Hackeada"}, actor: plain_user)
              |> Ash.update()
   end
+
+  describe "leader whose membership is not active and approved" do
+    setup do
+      admin = admin_actor()
+      {leader_user, leader_profile} = actor_with_profile!("Encargado")
+      network = create_network!(admin)
+      zone = create_zone!(admin, network)
+      group = create_small_group!(admin, zone)
+      membership = assign_leader!(admin, group, leader_profile)
+
+      %{
+        admin: admin,
+        leader_user: leader_user,
+        leader_profile: leader_profile,
+        group: group,
+        network: network,
+        membership: membership
+      }
+    end
+
+    defp rename(group, actor) do
+      group
+      |> Ash.Changeset.for_update(:update, %{name: "Renombrado"}, actor: actor)
+      |> Ash.update()
+    end
+
+    test "an active leader can manage the group (control)", ctx do
+      assert {:ok, _} = rename(ctx.group, ctx.leader_user)
+    end
+
+    test "loses access once the membership is deactivated", ctx do
+      ctx.membership
+      |> Ash.Changeset.for_update(:update, %{active: false}, actor: ctx.admin)
+      |> Ash.update!()
+
+      assert {:error, %Ash.Error.Forbidden{}} = rename(ctx.group, ctx.leader_user)
+    end
+
+    test "a pending leader suggestion does not grant access", ctx do
+      Ash.Seed.update!(ctx.membership, %{approval_status: :pending})
+
+      assert {:error, %Ash.Error.Forbidden{}} = rename(ctx.group, ctx.leader_user)
+    end
+
+    test "an inactive leader of an ancestor loses access to its descendants", ctx do
+      {ancestor_user, ancestor_profile} = actor_with_profile!("Encargado Red")
+      ancestor_membership = assign_leader!(ctx.admin, ctx.network, ancestor_profile)
+      assert {:ok, _} = rename(ctx.group, ancestor_user)
+
+      ancestor_membership
+      |> Ash.Changeset.for_update(:update, %{active: false}, actor: ctx.admin)
+      |> Ash.update!()
+
+      assert {:error, %Ash.Error.Forbidden{}} = rename(ctx.group, ancestor_user)
+    end
+
+    test "is dropped from managed_group_ids, leaders and leaders_count", ctx do
+      alias SgAdmin.Groups.Checks.ActorManagesMembershipGroup
+
+      assert ctx.group.id in ActorManagesMembershipGroup.managed_group_ids(ctx.leader_profile.id)
+
+      ctx.membership
+      |> Ash.Changeset.for_update(:update, %{active: false}, actor: ctx.admin)
+      |> Ash.update!()
+
+      refute ctx.group.id in ActorManagesMembershipGroup.managed_group_ids(ctx.leader_profile.id)
+
+      group = Ash.load!(ctx.group, [:leaders, :leaders_count], authorize?: false)
+      assert group.leaders == []
+      assert group.leaders_count == 0
+    end
+  end
 end
