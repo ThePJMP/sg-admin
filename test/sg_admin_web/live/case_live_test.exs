@@ -44,9 +44,9 @@ defmodule SgAdminWeb.CaseLiveTest do
     refute has_element?(view, "#approve-closure")
     refute has_element?(view, "#close-by-exception")
 
-    view |> element("#propose-closure button", "Proponer cierre") |> render_click()
+    view |> element("#propose-closure button", "Pedir cierre") |> render_click()
 
-    assert has_element?(view, "#case-status", "Cierre solicitado")
+    assert has_element?(view, "#case-status", "Cierre pendiente de aprobar")
     assert has_element?(view, "#closure-requested")
 
     assert Ash.get!(FollowUpCase, ctx.follow_up.id, authorize?: false).status ==
@@ -105,7 +105,7 @@ defmodule SgAdminWeb.CaseLiveTest do
     |> form("#exception-form", %{closure_reason_id: ctx.integrated.id, closure_note: "Pedido"})
     |> render_submit()
 
-    assert has_element?(view, "#case-closure", "por excepción")
+    assert has_element?(view, "#case-closure", "sin completar")
   end
 
   test "someone who cannot see the case goes back to the board", ctx do
@@ -153,7 +153,7 @@ defmodule SgAdminWeb.CaseLiveTest do
       assert has_element?(view, "#criterion-#{ctx.fiesta.id}", "Fiesta de bienvenida")
       assert has_element?(view, "#criterion-#{ctx.lessons.id}", "0 de 3")
       assert has_element?(view, "#closure-missing", "Fiesta de bienvenida")
-      assert has_element?(view, "#propose-closure button[disabled]", "Proponer cierre")
+      assert has_element?(view, "#propose-closure button[disabled]", "Pedir cierre")
     end
 
     test "the leader marks a check and updates the lesson counter until closure unlocks", ctx do
@@ -173,8 +173,8 @@ defmodule SgAdminWeb.CaseLiveTest do
       refute has_element?(view, "#closure-missing")
       refute has_element?(view, "#propose-closure button[disabled]")
 
-      view |> element("#propose-closure button", "Proponer cierre") |> render_click()
-      assert has_element?(view, "#case-status", "Cierre solicitado")
+      view |> element("#propose-closure button", "Pedir cierre") |> render_click()
+      assert has_element?(view, "#case-status", "Cierre pendiente de aprobar")
     end
 
     test "unchecking undoes the mark", ctx do

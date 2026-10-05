@@ -15,7 +15,7 @@ defmodule SgAdminWeb.ConsolidationAdmin.TeamPanel do
     ~H"""
     <section id="track-team" class="flex flex-col gap-3">
       <p class="text-[13px] text-base-content/70">
-        Coordinación administra la ruta. Captura registra avances en los casos.
+        Coordinación administra el proceso. Registro anota las nuevas decisiones.
       </p>
       <div class="rounded-lg border border-base-300 bg-base-100">
         <div
@@ -45,7 +45,7 @@ defmodule SgAdminWeb.ConsolidationAdmin.TeamPanel do
           </button>
         </div>
         <p :if={@team == []} class="py-6 text-center text-sm text-base-content/70">
-          Sin equipo: solo los administradores y quienes gestionan a la persona pueden operar esta ruta.
+          Sin equipo: solo los administradores y quienes gestionan a la persona pueden operar este proceso.
         </p>
       </div>
       <form

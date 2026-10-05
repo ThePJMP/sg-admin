@@ -519,7 +519,7 @@ defmodule SgAdminWeb.AlertsComponents do
         name -> "#{name} registra el motivo cada semana"
       end
 
-    "#{who}. ¿Necesita apoyo con este caso?"
+    "#{who}. ¿Necesita apoyo con este seguimiento?"
   end
 
   # --- render -------------------------------------------------------

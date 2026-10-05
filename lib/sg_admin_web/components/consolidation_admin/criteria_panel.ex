@@ -1,6 +1,6 @@
 defmodule SgAdminWeb.ConsolidationAdmin.CriteriaPanel do
   @moduledoc """
-  The «Requisitos de cierre» tab: criteria a case must meet before it can close,
+  The «Qué falta para cerrar» tab: criteria a case must meet before it can close,
   and the form to add one. Owns the criterion vocabulary (kinds, help texts).
   """
   use SgAdminWeb, :html
@@ -25,7 +25,7 @@ defmodule SgAdminWeb.ConsolidationAdmin.CriteriaPanel do
     attendance: "Se cumple con asistencias registradas a eventos.",
     activity_count: "Se cumple con visitas, llamadas u otros contactos registrados.",
     membership: "Se cumple al integrarse a un tipo de grupo.",
-    time_elapsed: "Se cumple tras cierto número de días desde que se abrió el caso."
+    time_elapsed: "Se cumple tras cierto número de días desde que se abrió el seguimiento."
   }
 
   @doc "The activity kinds a `:activity_count` criterion can count, as `{kind, label}`."
@@ -59,7 +59,7 @@ defmodule SgAdminWeb.ConsolidationAdmin.CriteriaPanel do
     ~H"""
     <section id="closure-criteria" class="flex flex-col gap-4">
       <p class="max-w-xl text-[13px] text-base-content/70">
-        Para proponer el cierre de un caso se deben cumplir los requisitos obligatorios. La coordinación puede cerrar por excepción sin cumplirlos.
+        Para pedir el cierre de un seguimiento se deben cumplir los requisitos obligatorios. La coordinación puede cerrar sin completar.
       </p>
 
       <div :for={{title, items} <- @groups} class="flex flex-col gap-1.5">
@@ -98,7 +98,7 @@ defmodule SgAdminWeb.ConsolidationAdmin.CriteriaPanel do
               type="button"
               phx-click="archive_criterion"
               phx-value-id={c.id}
-              data-confirm={"¿Archivar «#{c.label}»? Los casos abiertos dejan de exigirlo; los cerrados conservan lo que se exigía."}
+              data-confirm={"¿Archivar «#{c.label}»? Los seguimientos abiertos dejan de exigirlo; los cerrados conservan lo que se exigía."}
               class="link link-hover text-sm text-base-content/70"
             >
               Archivar
@@ -111,7 +111,7 @@ defmodule SgAdminWeb.ConsolidationAdmin.CriteriaPanel do
         :if={@criteria == []}
         class="rounded-lg border border-base-300 bg-base-100 py-6 text-center text-sm text-base-content/70"
       >
-        Sin requisitos: cualquier caso puede proponer su cierre.
+        Sin requisitos: cualquier seguimiento puede pedir su cierre.
       </p>
 
       <button
@@ -282,7 +282,7 @@ defmodule SgAdminWeb.ConsolidationAdmin.CriteriaPanel do
               value="true"
               checked
               class="checkbox checkbox-sm"
-            /> Obligatorio para proponer el cierre
+            /> Obligatorio para pedir el cierre
           </label>
           <div class="flex gap-2">
             <button type="button" phx-click="toggle_new_criterion" class="btn btn-ghost btn-sm">
@@ -307,7 +307,7 @@ defmodule SgAdminWeb.ConsolidationAdmin.CriteriaPanel do
     do: "Contador manual, meta #{p["target"]}"
 
   defp criterion_summary(%{kind: :time_elapsed, params: p}, _events, _types),
-    do: "Al menos #{p["days"]} días desde que se abrió el caso"
+    do: "Al menos #{p["days"]} días desde que se abrió el seguimiento"
 
   defp criterion_summary(%{kind: :activity_count, params: p}, _events, _types) do
     kinds = Enum.map_join(p["kinds"], ", ", &(@activity_kinds |> List.keyfind(&1, 0) |> elem(1)))

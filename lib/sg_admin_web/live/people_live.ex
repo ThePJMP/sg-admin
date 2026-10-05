@@ -16,14 +16,18 @@ defmodule SgAdminWeb.PeopleLive do
   alias SgAdmin.Groups.NetworkPeople
   alias SgAdminWeb.Helpers.EsDate
 
+  # Three tabs are enough for the everyday question ("who needs me?"); the
+  # follow-up filters stay one tap away under "Más" so no URL or query is lost.
   @segments [
     {"all", "Todas"},
-    {"at_risk", "En riesgo"},
-    {"leaders", "Líderes"},
-    {"unassigned", "Sin responsable"},
-    {"consolidation", "En consolidación"}
+    {"at_risk", "Necesitan atención"},
+    {"leaders", "Líderes"}
   ]
-  @segment_keys Enum.map(@segments, &elem(&1, 0))
+  @more_segments [
+    {"unassigned", "Sin responsable"},
+    {"consolidation", "En seguimiento de nuevos"}
+  ]
+  @segment_keys Enum.map(@segments ++ @more_segments, &elem(&1, 0))
 
   @impl true
   def mount(_params, _session, socket) do
@@ -67,6 +71,16 @@ defmodule SgAdminWeb.PeopleLive do
   # --- rendering helpers ---------------------------------------------
 
   defp segments, do: @segments
+  defp more_segments, do: @more_segments
+
+  defp more_active?(filter), do: List.keymember?(@more_segments, filter, 0)
+
+  defp more_label(filter) do
+    case List.keyfind(@more_segments, filter, 0) do
+      {_, label} -> label
+      nil -> "Más"
+    end
+  end
 
   # Border style/width carries the status too, not just background color
   # (handoff_ux_sugerencias.md #7) — same treatment as attendance_live.ex's
@@ -112,9 +126,9 @@ defmodule SgAdminWeb.PeopleLive do
             {length(@people)} {(length(@people) == 1 && "persona") || "personas"} en tu red
             <.link
               navigate={~p"/consolidation"}
-              class="inline-flex min-h-6 items-center text-xs font-semibold text-primary"
+              class="btn btn-outline btn-xs"
             >
-              Tablero de consolidación →
+              Seguimiento de nuevos →
             </.link>
           </div>
           <div class="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center">
@@ -143,6 +157,27 @@ defmodule SgAdminWeb.PeopleLive do
               >
                 {label}
               </button>
+              <details id="people-more-filters" class="dropdown dropdown-end">
+                <summary class={[
+                  "flex cursor-pointer list-none items-center gap-1 whitespace-nowrap rounded-[5px] px-3 py-1.5 text-xs transition-colors lg:px-2.5 lg:py-1 [&::-webkit-details-marker]:hidden",
+                  (more_active?(@filter) && "bg-base-100 font-semibold shadow-sm") ||
+                    "font-medium text-base-content/70"
+                ]}>
+                  {more_label(@filter)} <span class="text-[10px]">▾</span>
+                </summary>
+                <ul class="menu dropdown-content z-30 mt-1 w-56 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg">
+                  <li :for={{key, label} <- more_segments()}>
+                    <button
+                      type="button"
+                      phx-click="filter"
+                      phx-value-filter={key}
+                      class={@filter == key && "font-semibold"}
+                    >
+                      {label}
+                    </button>
+                  </li>
+                </ul>
+              </details>
             </div>
           </div>
         </div>
@@ -189,7 +224,7 @@ defmodule SgAdminWeb.PeopleLive do
                 <th class="text-left">Persona</th>
                 <th class="text-left">Grupo</th>
                 <th class="text-left">Mentor</th>
-                <th class="text-left">Consolidación</th>
+                <th class="text-left">Seguimiento</th>
                 <th class="text-left">Últimas 6</th>
                 <th class="text-right">%</th>
                 <th class="text-left">Última vez</th>

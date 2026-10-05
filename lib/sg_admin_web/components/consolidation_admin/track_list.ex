@@ -24,12 +24,12 @@ defmodule SgAdminWeb.ConsolidationAdmin.TrackList do
       current_profile={@current_profile}
       badges={@admin_health.badges}
       active={:consolidation_stages}
-      page_title="Rutas de seguimiento"
-      subtitle="Cada ruta define las etapas por las que avanza una persona hasta que su caso se cierra."
+      page_title="Procesos de seguimiento"
+      subtitle="Cada proceso define los pasos por los que avanza una persona hasta que su seguimiento se cierra."
     >
       <:primary_action :if={@organization_id}>
         <button type="button" phx-click="toggle_new_track" class="btn btn-primary btn-sm">
-          Nueva ruta
+          Nuevo proceso
         </button>
       </:primary_action>
 
@@ -41,7 +41,7 @@ defmodule SgAdminWeb.ConsolidationAdmin.TrackList do
       >
         <label class="flex flex-col gap-1.5">
           <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
-            Nombre de la ruta
+            Nombre del proceso
           </span>
           <input
             type="text"
@@ -82,8 +82,8 @@ defmodule SgAdminWeb.ConsolidationAdmin.TrackList do
             value={@q}
             phx-debounce="200"
             autocomplete="off"
-            placeholder="Buscar ruta…"
-            aria-label="Buscar ruta"
+            placeholder="Buscar proceso…"
+            aria-label="Buscar proceso"
             class="h-9 w-64 rounded-[7px] border border-[#bab6b6] bg-base-100 px-3 text-sm"
           />
         </form>
@@ -111,10 +111,10 @@ defmodule SgAdminWeb.ConsolidationAdmin.TrackList do
             <.admin_pill :if={t.archived_at} kind={:tag}>Archivada</.admin_pill>
             <span class="flex-1"></span>
             <span class="whitespace-nowrap text-[13px] text-base-content/70">
-              {plural(length(active_stages(t)), "etapa", "etapas")} · {plural(
+              {plural(length(active_stages(t)), "paso", "pasos")} · {plural(
                 t.open_cases_count,
-                "caso abierto",
-                "casos abiertos"
+                "seguimiento abierto",
+                "seguimientos abiertos"
               )} · {length(t.team)} en el equipo
             </span>
             <button
@@ -146,9 +146,9 @@ defmodule SgAdminWeb.ConsolidationAdmin.TrackList do
         </div>
         <p :if={@rows == []} class="py-8 text-center text-sm text-base-content/70">
           <%= if @tracks == [] do %>
-            Todavía no hay rutas. Crea la primera para empezar a dar seguimiento.
+            Todavía no hay procesos. Crea el primero para empezar a dar seguimiento.
           <% else %>
-            Ninguna ruta coincide.
+            Ningún proceso coincide.
           <% end %>
         </p>
       </div>

@@ -273,7 +273,7 @@ defmodule SgAdminWeb.ProfileComponents do
         <.fact label="Responsable de seguimiento">
           <div :if={@open_case} id="follow-up-owner-from-case" class="text-[13px]">
             {(@open_case.owner && @open_case.owner.name) || "Sin asignar"}
-            <span class="text-[11px] text-base-content/70">· se cambia desde el caso</span>
+            <span class="text-[11px] text-base-content/70">· se cambia desde el seguimiento</span>
           </div>
           <form
             :if={!@open_case}
@@ -304,7 +304,7 @@ defmodule SgAdminWeb.ProfileComponents do
           </form>
         </.fact>
         <.fact label="Seguimiento">
-          <span :if={@follow_up_cases == []} class="text-base-content/70">Sin casos</span>
+          <span :if={@follow_up_cases == []} class="text-base-content/70">Sin seguimientos</span>
           <ul :if={@follow_up_cases != []} id="follow-up-cases" class="flex flex-col gap-1">
             <li :for={c <- @follow_up_cases}>
               <.link navigate={~p"/consolidation/cases/#{c.id}"} class="link link-hover">
@@ -499,7 +499,8 @@ defmodule SgAdminWeb.ProfileComponents do
   defp case_summary(%{status: :closed} = c),
     do: "cerrado#{c.closure_reason && ": #{c.closure_reason.name}"}"
 
-  defp case_summary(%{status: :closure_requested} = c), do: "#{c.stage.name} · cierre solicitado"
+  defp case_summary(%{status: :closure_requested} = c),
+    do: "#{c.stage.name} · cierre pendiente de aprobar"
 
   defp case_summary(c), do: c.stage.name
 

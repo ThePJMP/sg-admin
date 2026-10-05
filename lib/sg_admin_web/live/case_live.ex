@@ -44,7 +44,7 @@ defmodule SgAdminWeb.CaseLive do
       {:error, _} ->
         {:ok,
          socket
-         |> put_flash(:error, "No encontramos ese caso.")
+         |> put_flash(:error, "No encontramos ese seguimiento.")
          |> push_navigate(to: ~p"/consolidation")}
     end
   end
@@ -60,7 +60,7 @@ defmodule SgAdminWeb.CaseLive do
 
   def handle_event("set_stage", %{"stage_id" => stage_id}, socket) do
     transition(socket, &FollowUp.set_case_stage(&1, %{stage_id: stage_id}, opts(socket)),
-      ok: "Etapa actualizada."
+      ok: "Paso actualizado."
     )
   end
 
@@ -82,7 +82,7 @@ defmodule SgAdminWeb.CaseLive do
     attrs = closure_attrs(params)
 
     transition(socket, &FollowUp.approve_case_closure(&1, attrs, opts(socket)),
-      ok: "Caso cerrado."
+      ok: "Seguimiento cerrado."
     )
   end
 
@@ -90,7 +90,7 @@ defmodule SgAdminWeb.CaseLive do
     attrs = closure_attrs(params)
 
     transition(socket, &FollowUp.close_case_by_exception(&1, attrs, opts(socket)),
-      ok: "Caso cerrado por excepción."
+      ok: "Seguimiento cerrado sin completar."
     )
   end
 
@@ -115,7 +115,7 @@ defmodule SgAdminWeb.CaseLive do
   end
 
   def handle_event("reopen", _params, socket) do
-    transition(socket, &FollowUp.reopen_case(&1, %{}, opts(socket)), ok: "Caso reabierto.")
+    transition(socket, &FollowUp.reopen_case(&1, %{}, opts(socket)), ok: "Seguimiento reabierto.")
   end
 
   defp mark(socket, attrs) do
@@ -153,7 +153,7 @@ defmodule SgAdminWeb.CaseLive do
   defp blank_to_nil(""), do: nil
   defp blank_to_nil(value), do: value
 
-  defp error_message(%Ash.Error.Forbidden{}), do: "No tienes permiso para hacer eso en este caso."
+  defp error_message(%Ash.Error.Forbidden{}), do: "No tienes permiso para hacer eso en este seguimiento."
 
   defp error_message(%{errors: [first | _]}), do: Exception.message(first)
   defp error_message(_), do: "No se pudo completar la acción."
@@ -212,14 +212,14 @@ defmodule SgAdminWeb.CaseLive do
   defp missing(criteria), do: Enum.filter(criteria, &(&1.criterion.required? and not &1.met?))
 
   defp status_label(:open), do: "Abierto"
-  defp status_label(:closure_requested), do: "Cierre solicitado"
+  defp status_label(:closure_requested), do: "Cierre pendiente de aprobar"
   defp status_label(:closed), do: "Cerrado"
 
-  defp tag(%{kind: :case_opened}), do: "Caso abierto"
-  defp tag(%{kind: :case_closed}), do: "Caso cerrado"
-  defp tag(%{kind: :case_update}), do: "Caso"
+  defp tag(%{kind: :case_opened}), do: "Seguimiento abierto"
+  defp tag(%{kind: :case_closed}), do: "Seguimiento cerrado"
+  defp tag(%{kind: :case_update}), do: "Seguimiento"
   defp tag(%{kind: :handoff}), do: "Responsable"
-  defp tag(%{kind: :stage_change}), do: "Etapa"
+  defp tag(%{kind: :stage_change}), do: "Paso"
   defp tag(_), do: "Actividad"
 
   defp age_days(follow_up) do
@@ -272,7 +272,7 @@ defmodule SgAdminWeb.CaseLive do
             <dl class="mt-4 grid gap-3 text-[13px] sm:grid-cols-2">
               <div>
                 <dt class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
-                  Etapa
+                  Paso
                 </dt>
                 <dd>
                   <form
@@ -282,7 +282,7 @@ defmodule SgAdminWeb.CaseLive do
                   >
                     <select
                       name="stage_id"
-                      aria-label="Etapa"
+                      aria-label="Paso"
                       class="select select-xs w-full rounded-[7px]"
                     >
                       <option
@@ -335,7 +335,7 @@ defmodule SgAdminWeb.CaseLive do
             id="case-criteria"
             class="rounded-lg border border-base-300 bg-base-100 p-4"
           >
-            <h2 class="mb-3 text-sm font-semibold">Requisitos de cierre</h2>
+            <h2 class="mb-3 text-sm font-semibold">Qué falta para cerrar</h2>
             <ul class="flex flex-col divide-y divide-base-200">
               <li
                 :for={r <- @criteria}
@@ -418,7 +418,7 @@ defmodule SgAdminWeb.CaseLive do
             <div class="font-semibold">
               Cerrado: {@follow_up.closure_reason && @follow_up.closure_reason.name}
               <span :if={@follow_up.closure_snapshot["exception"]} class="font-normal">
-                (por excepción)
+                (sin completar)
               </span>
             </div>
             <div class="text-xs text-base-content/70">
@@ -460,7 +460,7 @@ defmodule SgAdminWeb.CaseLive do
           >
             <h2 class="text-sm font-semibold">Cierre</h2>
             <p class="mt-1 text-xs text-base-content/70">
-              Cuando el seguimiento esté completo, propón el cierre; la coordinación de la ruta lo revisa.
+              Cuando el seguimiento esté completo, pide el cierre; la coordinación del proceso lo revisa.
             </p>
             <p
               :if={missing(@criteria) != []}
@@ -475,7 +475,7 @@ defmodule SgAdminWeb.CaseLive do
               disabled={missing(@criteria) != []}
               class="btn btn-primary btn-sm mt-3"
             >
-              Proponer cierre
+              Pedir cierre
             </button>
           </div>
 
@@ -484,7 +484,7 @@ defmodule SgAdminWeb.CaseLive do
             id="closure-requested"
             class="rounded-lg border border-base-300 bg-base-100 p-4"
           >
-            <h2 class="text-sm font-semibold">Cierre solicitado</h2>
+            <h2 class="text-sm font-semibold">Cierre pendiente de aprobar</h2>
             <p class="mt-1 text-xs text-base-content/70">
               <span :if={@follow_up.closure_requested_by}>
                 Lo propuso {@follow_up.closure_requested_by.name}.
@@ -530,7 +530,7 @@ defmodule SgAdminWeb.CaseLive do
             id="close-by-exception"
             class="rounded-lg border border-base-300 bg-base-100 p-4"
           >
-            <h2 class="text-sm font-semibold">Cerrar por excepción</h2>
+            <h2 class="text-sm font-semibold">Cerrar sin completar</h2>
             <p class="mt-1 text-xs text-base-content/70">
               Sin esperar propuesta. Motivo y nota son obligatorios y quedan marcados en el historial.
             </p>
@@ -543,7 +543,7 @@ defmodule SgAdminWeb.CaseLive do
                 placeholder="¿Por qué se cierra así?"
                 class="textarea textarea-sm rounded-[7px]"
               ></textarea>
-              <button type="submit" class="btn btn-ghost btn-sm">Cerrar por excepción</button>
+              <button type="submit" class="btn btn-ghost btn-sm">Cerrar sin completar</button>
             </form>
           </div>
         </aside>

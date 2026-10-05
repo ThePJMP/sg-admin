@@ -1,6 +1,6 @@
 defmodule SgAdminWeb.ConsolidationAdmin.StagesPanel do
   @moduledoc """
-  The «Etapas» tab: the route's stages in order, with reorder, rename and archive.
+  The «Pasos» tab: the process's steps in order, with reorder, rename and archive.
   """
   use SgAdminWeb, :html
 
@@ -15,7 +15,7 @@ defmodule SgAdminWeb.ConsolidationAdmin.StagesPanel do
     <section id="stages">
       <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
         <p class="text-[13px] text-base-content/70">
-          Orden en que avanza cada caso por el tablero. Usa las flechas para reordenar.
+          Orden en que avanza cada seguimiento por el tablero. Usa las flechas para reordenar.
         </p>
         <label class="flex items-center gap-2 whitespace-nowrap text-[13px]">
           <input
@@ -51,12 +51,12 @@ defmodule SgAdminWeb.ConsolidationAdmin.StagesPanel do
               name="name"
               value={stage.name}
               disabled={!is_nil(stage.archived_at)}
-              aria-label="Nombre de la etapa"
+              aria-label="Nombre del paso"
               class="h-8 w-full rounded-[7px] border border-transparent bg-transparent px-2 text-sm font-semibold hover:border-base-300 focus:border-[#bab6b6]"
             />
           </form>
           <span class="whitespace-nowrap text-xs text-base-content/70">
-            {plural(stage.profiles_count, "caso", "casos")}
+            {plural(stage.profiles_count, "seguimiento", "seguimientos")}
           </span>
           <.admin_pill :if={stage.archived_at} kind={:alert}>Archivada</.admin_pill>
           <div :if={!stage.archived_at} class="flex gap-0.5">
@@ -89,7 +89,7 @@ defmodule SgAdminWeb.ConsolidationAdmin.StagesPanel do
               if stage.archived_at,
                 do: "¿Restaurar «#{stage.name}»?",
                 else:
-                  "¿Archivar «#{stage.name}»? Sale del tablero; los casos que estén en ella la conservan hasta que alguien los mueva."
+                  "¿Archivar «#{stage.name}»? Sale del tablero; los seguimientos que estén en él lo conservan hasta que alguien los mueva."
             }
             class={[
               "link link-hover min-w-16 text-right text-sm",
@@ -100,7 +100,7 @@ defmodule SgAdminWeb.ConsolidationAdmin.StagesPanel do
           </button>
         </div>
         <p :if={@stages == []} class="py-8 text-center text-sm text-base-content/70">
-          Todavía no hay etapas. Agrega la primera abajo para usar el tablero de consolidación.
+          Todavía no hay pasos. Agrega el primero abajo para usar el tablero de seguimiento de nuevos.
         </p>
         <form
           id={"new-stage-#{@form_key}"}
@@ -111,8 +111,8 @@ defmodule SgAdminWeb.ConsolidationAdmin.StagesPanel do
             type="text"
             name="name"
             autocomplete="off"
-            placeholder="+ Nueva etapa (Enter para agregar)"
-            aria-label="Nueva etapa"
+            placeholder="+ Nuevo paso (Enter para agregar)"
+            aria-label="Nuevo paso"
             class="h-9 min-w-0 flex-1 rounded-[7px] border border-dashed border-[#bab6b6] bg-base-100 px-3 text-sm"
           />
           <button type="submit" class="btn btn-primary btn-sm">Agregar</button>

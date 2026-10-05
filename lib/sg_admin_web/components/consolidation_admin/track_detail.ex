@@ -46,14 +46,14 @@ defmodule SgAdminWeb.ConsolidationAdmin.TrackDetail do
       current_profile={@current_profile}
       badges={@admin_health.badges}
       active={:consolidation_stages}
-      page_title="Rutas de seguimiento"
+      page_title="Procesos de seguimiento"
     >
       <div class="mb-1">
         <.link
           patch={~p"/admin/consolidation"}
           class="text-xs text-base-content/70 hover:text-primary"
         >
-          ‹ Rutas de seguimiento
+          ‹ Procesos de seguimiento
         </.link>
       </div>
 
@@ -63,7 +63,7 @@ defmodule SgAdminWeb.ConsolidationAdmin.TrackDetail do
             type="text"
             name="name"
             value={@track.name}
-            aria-label="Nombre de la ruta"
+            aria-label="Nombre del proceso"
             class="h-10 w-full rounded-[7px] border border-transparent bg-transparent px-2 text-2xl font-bold tracking-tight hover:border-base-300 focus:border-[#bab6b6]"
           />
         </form>
@@ -88,10 +88,10 @@ defmodule SgAdminWeb.ConsolidationAdmin.TrackDetail do
         <button
           type="button"
           phx-click="archive_track"
-          data-confirm="¿Archivar esta ruta? Sale del tablero; sus casos abiertos se conservan."
+          data-confirm="¿Archivar este proceso? Sale del tablero; sus seguimientos abiertos se conservan."
           class="btn btn-ghost btn-sm whitespace-nowrap text-base-content/70 hover:text-primary"
         >
-          Archivar ruta
+          Archivar proceso
         </button>
       </div>
 
@@ -99,7 +99,7 @@ defmodule SgAdminWeb.ConsolidationAdmin.TrackDetail do
         :if={@track.public_signup_default?}
         class="mb-3 rounded-[7px] bg-warning px-3 py-2 text-[13px] text-warning-content"
       >
-        Las personas que se registren en el formulario público entrarán a esta ruta.
+        Las personas que se registren en el formulario público entrarán a este proceso.
       </p>
 
       <nav class="mb-5 flex gap-1 overflow-x-auto border-b border-base-300">
@@ -155,8 +155,8 @@ defmodule SgAdminWeb.ConsolidationAdmin.TrackDetail do
 
   defp tab_defs(assigns) do
     [
-      {"stages", "Etapas", length(Enum.reject(assigns.stages, & &1.archived_at))},
-      {"criteria", "Requisitos de cierre", length(assigns.criteria)},
+      {"stages", "Pasos", length(Enum.reject(assigns.stages, & &1.archived_at))},
+      {"criteria", "Qué falta para cerrar", length(assigns.criteria)},
       {"reasons", "Motivos de cierre", length(assigns.reasons)},
       {"sources", "Fuentes", length(assigns.sources)},
       {"team", "Equipo", length(assigns.team)}

@@ -26,7 +26,7 @@ defmodule SgAdminWeb.ConsolidationLive do
     {"all", "Todas"},
     {"mine", "Míos"},
     {"unassigned", "Sin responsable"},
-    {"closure_requested", "Cierre solicitado"}
+    {"closure_requested", "Cierre pendiente de aprobar"}
   ]
   @filter_keys Enum.map(@filters, &elem(&1, 0))
 
@@ -43,7 +43,7 @@ defmodule SgAdminWeb.ConsolidationLive do
 
     {:ok,
      assign(socket,
-       page_title: "Consolidación",
+       page_title: "Seguimiento de nuevos",
        scope_groups: scope_groups,
        network_groups: scope_groups |> GroupSubtree.groups() |> Enum.sort_by(& &1.name),
        tracks: FollowUp.list_follow_up_tracks!(actor: actor),
@@ -85,7 +85,7 @@ defmodule SgAdminWeb.ConsolidationLive do
          {:ok, _case} <- FollowUp.set_case_stage(follow_up, %{stage_id: stage_id}, actor: actor) do
       {:noreply, load_board(socket)}
     else
-      _ -> {:noreply, put_flash(socket, :error, "No se pudo mover este caso.")}
+      _ -> {:noreply, put_flash(socket, :error, "No se pudo mover este seguimiento.")}
     end
   end
 
@@ -120,7 +120,7 @@ defmodule SgAdminWeb.ConsolidationLive do
       |> assign(selected: MapSet.new())
       |> put_flash(
         (failed == 0 && :info) || :error,
-        "#{done} #{(done == 1 && "caso asignado") || "casos asignados"}" <>
+        "#{done} #{(done == 1 && "seguimiento asignado") || "seguimientos asignados"}" <>
           ((failed > 0 && ", #{failed} con error") || "") <> "."
       )
 
@@ -141,7 +141,7 @@ defmodule SgAdminWeb.ConsolidationLive do
         {:noreply, put_flash(socket, :error, "Escribe el nombre de la persona.")}
 
       {_, []} ->
-        {:noreply, put_flash(socket, :error, "Todavía no hay etapas de consolidación.")}
+        {:noreply, put_flash(socket, :error, "Todavía no hay pasos de seguimiento.")}
 
       {trimmed, [first_stage | _]} ->
         case add_person(trimmed, group_id, socket.assigns.track, socket.assigns.current_user) do
@@ -343,14 +343,14 @@ defmodule SgAdminWeb.ConsolidationLive do
       flash={@flash}
       current_profile={@current_profile}
       can_take_attendance?={@can_take_attendance?}
-      page_title="Consolidación"
-      crumb={"#{length(@cases)} #{(length(@cases) == 1 && "caso abierto") || "casos abiertos"}"}
+      page_title="Seguimiento de nuevos"
+      crumb={"#{length(@cases)} #{(length(@cases) == 1 && "seguimiento abierto") || "seguimientos abiertos"}"}
       active={:consolidation}
       back={~p"/people"}
     >
       <:controls>
         <form :if={length(@tracks) > 1} phx-change="select_track" id="track-form">
-          <select aria-label="Ruta" name="track" class="select select-sm rounded-[7px]">
+          <select aria-label="Proceso" name="track" class="select select-sm rounded-[7px]">
             <option :for={t <- @tracks} value={t.id} selected={@track && @track.id == t.id}>
               {t.name}
             </option>
@@ -376,7 +376,7 @@ defmodule SgAdminWeb.ConsolidationLive do
           navigate={~p"/consolidation/capture"}
           class="btn btn-outline btn-sm"
         >
-          Capturar decisión
+          Registrar nueva decisión
         </.link>
         <button
           :if={@stages != [] and @network_groups != [] and @track}
@@ -417,7 +417,7 @@ defmodule SgAdminWeb.ConsolidationLive do
         <button type="submit" class="btn btn-primary btn-sm">Agregar</button>
         <button type="button" phx-click="toggle_add" class="btn btn-ghost btn-sm">Cancelar</button>
         <p class="basis-full text-xs text-base-content/70">
-          Entra como invitado del grupo, en la etapa «{hd(@stages).name}».
+          Entra como invitado del grupo, en el paso «{hd(@stages).name}».
         </p>
       </form>
 
@@ -426,8 +426,8 @@ defmodule SgAdminWeb.ConsolidationLive do
         class="rounded-lg border border-base-300 bg-base-100 px-4 py-8 text-center text-sm text-base-content/70"
       >
         {if @track,
-          do: "Esta ruta todavía no tiene etapas.",
-          else: "Todavía no hay rutas de seguimiento."}
+          do: "Este proceso todavía no tiene pasos.",
+          else: "Todavía no hay procesos de seguimiento."}
         <span :if={@current_profile.admin}>
           <.link navigate={~p"/admin/consolidation"} class="link link-primary">
             Configúralas en administración.
@@ -543,7 +543,7 @@ defmodule SgAdminWeb.ConsolidationLive do
                 :if={follow_up.status == :closure_requested}
                 class="mt-1 inline-block rounded-full bg-warning/20 px-1.5 py-0.5 text-[10px] font-semibold"
               >
-                Cierre solicitado
+                Cierre pendiente de aprobar
               </div>
               <div class="mt-2 flex justify-between gap-2">
                 <% prev = neighbor(@stages, stage.id, -1) %>
@@ -577,7 +577,7 @@ defmodule SgAdminWeb.ConsolidationLive do
               :if={Map.get(@by_stage, stage.id, []) == []}
               class="px-1 py-4 text-center text-xs text-base-content/70"
             >
-              Nadie en esta etapa.
+              Nadie en este paso.
             </p>
           </div>
         </section>

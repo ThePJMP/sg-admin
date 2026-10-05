@@ -172,7 +172,7 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
 
       assert has_element?(view, "#card-#{ana.id}")
       refute has_element?(view, "#assign-#{ana.id}")
-      refute has_element?(view, "a", "Capturar decisión")
+      refute has_element?(view, "a", "Registrar nueva decisión")
     end
 
     test "team members see the capture shortcut", ctx do
@@ -181,7 +181,7 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
         |> log_in_user(ctx.coordinator)
         |> live(~p"/consolidation?track=#{ctx.track.id}")
 
-      assert has_element?(view, "a", "Capturar decisión")
+      assert has_element?(view, "a", "Registrar nueva decisión")
     end
   end
 
@@ -344,7 +344,7 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
     )
 
     {:ok, _view, html} = conn |> log_in_user(admin) |> live(~p"/consolidation")
-    assert html =~ "Todavía no hay rutas de seguimiento"
+    assert html =~ "Todavía no hay procesos de seguimiento"
   end
 
   test "an admin creates a track, adds and reorders stages, reasons and team", %{conn: conn} do
@@ -390,10 +390,10 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
     view |> form("#role-#{member.id}", %{role: "capture"}) |> render_change()
     assert %{role: :capture} = Ash.reload!(member, authorize?: false)
 
-    # Back to the list: the track card and "Nueva ruta".
-    view |> element("a", "‹ Rutas de seguimiento") |> render_click()
+    # Back to the list: the track card and "Nuevo proceso".
+    view |> element("a", "‹ Procesos de seguimiento") |> render_click()
 
-    view |> element("button", "Nueva ruta") |> render_click()
+    view |> element("button", "Nuevo proceso") |> render_click()
     view |> form("#new-track", %{name: "Visita"}) |> render_submit()
 
     assert "Visita" in (FollowUp.list_follow_up_tracks!(actor: admin) |> Enum.map(& &1.name))
@@ -449,7 +449,7 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
       refute has_element?(view, "#track-#{ctx.b.id}")
 
       view |> form("#track-search", %{q: "zzz"}) |> render_change()
-      assert render(view) =~ "Ninguna ruta coincide."
+      assert render(view) =~ "Ningún proceso coincide."
     end
 
     test "an archived track can be restored from the list", ctx do
@@ -467,7 +467,7 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
 
       view |> element("button[phx-click=toggle_public_signup]") |> render_click()
       assert Ash.reload!(ctx.a, actor: ctx.admin).public_signup_default?
-      assert render(view) =~ "entrarán a esta ruta"
+      assert render(view) =~ "entrarán a este proceso"
 
       view |> element("button[phx-click=toggle_public_signup]") |> render_click()
       refute Ash.reload!(ctx.a, actor: ctx.admin).public_signup_default?
@@ -487,7 +487,7 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
     test "archiving a track returns to the list", ctx do
       {:ok, view, _html} = live(ctx.conn, ~p"/admin/consolidation?track=#{ctx.a.id}")
 
-      view |> element("button", "Archivar ruta") |> render_click()
+      view |> element("button", "Archivar proceso") |> render_click()
       assert_patch(view, ~p"/admin/consolidation")
 
       assert %{archived_at: %DateTime{}} =

@@ -20,7 +20,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
   @tabs ~w(stages criteria reasons sources team)
 
   @outcomes [{:success, "Éxito"}, {:lost, "Perdido"}, {:other, "Otro"}]
-  @roles [{:coordinator, "Coordinación"}, {:capture, "Captura"}]
+  @roles [{:coordinator, "Coordinación"}, {:capture, "Registro"}]
 
   @impl true
   def mount(_params, _session, socket) do
@@ -34,7 +34,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
 
     {:ok,
      assign(socket,
-       page_title: "Rutas de seguimiento",
+       page_title: "Procesos de seguimiento",
        organization_id: organization_id,
        show_archived?: false,
        creating_track?: false,
@@ -82,7 +82,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
         {:noreply,
          socket
          |> assign(creating_track?: false)
-         |> put_flash(:info, "Ruta «#{attrs.name}» creada")
+         |> put_flash(:info, "Proceso «#{attrs.name}» creado")
          |> push_patch(to: Helpers.track_path(track.id))}
 
       {:error, _} ->

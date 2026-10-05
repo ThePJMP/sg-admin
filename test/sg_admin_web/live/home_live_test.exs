@@ -192,6 +192,9 @@ defmodule SgAdminWeb.HomeLiveTest do
     # KPI reflects the event-scoped average
     assert has_element?(view, "*", "100.0%")
     assert has_element?(view, "a", "Tomar asistencia")
+    # Alertas must be reachable on mobile (bottom nav) and from the panel card
+    assert has_element?(view, ~s(nav[aria-label="Navegación principal"] a[href="/alerts"]))
+    assert has_element?(view, ~s(main a[href="/alerts"]), "Ver todas")
   end
 
   test "a Sublíder doesn't see 'Tomar asistencia' in the nav (design_handoff_admin §14)", %{

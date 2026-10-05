@@ -145,14 +145,23 @@ defmodule SgAdminWeb.PeopleLiveTest do
     refute has_element?(view, "td", "Beto Ruiz")
   end
 
-  test "the 'En riesgo' segment shows only the alert set", %{conn: conn} do
+  test "the 'Necesitan atención' segment shows only the alert set", %{conn: conn} do
     %{leader: leader} = setup_network()
 
     {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/people")
 
-    view |> element("button", "En riesgo") |> render_click()
+    view |> element("button", "Necesitan atención") |> render_click()
 
     assert has_element?(view, "td", "Ana Torres")
     refute has_element?(view, "td", "Beto Ruiz")
+  end
+
+  test "the follow-up filters live under 'Más' and still filter", %{conn: conn} do
+    %{leader: leader} = setup_network()
+
+    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/people?filter=unassigned")
+
+    assert has_element?(view, "#people-more-filters summary", "Sin responsable")
+    assert has_element?(view, "#people-more-filters button", "En seguimiento de nuevos")
   end
 end

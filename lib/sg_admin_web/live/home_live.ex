@@ -232,6 +232,7 @@ defmodule SgAdminWeb.HomeLive do
       </:controls>
 
       <div :if={@view != :metrics} class="mb-4 flex flex-col gap-4">
+        <HomeMetricsComponents.alerts_card panel={@panel} />
         <HomeComponents.pending_tasks_card tasks={@pending_tasks} />
         <HomeComponents.my_activities_card activities={@my_activities} me={@current_profile.id} />
       </div>
@@ -283,7 +284,6 @@ defmodule SgAdminWeb.HomeLive do
 
           <%!-- right column --%>
           <div class="flex min-w-[300px] flex-1 basis-[320px] flex-col gap-4">
-            <HomeMetricsComponents.alerts_card panel={@panel} />
             <HomeMetricsComponents.absence_reasons_card panel={@panel} view={@view} />
           </div>
         </div>

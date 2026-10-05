@@ -12,7 +12,7 @@ defmodule SgAdminWeb.CaptureLive do
   (cae en "Sin asignar" de la coordinación); `suggested_owner_id` es solo
   una pista.
 
-  "Capturados hoy" permite deshacer una captura propia durante los primeros
+  "Registrados hoy" permite deshacer una captura propia durante los primeros
   minutos (`FollowUpCase.undo_capture`); deshacer quita el caso, no el perfil.
   """
   use SgAdminWeb, :live_view
@@ -33,14 +33,14 @@ defmodule SgAdminWeb.CaptureLive do
       [] ->
         {:ok,
          socket
-         |> put_flash(:error, "No formas parte del equipo de ninguna ruta de seguimiento.")
+         |> put_flash(:error, "No formas parte del equipo de ningún proceso de seguimiento.")
          |> push_navigate(to: ~p"/consolidation")}
 
       tracks ->
         {:ok,
          socket
          |> assign(
-           page_title: "Capturar decisión",
+           page_title: "Registrar nueva decisión",
            tracks: tracks,
            events: Groups.list_events!(actor: actor),
            leaders: EligibleOwners.list(),
@@ -88,7 +88,7 @@ defmodule SgAdminWeb.CaptureLive do
         {:noreply,
          socket
          |> assign(selected: nil, matches: [], params: next_params(params))
-         |> put_flash(:info, "#{name} capturado. Quedó en «Sin asignar» para la coordinación.")
+         |> put_flash(:info, "#{name} registrado. Quedó en «Sin asignar» para la coordinación.")
          |> load_recent()}
 
       {:error, error} ->
@@ -99,9 +99,9 @@ defmodule SgAdminWeb.CaptureLive do
   def handle_event("undo", %{"id" => id}, socket) do
     with %{} = follow_up <- Enum.find(socket.assigns.recent, &(&1.id == id)),
          :ok <- FollowUp.undo_case_capture(follow_up, actor: socket.assigns.current_user) do
-      {:noreply, socket |> put_flash(:info, "Captura deshecha.") |> load_recent()}
+      {:noreply, socket |> put_flash(:info, "Registro deshecho.") |> load_recent()}
     else
-      _ -> {:noreply, put_flash(socket, :error, "Ya no se puede deshacer esta captura.")}
+      _ -> {:noreply, put_flash(socket, :error, "Ya no se puede deshacer este registro.")}
     end
   end
 
@@ -252,7 +252,7 @@ defmodule SgAdminWeb.CaptureLive do
   defp blank_to_nil(value), do: value
 
   defp error_message(%{errors: [first | _]}), do: Exception.message(first)
-  defp error_message(_), do: "No se pudo guardar la captura."
+  defp error_message(_), do: "No se pudo guardar el registro."
 
   defp undoable?(follow_up, minutes) do
     follow_up.status == :open and is_nil(follow_up.owner_id) and
@@ -266,8 +266,8 @@ defmodule SgAdminWeb.CaptureLive do
       flash={@flash}
       current_profile={@current_profile}
       can_take_attendance?={@can_take_attendance?}
-      page_title="Capturar decisión"
-      crumb="Equipo de consolidación"
+      page_title="Registrar nueva decisión"
+      crumb="Equipo de seguimiento"
       active={:consolidation}
       back={~p"/consolidation"}
     >
@@ -279,8 +279,8 @@ defmodule SgAdminWeb.CaptureLive do
           class="flex flex-col gap-3 rounded-lg border border-base-300 bg-base-100 p-4"
         >
           <label :if={length(@tracks) > 1} class="flex flex-col gap-1.5">
-            <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">Ruta</span>
-            <select aria-label="Ruta" name="capture[track_id]" class="select rounded-[7px]">
+            <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">Proceso</span>
+            <select aria-label="Proceso" name="capture[track_id]" class="select rounded-[7px]">
               <option
                 :for={t <- @tracks}
                 value={t.id}
@@ -442,11 +442,11 @@ defmodule SgAdminWeb.CaptureLive do
             </span>
           </label>
 
-          <button type="submit" class="btn btn-primary h-11">Capturar</button>
+          <button type="submit" class="btn btn-primary h-11">Registrar</button>
         </form>
 
         <section :if={@recent != []} id="recent-captures">
-          <h2 class="mb-2 text-sm font-semibold">Capturados hoy</h2>
+          <h2 class="mb-2 text-sm font-semibold">Registrados hoy</h2>
           <ul class="flex flex-col rounded-lg border border-base-300 bg-base-100">
             <li
               :for={c <- @recent}
@@ -464,7 +464,7 @@ defmodule SgAdminWeb.CaptureLive do
                 type="button"
                 phx-click="undo"
                 phx-value-id={c.id}
-                data-confirm="¿Deshacer esta captura? La persona sigue existiendo, pero sin caso."
+                data-confirm="¿Deshacer este registro? La persona sigue existiendo, pero sin seguimiento."
                 class="link link-hover text-sm text-base-content/70"
               >
                 Deshacer

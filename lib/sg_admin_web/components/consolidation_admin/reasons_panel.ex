@@ -14,13 +14,13 @@ defmodule SgAdminWeb.ConsolidationAdmin.ReasonsPanel do
     ~H"""
     <section id="closure-reasons" class="flex flex-col gap-4">
       <p class="text-[13px] text-base-content/70">
-        Opciones que se muestran al cerrar un caso, agrupadas por resultado.
+        Opciones que se muestran al cerrar un seguimiento, agrupadas por resultado.
       </p>
       <p
         :if={@reasons == []}
         class="rounded-lg border border-base-300 bg-base-100 py-6 text-center text-sm text-base-content/70"
       >
-        Sin motivos: nadie podrá cerrar casos de esta ruta.
+        Sin motivos: nadie podrá cerrar seguimientos de este proceso.
       </p>
       <div :for={{key, label} <- @outcomes} :if={@by_outcome[key]} class="flex flex-col gap-1.5">
         <h3 class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">

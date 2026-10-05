@@ -152,7 +152,7 @@ defmodule SgAdminWeb.Layouts do
           </div>
 
           <nav class="flex flex-col gap-0.5 px-2.5">
-            <.nav_item label="Panel" href={~p"/"} active={@active in [:panel, :metrics]} />
+            <.nav_item label="Hoy" href={~p"/"} active={@active in [:panel, :metrics]} />
             <.nav_item label="Alertas" href={~p"/alerts"} active={@active == :alerts} />
             <.nav_item
               :if={@can_take_attendance?}
@@ -160,9 +160,9 @@ defmodule SgAdminWeb.Layouts do
               href={~p"/attendance"}
               active={@active == :attendance}
             />
-            <.nav_item label="Personas" href={~p"/people"} active={@active == :people} />
+            <.nav_item label="Gente" href={~p"/people"} active={@active == :people} />
             <.nav_item
-              label="Consolidación"
+              label="Seguimiento de nuevos"
               href={~p"/consolidation"}
               active={@active == :consolidation}
             />
@@ -203,7 +203,13 @@ defmodule SgAdminWeb.Layouts do
         label="Hoy"
         href={~p"/"}
         icon="hero-home"
-        active={@active in [:panel, :metrics, :alerts]}
+        active={@active in [:panel, :metrics]}
+      />
+      <.bottom_nav_item
+        label="Alertas"
+        href={~p"/alerts"}
+        icon="hero-bell-alert"
+        active={@active == :alerts}
       />
       <.bottom_nav_item
         :if={@can_take_attendance?}
@@ -378,7 +384,7 @@ defmodule SgAdminWeb.Layouts do
        [
          {:alerts_config, "Configuración de alertas", ~p"/admin/alerts"},
          {:absence_reasons, "Motivos de ausencia", ~p"/admin/absence-reasons"},
-         {:consolidation_stages, "Rutas de seguimiento", ~p"/admin/consolidation"}
+         {:consolidation_stages, "Procesos de seguimiento", ~p"/admin/consolidation"}
        ]},
       {"Sistema",
        [

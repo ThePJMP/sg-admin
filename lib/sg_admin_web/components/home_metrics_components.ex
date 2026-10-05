@@ -276,7 +276,10 @@ defmodule SgAdminWeb.HomeMetricsComponents do
     <%!-- people in alert --%>
     <div class="rounded-lg border border-base-300 bg-base-100 px-4 pb-4 pt-3.5">
       <div class="flex flex-wrap items-baseline justify-between gap-2.5">
-        <div class="text-sm font-semibold">Personas en alerta</div>
+        <div class="text-sm font-semibold">Personas que necesitan un contacto</div>
+        <.link navigate={~p"/alerts"} class="text-xs font-semibold text-primary">
+          Ver todas →
+        </.link>
       </div>
       <div class="mb-3 mt-0.5 text-xs leading-snug text-base-content/70">
         {alert_summary_line(@panel.alerts)}
@@ -305,7 +308,7 @@ defmodule SgAdminWeb.HomeMetricsComponents do
           :if={@panel.alerts.alerts == []}
           class="py-3 text-center text-xs text-base-content/70"
         >
-          Nadie en alerta con el umbral actual.
+          Todo al día: nadie necesita contacto por ahora.
         </p>
       </div>
     </div>

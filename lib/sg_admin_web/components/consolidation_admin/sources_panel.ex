@@ -12,7 +12,7 @@ defmodule SgAdminWeb.ConsolidationAdmin.SourcesPanel do
     <section id="case-sources" class="flex flex-col gap-3">
       <p class="text-[13px] text-base-content/70">De dónde llegó la persona.</p>
       <p :if={@sources == []} class="text-sm text-base-content/70">
-        Sin fuentes: la captura no pedirá de dónde llegó la persona.
+        Sin fuentes: el registro no pedirá de dónde llegó la persona.
       </p>
       <div class="flex flex-wrap gap-2">
         <span

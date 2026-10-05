@@ -89,6 +89,27 @@ defmodule SgAdminWeb.AttendanceEntryLiveTest do
     assert to == "/groups/#{group.id}/attendance?event_id=#{event.id}"
   end
 
+  test "lists the groups instead of picking one when the leader has several", %{conn: conn} do
+    {group, _event} = group_with_event()
+    {other, _event} = group_with_event()
+    leader = leader_of(group)
+
+    admin = admin_actor()
+
+    Membership
+    |> Ash.Changeset.for_create(
+      :create,
+      %{group_id: other.id, profile_id: Ash.load!(leader, :profile).profile.id, role: :leader},
+      actor: admin
+    )
+    |> Ash.create!()
+
+    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/attendance")
+
+    assert has_element?(view, "#attendance-targets a", group.name)
+    assert has_element?(view, "#attendance-targets a", other.name)
+  end
+
   test "shows a notice when the leader has nothing to capture", %{conn: conn} do
     admin = admin_actor()
 
