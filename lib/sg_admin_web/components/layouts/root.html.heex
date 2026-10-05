@@ -47,5 +47,15 @@
   </head>
   <body>
     {@inner_content}
+    <a
+      :if={show_dev_mailbox?(@conn)}
+      id="dev-mailbox-link"
+      href="/dev/mailbox"
+      target="_blank"
+      rel="noopener"
+      class="btn btn-sm btn-neutral fixed bottom-4 right-4 z-50 shadow-lg"
+    >
+      Dev · Abrir buzón de correos
+    </a>
   </body>
 </html>

@@ -27,7 +27,7 @@ Una misma persona puede hacer T8 con Rosa y T9 con Laura si es líder de red, pe
 **Preparación**
 - Usa un entorno de prueba con datos ficticios, **nunca** el de producción con gente real.
 - Para dejar la base lista (y para repetirla antes de **cada** sesión, porque cada prueba modifica datos): detén el servidor y corre `mix usability.reset`. Recrea la base con `priv/repo/seeds.exs` y `priv/repo/seeds_usabilidad.exs`. Luego arranca el servidor.
-- Entra con cada cuenta por magic link (en dev el correo está en `/dev/mailbox`) **antes** de la sesión, para no gastar tiempo en el acceso:
+- Entra con cada cuenta por magic link (en dev, la pantalla de acceso tiene el botón **Dev · Abrir buzón de correos**, que abre `/dev/mailbox`) **antes** de la sesión, para no gastar tiempo en el acceso:
 
 | Rol | Correo | Tareas |
 |---|---|---|

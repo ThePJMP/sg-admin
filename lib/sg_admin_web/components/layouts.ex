@@ -11,6 +11,20 @@ defmodule SgAdminWeb.Layouts do
   # and other static content.
   embed_templates "layouts/*"
 
+  # Same switch the router uses for `/dev/mailbox`: the shortcut below only
+  # exists where that route does (dev), never in test or prod.
+  @dev_routes? Application.compile_env(:sg_admin, :dev_routes, false) == true
+
+  @doc """
+  Whether to show the "open the mailbox" shortcut: dev only, and only on the
+  sign-in / magic-link screens, where the magic-link email is what you wait for.
+  """
+  def show_dev_mailbox?(%{request_path: path}) when @dev_routes? do
+    String.starts_with?(path, "/sign-in") or String.starts_with?(path, "/auth")
+  end
+
+  def show_dev_mailbox?(_conn), do: false
+
   @doc """
   Renders your app layout.
 
