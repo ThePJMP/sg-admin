@@ -44,14 +44,15 @@ Para quien conduce las sesiones (no para el líder que prueba). Cada sesión dur
 Cada tarea tiene un escenario (lo que lees), el camino esperado, cómo se mide el éxito y lo que vigilamos.
 
 ### T1 — Tomar la asistencia (flujo F1)
-> "Hoy es miércoles y acaba de terminar la reunión de **Grupo Los Olivos**. Registra quién vino."
+> "Hoy es miércoles y acaba de terminar la reunión de **Grupo Los Olivos**. Registra quién vino. Dos personas no vinieron: **Ana Torres** te avisó que estaba enferma, y de **Carlos Ramírez** no sabes por qué faltó."
 
-- **Éxito:** deja a todos marcados (presente o ausente) sin ayuda.
-- **Observa:** si encuentra "Asistencia" en la barra inferior; si usa "Todos presentes" y corrige excepciones; si entiende la hoja de motivo al marcar ausente; cuántos toques le cuesta.
+- **Éxito:** deja a todos marcados, con Ana y Carlos como ausentes, y a Ana con el motivo "Enfermedad". Carlos queda sin motivo (dejarlo así es válido).
+- **Observa:** si encuentra "Asistencia" en la barra inferior; si usa "Todos presentes" y corrige las dos excepciones; si entiende la hoja de motivo al marcar ausente y la cierra sin atorarse cuando no conoce el motivo; si se da cuenta de que el motivo de Ana cambia lo que la alerta de ella dice después; cuántos toques le cuesta.
+- **Usa teléfono:** la hoja de motivos es del móvil (en escritorio el selector aparece en la fila). Haz esta tarea en el teléfono.
 - **Nota:** Juan lidera dos grupos, así que antes de la captura verá la lista "¿De qué grupo?". Observa si la entiende y elige el correcto.
 - **Variante (con Laura Mendoza, 3 grupos):** hazla con **Grupo Las Palmeras** para no tocar los grupos de Juan.
 
-### T2 — Un domingo sin reunión (F1)
+### T2 — Una semana sin reunión (F1)
 > "Esta semana **Grupo Nuevo Amanecer**, tu otro grupo, no se reunió por un feriado. Deja constancia."
 
 *(Va en otro grupo que T1, así que no se pisan aunque las haga la misma persona.)*
