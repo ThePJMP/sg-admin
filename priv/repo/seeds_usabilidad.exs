@@ -8,6 +8,8 @@
 #     (vista de red, lista "¿De qué grupo?", aprobar cierres).
 #   - Rosa Medina entra al equipo del proceso con rol Registro (T8).
 #   - Grupo Los Olivos pasa de 4 a 10 personas.
+#   - Grupo Nuevo Amanecer (5 personas), también de Juan Pérez: T1 usa Los Olivos y
+#     T2 ("No hubo reunión") usa Nuevo Amanecer, para que no pisen la misma reunión.
 #   - La reunión de la semana actual ya generada, con asistencia sin marcar (T1/T2).
 #   - Dos tareas de Juan Pérez, una vencida (T5).
 require Ash.Query
@@ -76,6 +78,34 @@ for name <- [
   add_membership.(olivos, profile, :member)
 end
 
+# --- Grupo Nuevo Amanecer: segundo grupo de Juan Pérez (T2) ----------------------
+zona_centro = group_named.("Zona Centro")
+
+amanecer =
+  Group
+  |> Ash.Changeset.for_create(
+    :create,
+    %{
+      name: "Grupo Nuevo Amanecer",
+      group_type_id: olivos.group_type_id,
+      organization_id: olivos.organization_id,
+      parent_id: zona_centro.id
+    },
+    authorize?: false
+  )
+  |> Ash.create!()
+
+add_membership.(amanecer, profile_named.("Juan Pérez"), :leader)
+
+for name <- ["Mónica Reyes", "Iván Carrillo", "Daniela Ponce", "Samuel Ortega", "Karla Beltrán"] do
+  profile =
+    Profile
+    |> Ash.Changeset.for_create(:create, split_name.(name), authorize?: false)
+    |> Ash.create!()
+
+  add_membership.(amanecer, profile, :member)
+end
+
 # --- Reunión de la semana actual (después de agregar a las personas nuevas) ------
 small_groups_event =
   Event
@@ -83,9 +113,7 @@ small_groups_event =
   |> Ash.read_one!(authorize?: false)
 
 small_groups_event
-|> Ash.Changeset.for_update(:generate_meeting, %{week_date: Date.utc_today()},
-  authorize?: false
-)
+|> Ash.Changeset.for_update(:generate_meeting, %{week_date: Date.utc_today()}, authorize?: false)
 |> Ash.update!()
 
 # --- Tareas de Juan Pérez (T5) ----------------------------------------------------
@@ -133,7 +161,7 @@ IO.puts("""
 
 Datos de usabilidad listos. Entra por magic link (en dev: /dev/mailbox):
 
-  Líder de célula ............ juan.perez@example.com      T1–T7  (Grupo Los Olivos, 10 personas)
+  Líder de célula ............ juan.perez@example.com      T1–T7  (Los Olivos y Nuevo Amanecer)
   Líder de red/coordinación .. laura.mendoza@example.com   T1 (lista de grupos), T9, aprobar cierres
   Equipo de seguimiento ...... rosa.medina@example.com     T8 (rol Registro)
   Admin ...................... admin@example.com

@@ -19,7 +19,7 @@ Para quien conduce las sesiones (no para el líder que prueba). Cada sesión dur
 
 | Rol | Correo | Tareas |
 |---|---|---|
-| Líder de célula (Grupo Los Olivos, 10 personas) | `juan.perez@example.com` | T1–T7 |
+| Líder de célula (Los Olivos con 10 personas y Nuevo Amanecer con 5) | `juan.perez@example.com` | T1–T7 |
 | Líder de red y coordinadora del proceso | `laura.mendoza@example.com` | T1 (variante), T8 (revisión), T9 |
 | Equipo de seguimiento (rol Registro) | `rosa.medina@example.com` | T8 |
 | Admin | `admin@example.com` | Solo para preparar |
@@ -44,16 +44,17 @@ Para quien conduce las sesiones (no para el líder que prueba). Cada sesión dur
 Cada tarea tiene un escenario (lo que lees), el camino esperado, cómo se mide el éxito y lo que vigilamos.
 
 ### T1 — Tomar la asistencia (flujo F1)
-> "Hoy es miércoles y acaba de terminar la reunión de tu grupo. Registra quién vino."
+> "Hoy es miércoles y acaba de terminar la reunión de **Grupo Los Olivos**. Registra quién vino."
 
 - **Éxito:** deja a todos marcados (presente o ausente) sin ayuda.
 - **Observa:** si encuentra "Asistencia" en la barra inferior; si usa "Todos presentes" y corrige excepciones; si entiende la hoja de motivo al marcar ausente; cuántos toques le cuesta.
-- **Variante (con Laura Mendoza):** al tener varios grupos aparece la lista "¿De qué grupo?". ¿La entiende o se confunde?
+- **Nota:** Juan lidera dos grupos, así que antes de la captura verá la lista "¿De qué grupo?". Observa si la entiende y elige el correcto.
+- **Variante (con Laura Mendoza, 3 grupos):** hazla con **Grupo Las Palmeras** para no tocar los grupos de Juan.
 
 ### T2 — Un domingo sin reunión (F1)
-> "Esta semana tu grupo no se reunió por un feriado. Deja constancia."
+> "Esta semana **Grupo Nuevo Amanecer**, tu otro grupo, no se reunió por un feriado. Deja constancia."
 
-*(Si ya hiciste T1 con la misma cuenta, reinicia los datos o usa a Laura con otro grupo de la lista.)*
+*(Va en otro grupo que T1, así que no se pisan aunque las haga la misma persona.)*
 
 - **Éxito:** marca "No hubo reunión" sin registrar ausencias falsas.
 - **Observa:** si encuentra el botón; si duda entre eso y dejar todo vacío.
@@ -152,7 +153,7 @@ Cada tarea tiene un escenario (lo que lees), el camino esperado, cómo se mide e
 | Hipótesis | Tarea |
 |---|---|
 | Alertas ahora es alcanzable y útil en móvil | T3, T4 |
-| La lista de grupos de `/attendance` evita confusión | T1 (líder de red) |
+| La lista de grupos de `/attendance` evita confusión | T1 (Juan, 2 grupos) y su variante con Laura (3 grupos) |
 | Tres segmentos en Gente bastan | T6 |
 | El vocabulario nuevo se entiende | T8 |
 | Registrar un contacto no se siente como trabajo extra | T4, T5 |
