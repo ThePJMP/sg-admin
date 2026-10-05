@@ -15,18 +15,15 @@ defmodule SgAdminWeb.ProfileComponents do
   def attendance_card(assigns) do
     ~H"""
     <div class="rounded-lg border border-base-300 bg-base-100 p-4">
-      <% {ref_pct, ref_detail} = ref_percent_label(@attendance.reference) %>
-      <div class="flex items-baseline gap-3.5">
-        <div class="text-[42px] font-bold leading-none -tracking-[0.02em]">{ref_pct}</div>
-        <div class="text-[13px] leading-tight text-base-content/70">
-          asistencia · últimas 6 semanas<br />
-          <span class="text-[12px]">{ref_detail}</span>
-        </div>
+      <% {headline, detail} = ref_headline(@attendance.reference) %>
+      <div class="flex flex-col gap-1">
+        <div class="text-[28px] font-bold leading-none -tracking-[0.02em]">{headline}</div>
+        <div class="text-[13px] leading-tight text-base-content/70">{detail}</div>
       </div>
 
       <div :if={@attendance.reference} class="mt-3.5 flex max-w-md gap-1.5">
         <div
-          :for={{status, i} <- Enum.with_index(padded(@attendance.reference.statuses, 6))}
+          :for={{status, i} <- Enum.with_index(@attendance.reference.statuses)}
           class="flex flex-1 flex-col gap-1"
         >
           <div class={["h-9 rounded-[3px]", cell_class(status)]}></div>
@@ -462,11 +459,11 @@ defmodule SgAdminWeb.ProfileComponents do
   # the roster, the people index and the alerts screen. No fake bar heights.
   # Border style/width carries the status too, not just color
   # (handoff_ux_sugerencias.md #7).
-  defp cell_class(:present), do: "bg-secondary"
+  defp cell_class(:present), do: "bg-success"
 
-  defp cell_class(:justified), do: "bg-[#ffe0d9] border border-dashed border-base-content/40"
+  defp cell_class(:justified), do: "bg-warning border border-dashed border-base-content/40"
 
-  defp cell_class(:absent), do: "bg-primary border-2 border-base-content/60"
+  defp cell_class(:absent), do: "bg-error border-2 border-base-content/60"
 
   defp cell_class(_), do: "bg-[#eae7e7] border border-dotted border-base-content/30"
 
@@ -475,19 +472,18 @@ defmodule SgAdminWeb.ProfileComponents do
     List.duplicate(:unmarked, max(0, n - length(statuses))) ++ statuses
   end
 
-  defp ref_percent_label(nil), do: {"—", "sin eventos con seguimiento"}
+  # Few meetings make a percentage look more precise than it is, so the
+  # headline is the raw count ("1 de 4 reuniones") and the percent goes below.
+  defp ref_headline(nil), do: {"—", "sin eventos con seguimiento"}
 
-  defp ref_percent_label(entry) do
-    pct = if entry.percent, do: "#{entry.percent}%", else: "—"
+  defp ref_headline(%{meeting_count: 0} = entry),
+    do: {"Sin reuniones registradas", event_title(entry.event)}
 
-    detail =
-      if entry.meeting_count > 0 do
-        "#{entry.present_count} de #{entry.meeting_count} · #{event_title(entry.event)}"
-      else
-        "sin datos · #{event_title(entry.event)}"
-      end
+  defp ref_headline(entry) do
+    noun = if entry.meeting_count == 1, do: "reunión", else: "reuniones"
 
-    {pct, detail}
+    {"#{entry.present_count} de #{entry.meeting_count} #{noun}",
+     "asistencia #{entry.percent}% · #{event_title(entry.event)}"}
   end
 
   defp streak_chip(0), do: nil

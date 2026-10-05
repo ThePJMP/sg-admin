@@ -85,9 +85,9 @@ defmodule SgAdminWeb.PeopleLive do
   # Border style/width carries the status too, not just background color
   # (handoff_ux_sugerencias.md #7) — same treatment as attendance_live.ex's
   # history_dot_class/1 and profile_live.ex's cell_class/1.
-  defp cell_class(:present), do: "bg-secondary"
-  defp cell_class(:justified), do: "bg-[#ffe0d9] border border-dashed border-base-content/40"
-  defp cell_class(:absent), do: "bg-primary border-2 border-base-content/60"
+  defp cell_class(:present), do: "bg-success"
+  defp cell_class(:justified), do: "bg-warning border border-dashed border-base-content/40"
+  defp cell_class(:absent), do: "bg-error border-2 border-base-content/60"
   defp cell_class(_), do: "bg-[#eae7e7] border border-dotted border-base-content/30"
 
   defp format_percent(nil), do: "—"
@@ -123,7 +123,7 @@ defmodule SgAdminWeb.PeopleLive do
       <div class="rounded-lg border border-base-300 bg-base-100">
         <div class="flex flex-col gap-3 border-b border-base-200 px-4 py-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
           <div class="flex items-center gap-3 text-sm font-semibold">
-            {length(@people)} {(length(@people) == 1 && "persona") || "personas"} en tu red
+            {length(@people)} {(length(@people) == 1 && "persona") || "personas"} a tu cargo
             <.link
               navigate={~p"/consolidation"}
               class="btn btn-outline btn-xs"
@@ -143,20 +143,24 @@ defmodule SgAdminWeb.PeopleLive do
                 class="h-11 w-full rounded-[7px] border border-[#bab6b6] bg-base-100 px-2.5 text-[13px] lg:h-8 lg:w-52"
               />
             </form>
-            <div class="-mx-1 flex gap-0.5 overflow-x-auto rounded-[7px] border border-base-300 bg-base-200 p-0.5 lg:mx-0">
-              <button
-                :for={{key, label} <- segments()}
-                type="button"
-                phx-click="filter"
-                phx-value-filter={key}
-                class={[
-                  "whitespace-nowrap rounded-[5px] px-3 py-1.5 text-xs transition-colors lg:px-2.5 lg:py-1",
-                  (@filter == key && "bg-base-100 font-semibold shadow-sm") ||
-                    "font-medium text-base-content/70"
-                ]}
-              >
-                {label}
-              </button>
+            <%!-- The scroller holds only the segments: an overflow container clips
+                 the "Más" dropdown, so that lives next to it, not inside. --%>
+            <div class="-mx-1 flex gap-0.5 rounded-[7px] border border-base-300 bg-base-200 p-0.5 lg:mx-0">
+              <div class="flex min-w-0 gap-0.5 overflow-x-auto">
+                <button
+                  :for={{key, label} <- segments()}
+                  type="button"
+                  phx-click="filter"
+                  phx-value-filter={key}
+                  class={[
+                    "whitespace-nowrap rounded-[5px] px-3 py-1.5 text-xs transition-colors lg:px-2.5 lg:py-1",
+                    (@filter == key && "bg-base-100 font-semibold shadow-sm") ||
+                      "font-medium text-base-content/70"
+                  ]}
+                >
+                  {label}
+                </button>
+              </div>
               <details id="people-more-filters" class="dropdown dropdown-end">
                 <summary class={[
                   "flex cursor-pointer list-none items-center gap-1 whitespace-nowrap rounded-[5px] px-3 py-1.5 text-xs transition-colors lg:px-2.5 lg:py-1 [&::-webkit-details-marker]:hidden",

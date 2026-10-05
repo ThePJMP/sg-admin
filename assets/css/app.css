@@ -66,8 +66,9 @@
   color-scheme: "light";
   /* Modernist tokens (design_handoff_asistencia/README.md §Tokens), with the
      two deliberate deviations: 7-8px radius instead of 0, 1px borders. The
-     system deliberately avoids green/blue — color appears only where the user
-     must act, so `success`/`info` map to neutral ink, not a hue. */
+     system avoids decorative color; the status colors (success/warning/error)
+     are reserved for attendance states, so `success` and `warning` are real
+     hues. `info` stays neutral ink. */
   --color-base-100: #eae9e9;
   --color-base-200: #f8f4f4;
   --color-base-300: #d7d3d3;
@@ -82,10 +83,10 @@
   --color-neutral-content: #f8f4f4;
   --color-info: #605d5d;
   --color-info-content: #f8f4f4;
-  --color-success: #d7d3d3;
-  --color-success-content: #2d2b2b;
-  --color-warning: #ffe0d9;
-  --color-warning-content: #7c1405;
+  --color-success: #2e7d4f;
+  --color-success-content: #ffffff;
+  --color-warning: #c2610a;
+  --color-warning-content: #ffffff;
   --color-error: #b02310;
   --color-error-content: #ffffff;
   --radius-selector: 0.4375rem;

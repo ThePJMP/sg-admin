@@ -590,12 +590,12 @@ defmodule SgAdminWeb.AttendanceComponents do
   # (handoff_ux_sugerencias.md #7) — present is the unmarked-exception
   # baseline (solid fill, no border); absent/justified/sin marcar each get a
   # distinct stroke so they're still told apart without relying on hue.
-  defp history_dot_class(:present), do: "bg-secondary"
+  defp history_dot_class(:present), do: "bg-success"
 
   defp history_dot_class(:justified),
-    do: "bg-[#ffe0d9] border border-dashed border-base-content/40"
+    do: "bg-warning border border-dashed border-base-content/40"
 
-  defp history_dot_class(:absent), do: "bg-primary border-2 border-base-content/60"
+  defp history_dot_class(:absent), do: "bg-error border-2 border-base-content/60"
 
   defp history_dot_class(_unmarked),
     do: "bg-[#eae7e7] border border-dotted border-base-content/30"
