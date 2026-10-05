@@ -1,0 +1,159 @@
+# Guion de prueba de usabilidad — SG Admin
+
+Para quien conduce las sesiones (no para el líder que prueba). Cada sesión dura unos 30 minutos y se hace con un líder a la vez.
+
+**Qué queremos saber:** si un líder poco experimentado puede hacer su seguimiento sin ayuda y sin sentir que le dieron más trabajo. Evaluamos la herramienta, no a la persona.
+
+## 1. Antes de empezar
+
+**Participantes (3 a 5)**
+- Al menos 2 líderes de célula con poca experiencia con sistemas.
+- 1 líder de red o coordinador.
+- Si se puede, 1 persona de más de 55 años (prueba la letra pequeña).
+- No uses a quien ya vio el sistema ni a quien lo construyó.
+
+**Preparación**
+- Usa un entorno de prueba con datos ficticios, **nunca** el de producción con gente real.
+- Para dejar la base lista (y para repetirla antes de **cada** sesión, porque cada prueba modifica datos): detén el servidor y corre `mix usability.reset`. Recrea la base con `priv/repo/seeds.exs` y `priv/repo/seeds_usabilidad.exs`. Luego arranca el servidor.
+- Entra con cada cuenta por magic link (en dev el correo está en `/dev/mailbox`) **antes** de la sesión, para no gastar tiempo en el acceso:
+
+| Rol | Correo | Tareas |
+|---|---|---|
+| Líder de célula (Grupo Los Olivos, 10 personas) | `juan.perez@example.com` | T1–T7 |
+| Líder de red y coordinadora del proceso | `laura.mendoza@example.com` | T1 (variante), T8 (revisión), T9 |
+| Equipo de seguimiento (rol Registro) | `rosa.medina@example.com` | T8 |
+| Admin | `admin@example.com` | Solo para preparar |
+
+- Lo que ya trae la base: la reunión de esta semana generada y sin marcar; Carlos Ramírez con 3 faltas seguidas sin contactar (la alerta de T3/T4); Ana Torres con faltas justificadas; una tarea vencida y otra próxima de Juan (T5); seguimientos en el tablero.
+- El líder usa **su propio teléfono**, o uno prestado con la pantalla a tamaño normal. Es lo que usará de verdad.
+- Alguien graba la pantalla (con permiso) o toma notas. Si eres solo tú, usa la hoja del punto 6.
+
+## 2. Cómo conducir
+
+- Lee las tareas tal cual, sin decir el nombre de los botones ni de las pantallas.
+- **No ayudes.** Si se atora, espera. Si pasan unos 2 minutos sin avanzar, pregunta "¿qué esperarías que pasara?" y, si sigue sin salir, anótala como **no completada** y pasa a la siguiente.
+- Pide que piense en voz alta: "dime qué estás pensando y qué buscas".
+- No justifiques ni defiendas el sistema. Si dice "no entiendo esto", anótalo y pregunta "¿qué creías que significaba?".
+- Cuenta toques y errores, no solo si lo logró.
+
+**Frase de apertura (léela):**
+> "Gracias por ayudarnos. Estamos probando el sistema, no a ti. Si algo te confunde, es culpa del sistema, y eso es justo lo que queremos saber. Piensa en voz alta. No puedo ayudarte mientras haces las tareas, pero quiero ver cómo lo harías tú sola o solo. Puedes parar cuando quieras."
+
+## 3. Tareas
+
+Cada tarea tiene un escenario (lo que lees), el camino esperado, cómo se mide el éxito y lo que vigilamos.
+
+### T1 — Tomar la asistencia (flujo F1)
+> "Hoy es miércoles y acaba de terminar la reunión de tu grupo. Registra quién vino."
+
+- **Éxito:** deja a todos marcados (presente o ausente) sin ayuda.
+- **Observa:** si encuentra "Asistencia" en la barra inferior; si usa "Todos presentes" y corrige excepciones; si entiende la hoja de motivo al marcar ausente; cuántos toques le cuesta.
+- **Variante (con Laura Mendoza):** al tener varios grupos aparece la lista "¿De qué grupo?". ¿La entiende o se confunde?
+
+### T2 — Un domingo sin reunión (F1)
+> "Esta semana tu grupo no se reunió por un feriado. Deja constancia."
+
+*(Si ya hiciste T1 con la misma cuenta, reinicia los datos o usa a Laura con otro grupo de la lista.)*
+
+- **Éxito:** marca "No hubo reunión" sin registrar ausencias falsas.
+- **Observa:** si encuentra el botón; si duda entre eso y dejar todo vacío.
+
+### T3 — ¿A quién debo llamar? (F2)
+> "Quieres saber si hay alguien de tu grupo que necesite que lo llames hoy. Averígualo."
+
+- **Éxito:** llega a la lista de Alertas y nombra a quién contactar.
+- **Observa:** **es la prueba clave de la hipótesis principal.** ¿Lo ve desde Hoy? ¿Usa la barra inferior "Alertas" o el enlace "Ver todas →"? ¿Entiende el motivo de cada persona?
+
+### T4 — Dejar constancia de una llamada (F2)
+> "Acabas de llamar a una de esas personas y platicaron un rato. Deja constancia."
+
+- **Éxito:** registra el contacto (llamada) y la persona sale de la lista.
+- **Observa:** si entiende "Registrar contacto"; si escribe nota; si le parece trabajo extra (pregúntalo después).
+
+### T5 — Una tarea para la semana (F5 y F3)
+> "Quieres acordarte de visitar a María el próximo sábado. Deja un recordatorio para eso. Luego, marca como hecha una tarea que ya tenías pendiente."
+
+- **Éxito:** crea la tarea con fecha y completa una pendiente desde Hoy.
+- **Observa:** si encuentra a María López (Gente o la búsqueda); si encuentra el tipo "Tarea"; si ubica "Pendientes" y "Completar".
+
+### T6 — Encontrar a alguien (Gente)
+> "Necesitas ver cuántas veces ha faltado Carlos últimamente."
+
+- **Éxito:** llega al perfil de Carlos y lee su asistencia.
+- **Observa:** si usa la búsqueda, los segmentos o el menú "Más"; cuánto tarda; si entiende el nombre "Necesitan atención".
+
+### T7 — Agregar a una persona nueva (F4)
+> "Llegó una persona nueva a tu grupo, Ana Ruiz. Agrégala."
+
+- **Éxito:** la deja en el grupo sin duplicarla.
+- **Observa:** si busca primero antes de crear; si entiende "miembro" frente a "invitado".
+
+### T8 — Seguimiento de una persona nueva (F9 y F12) — con Rosa Medina (rol Registro)
+> "Anoche en la celebración, Marcos Díaz hizo una decisión. Quieres que alguien lo siga. Haz lo necesario."
+
+- **Éxito:** registra la decisión. Rosa no asigna responsable: la persona queda en "Sin asignar" para la coordinación. Opcional: con Laura Mendoza, pídele después que la persona quede a cargo de alguien.
+- **Observa:** **prueba del vocabulario nuevo.** ¿Entiende "Seguimiento de nuevos", "proceso", "paso", "responsable"? ¿Dice una palabra distinta a las nuestras? Anótala textual.
+
+### T9 — Revisar la red (F7) — con Laura Mendoza
+> "Quieres saber si todos los grupos que lideras registraron la semana pasada."
+
+- **Éxito:** localiza el cumplimiento por grupo.
+- **Observa:** si abre las métricas colapsadas; si encuentra la semana correcta.
+
+## 4. Preguntas finales (5 minutos)
+
+1. ¿Qué fue lo más fácil? ¿Y lo más confuso?
+2. ¿Hubo algún botón o palabra que no entendiste?
+3. ¿Usarías esto cada semana? ¿En qué momento y desde dónde (teléfono, computadora)?
+4. ¿Sientes que te da más trabajo o que te ayuda a cuidar a la gente? ¿Por qué?
+5. ¿Qué falta que necesitarías?
+6. En una escala de 1 a 5, ¿qué tan fácil fue usarlo?
+7. Si se lo explicaras a otro líder, ¿qué le dirías que busque primero?
+
+## 5. Cómo interpretar
+
+| Señal | Qué significa |
+|---|---|
+| 2 o más participantes fallan la misma tarea | Problema real de diseño; corregir antes de seguir |
+| Alguien duda más de 15 segundos en una pantalla | Etiqueta o diseño poco claro |
+| Usa palabras propias distintas a las del sistema | Candidato a renombrar |
+| Dice "es mucho trabajo" en T4 o T5 | Riesgo para el objetivo principal; simplificar |
+| Se equivoca y no se da cuenta | Falta retroalimentación |
+
+**Gravedad:** 1 = estorba un poco · 2 = lo hace lento · 3 = no puede completar la tarea · 4 = lo hace dejar de usar el sistema.
+
+## 6. Hoja de registro (una por participante)
+
+**Participante:** __________ **Rol:** __________ **Fecha:** ________ **Dispositivo:** __________
+
+| Tarea | ¿Completó? (sí / con duda / no) | Tiempo | Errores | Lo que dijo textualmente | Gravedad |
+|---|---|---|---|---|---|
+| T1 | | | | | |
+| T2 | | | | | |
+| T3 | | | | | |
+| T4 | | | | | |
+| T5 | | | | | |
+| T6 | | | | | |
+| T7 | | | | | |
+| T8 | | | | | |
+| T9 | | | | | |
+
+**Escala de facilidad (1–5):** ____ **Observaciones generales:** ______________________
+
+## 7. Al terminar todas las sesiones
+
+1. Junta las hojas y cuenta cuántos fallaron cada tarea.
+2. Lista los problemas por gravedad y por cuántas personas los tuvieron.
+3. Arregla primero lo de gravedad 3–4 que repitieron 2 o más personas.
+4. Anota los cambios en `docs/UX_ANALISIS.md` y repite una ronda corta con 2–3 personas nuevas.
+
+## 8. Qué hipótesis mías ponen a prueba estas tareas
+
+| Hipótesis | Tarea |
+|---|---|
+| Alertas ahora es alcanzable y útil en móvil | T3, T4 |
+| La lista de grupos de `/attendance` evita confusión | T1 (líder de red) |
+| Tres segmentos en Gente bastan | T6 |
+| El vocabulario nuevo se entiende | T8 |
+| Registrar un contacto no se siente como trabajo extra | T4, T5 |
+| La letra pequeña es un problema | Sesión con persona mayor, observar al leer |

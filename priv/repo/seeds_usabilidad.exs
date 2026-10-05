@@ -1,0 +1,142 @@
+# Datos extra para las pruebas de usabilidad (docs/GUION_PRUEBA_USABILIDAD.md).
+# Se corre DESPUÉS de seeds.exs; no es idempotente:
+#
+#     mix usability.reset      # recrea la base y corre ambos seeds
+#
+# Agrega lo que seeds.exs no cubre:
+#   - Laura Mendoza: líder de Zona Centro y coordinadora del proceso de seguimiento
+#     (vista de red, lista "¿De qué grupo?", aprobar cierres).
+#   - Rosa Medina entra al equipo del proceso con rol Registro (T8).
+#   - Grupo Los Olivos pasa de 4 a 10 personas.
+#   - La reunión de la semana actual ya generada, con asistencia sin marcar (T1/T2).
+#   - Dos tareas de Juan Pérez, una vencida (T5).
+require Ash.Query
+
+alias SgAdmin.Accounts.{Profile, User}
+alias SgAdmin.Groups.{Group, Event, Membership}
+
+split_name = fn name ->
+  parts = String.split(name, ~r/\s+/, trim: true)
+
+  %{first_name: Enum.join(Enum.drop(parts, -1), " "), paternal_last_name: List.last(parts)}
+end
+
+group_named = fn name ->
+  Group |> Ash.Query.filter(name == ^name) |> Ash.read_one!(authorize?: false)
+end
+
+profile_named = fn name ->
+  Profile |> Ash.Query.filter(name == ^name) |> Ash.read_one!(authorize?: false)
+end
+
+user_named = fn email ->
+  User |> Ash.Query.filter(email == ^email) |> Ash.read_one!(authorize?: false)
+end
+
+add_membership = fn group, profile, role ->
+  Membership
+  |> Ash.Changeset.for_create(
+    :create,
+    %{profile_id: profile.id, group_id: group.id, role: role},
+    authorize?: false
+  )
+  |> Ash.create!()
+end
+
+# --- Laura Mendoza: líder de red ------------------------------------------------
+laura_user = Ash.Seed.seed!(User, %{email: "laura.mendoza@example.com"})
+
+laura =
+  Profile
+  |> Ash.Changeset.for_create(
+    :create,
+    Map.put(split_name.("Laura Mendoza"), :user_id, laura_user.id),
+    authorize?: false
+  )
+  |> Ash.create!()
+
+add_membership.(group_named.("Zona Centro"), laura, :leader)
+
+# --- Grupo Los Olivos: de 4 a 10 personas ---------------------------------------
+olivos = group_named.("Grupo Los Olivos")
+
+for name <- [
+      "Sandra Villalobos",
+      "Héctor Mena",
+      "Patricia Ibarra",
+      "Rodrigo Salas",
+      "Elena Cruz",
+      "Gabriel Navarro"
+    ] do
+  profile =
+    Profile
+    |> Ash.Changeset.for_create(:create, split_name.(name), authorize?: false)
+    |> Ash.create!()
+
+  add_membership.(olivos, profile, :member)
+end
+
+# --- Reunión de la semana actual (después de agregar a las personas nuevas) ------
+small_groups_event =
+  Event
+  |> Ash.Query.filter(title == "Reunión de Grupos Pequeños")
+  |> Ash.read_one!(authorize?: false)
+
+small_groups_event
+|> Ash.Changeset.for_update(:generate_meeting, %{week_date: Date.utc_today()},
+  authorize?: false
+)
+|> Ash.update!()
+
+# --- Tareas de Juan Pérez (T5) ----------------------------------------------------
+juan = user_named.("juan.perez@example.com")
+juan_profile = profile_named.("Juan Pérez")
+maria = profile_named.("María López")
+today = Date.utc_today()
+
+SgAdmin.FollowUp.add_activity_task!(
+  %{
+    body: "Llamar a la familia de María para saber cómo siguen",
+    due_on: Date.add(today, -3),
+    profile_id: maria.id,
+    assigned_to_id: juan_profile.id
+  },
+  actor: juan,
+  authorize?: false
+)
+
+SgAdmin.FollowUp.add_activity_task!(
+  %{
+    body: "Invitar a Ana a la cena del grupo",
+    due_on: Date.add(today, 4),
+    profile_id: profile_named.("Ana Torres").id,
+    assigned_to_id: juan_profile.id
+  },
+  actor: juan,
+  authorize?: false
+)
+
+# --- Equipo del proceso de seguimiento (T8, T9, F10) ------------------------------
+track = SgAdmin.FollowUp.list_follow_up_tracks!(authorize?: false) |> hd()
+
+SgAdmin.FollowUp.create_track_team_member!(
+  %{track_id: track.id, profile_id: laura.id, role: :coordinator},
+  authorize?: false
+)
+
+SgAdmin.FollowUp.create_track_team_member!(
+  %{track_id: track.id, profile_id: profile_named.("Rosa Medina").id, role: :capture},
+  authorize?: false
+)
+
+IO.puts("""
+
+Datos de usabilidad listos. Entra por magic link (en dev: /dev/mailbox):
+
+  Líder de célula ............ juan.perez@example.com      T1–T7  (Grupo Los Olivos, 10 personas)
+  Líder de red/coordinación .. laura.mendoza@example.com   T1 (lista de grupos), T9, aprobar cierres
+  Equipo de seguimiento ...... rosa.medina@example.com     T8 (rol Registro)
+  Admin ...................... admin@example.com
+
+Nombre para T8 (no existe en los datos): Marcos Díaz. No uses "Pedro": ya hay un Pedro Sánchez.
+""")
