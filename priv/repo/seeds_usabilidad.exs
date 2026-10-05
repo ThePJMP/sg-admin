@@ -11,7 +11,8 @@
 #   - Grupo Nuevo Amanecer (5 personas), también de Juan Pérez: T1 usa Los Olivos y
 #     T2 ("No hubo reunión") usa Nuevo Amanecer, para que no pisen la misma reunión.
 #   - La reunión de la semana actual ya generada, con asistencia sin marcar (T1/T2).
-#   - Dos tareas de Juan Pérez, una vencida (T5).
+#   - Dos tareas de Juan Pérez, una vencida (T5). Ninguna es sobre María López: T5 pide
+#     crear una tarea nueva sobre ella y no debe confundirse con las existentes.
 require Ash.Query
 
 alias SgAdmin.Accounts.{Profile, User}
@@ -119,14 +120,13 @@ small_groups_event
 # --- Tareas de Juan Pérez (T5) ----------------------------------------------------
 juan = user_named.("juan.perez@example.com")
 juan_profile = profile_named.("Juan Pérez")
-maria = profile_named.("María López")
 today = Date.utc_today()
 
 SgAdmin.FollowUp.add_activity_task!(
   %{
-    body: "Llamar a la familia de María para saber cómo siguen",
+    body: "Llevarle el material de la cena a Héctor Mena",
     due_on: Date.add(today, -3),
-    profile_id: maria.id,
+    profile_id: profile_named.("Héctor Mena").id,
     assigned_to_id: juan_profile.id
   },
   actor: juan,

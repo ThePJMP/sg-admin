@@ -1,10 +1,22 @@
 # Guion de prueba de usabilidad — SG Admin
 
-Para quien conduce las sesiones (no para el líder que prueba). Cada sesión dura unos 30 minutos y se hace con un líder a la vez.
+Para quien conduce las sesiones (no para el líder que prueba). Cada sesión dura unos 45 minutos y se hace con un líder a la vez.
 
 **Qué queremos saber:** si un líder poco experimentado puede hacer su seguimiento sin ayuda y sin sentir que le dieron más trabajo. Evaluamos la herramienta, no a la persona.
 
 ## 1. Antes de empezar
+
+**Quién hace qué.** Nueve tareas no caben en una sola persona. Reparte así:
+
+| Tipo de participante | Cuenta | Tareas | Duración aprox. |
+|---|---|---|---|
+| Líder de célula | Juan Pérez | T1–T7 | 40–45 min |
+| Líder de red o coordinador | Laura Mendoza | T1 (variante), T3, T9 | 25–30 min |
+| Equipo de seguimiento | Rosa Medina | T8 | 15 min |
+
+Una misma persona puede hacer T8 con Rosa y T9 con Laura si es líder de red, pero cambiar de cuenta a media sesión estorba: ábrelas antes en perfiles de navegador distintos.
+
+**Prueba piloto.** Antes de las sesiones reales, haz **una completa con un compañero** (no con un líder). Sirve para medir el tiempo, comprobar que los seeds y las cuentas funcionan y corregir el guion. No cuenta como resultado.
 
 **Participantes (3 a 5)**
 - Al menos 2 líderes de célula con poca experiencia con sistemas.
@@ -20,13 +32,16 @@ Para quien conduce las sesiones (no para el líder que prueba). Cada sesión dur
 | Rol | Correo | Tareas |
 |---|---|---|
 | Líder de célula (Los Olivos con 10 personas y Nuevo Amanecer con 5) | `juan.perez@example.com` | T1–T7 |
-| Líder de red y coordinadora del proceso | `laura.mendoza@example.com` | T1 (variante), T8 (revisión), T9 |
+| Líder de red y coordinadora del proceso | `laura.mendoza@example.com` | T1 (variante), T3, T9, aprobar cierres |
 | Equipo de seguimiento (rol Registro) | `rosa.medina@example.com` | T8 |
 | Admin | `admin@example.com` | Solo para preparar |
 
 - Lo que ya trae la base: la reunión de esta semana generada y sin marcar; Carlos Ramírez con 3 faltas seguidas sin contactar (la alerta de T3/T4); Ana Torres con faltas justificadas; una tarea vencida y otra próxima de Juan (T5); seguimientos en el tablero.
 - El líder usa **su propio teléfono**, o uno prestado con la pantalla a tamaño normal. Es lo que usará de verdad.
-- Alguien graba la pantalla (con permiso) o toma notas. Si eres solo tú, usa la hoja del punto 6.
+- **El teléfono tiene que poder abrir la app.** `localhost:4000` solo existe en tu computadora. Usa un túnel (por ejemplo los dev tunnels de VS Code) y arranca con `PHX_HOST=<tu-túnel> mix phx.server`; así los enlaces de los correos también apuntan al túnel (ver `config/dev.exs`). Comprueba la conexión desde el teléfono **antes** de la sesión.
+- **Cuidado con el túnel:** expone también `/dev/mailbox` y `/dev/dashboard`, y quien tenga la URL podría entrar como cualquiera. Úsalo solo con datos ficticios, no compartas el enlace y ciérralo al terminar.
+- Alguien graba la pantalla o toma notas. **Pide permiso** antes de grabar, explica que es solo para mejorar el sistema y no pongas el nombre del participante en las notas, solo un código (P1, P2…).
+- Si es solo tú, usa la hoja del punto 6.
 
 ## 2. Cómo conducir
 
@@ -64,6 +79,7 @@ Cada tarea tiene un escenario (lo que lees), el camino esperado, cómo se mide e
 > "Quieres saber si hay alguien de tu grupo que necesite que lo llames hoy. Averígualo."
 
 - **Éxito:** llega a la lista de Alertas y nombra a quién contactar.
+- **Para el que conduce:** Alertas también muestra una línea de "sin registro" por los grupos que no han marcado esta semana. No es un error; observa si el participante la confunde con las alertas de personas.
 - **Observa:** **es la prueba clave de la hipótesis principal.** ¿Lo ve desde Hoy? ¿Usa la barra inferior "Alertas" o el enlace "Ver todas →"? ¿Entiende el motivo de cada persona?
 
 ### T4 — Dejar constancia de una llamada (F2)
@@ -85,10 +101,10 @@ Cada tarea tiene un escenario (lo que lees), el camino esperado, cómo se mide e
 - **Observa:** si usa la búsqueda, los segmentos o el menú "Más"; cuánto tarda; si entiende el nombre "Necesitan atención".
 
 ### T7 — Agregar a una persona nueva (F4)
-> "Llegó una persona nueva a tu grupo, Ana Ruiz. Agrégala."
+> "Llegó una persona nueva a tu grupo, Ana Ruiz. Agrégala a **Grupo Los Olivos**."
 
 - **Éxito:** la deja en el grupo sin duplicarla.
-- **Observa:** si busca primero antes de crear; si entiende "miembro" frente a "invitado".
+- **Observa:** si busca primero antes de crear; si entiende "miembro" frente a "invitado"; si elige el grupo correcto (Los Olivos, no Nuevo Amanecer).
 
 ### T8 — Seguimiento de una persona nueva (F9 y F12) — con Rosa Medina (rol Registro)
 > "Anoche en la celebración, Marcos Díaz hizo una decisión. Quieres que alguien lo siga. Haz lo necesario."
