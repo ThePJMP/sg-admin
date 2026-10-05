@@ -15,6 +15,7 @@ defmodule SgAdmin.FollowUp.Validations.OwnerAssignable do
   alias SgAdmin.Accounts.Checks.ActorProfile
   alias SgAdmin.Groups.Checks.ActorManagesMembershipGroup
   alias SgAdmin.FollowUp.EligibleOwners
+  alias SgAdmin.FollowUp.OwnerLock
 
   @impl true
   def atomic(_changeset, _opts, _context) do
@@ -23,11 +24,18 @@ defmodule SgAdmin.FollowUp.Validations.OwnerAssignable do
 
   @impl true
   def validate(changeset, _opts, context) do
-    case Ash.Changeset.get_attribute(changeset, :owner_id) do
-      nil ->
+    new_owner_id = Ash.Changeset.get_attribute(changeset, :owner_id)
+
+    cond do
+      owner_locked?(changeset, context.actor, new_owner_id) ->
+        {:error, field: :owner_id, message: OwnerLock.message()}
+
+      is_nil(new_owner_id) ->
         :ok
 
-      owner_id ->
+      true ->
+        owner_id = new_owner_id
+
         cond do
           not EligibleOwners.eligible?(owner_id) ->
             {:error,
@@ -44,6 +52,18 @@ defmodule SgAdmin.FollowUp.Validations.OwnerAssignable do
         end
     end
   end
+
+  # Only reassignments: opening a case has no previous owner to protect.
+  defp owner_locked?(%{action: %{type: :update}} = changeset, actor, new_owner_id) do
+    OwnerLock.locked?(
+      actor,
+      Ash.Changeset.get_data(changeset, :owner_id),
+      new_owner_id,
+      Ash.Changeset.get_data(changeset, :track_id)
+    )
+  end
+
+  defp owner_locked?(_changeset, _actor, _new_owner_id), do: false
 
   defp authority?(_changeset, nil, _owner_id), do: true
   defp authority?(_changeset, %{admin: true}, _owner_id), do: true

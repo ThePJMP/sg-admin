@@ -8,10 +8,14 @@ defmodule SgAdmin.FollowUp.OwnerAssignment do
   them:
 
     * while the person has an open `FollowUpCase` the owner lives on the case
-      and is reassigned there (`FollowUpCase.assign_owner`) — writing it on the
-      profile would let the two drift apart (`ETAPA_10.md` §2);
-    * the owner must be the actor themselves or someone the actor manages
-      (`nil`, to remove the owner, is always valid; no actor skips the check);
+      and is reassigned there (`FollowUpCase.assign_owner`, which applies its
+      own policy and `OwnerAssignable` scope rule and logs its own handoff) —
+      writing it on the profile would let the two drift apart
+      (`ETAPA_10.md` §2);
+    * otherwise the owner must be the actor themselves or someone the actor manages
+      (`nil`, to remove the owner, is always valid; no actor skips the check),
+      and a current owner outside the actor's reach can't be replaced or
+      cleared by them (`OwnerLock`);
     * a real change logs an `Activity{kind: :handoff}` on the profile.
   """
   require Ash.Query
@@ -20,6 +24,7 @@ defmodule SgAdmin.FollowUp.OwnerAssignment do
   alias SgAdmin.Accounts.Checks.ActorProfile
   alias SgAdmin.FollowUp
   alias SgAdmin.FollowUp.FollowUpCase
+  alias SgAdmin.FollowUp.OwnerLock
   alias SgAdmin.Groups.Checks.ActorManagesMembershipGroup
   alias SgAdmin.Groups.Membership
 
@@ -29,6 +34,19 @@ defmodule SgAdmin.FollowUp.OwnerAssignment do
   `{:ok, profile}` or `{:error, error}`; on error nothing is written or logged.
   """
   def assign(profile, owner_id, opts \\ []) do
+    case open_case(profile.id) do
+      nil -> assign_on_profile(profile, owner_id, opts)
+      follow_up_case -> assign_on_case(profile, follow_up_case, owner_id, opts)
+    end
+  end
+
+  defp assign_on_case(profile, follow_up_case, owner_id, opts) do
+    with {:ok, _case} <- FollowUp.assign_case_owner(follow_up_case, %{owner_id: owner_id}, opts) do
+      Accounts.get_profile(profile.id, authorize?: false)
+    end
+  end
+
+  defp assign_on_profile(profile, owner_id, opts) do
     actor = Keyword.get(opts, :actor)
 
     Ash.transact(Accounts.Profile, fn ->
@@ -39,7 +57,6 @@ defmodule SgAdmin.FollowUp.OwnerAssignment do
           %{follow_up_owner_id: owner_id},
           opts
         )
-        |> ensure_no_open_case(profile.id)
         |> ensure_owner_in_scope(owner_id, actor)
 
       with {:ok, updated} <- Ash.update(changeset) do
@@ -52,26 +69,29 @@ defmodule SgAdmin.FollowUp.OwnerAssignment do
     end)
   end
 
-  defp ensure_no_open_case(changeset, profile_id) do
-    open? =
-      FollowUpCase
-      |> Ash.Query.filter(profile_id == ^profile_id and status != :closed)
-      |> Ash.exists?(authorize?: false)
+  defp open_case(profile_id) do
+    FollowUpCase
+    |> Ash.Query.filter(profile_id == ^profile_id and status != :closed)
+    |> Ash.read_first!(authorize?: false)
+  end
 
-    if open? do
+  defp ensure_owner_in_scope(changeset, owner_id, actor) do
+    current_owner_id = changeset.data.follow_up_owner_id
+
+    if OwnerLock.locked?(actor, current_owner_id, owner_id, nil) do
       Ash.Changeset.add_error(changeset,
         field: :follow_up_owner_id,
-        message: "la persona tiene un caso de seguimiento abierto; reasígnalo desde el caso"
+        message: OwnerLock.message()
       )
     else
-      changeset
+      ensure_new_owner_in_scope(changeset, owner_id, actor)
     end
   end
 
-  defp ensure_owner_in_scope(changeset, nil, _actor), do: changeset
-  defp ensure_owner_in_scope(changeset, _owner_id, nil), do: changeset
+  defp ensure_new_owner_in_scope(changeset, nil, _actor), do: changeset
+  defp ensure_new_owner_in_scope(changeset, _owner_id, nil), do: changeset
 
-  defp ensure_owner_in_scope(changeset, owner_id, actor) do
+  defp ensure_new_owner_in_scope(changeset, owner_id, actor) do
     actor_profile_id = ActorProfile.id(actor)
 
     if owner_id == actor_profile_id or manages?(actor_profile_id, owner_id) do

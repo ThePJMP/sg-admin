@@ -160,11 +160,53 @@ defmodule SgAdmin.Groups.FollowUpCaseTest do
       assert owner_id == ctx.leader_profile.id
     end
 
-    test "the profile-level owner is locked while a case is open", ctx do
-      open_case!(ctx.admin, ctx.track, ctx.person)
+    test "a leader can't displace an owner outside their subtree; the owner and the coordinator can",
+         ctx do
+      other_group = create_group!(ctx.admin, "Red del mentor", ctx.group.organization_id)
+      {mentor, mentor_profile} = leader_of!(ctx.admin, other_group, "Mentor")
+      {coordinator, _} = team_user!(ctx.admin, ctx.track, :coordinator)
+
+      case = open_case!(coordinator, ctx.track, ctx.person)
+      case = FollowUp.assign_case_owner!(case, %{owner_id: mentor_profile.id}, actor: coordinator)
 
       assert {:error, %Ash.Error.Invalid{}} =
+               FollowUp.assign_case_owner(case, %{owner_id: ctx.leader_profile.id},
+                 actor: ctx.leader
+               )
+
+      assert {:error, %Ash.Error.Invalid{}} =
+               FollowUp.assign_case_owner(case, %{owner_id: nil}, actor: ctx.leader)
+
+      assert {:ok, released} = FollowUp.assign_case_owner(case, %{owner_id: nil}, actor: mentor)
+      assert released.owner_id == nil
+
+      assert {:ok, again} =
+               FollowUp.assign_case_owner(released, %{owner_id: mentor_profile.id},
+                 actor: coordinator
+               )
+
+      assert again.owner_id == mentor_profile.id
+    end
+
+    test "assigning the profile owner while a case is open reassigns the case", ctx do
+      case = open_case!(ctx.admin, ctx.track, ctx.person)
+
+      assert {:ok, profile} =
                FollowUp.assign_profile_owner(ctx.person, ctx.leader_profile.id, actor: ctx.leader)
+
+      assert profile.follow_up_owner_id == ctx.leader_profile.id
+
+      assert FollowUp.get_follow_up_case!(case.id, authorize?: false).owner_id ==
+               ctx.leader_profile.id
+    end
+
+    test "assigning the profile owner while a case is open still enforces scope", ctx do
+      open_case!(ctx.admin, ctx.track, ctx.person)
+      other_group = create_group!(ctx.admin, "Otra red", ctx.group.organization_id)
+      {_, far_leader} = leader_of!(ctx.admin, other_group, "Lider Lejano")
+
+      assert {:error, %Ash.Error.Invalid{}} =
+               FollowUp.assign_profile_owner(ctx.person, far_leader.id, actor: ctx.leader)
     end
   end
 
