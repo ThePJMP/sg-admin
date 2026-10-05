@@ -38,7 +38,13 @@ Una misma persona puede hacer T8 con Rosa y T9 con Laura si es líder de red, pe
 
 - Lo que ya trae la base: la reunión de esta semana generada y sin marcar; Carlos Ramírez con 3 faltas seguidas sin contactar (la alerta de T3/T4); Ana Torres con faltas justificadas; una tarea vencida y otra próxima de Juan (T5); seguimientos en el tablero.
 - El líder usa **su propio teléfono**, o uno prestado con la pantalla a tamaño normal. Es lo que usará de verdad.
-- **El teléfono tiene que poder abrir la app.** `localhost:4000` solo existe en tu computadora. Usa un túnel (por ejemplo los dev tunnels de VS Code) y arranca con `PHX_HOST=<tu-túnel> mix phx.server`; así los enlaces de los correos también apuntan al túnel (ver `config/dev.exs`). Comprueba la conexión desde el teléfono **antes** de la sesión.
+- **El teléfono tiene que poder abrir la app.** `localhost:4000` solo existe en tu computadora. Usa un túnel (por ejemplo Cloudflare o los dev tunnels de VS Code) apuntando a `localhost:4000`. Para que los enlaces de los correos también apunten al túnel (`config/dev.exs`):
+  1. Pon solo el host en `PHX_HOST`, **sin** `https://` (el esquema y el puerto ya van por defecto como `https` y `443`).
+  2. Arranca el servidor con la variable puesta en esa misma línea, o exportada: `PHX_HOST=<tu-túnel> iex -S mix phx.server`. Un `echo $PHX_HOST` no basta: si no está exportada (`printenv PHX_HOST`), `mix` no la ve. Nada carga el `.env` solo.
+  3. Comprueba en `iex` que `SgAdminWeb.Endpoint.url()` devuelva `"https://<tu-túnel>"`. Si devuelve `localhost`, el servidor arrancó sin la variable: reinícialo.
+  4. Pide un enlace **nuevo**: los correos viejos del buzón conservan `localhost`.
+  5. Los túneles rápidos de Cloudflare cambian de dirección cada vez que se reinician; si reinicias el túnel, repite desde el paso 2.
+  6. Comprueba la conexión desde el teléfono **antes** de la sesión.
 - **Cuidado con el túnel:** expone también `/dev/mailbox` y `/dev/dashboard`, y quien tenga la URL podría entrar como cualquiera. Úsalo solo con datos ficticios, no compartas el enlace y ciérralo al terminar.
 - Alguien graba la pantalla o toma notas. **Pide permiso** antes de grabar, explica que es solo para mejorar el sistema y no pongas el nombre del participante en las notas, solo un código (P1, P2…).
 - Si es solo tú, usa la hoja del punto 6.
