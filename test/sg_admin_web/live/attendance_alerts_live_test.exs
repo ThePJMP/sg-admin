@@ -158,6 +158,7 @@ defmodule SgAdminWeb.AttendanceAlertsLiveTest do
     assert has_element?(view, "*", "Ana")
     assert has_element?(view, "*", "Se está desconectando")
     assert has_element?(view, "button", "Registrar contacto")
+    assert has_element?(view, "p", "Llamar esta semana.")
 
     view
     |> element("button", "Registrar contacto")
@@ -169,6 +170,8 @@ defmodule SgAdminWeb.AttendanceAlertsLiveTest do
 
     refute has_element?(view, "button", "Registrar contacto")
     assert has_element?(view, "*", "Contacto ·")
+    refute has_element?(view, "p", "Llamar esta semana.")
+    assert has_element?(view, "p", "Ver si asiste la próxima semana.")
     assert has_element?(view, "button", "Deshacer")
 
     contacts =
@@ -177,6 +180,27 @@ defmodule SgAdminWeb.AttendanceAlertsLiveTest do
       |> Ash.read!(authorize?: false)
 
     assert length(contacts) == 1
+  end
+
+  test "the owner picker is prominent without an owner and compact once assigned",
+       %{conn: conn} do
+    %{leader: leader, ana: ana} = disconnecting_setup()
+
+    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/alerts")
+
+    assert has_element?(view, "label", "Responsable de seguimiento")
+    refute has_element?(view, "details", "Cambiar")
+
+    view
+    |> form("#alert-owner-#{ana.profile_id}", %{
+      owner_id: Ash.load!(leader, :profile, authorize?: false).profile.id
+    })
+    |> render_change()
+
+    refute has_element?(view, "label", "Responsable de seguimiento")
+    assert has_element?(view, "details", "Responsable:")
+    assert has_element?(view, "details", "Yo mismo")
+    assert has_element?(view, "details", "Cambiar")
   end
 
   test "a leader sees the followup block for someone away a while with a reason, and " <>

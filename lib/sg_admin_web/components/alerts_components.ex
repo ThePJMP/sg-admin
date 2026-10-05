@@ -164,7 +164,9 @@ defmodule SgAdminWeb.AlertsComponents do
             <span class="text-xs text-base-content/70">{alert.membership.group.name}</span>
           </div>
           <p class="mt-0.5 text-[13px] leading-normal">{alert_reason(alert)}</p>
-          <p class="mt-0.5 text-xs text-base-content/70">{action_line(alert.level)}</p>
+          <p class="mt-0.5 text-xs text-base-content/70">
+            {action_line(alert.level, @contacted[alert.profile.id])}
+          </p>
         </div>
 
         <.follow_up_owner_picker
@@ -270,18 +272,44 @@ defmodule SgAdminWeb.AlertsComponents do
   # Responsable de seguimiento (ETAPA_9.md §2): un <select> de auto-submit
   # por fila, para asignar sin salir de la pantalla de triage — la misma
   # acción/validación que el bloque "Seguimiento" en ProfileLive.
+  #
+  # Sin responsable es una tarea pendiente: el selector va a la vista con su
+  # etiqueta. Con responsable es un dato informativo: una línea compacta que
+  # no compite con las acciones y despliega el selector solo al cambiarlo.
+  def follow_up_owner_picker(%{owner: nil} = assigns) do
+    ~H"""
+    <label class="flex w-full flex-col gap-1 lg:w-40 lg:flex-none">
+      <span class="text-[11px] font-semibold text-base-content/70">Responsable de seguimiento</span>
+      <.owner_form {assigns} />
+    </label>
+    """
+  end
+
   def follow_up_owner_picker(assigns) do
     ~H"""
-    <form
-      id={@form_id}
-      phx-change="assign-follow-up-owner"
-      class="w-full lg:w-auto lg:flex-none"
-    >
+    <details class="group w-full text-xs lg:w-auto lg:flex-none">
+      <summary class="flex cursor-pointer list-none items-center gap-1.5 text-base-content/70 [&::-webkit-details-marker]:hidden">
+        <span>
+          Responsable:
+          <span class="font-semibold text-base-content">{owner_label(@owner, @current_profile)}</span>
+        </span>
+        <span class="underline group-open:hidden">Cambiar</span>
+      </summary>
+      <div class="mt-1.5 lg:w-40">
+        <.owner_form {assigns} />
+      </div>
+    </details>
+    """
+  end
+
+  defp owner_form(assigns) do
+    ~H"""
+    <form id={@form_id} phx-change="assign-follow-up-owner" class="w-full">
       <input type="hidden" name="profile" value={@profile_id} />
       <select
         name="owner_id"
         aria-label="Responsable de seguimiento"
-        class="select select-xs w-full rounded-[7px] lg:w-40"
+        class="select select-xs w-full rounded-[7px]"
       >
         <option value="">Sin responsable</option>
         <option value={@current_profile.id} selected={@owner && @owner.id == @current_profile.id}>
@@ -299,6 +327,9 @@ defmodule SgAdminWeb.AlertsComponents do
     </form>
     """
   end
+
+  defp owner_label(%{id: id}, %{id: id}), do: "Yo mismo"
+  defp owner_label(owner, _current_profile), do: owner.name
 
   # Shared between the alerts list and the followups lane: the "already
   # contacted" chip (+ same-session "Deshacer"), the "Registrar contacto"
@@ -477,9 +508,16 @@ defmodule SgAdminWeb.AlertsComponents do
     end
   end
 
-  defp action_line(:disconnecting), do: "Llamar esta semana."
+  # Once someone logged a contact the first-contact advice is stale: say it was
+  # done and what is left to watch.
+  defp action_line(_level, %{inserted_at: contacted_at}),
+    do:
+      "Contactado el #{EsDate.short(DateTime.to_date(contacted_at))}. " <>
+        "Ver si asiste la próxima semana."
 
-  defp action_line(:dropped_event), do: "Preguntar qué cambió; puede ser horario."
+  defp action_line(:disconnecting, nil), do: "Llamar esta semana."
+
+  defp action_line(:dropped_event, nil), do: "Preguntar qué cambió; puede ser horario."
 
   defp no_data_line([]), do: "Todos los grupos de esta vista tienen su registro completo."
 
