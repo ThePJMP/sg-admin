@@ -10,7 +10,7 @@ defmodule SgAdminWeb.AttendanceEntryLive do
 
   alias SgAdmin.Groups
   alias SgAdmin.Groups.Queries.GroupSubtree
-  alias SgAdminWeb.Helpers.GroupTrackedEvents
+  alias SgAdmin.Groups.TrackedEvents
 
   def mount(_params, _session, socket) do
     actor = socket.assigns.current_user
@@ -37,7 +37,7 @@ defmodule SgAdminWeb.AttendanceEntryLive do
     scope_groups
     |> GroupSubtree.groups()
     |> Enum.find_value(fn group ->
-      case GroupTrackedEvents.resolve(group, actor) do
+      case TrackedEvents.resolve(group, actor) do
         {[_ | _] = events, _shared} ->
           event = Enum.find(events, & &1.defines_presence?) || hd(events)
           {group.id, event.id}

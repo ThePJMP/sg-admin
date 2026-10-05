@@ -3,19 +3,19 @@ defmodule SgAdminWeb.Helpers.SupervisedEvents do
   Finds active, tracked, organization-scoped `Event`s fed by groups
   *beneath* `group` in the hierarchy — e.g. a "Red" leader overseeing
   several "Grupo pequeño" descendants two levels down. Complements
-  `GroupTrackedEvents`, which answers "what does my own group's roster
+  `SgAdmin.Groups.TrackedEvents`, which answers "what does my own group's roster
   contribute to" (walking up, and generating/attaching this week's
   `Meeting` for `group` itself). This answers a different question —
   "what do groups I supervise already contribute to" — so it's read-only:
   each descendant group's own leader is the one who generates/attaches its
-  `Meeting` via `GroupTrackedEvents`; this only surfaces events that
+  `Meeting` via `SgAdmin.Groups.TrackedEvents`; this only surfaces events that
   already have a matching descendant type somewhere in the subtree,
   without touching any `Meeting`.
 
   Group-scoped events are out of scope here: their
   `reporting_group_type_id` always names the organizing group's own type
   (a group collecting its own sub-groups' roster, e.g. a weekly Culto), so
-  they're already fully covered by `GroupTrackedEvents`'s upward walk —
+  they're already fully covered by `SgAdmin.Groups.TrackedEvents`'s upward walk —
   there are no group-scoped events in practice whose reporting type
   belongs to some other branch of the tree.
   """
@@ -24,7 +24,7 @@ defmodule SgAdminWeb.Helpers.SupervisedEvents do
   Active, tracked, organization-scoped `Event`s whose
   `reporting_group_type_id` matches a `group_type_id` found anywhere in
   `group`'s subtree (excluding `group` itself — that's
-  `GroupTrackedEvents`'s job).
+  `SgAdmin.Groups.TrackedEvents`'s job).
   """
   def resolve(%{organization_id: nil}), do: []
 

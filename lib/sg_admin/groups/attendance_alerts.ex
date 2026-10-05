@@ -45,7 +45,7 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
 
   alias SgAdmin.Groups
   alias SgAdmin.Groups.AttendanceAlertSettings
-  alias SgAdmin.Groups.Queries.AncestorSharedEventByType
+  alias SgAdmin.Groups.TrackedEvents
 
   @actions %{
     disconnecting: "Llamar esta semana.",
@@ -182,34 +182,13 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
     end
   end
 
-  # Every tracked event each distinct group in the roster contributes to —
-  # its own tracked events plus shared ancestor/organization events reached
-  # by type. Mirrors `SgAdminWeb.Helpers.GroupTrackedEvents` minus the
-  # meeting-generation side effects (this is a read-only report).
+  # Every tracked event each distinct group in the roster contributes to
+  # (read-only; see `TrackedEvents.applicable/2`).
   defp events_by_group(memberships) do
     memberships
     |> Enum.map(& &1.group)
     |> Enum.uniq_by(& &1.id)
-    |> Map.new(&{&1.id, applicable_events(&1)})
-  end
-
-  defp applicable_events(group) do
-    own =
-      Groups.list_events!(
-        authorize?: false,
-        query: [filter: [group_id: group.id, tracks_attendance?: true]]
-      )
-
-    shared =
-      AncestorSharedEventByType.find_with_org_fallback(
-        group.parent_id,
-        group.group_type_id,
-        group.organization_id
-      )
-
-    (shared ++ own)
-    |> Enum.uniq_by(& &1.id)
-    |> Ash.load!([:group, :organization], authorize?: false)
+    |> Map.new(&{&1.id, TrackedEvents.applicable(&1, authorize?: false)})
   end
 
   defp meetings_by_event([], _cutoff, _anchor), do: %{}

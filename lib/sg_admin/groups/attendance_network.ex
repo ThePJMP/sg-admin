@@ -11,6 +11,7 @@ defmodule SgAdmin.Groups.AttendanceNetwork do
   alias SgAdmin.Groups
   alias SgAdmin.Groups.Checks.ActorManagesMembershipGroup
   alias SgAdmin.Groups.EventScope
+  alias SgAdmin.Groups.TrackedEvents
   alias SgAdmin.Groups.Queries.AncestorSharedEventByType
 
   # Bounds both the ancestor walk in `manages?/4` and the descendant walk in
@@ -111,14 +112,14 @@ defmodule SgAdmin.Groups.AttendanceNetwork do
   Groups the actor leads directly that aren't already reachable from the
   current event's switcher — e.g. a mentor's own "Mentoría" group while
   viewing "Reunión de Grupos Pequeños". These belong to a different
-  `GroupType`/`Event` entirely (see `SgAdminWeb.Helpers.GroupTrackedEvents`),
+  `GroupType`/`Event` entirely (see `SgAdmin.Groups.TrackedEvents`),
   so they'd never show up in `switchable_groups/3` no matter how long that
   list grows.
 
   A directly-led group with no attendance event of its own (a coordinator's
   network — a Red, a Zona) is expanded into its descendant groups that DO
   take attendance instead of being listed itself (which would be a dead
-  end — see `has_trackable_event?/2`), tagged with the network's name.
+  end — see `TrackedEvents.trackable?/2`), tagged with the network's name.
 
   Returns `{group, network_name}` pairs; `network_name` is `nil` for a
   directly-led group shown as itself.
@@ -157,7 +158,7 @@ defmodule SgAdmin.Groups.AttendanceNetwork do
   end
 
   defp expand_led_group(group, actor, children_by_parent_id) do
-    if has_trackable_event?(group, actor) do
+    if TrackedEvents.trackable?(group, actor) do
       [{group, nil}]
     else
       children_by_parent_id
@@ -172,7 +173,7 @@ defmodule SgAdmin.Groups.AttendanceNetwork do
     do: []
 
   defp collect_trackable_descendants(group, actor, children_by_parent_id, network_name, hops_left) do
-    if has_trackable_event?(group, actor) do
+    if TrackedEvents.trackable?(group, actor) do
       [{group, network_name}]
     else
       children_by_parent_id
@@ -187,26 +188,6 @@ defmodule SgAdmin.Groups.AttendanceNetwork do
         )
       )
     end
-  end
-
-  # Whether a group has any attendance-taking `Event` to offer — its own, or
-  # one shared by an ancestor/org-wide event reporting to its `GroupType`
-  # (same lookup `GroupTrackedEvents.resolve/2` does), without that
-  # function's side effect of generating and attaching the current week's
-  # `Meeting`. Filters umbrella groups a leader manages higher up the
-  # hierarchy (a Red, a Zona) out of "Otros grupos que lideras" — those
-  # never take attendance themselves, so listing them would just be a dead
-  # end.
-  defp has_trackable_event?(group, actor) do
-    Groups.list_events!(
-      actor: actor,
-      query: [filter: [group_id: group.id, tracks_attendance?: true]]
-    ) != [] or
-      AncestorSharedEventByType.find_with_org_fallback(
-        group.parent_id,
-        group.group_type_id,
-        group.organization_id
-      ) != []
   end
 
   @doc """

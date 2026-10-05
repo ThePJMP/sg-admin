@@ -10,7 +10,7 @@ defmodule SgAdminWeb.AttendanceLive do
   alias SgAdminWeb.Components.AttachedGroupsModal
   alias SgAdminWeb.Components.GroupSwitcher
   alias SgAdmin.Groups.WeekMeeting
-  alias SgAdminWeb.Helpers.GroupTrackedEvents
+  alias SgAdmin.Groups.TrackedEvents
 
   # Event-first entry (`/events/:event_id/attendance`): the event is fixed by
   # the route, the group comes from `?viewing_group_id`. Reached from an
@@ -36,7 +36,7 @@ defmodule SgAdminWeb.AttendanceLive do
   def mount(%{"id" => group_id}, _session, socket) do
     actor = socket.assigns.current_user
     group = Groups.get_group!(group_id, actor: actor, load: [:parent, :group_type])
-    {events, shared_event_ids} = GroupTrackedEvents.resolve(group, actor)
+    {events, shared_event_ids} = TrackedEvents.resolve(group, actor)
 
     {:ok,
      assign(socket,
@@ -109,7 +109,7 @@ defmodule SgAdminWeb.AttendanceLive do
     if group.id == socket.assigns.group.id do
       socket.assigns.events
     else
-      GroupTrackedEvents.resolve(group, actor) |> elem(0)
+      TrackedEvents.resolve(group, actor) |> elem(0)
     end
   end
 

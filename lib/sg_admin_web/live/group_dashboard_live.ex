@@ -11,6 +11,7 @@ defmodule SgAdminWeb.GroupDashboardLive do
   alias SgAdmin.Groups.{AttendanceThresholds, EventAttendanceReport}
   alias SgAdminWeb.Components.GroupSwitcher
   alias SgAdmin.Groups.EventScope
+  alias SgAdmin.Groups.TrackedEvents
   alias SgAdminWeb.Helpers.GroupTrackedEvents
 
   def handle_event("open_group_switcher", _params, socket) do
@@ -55,7 +56,7 @@ defmodule SgAdminWeb.GroupDashboardLive do
       )
       |> length()
 
-    {events, shared_event_ids} = GroupTrackedEvents.resolve(group, actor)
+    {events, shared_event_ids} = TrackedEvents.resolve(group, actor)
 
     event_summaries =
       Enum.map(events, fn event ->
