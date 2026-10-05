@@ -7,13 +7,11 @@ defmodule SgAdmin.FollowUp.TaskDigestEmail do
 
   use SgAdminWeb, :verified_routes
 
-  import Swoosh.Email
+  import Swoosh.Email, only: [to: 2, subject: 2, html_body: 2]
   alias SgAdmin.Mailer
 
   def send(profile, tasks) do
-    new()
-    # TODO: Replace with your email
-    |> from({"noreply", "noreply@example.com"})
+    Mailer.new_email()
     |> to(to_string(profile.user.email))
     |> subject("Tareas pendientes vencidas")
     |> html_body(body(profile, tasks))

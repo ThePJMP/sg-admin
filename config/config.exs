@@ -108,6 +108,7 @@ config :phoenix_live_view,
 # For production it's recommended to configure a different adapter
 # at the `config/runtime.exs`.
 config :sg_admin, SgAdmin.Mailer, adapter: Swoosh.Adapters.Local
+config :sg_admin, :mail_from, {"SG Admin", "noreply@example.com"}
 
 # Configure esbuild (the version is required)
 config :esbuild,

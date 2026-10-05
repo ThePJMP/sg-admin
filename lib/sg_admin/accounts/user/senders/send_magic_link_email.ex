@@ -6,7 +6,7 @@ defmodule SgAdmin.Accounts.User.Senders.SendMagicLinkEmail do
   use AshAuthentication.Sender
   use SgAdminWeb, :verified_routes
 
-  import Swoosh.Email
+  import Swoosh.Email, only: [to: 2, subject: 2, html_body: 2]
   alias SgAdmin.Mailer
 
   @impl true
@@ -20,20 +20,16 @@ defmodule SgAdmin.Accounts.User.Senders.SendMagicLinkEmail do
         email -> email
       end
 
-    new()
-    # TODO: Replace with your email
-    |> from({"noreply", "noreply@example.com"})
+    Mailer.new_email()
     |> to(to_string(email))
-    |> subject("Your login link")
+    |> subject("Tu enlace de acceso")
     |> html_body(body(token: token, email: email))
     |> Mailer.deliver!()
   end
 
   defp body(params) do
-    # NOTE: You may have to change this to match your magic link acceptance URL.
-
     """
-    <p>Hello, #{params[:email]}! Click this link to sign in:</p>
+    <p>Hola, #{params[:email]}. Entra con este enlace:</p>
     <p><a href="#{url(~p"/magic_link/#{params[:token]}")}">#{url(~p"/magic_link/#{params[:token]}")}</a></p>
     """
   end

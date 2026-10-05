@@ -70,7 +70,12 @@ if config_env() == :prod do
       You can generate one by calling: mix phx.gen.secret
       """
 
-  host = System.get_env("PHX_HOST") || "example.com"
+  host =
+    System.get_env("PHX_HOST") ||
+      raise """
+      environment variable PHX_HOST is missing.
+      Magic links and digest emails are built from it (e.g. app.example.org).
+      """
 
   config :sg_admin, :dns_cluster_query, System.get_env("DNS_CLUSTER_QUERY")
 
@@ -89,6 +94,20 @@ if config_env() == :prod do
     token_signing_secret:
       System.get_env("TOKEN_SIGNING_SECRET") ||
         raise("Missing environment variable `TOKEN_SIGNING_SECRET`!")
+
+  # Transactional email (magic links, task digest) goes out through Resend.
+  # The sender domain must be verified in the Resend dashboard.
+  config :sg_admin, SgAdmin.Mailer,
+    adapter: Swoosh.Adapters.Resend,
+    api_key:
+      System.get_env("RESEND_API_KEY") ||
+        raise("environment variable RESEND_API_KEY is missing.")
+
+  config :sg_admin,
+         :mail_from,
+         {System.get_env("MAIL_FROM_NAME", "SG Admin"),
+          System.get_env("MAIL_FROM_ADDRESS") ||
+            raise("environment variable MAIL_FROM_ADDRESS is missing.")}
 
   # ## SSL Support
   #
