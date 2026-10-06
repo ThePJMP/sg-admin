@@ -12,6 +12,30 @@ defmodule SgAdminWeb.AttendanceLive do
   alias SgAdmin.Groups.WeekMeeting
   alias SgAdmin.Groups.TrackedEvents
 
+  # Group-first entry (`/groups/:id/attendance`): the group is fixed by the
+  # route, the event is picked from a `<select>` in the header (query param
+  # `?event_id`, defaulting to the first applicable one). `resolve/2` also
+  # generates and attaches this week's shared `Meeting`s on demand.
+  #
+  # Must stay before the event-first clause: mount params merge path and query
+  # params, so `/groups/:id/attendance?event_id=…` also carries `"event_id"` and
+  # would otherwise be taken as an event-first entry, ignoring the group.
+  def mount(%{"id" => group_id}, _session, socket) do
+    actor = socket.assigns.current_user
+    group = Groups.get_group!(group_id, actor: actor, load: [:parent, :group_type])
+    {events, shared_event_ids} = TrackedEvents.resolve(group, actor)
+
+    {:ok,
+     assign(socket,
+       entry: :group,
+       group: group,
+       events: events,
+       shared_event_ids: shared_event_ids,
+       reason_sheet_for: nil,
+       group_switcher_open: false
+     )}
+  end
+
   # Event-first entry (`/events/:event_id/attendance`): the event is fixed by
   # the route, the group comes from `?viewing_group_id`. Reached from an
   # event's dashboard.
@@ -24,26 +48,6 @@ defmodule SgAdminWeb.AttendanceLive do
        entry: :event,
        event: event,
        events: [event],
-       reason_sheet_for: nil,
-       group_switcher_open: false
-     )}
-  end
-
-  # Group-first entry (`/groups/:id/attendance`): the group is fixed by the
-  # route, the event is picked from a `<select>` in the header (query param
-  # `?event_id`, defaulting to the first applicable one). `resolve/2` also
-  # generates and attaches this week's shared `Meeting`s on demand.
-  def mount(%{"id" => group_id}, _session, socket) do
-    actor = socket.assigns.current_user
-    group = Groups.get_group!(group_id, actor: actor, load: [:parent, :group_type])
-    {events, shared_event_ids} = TrackedEvents.resolve(group, actor)
-
-    {:ok,
-     assign(socket,
-       entry: :group,
-       group: group,
-       events: events,
-       shared_event_ids: shared_event_ids,
        reason_sheet_for: nil,
        group_switcher_open: false
      )}

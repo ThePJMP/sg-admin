@@ -619,6 +619,41 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     assert has_element?(view, "p", "Los Robles")
   end
 
+  test "the group-first entry keeps the group from the route when the URL also carries ?event_id",
+       %{conn: conn} do
+    admin = admin_actor()
+    network = create_group!(admin)
+    leader = leader_actor(network)
+    org_id = network.organization_id
+
+    [los_olivos, los_robles] =
+      for name <- ["Los Olivos", "Los Robles"] do
+        Group
+        |> Ash.Changeset.for_create(
+          :create,
+          %{name: name, organization_id: org_id, parent_id: network.id},
+          actor: admin
+        )
+        |> Ash.create!()
+      end
+
+    event = create_tracked_event!(admin, los_olivos)
+    authed_conn = log_in_user(conn, leader)
+
+    {:ok, setup_view, _html} = live(authed_conn, ~p"/groups/#{los_olivos.id}/attendance")
+
+    setup_view
+    |> form("form[phx-submit='attach_group']", %{"group_id" => los_robles.id})
+    |> render_submit()
+
+    # The same link `AttendanceEntryLive` builds for each group in its list.
+    {:ok, view, _html} =
+      live(authed_conn, ~p"/groups/#{los_robles.id}/attendance?event_id=#{event.id}")
+
+    assert has_element?(view, "p", "Los Robles")
+    refute has_element?(view, "p", "Los Olivos")
+  end
+
   test "a leader with groups of two different GroupTypes sees the other under 'Otros grupos que lideras' and can jump to it",
        %{conn: conn} do
     admin = admin_actor()
