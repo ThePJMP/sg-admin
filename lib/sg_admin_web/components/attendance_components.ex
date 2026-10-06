@@ -25,13 +25,13 @@ defmodule SgAdminWeb.AttendanceComponents do
   def event_bar(assigns) do
     ~H"""
     <div class="flex flex-wrap items-center gap-2.5 border-b border-base-200 bg-base-200 px-4 py-2.5 lg:px-[22px]">
-      <span class="text-[11px] font-semibold text-base-content/70">Evento</span>
+      <span class="hidden text-[11px] font-semibold text-base-content/70 lg:inline">Evento</span>
       <GroupSwitcher.mobile_trigger rows={@sidebar_groups} current_group_name={@group.name} />
       <form :if={@events != []} id="pick_event_form" phx-change="pick_event">
         <select
           aria-label="Evento"
           name="event_id"
-          class="h-8 rounded-[7px] border border-[#bab6b6] bg-base-100 px-2 text-[13px] font-semibold disabled:opacity-100"
+          class="h-11 rounded-[7px] border border-[#bab6b6] bg-base-100 px-2 text-[13px] font-semibold disabled:opacity-100 lg:h-8"
           disabled={length(@events) <= 1}
         >
           <option :for={e <- @events} value={e.id} selected={e.id == @event.id}>
@@ -42,7 +42,9 @@ defmodule SgAdminWeb.AttendanceComponents do
       <span :if={@events == []} class="text-[13px] font-semibold">
         {@event.title || @group.name}
       </span>
-      <span class="text-xs text-base-content/70">{event_when(@week_date, @event)}</span>
+      <span class="hidden text-xs text-base-content/70 lg:inline">
+        {event_when(@week_date, @event)}
+      </span>
       <span
         :if={group_type_name(@group)}
         class="rounded-full bg-base-300 px-2 py-0.5 text-[10px] font-semibold text-base-content/70"
@@ -72,18 +74,19 @@ defmodule SgAdminWeb.AttendanceComponents do
 
   def meeting_header(assigns) do
     ~H"""
-    <div class="flex flex-wrap items-center justify-between gap-x-5 gap-y-2.5 border-b border-base-300 px-4 py-3 lg:px-[22px]">
-      <div class="flex min-w-0 flex-1 basis-56 flex-col gap-2">
+    <div class="flex flex-col gap-x-5 gap-y-3 border-b border-base-300 px-4 py-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:px-[22px]">
+      <div class="order-2 flex min-w-0 flex-1 flex-col gap-2 lg:order-none lg:basis-56">
         <div class="min-w-0">
-          <p class="text-[17px] font-bold">{group_label(@group)}</p>
+          <p class="hidden text-[17px] font-bold lg:block">{group_label(@group)}</p>
           <p class="mt-px text-xs text-base-content/70">
             <span :if={@meeting && @current_mag && not @current_mag.skipped?}>
-              {count_marked(@attendances)} de {length(@attendances)} marcados ·
+              {count_marked(@attendances)} de {length(@attendances)} marcados
+              <span class="hidden lg:inline">·</span>
             </span>
-            {event_when(@week_date, @event)}
+            <span class="hidden lg:inline">{event_when(@week_date, @event)}</span>
           </p>
         </div>
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
           <button
             :if={
               @meeting && @current_mag && not @current_mag.skipped? &&
@@ -91,7 +94,7 @@ defmodule SgAdminWeb.AttendanceComponents do
             }
             type="button"
             phx-click="mark_all_present"
-            class="btn btn-sm self-start rounded-[7px]"
+            class="btn btn-sm btn-neutral flex-1 rounded-[7px] lg:flex-none"
           >
             Todos presentes
           </button>
@@ -99,37 +102,37 @@ defmodule SgAdminWeb.AttendanceComponents do
             :if={@meeting && @current_mag && not @current_mag.skipped?}
             type="button"
             phx-click="skip_meeting"
-            class="btn btn-sm btn-ghost self-start rounded-[7px]"
+            class="btn btn-sm flex-1 rounded-[7px] lg:btn-ghost lg:flex-none"
           >
             No hubo reunión
           </button>
           <.link
             navigate={~p"/groups/#{@group.id}/dashboard"}
-            class="link text-xs text-base-content/70"
+            class="link whitespace-nowrap text-xs text-base-content/70"
           >
             Ver panel
           </.link>
           <.link
             navigate={~p"/groups/#{@group.id}/members"}
-            class="link text-xs text-base-content/70"
+            class="link whitespace-nowrap text-xs text-base-content/70"
           >
             Miembros
           </.link>
         </div>
       </div>
-      <div class="flex flex-none flex-wrap items-center gap-2">
+      <div class="order-1 flex flex-none flex-wrap items-center justify-between gap-2 lg:order-none lg:justify-start">
         <.link
           patch={@prev_week_path}
-          class="btn btn-ghost btn-xs"
+          class="btn btn-ghost btn-sm lg:btn-xs"
         >
           ‹
         </.link>
-        <span class="text-xs font-semibold tabular-nums">
+        <span class="text-sm font-semibold tabular-nums lg:text-xs">
           {Calendar.strftime(event_date(@week_date, @event), "%d %b %Y")}
         </span>
         <.link
           patch={@next_week_path}
-          class="btn btn-ghost btn-xs"
+          class="btn btn-ghost btn-sm lg:btn-xs"
         >
           ›
         </.link>
