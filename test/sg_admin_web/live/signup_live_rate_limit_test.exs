@@ -61,11 +61,37 @@ defmodule SgAdminWeb.SignupLiveRateLimitTest do
     |> form("form", %{"signup" => %{"first_name" => "Sexta", "paternal_last_name" => "Ok"}})
     |> render_submit()
 
-    assert render(view) =~ "¡Gracias por registrarte!"
+    assert render(view) =~ "Demasiados intentos"
 
     assert [_ | _] =
              Profile |> Ash.Query.filter(name == "Persona5 Ok") |> Ash.read!(authorize?: false)
 
     assert [] = Profile |> Ash.Query.filter(name == "Sexta Ok") |> Ash.read!(authorize?: false)
+  end
+
+  defp submit(conn, group, ip, name) do
+    {:ok, view, _} =
+      conn
+      |> Plug.Conn.put_private(:live_view_connect_info, %{
+        x_headers: [{"x-forwarded-for", "9.9.9.9, " <> ip}]
+      })
+      |> live(~p"/signup/#{group.public_signup_token}")
+
+    view
+    |> form("form", %{"signup" => %{"first_name" => name, "paternal_last_name" => "Ok"}})
+    |> render_submit()
+
+    view
+  end
+
+  test "the client IP comes from x-forwarded-for, so other addresses are not blocked",
+       %{conn: conn} do
+    group = group_with_token!()
+    for n <- 1..5, do: submit(conn, group, "1.1.1.1", "Uno#{n}")
+
+    assert render(submit(conn, group, "1.1.1.1", "Bloqueada")) =~ "Demasiados intentos"
+
+    refute render(submit(conn, group, "2.2.2.2", "Otra")) =~ "Demasiados intentos"
+    assert [_] = Profile |> Ash.Query.filter(name == "Otra Ok") |> Ash.read!(authorize?: false)
   end
 end

@@ -20,7 +20,19 @@ defmodule SgAdmin.RateLimiter do
   `true` if `key` (typically `{ip, bucket}`) has been checked fewer than
   `limit` times within `window_ms`; always records the attempt.
   """
-  def check(key, limit, window_ms) do
+  def check(key, limit, window_ms),
+    do: GenServer.call(__MODULE__, {:check, key, limit, window_ms})
+
+  @impl true
+  def init(:ok) do
+    :ets.new(@table, [:named_table, :public, :set, read_concurrency: true])
+    schedule_sweep()
+    {:ok, %{}}
+  end
+
+  # Serialized through the GenServer so concurrent checks can't lose hits.
+  @impl true
+  def handle_call({:check, key, limit, window_ms}, _from, state) do
     now = System.monotonic_time(:millisecond)
     cutoff = now - window_ms
 
@@ -31,14 +43,7 @@ defmodule SgAdmin.RateLimiter do
       end
 
     :ets.insert(@table, {key, [now | recent]})
-    length(recent) < limit
-  end
-
-  @impl true
-  def init(:ok) do
-    :ets.new(@table, [:named_table, :public, :set, read_concurrency: true])
-    schedule_sweep()
-    {:ok, %{}}
+    {:reply, length(recent) < limit, state}
   end
 
   @impl true
