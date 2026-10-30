@@ -15,7 +15,7 @@ defmodule SgAdminWeb.ProfileLive do
   alias SgAdmin.Groups
   alias SgAdmin.Groups.PersonAttendance
   alias SgAdminWeb.ProfileComponents
-  alias SgAdminWeb.Helpers.EsDate
+  alias SgAdminWeb.Helpers.ActivityLabels
 
   def mount(%{"id" => id}, _session, socket) do
     actor = socket.assigns.current_user
@@ -342,11 +342,9 @@ defmodule SgAdminWeb.ProfileLive do
       |> Enum.map(fn activity ->
         %{
           at: DateTime.to_date(activity.inserted_at),
-          author:
-            participant_names(activity.participants) ||
-              (activity.created_by && activity.created_by.name),
+          author: ActivityLabels.author(activity),
           body: activity.body,
-          tag: activity_tag(activity)
+          tag: ActivityLabels.tag(activity)
         }
       end)
 
@@ -374,40 +372,6 @@ defmodule SgAdminWeb.ProfileLive do
 
   defp blank?(nil), do: true
   defp blank?(str), do: String.trim(str) == ""
-
-  # "Ana y Luis" / "Ana, Luis y Pedro" — who was actually there, distinct
-  # from the author (Etapa 9c, participantes múltiples). `nil` for rows with no participants (e.g. `:handoff` entries).
-  defp participant_names([]), do: nil
-  defp participant_names(nil), do: nil
-
-  defp participant_names(participants) do
-    names = participants |> Enum.map(& &1.name) |> Enum.sort()
-    {last, init} = List.pop_at(names, -1)
-
-    case init do
-      [] -> last
-      _ -> Enum.join(init, ", ") <> " y " <> last
-    end
-  end
-
-  defp activity_tag(%{kind: :note}), do: nil
-  defp activity_tag(%{kind: :call}), do: "Llamada"
-  defp activity_tag(%{kind: :visit}), do: "Visita"
-  defp activity_tag(%{kind: :message}), do: "Mensaje"
-  defp activity_tag(%{kind: :handoff}), do: "Responsable"
-  defp activity_tag(%{kind: :stage_change}), do: "Paso"
-  defp activity_tag(%{kind: :case_opened}), do: "Seguimiento abierto"
-  defp activity_tag(%{kind: :case_closed}), do: "Seguimiento cerrado"
-  defp activity_tag(%{kind: :case_update}), do: "Seguimiento"
-
-  defp activity_tag(%{kind: :task, status: :done}), do: "Tarea · hecha"
-  defp activity_tag(%{kind: :task, status: :cancelled}), do: "Tarea · cancelada"
-
-  defp activity_tag(%{kind: :task} = task) do
-    who = task.assigned_to && " · #{task.assigned_to.name}"
-    due = task.due_on && " · vence #{EsDate.short(task.due_on)}"
-    "Tarea#{who}#{due}"
-  end
 
   def render(assigns) do
     ~H"""

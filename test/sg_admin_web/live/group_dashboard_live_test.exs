@@ -93,6 +93,26 @@ defmodule SgAdminWeb.GroupDashboardLiveTest do
     assert has_element?(view, "p", "todavía no tiene eventos")
   end
 
+  test "shows the activity logged against the group to its manager", %{conn: conn} do
+    admin = admin_actor()
+    group = create_group!(admin)
+
+    SgAdmin.FollowUp.Activity
+    |> Ash.Changeset.for_create(
+      :log,
+      %{kind: :note, body: "Se reúnen en casa de Ana", group_id: group.id},
+      actor: admin
+    )
+    |> Ash.create!()
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/groups/#{group.id}/dashboard")
+
+    assert has_element?(view, "#activity-feed li", "Se reúnen en casa de Ana")
+  end
+
   test "shows cross-event KPIs and an event card once attendance is recorded", %{conn: conn} do
     admin = admin_actor()
     group = create_group!(admin)
@@ -175,6 +195,10 @@ defmodule SgAdminWeb.GroupDashboardLiveTest do
       |> log_in_user(leader_user)
       |> live(~p"/groups/#{group_a.id}/dashboard")
 
-    assert has_element?(view, "#group-switcher a[href='/groups/#{group_b.id}/dashboard']", "Grupo B")
+    assert has_element?(
+             view,
+             "#group-switcher a[href='/groups/#{group_b.id}/dashboard']",
+             "Grupo B"
+           )
   end
 end

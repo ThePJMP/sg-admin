@@ -7,8 +7,10 @@ defmodule SgAdminWeb.GroupDashboardLive do
   """
   use SgAdminWeb, :live_view
 
+  alias SgAdmin.FollowUp.TargetFeed
   alias SgAdmin.Groups
   alias SgAdmin.Groups.{AttendanceThresholds, EventAttendanceReport}
+  alias SgAdminWeb.ActivityFeedComponents
   alias SgAdminWeb.Components.GroupSwitcher
   alias SgAdmin.Groups.EventScope
   alias SgAdmin.Groups.TrackedEvents
@@ -87,6 +89,8 @@ defmodule SgAdminWeb.GroupDashboardLive do
        member_count: member_count,
        event_summaries: event_summaries,
        all_alerts: all_alerts,
+       feed: TargetFeed.for_group(group, actor),
+       feed_visible?: TargetFeed.visible?(actor, group.id),
        avg_across_events: avg_across_events,
        switcher_rows: switcher_rows(actor, group.id),
        group_switcher_open: false,
@@ -381,6 +385,8 @@ defmodule SgAdminWeb.GroupDashboardLive do
               </div>
             </div>
           </div>
+
+          <ActivityFeedComponents.activity_feed :if={@feed_visible?} activities={@feed} />
 
           <%!-- Alertas cross-event --%>
           <div :if={@all_alerts != []} class="card bg-base-100 shadow-sm border border-base-300">

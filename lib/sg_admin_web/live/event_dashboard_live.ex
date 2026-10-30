@@ -9,9 +9,11 @@ defmodule SgAdminWeb.EventDashboardLive do
   """
   use SgAdminWeb, :live_view
 
+  alias SgAdmin.FollowUp.TargetFeed
   alias SgAdmin.Groups
   alias SgAdmin.Groups.{AttendanceThresholds, EventAttendanceReport}
   alias SgAdmin.Groups.EventScope
+  alias SgAdminWeb.ActivityFeedComponents
   alias SgAdminWeb.EventDashboardComponents
 
   def mount(%{"id" => event_id}, _session, socket) do
@@ -22,6 +24,8 @@ defmodule SgAdminWeb.EventDashboardLive do
     {:ok,
      assign(socket,
        event: event,
+       feed: TargetFeed.for_event(event, actor),
+       feed_visible?: TargetFeed.visible?(actor, event.group_id),
        page_title: "Panel — #{event.title || EventScope.scope_name(event)}"
      )}
   end
@@ -348,6 +352,7 @@ defmodule SgAdminWeb.EventDashboardLive do
           </div>
         </div>
       </div>
+      <ActivityFeedComponents.activity_feed :if={@feed_visible?} activities={@feed} />
     </Layouts.dashboard>
     """
   end
