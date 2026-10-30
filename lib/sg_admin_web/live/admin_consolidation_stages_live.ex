@@ -17,7 +17,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
   alias SgAdmin.{Accounts, FollowUp, Groups}
   alias SgAdminWeb.ConsolidationAdmin.{CriteriaPanel, Helpers, TrackDetail, TrackList}
 
-  @tabs ~w(stages criteria reasons sources rules team)
+  @tabs ~w(stages criteria reasons sources tasks rules team)
 
   @outcomes [{:success, "Éxito"}, {:lost, "Perdido"}, {:other, "Otro"}]
   @roles [{:coordinator, "Coordinación"}, {:capture, "Registro"}]
@@ -319,6 +319,28 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
     {:noreply, load_track(socket)}
   end
 
+  # ── Tareas por paso ────────────────────────────────────────────────────
+
+  def handle_event("create_task_template", %{"stage_id" => stage_id} = params, socket) do
+    attrs = %{
+      stage_id: stage_id,
+      body: String.trim(params["body"] || ""),
+      days: parse_days(params["days"]),
+      assignee: if(params["assignee"] == "coordinator", do: :coordinator, else: :owner)
+    }
+
+    case FollowUp.create_stage_task_template(attrs, actor: socket.assigns.current_user) do
+      {:ok, _template} -> {:noreply, socket |> bump_form() |> load_track()}
+      {:error, _} -> {:noreply, put_flash(socket, :error, "Escribe qué hay que hacer.")}
+    end
+  end
+
+  def handle_event("archive_task_template", %{"id" => id}, socket) do
+    template = Enum.find(socket.assigns.task_templates, &(&1.id == id))
+    FollowUp.destroy_stage_task_template!(template, actor: socket.assigns.current_user)
+    {:noreply, load_track(socket)}
+  end
+
   # ── Equipo ─────────────────────────────────────────────────────────────
 
   # `person` llega del <input list>: se resuelve por nombre exacto.
@@ -373,6 +395,22 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
     end)
   end
 
+  defp parse_days(value) do
+    case Integer.parse(String.trim(value || "")) do
+      {days, ""} when days >= 0 -> days
+      _ -> 0
+    end
+  end
+
+  # Templates of the route's active steps, in step order.
+  defp task_templates(stages, actor) do
+    stage_ids = stages |> Enum.reject(& &1.archived_at) |> MapSet.new(& &1.id)
+
+    [actor: actor]
+    |> FollowUp.list_all_stage_task_templates!()
+    |> Enum.filter(&MapSet.member?(stage_ids, &1.stage_id))
+  end
+
   # A blank or non-positive field clears the threshold.
   defp positive_days(value) do
     case Integer.parse(String.trim(value)) do
@@ -405,7 +443,15 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
   defp reload_tracks(socket), do: load_tracks(socket, socket.assigns.track.id)
 
   defp load_track(%{assigns: %{track: nil}} = socket),
-    do: assign(socket, stages: [], reasons: [], team: [], criteria: [], sources: [])
+    do:
+      assign(socket,
+        stages: [],
+        reasons: [],
+        team: [],
+        criteria: [],
+        sources: [],
+        task_templates: []
+      )
 
   defp load_track(socket) do
     actor = socket.assigns.current_user
@@ -423,6 +469,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
       reasons: FollowUp.list_closure_reasons!(track_id, actor: actor),
       criteria: FollowUp.list_closure_criteria!(track_id, actor: actor),
       sources: FollowUp.list_case_sources!(track_id, actor: actor),
+      task_templates: task_templates(stages, actor),
       team:
         FollowUp.list_track_team_members!(
           actor: actor,
@@ -472,6 +519,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
       reasons={@reasons}
       outcomes={@outcomes}
       sources={@sources}
+      task_templates={@task_templates}
       team={@team}
       profiles={@profiles}
       roles={@roles}

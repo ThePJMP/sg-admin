@@ -13,6 +13,7 @@ defmodule SgAdminWeb.ConsolidationAdmin.TrackDetail do
     RulesPanel,
     SourcesPanel,
     StagesPanel,
+    TasksPanel,
     TeamPanel
   }
 
@@ -34,6 +35,7 @@ defmodule SgAdminWeb.ConsolidationAdmin.TrackDetail do
   attr :reasons, :list, required: true
   attr :outcomes, :list, required: true
   attr :sources, :list, required: true
+  attr :task_templates, :list, required: true
   attr :team, :list, required: true
   attr :profiles, :list, required: true
   attr :roles, :list, required: true
@@ -147,6 +149,12 @@ defmodule SgAdminWeb.ConsolidationAdmin.TrackDetail do
         form_key={@form_key}
       />
       <SourcesPanel.panel :if={@tab == "sources"} sources={@sources} form_key={@form_key} />
+      <TasksPanel.panel
+        :if={@tab == "tasks"}
+        stages={Enum.reject(@stages, & &1.archived_at)}
+        templates={@task_templates}
+        form_key={@form_key}
+      />
       <TeamPanel.panel
         :if={@tab == "team"}
         team={@team}
@@ -166,6 +174,7 @@ defmodule SgAdminWeb.ConsolidationAdmin.TrackDetail do
       {"criteria", "Qué falta para cerrar", length(assigns.criteria)},
       {"reasons", "Motivos de cierre", length(assigns.reasons)},
       {"sources", "Fuentes", length(assigns.sources)},
+      {"tasks", "Tareas por paso", length(assigns.task_templates)},
       {"rules", "Plazos y reportes", nil},
       {"team", "Equipo", length(assigns.team)}
     ]

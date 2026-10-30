@@ -550,6 +550,48 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
       assert is_nil(Ash.reload!(ctx.a, actor: ctx.admin).report_weekday)
     end
 
+    test "tasks per step are added, shown with their due day and recipient, and archived", ctx do
+      {:ok, view, _html} = live(ctx.conn, ~p"/admin/consolidation?track=#{ctx.a.id}&tab=tasks")
+      [stage | _] = FollowUp.list_track_stages!(ctx.a.id, actor: ctx.admin)
+
+      assert has_element?(view, "#task-stage-#{stage.id}", "Sin tareas")
+
+      view
+      |> form("form[id^=new-task-#{stage.id}-]", %{
+        body: "Hacer la primera visita",
+        days: "3",
+        assignee: "coordinator"
+      })
+      |> render_submit()
+
+      assert [template] = FollowUp.list_stage_task_templates!(stage.id, actor: ctx.admin)
+      assert %{body: "Hacer la primera visita", days: 3, assignee: :coordinator} = template
+
+      assert has_element?(
+               view,
+               "#task-template-#{template.id}",
+               "a 3 días · Coordinación"
+             )
+
+      view |> element("#task-template-#{template.id} button") |> render_click()
+
+      assert [] == FollowUp.list_stage_task_templates!(stage.id, actor: ctx.admin)
+      assert has_element?(view, "#task-stage-#{stage.id}", "Sin tareas")
+    end
+
+    test "an empty task text is rejected with a message", ctx do
+      {:ok, view, _html} = live(ctx.conn, ~p"/admin/consolidation?track=#{ctx.a.id}&tab=tasks")
+      [stage | _] = FollowUp.list_track_stages!(ctx.a.id, actor: ctx.admin)
+
+      html =
+        view
+        |> form("form[id^=new-task-#{stage.id}-]", %{body: "  ", days: "1", assignee: "owner"})
+        |> render_submit()
+
+      assert html =~ "Escribe qué hay que hacer."
+      assert [] == FollowUp.list_stage_task_templates!(stage.id, actor: ctx.admin)
+    end
+
     test "aging days on the route and a deadline per step are set and cleared", ctx do
       {:ok, view, _html} = live(ctx.conn, ~p"/admin/consolidation?track=#{ctx.a.id}&tab=rules")
 
