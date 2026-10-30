@@ -172,7 +172,7 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
 
       assert has_element?(view, "#card-#{ana.id}")
       refute has_element?(view, "#assign-#{ana.id}")
-      refute has_element?(view, "a", "Registrar nueva decisión")
+      refute has_element?(view, "a", "Registrar nuevo seguimiento")
     end
 
     test "team members see the capture shortcut", ctx do
@@ -181,7 +181,7 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
         |> log_in_user(ctx.coordinator)
         |> live(~p"/consolidation?track=#{ctx.track.id}")
 
-      assert has_element?(view, "a", "Registrar nueva decisión")
+      assert has_element?(view, "a", "Registrar nuevo seguimiento")
     end
   end
 
@@ -529,7 +529,7 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
     end
 
     test "the weekly report day is set on the track and each step can opt out", ctx do
-      {:ok, view, _html} = live(ctx.conn, ~p"/admin/consolidation?track=#{ctx.a.id}")
+      {:ok, view, _html} = live(ctx.conn, ~p"/admin/consolidation?track=#{ctx.a.id}&tab=rules")
 
       # Without a report day there is nothing to opt out of.
       refute has_element?(view, "input[phx-click=toggle_requires_report]")
@@ -541,7 +541,7 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
       assert stage.requires_report?
 
       view
-      |> element("#stage-#{stage.id} input[phx-click=toggle_requires_report]")
+      |> element("#rule-stage-#{stage.id} input[phx-click=toggle_requires_report]")
       |> render_click()
 
       refute Ash.reload!(stage, actor: ctx.admin).requires_report?
@@ -551,7 +551,7 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
     end
 
     test "aging days on the route and a deadline per step are set and cleared", ctx do
-      {:ok, view, _html} = live(ctx.conn, ~p"/admin/consolidation?track=#{ctx.a.id}")
+      {:ok, view, _html} = live(ctx.conn, ~p"/admin/consolidation?track=#{ctx.a.id}&tab=rules")
 
       view |> form("#aging-days-form", %{days: "7"}) |> render_change()
       assert Ash.reload!(ctx.a, actor: ctx.admin).aging_days == 7

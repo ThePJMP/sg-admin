@@ -10,7 +10,7 @@ defmodule SgAdminWeb.ContactLinks do
       "Hola {name}, soy {leader} de {group}. ¡Qué gusto que nos visitaste! ¿Cómo estás?",
     follow_up:
       "Hola {name}, te escribe {leader}. Hace tiempo no te vemos por {group}, ¿todo bien?",
-    invite: "Hola {name}, este domingo tenemos reunión en {group}. ¡Te esperamos!"
+    invite: "Hola {name}, tenemos reunión en {group}. ¡Te esperamos!"
   }
 
   @doc """

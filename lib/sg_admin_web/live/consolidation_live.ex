@@ -384,7 +384,7 @@ defmodule SgAdminWeb.ConsolidationLive do
           navigate={~p"/consolidation/capture"}
           class="btn btn-outline btn-sm"
         >
-          Registrar nueva decisión
+          Registrar nuevo seguimiento
         </.link>
         <button
           :if={@stages != [] and @network_groups != [] and @track}

@@ -53,7 +53,7 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
     },
     follow_up_assignable?: {
       "Sus líderes pueden dar seguimiento",
-      "Aparecen como responsables posibles de los seguimientos (nuevos creyentes). Quítalo en tipos como Mentoreo o en los que solo agrupan a otros grupos."
+      "Aparecen como responsables posibles de los seguimientos. Quítalo en los tipos que solo agrupan a otros grupos."
     }
   }
 

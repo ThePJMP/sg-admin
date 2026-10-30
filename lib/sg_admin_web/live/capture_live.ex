@@ -40,7 +40,7 @@ defmodule SgAdminWeb.CaptureLive do
         {:ok,
          socket
          |> assign(
-           page_title: "Registrar nueva decisión",
+           page_title: "Registrar nuevo seguimiento",
            tracks: tracks,
            events: Groups.list_events!(actor: actor),
            leaders: EligibleOwners.list(),
@@ -266,7 +266,7 @@ defmodule SgAdminWeb.CaptureLive do
       flash={@flash}
       current_profile={@current_profile}
       can_take_attendance?={@can_take_attendance?}
-      page_title="Registrar nueva decisión"
+      page_title="Registrar nuevo seguimiento"
       crumb="Equipo de seguimiento"
       active={:consolidation}
       back={~p"/consolidation"}
@@ -382,9 +382,9 @@ defmodule SgAdminWeb.CaptureLive do
 
           <div class="grid gap-3 sm:grid-cols-2">
             <label class="flex flex-col gap-1.5">
-              <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">Celebración</span>
+              <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">Evento de origen</span>
               <select
-                aria-label="Celebración"
+                aria-label="Evento de origen"
                 name="capture[source_event_id]"
                 class="select rounded-[7px]"
               >
@@ -399,7 +399,7 @@ defmodule SgAdminWeb.CaptureLive do
               </select>
             </label>
             <label class="flex flex-col gap-1.5">
-              <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">Fecha de la decisión</span>
+              <span class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">Fecha de inicio</span>
               <input
                 type="date"
                 name="capture[decided_on]"

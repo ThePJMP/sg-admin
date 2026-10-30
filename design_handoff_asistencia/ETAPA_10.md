@@ -624,8 +624,8 @@ a §12:
 - **Cadencia:** `FollowUpTrack.report_weekday` (1 = lunes … 7; nulo = la ruta
   no pide reportes) y `ConsolidationStage.requires_report?` (por defecto sí;
   las etapas con `false` solo piden actualización de progreso). Se configuran
-  en `/admin/consolidation`: selector en la cabecera de la ruta y casilla
-  «Pide reporte» por paso.
+  en `/admin/consolidation`, pestaña «Plazos y reportes»: día de entrega de la
+  ruta y casilla «Pide reporte» por paso.
 - **Periodo:** semana ISO (`period_start` = lunes). Un caso debe reporte
   **desde el día configurado** y solo la semana en curso; una semana sin
   entregar no se arrastra. Entregar otra vez la misma semana corrige
@@ -663,8 +663,33 @@ Hecho: `FollowUpTrack.aging_days`, `ConsolidationStage.sla_days`, el módulo
 - **Tablero:** cada tarjeta envejecida lleva «Sin contacto hace N días»
   y/o «Pasó el plazo del paso (N días)». El filtro «Envejecidos» solo aparece
   si la ruta o algún paso tiene umbral (sin umbrales siempre estaría vacío).
-- **Admin:** campo «Envejece tras N días sin contacto» en la cabecera de la
-  ruta y «Plazo N días» por paso; vacío o ≤ 0 lo quita.
+- **Admin:** en la pestaña «Plazos y reportes», «Sin contacto desde hace N
+  días» para la ruta y una tabla de pasos con su plazo en días; vacío o ≤ 0
+  lo quita. La pestaña reúne todo lo que es regla (reporte, envejecido,
+  plazos) para dejar la cabecera de la ruta con nombre, alta pública y
+  archivar.
 - **No se hizo:** notificar por correo los casos envejecidos (se puede sumar
   al digest como los reportes) ni contarlos en la navegación.
+
+### Auditoría de la regla del §12 (30 oct 2026)
+
+Revisión de que nada del código dependa de una iglesia concreta. **Lógica:**
+limpia — ningún módulo ramifica por nombre de ruta, paso, motivo, evento o
+fuente, y los vocabularios cerrados son de diseño (tipos de criterio,
+`outcome` del motivo, rol del equipo). **Textos de interfaz** que sí asumían
+una iglesia y se hicieron genéricos:
+
+- `CaptureLive`: «Celebración» → «Evento de origen»; «Fecha de la decisión»
+  → «Fecha de inicio»; «Registrar nueva decisión» → «Registrar nuevo
+  seguimiento» (también en el botón del tablero).
+- Plantilla de WhatsApp `invite`: quitado «este domingo», que suponía el día
+  de reunión de cada grupo.
+- Ayuda de «Sus líderes pueden dar seguimiento»: quitados «nuevos
+  creyentes» y «Mentoreo».
+
+**Se queda así, a propósito:** los seeds (`FollowUpSeed`, `OrganizationSeed`,
+`seeds.exs`) siembran la ruta y el evento «Celebración» de la iglesia de
+referencia; son plantilla, no código. Y las **plantillas de WhatsApp siguen
+fijas** (`ContactLinks`): hacerlas configurables por organización es el
+pendiente de ETAPA_9.md §9; la de primer contacto aún dice «nos visitaste».
 
