@@ -114,8 +114,7 @@ defmodule SgAdminWeb.Router do
     sign_out_route AuthController
 
     # Remove these if you'd like to use your own authentication views
-    sign_in_route register_path: "/register",
-                  gettext_fn: {SgAdminWeb.AuthText, :translate},
+    sign_in_route gettext_fn: {SgAdminWeb.AuthText, :translate},
                   reset_path: "/reset",
                   auth_routes_prefix: "/auth",
                   on_mount: [{SgAdminWeb.LiveUserAuth, :live_no_user}],
