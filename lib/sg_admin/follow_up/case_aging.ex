@@ -52,6 +52,9 @@ defmodule SgAdmin.FollowUp.CaseAging do
     end)
   end
 
+  @doc "Activity kinds the system writes itself — they never count as contact with the person."
+  def system_kinds, do: @system_kinds
+
   @doc "`%{profile_id => DateTime}` of each person's most recent human contact."
   def last_activity_by_profile([]), do: %{}
 
