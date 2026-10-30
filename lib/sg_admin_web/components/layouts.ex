@@ -167,7 +167,15 @@ defmodule SgAdminWeb.Layouts do
 
           <nav class="flex flex-col gap-0.5 px-2.5">
             <.nav_item label="Hoy" href={~p"/"} active={@active in [:panel, :metrics]} />
-            <.nav_item label="Alertas" href={~p"/alerts"} active={@active == :alerts} />
+            <.nav_item label="Alertas" href={~p"/alerts"} active={@active == :alerts}>
+              <:extra>
+                <.live_component
+                  module={SgAdminWeb.AlertCountBadge}
+                  id="alert-count-sidebar"
+                  profile_id={@current_profile.id}
+                />
+              </:extra>
+            </.nav_item>
             <.nav_item
               :if={@can_take_attendance?}
               label="Tomar asistencia"
@@ -224,7 +232,16 @@ defmodule SgAdminWeb.Layouts do
         href={~p"/alerts"}
         icon="hero-bell-alert"
         active={@active == :alerts}
-      />
+      >
+        <:extra>
+          <.live_component
+            module={SgAdminWeb.AlertCountBadge}
+            id="alert-count-bottom"
+            profile_id={@current_profile.id}
+            class="absolute -right-2 -top-1.5"
+          />
+        </:extra>
+      </.bottom_nav_item>
       <.bottom_nav_item
         :if={@can_take_attendance?}
         label="Asistencia"
@@ -445,6 +462,7 @@ defmodule SgAdminWeb.Layouts do
   attr :href, :string, required: true
   attr :active, :boolean, default: false
   attr :badge, :any, default: nil, doc: "count shown as a red pill on the right"
+  slot :extra, doc: "rendered after the label, e.g. an async count pill"
 
   defp nav_item(assigns) do
     ~H"""
@@ -465,6 +483,7 @@ defmodule SgAdminWeb.Layouts do
       >
         {@badge}
       </span>
+      {render_slot(@extra)}
     </.link>
     """
   end
@@ -473,6 +492,7 @@ defmodule SgAdminWeb.Layouts do
   attr :href, :string, required: true
   attr :icon, :string, required: true
   attr :active, :boolean, default: false
+  slot :extra, doc: "badge pinned to the icon's corner"
 
   defp bottom_nav_item(assigns) do
     ~H"""
@@ -484,7 +504,10 @@ defmodule SgAdminWeb.Layouts do
         (@active && "text-primary") || "text-base-content/70"
       ]}
     >
-      <.icon name={@icon} class="size-5" />
+      <span class="relative">
+        <.icon name={@icon} class="size-5" />
+        {render_slot(@extra)}
+      </span>
       {@label}
     </.link>
     """
