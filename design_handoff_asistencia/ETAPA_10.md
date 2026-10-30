@@ -8,7 +8,8 @@ decisión de producto posterior a la Etapa 9; **asume 9a–9e mergeadas**.
 > **Estado:** 10a, 10b y 10c implementadas (1–2 oct 2026). Las desviaciones
 > respecto a este plan están en §11 y §12. 10d en curso: el reporte semanal
 > está hecho (ver «10d · reporte semanal»), igual que los plazos y envejecidos
-> (ver «10d · plazos y envejecidos»); faltan tareas plantilla y métricas.
+> (ver «10d · plazos y envejecidos») y las tareas plantilla (ver «10d · tareas
+> por paso»); falta el tablero de métricas.
 
 Misma disciplina de siempre: nada de nombres hardcodeados
 (`memory/feedback_no_hardcoded_group_type_names.md`). Lo configurable vive
@@ -692,4 +693,39 @@ una iglesia y se hicieron genéricos:
 referencia; son plantilla, no código. Y las **plantillas de WhatsApp siguen
 fijas** (`ContactLinks`): hacerlas configurables por organización es el
 pendiente de ETAPA_9.md §9; la de primer contacto aún dice «nos visitaste».
+
+### 10d · tareas por paso (30 oct 2026)
+
+Hecho: `StageTaskTemplate` y `SgAdmin.FollowUp.StageTasks`. Una plantilla es
+texto + días hasta que vence + a quién va (`:owner` o `:coordinator`), por
+paso; al entrar un caso al paso se crea una `Activity :task` por plantilla,
+ligada a la plantilla (`stage_task_template_id`) y al caso, sobre la persona
+(sale en «Pendientes», en el perfil y en la línea de tiempo del caso).
+
+Reglas acordadas:
+
+1. **Sin responsable:** una plantilla `:owner` en un caso sin responsable, y
+   toda plantilla `:coordinator`, van a la coordinación de la ruta: **una
+   tarea por coordinador**. Sin coordinadores tampoco, no se crea nada.
+2. **Sin duplicar:** al volver a entrar a un paso no se crea la tarea de una
+   plantilla que ya tiene una pendiente en ese caso. Si se completó, sí se
+   crea otra.
+3. **Cambio de responsable:** las tareas pendientes de plantillas `:owner` se
+   cancelan y se crean de nuevo para el responsable actual, con la misma
+   fecha. Las de coordinación no se tocan.
+4. **Cierre:** al cerrar el caso (o deshacer su captura) se cancelan sus
+   tareas pendientes de plantilla. Las hechas y las creadas a mano quedan.
+5. **Primer paso:** al abrir el caso se crean las tareas del paso en que
+   arranca.
+
+Además: mover un caso de paso **no** cancela las pendientes del anterior
+(quien las tiene decide si siguen importando); reabrir un caso cerrado no
+regenera las tareas; archivar una plantilla no toca las ya creadas.
+
+- **Admin:** pestaña «Tareas por paso» en `/admin/consolidation`.
+- **Seeds:** `FollowUpSeed` siembra el reporte de los jueves, 14 días de
+  envejecimiento, 3 días de plazo para «Papeleta recibida» y cuatro tareas
+  (una por paso, más una de coordinación en «En seguimiento»);
+  `priv/repo/seeds.exs` añade un coordinador de ruta antes de abrir los casos.
+- **Pendiente de 10d:** el tablero de métricas.
 

@@ -552,6 +552,14 @@ end
 juan_perez = profile_by_name.("Juan Pérez")
 pedro_sanchez = profile_by_name.("Pedro Sánchez")
 
+# La coordinación de la ruta aprueba los cierres y recibe las tareas de «para
+# la coordinación» y las de un caso sin responsable. Va antes de abrir los
+# casos: las tareas se crean al entrar cada caso a su paso.
+SgAdmin.FollowUp.create_track_team_member!(
+  %{track_id: follow_up.track.id, profile_id: profile_by_name.("Admin").id, role: :coordinator},
+  authorize?: false
+)
+
 # Sin responsable todavía: cae en "Sin asignar" de la coordinación.
 open_follow_up.("Ana Torres", 2, "Tarjeta de visita", %{suggested_owner_id: juan_perez.id})
 

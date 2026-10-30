@@ -11,6 +11,49 @@ defmodule SgAdmin.Groups.OrganizationSeedTest do
   alias SgAdmin.Groups
   alias SgAdmin.Groups.Group
 
+  test "the seeded route carries its report day, deadlines and per-step tasks" do
+    %{track: track, stages: [first, second, third]} =
+      Groups.OrganizationSeed.seed("Iglesia Tareas")
+
+    track = Ash.reload!(track, authorize?: false)
+    assert track.report_weekday == 4
+    assert track.aging_days == 14
+    assert Ash.reload!(first, authorize?: false).sla_days == 3
+
+    templates = fn stage ->
+      stage.id |> FollowUp.list_stage_task_templates!(authorize?: false) |> Enum.map(& &1.body)
+    end
+
+    assert ["Llamar para darle la bienvenida"] == templates.(first)
+    assert ["Hacer la primera visita", "Revisar cómo va el seguimiento"] == templates.(second)
+    assert ["Confirmar que sigue asistiendo a las clases"] == templates.(third)
+  end
+
+  test "a case opened on the seeded route gets the first step's task" do
+    %{track: track} = Groups.OrganizationSeed.seed("Iglesia Caso")
+    person = Ash.Seed.seed!(SgAdmin.Accounts.Profile, %{name: "Ana Nueva"})
+
+    {_user, coordinator} =
+      SgAdmin.FollowUpFixtures.team_user!(
+        SgAdmin.FollowUpFixtures.admin_actor(),
+        track,
+        :coordinator
+      )
+
+    follow_up =
+      FollowUp.open_follow_up_case!(%{profile_id: person.id, track_id: track.id},
+        authorize?: false
+      )
+
+    assert [%{body: "Llamar para darle la bienvenida", assigned_to_id: assigned}] =
+             SgAdmin.FollowUp.list_activities!(
+               authorize?: false,
+               query: [filter: [follow_up_case_id: follow_up.id, kind: :task]]
+             )
+
+    assert assigned == coordinator.id
+  end
+
   test "seeds an organization where a real group hierarchy can be built" do
     %{organization: org, group_types: types, track: track, stages: stages, event: event} =
       Groups.OrganizationSeed.seed("Iglesia Prueba")

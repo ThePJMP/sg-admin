@@ -340,4 +340,5 @@ Los planes viven en `design_handoff_asistencia/`. Estado:
 | 10a–10c · Rutas, casos, captura, criterios de cierre | ✅ |
 | 10d · `CaseReport` y su recordatorio (reporte semanal) | ✅ |
 | 10d · Plazos y envejecidos (`CaseAging`) | ✅ |
-| 10d · Tareas plantilla, métricas | ⏳ pendiente |
+| 10d · Tareas plantilla por paso (`StageTasks`) | ✅ |
+| 10d · Métricas por ruta | ⏳ pendiente |

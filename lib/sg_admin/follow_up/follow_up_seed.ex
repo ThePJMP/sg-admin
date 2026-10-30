@@ -21,6 +21,21 @@ defmodule SgAdmin.FollowUp.FollowUpSeed do
   @sources ["Celebración", "Tarjeta de visita", "Restauración"]
   @manual_lessons 8
 
+  # El reporte se entrega los jueves (4); sin contacto en dos semanas, el
+  # seguimiento se marca envejecido; la papeleta debe atenderse en 3 días.
+  @report_weekday 4
+  @aging_days 14
+  @stage_deadlines %{"Papeleta recibida" => 3}
+
+  # `{paso, texto, días, a quién}`. Sin responsable, o si va a la coordinación,
+  # la tarea se crea para cada coordinador de la ruta.
+  @stage_tasks [
+    {"Papeleta recibida", "Llamar para darle la bienvenida", 1, :owner},
+    {"En seguimiento", "Hacer la primera visita", 7, :owner},
+    {"En seguimiento", "Revisar cómo va el seguimiento", 14, :coordinator},
+    {"En clases", "Confirmar que sigue asistiendo a las clases", 7, :owner}
+  ]
+
   @closure_reasons [
     {"Integrado a un grupo", :success},
     {"Se mudó o cambió de ciudad", :lost},
@@ -33,25 +48,49 @@ defmodule SgAdmin.FollowUp.FollowUpSeed do
   @doc """
   Crea la ruta en `org`. `opts`: `:celebration` y `:group_meeting` (eventos
   para los criterios de asistencia). Devuelve
-  `%{track:, stages:, closure_reasons:, sources:, criteria:}`.
+  `%{track:, stages:, closure_reasons:, sources:, criteria:, task_templates:}`.
   """
   def seed_track(org, opts \\ []) do
     track =
-      FollowUp.create_follow_up_track!(%{name: @track_name, organization_id: org.id},
+      %{name: @track_name, organization_id: org.id}
+      |> FollowUp.create_follow_up_track!(authorize?: false)
+      |> FollowUp.update_follow_up_track!(
+        %{report_weekday: @report_weekday, aging_days: @aging_days},
         authorize?: false
       )
 
+    stages = Enum.map(@stages, &create_stage(track, &1))
+
     %{
       track: track,
-      stages: Enum.map(@stages, &create_stage(track, &1)),
+      stages: stages,
       closure_reasons: Enum.map(@closure_reasons, &create_reason(track, &1)),
       sources: Enum.map(@sources, &create_source(track, &1)),
-      criteria: Enum.map(criteria(opts), &create_criterion(track, &1))
+      criteria: Enum.map(criteria(opts), &create_criterion(track, &1)),
+      task_templates: Enum.map(@stage_tasks, &create_task_template(stages, &1))
     }
   end
 
   defp create_stage(track, name) do
-    FollowUp.create_consolidation_stage!(%{name: name, track_id: track.id}, authorize?: false)
+    stage =
+      FollowUp.create_consolidation_stage!(%{name: name, track_id: track.id}, authorize?: false)
+
+    case Map.fetch(@stage_deadlines, name) do
+      {:ok, days} ->
+        FollowUp.update_consolidation_stage!(stage, %{sla_days: days}, authorize?: false)
+
+      :error ->
+        stage
+    end
+  end
+
+  defp create_task_template(stages, {stage_name, body, days, assignee}) do
+    stage = Enum.find(stages, &(&1.name == stage_name))
+
+    FollowUp.create_stage_task_template!(
+      %{stage_id: stage.id, body: body, days: days, assignee: assignee},
+      authorize?: false
+    )
   end
 
   defp create_reason(track, {name, outcome}) do
