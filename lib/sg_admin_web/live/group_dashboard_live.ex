@@ -259,7 +259,10 @@ defmodule SgAdminWeb.GroupDashboardLive do
           </div>
 
           <%!-- Enlace de alta pública (ETAPA_9.md §5e) --%>
-          <div class="card bg-base-100 shadow-sm border border-base-300 mb-6">
+          <div
+            :if={!match?(%Ash.ForbiddenField{}, @group.public_signup_token)}
+            class="card bg-base-100 shadow-sm border border-base-300 mb-6"
+          >
             <div class="card-body p-4">
               <h2 class="text-xs uppercase opacity-70">Enlace de alta pública</h2>
               <p :if={!@group.public_signup_token} class="text-sm opacity-70">
@@ -336,7 +339,10 @@ defmodule SgAdminWeb.GroupDashboardLive do
                   <div class="min-w-0">
                     <h2 class="font-semibold">
                       {summary.event.title || summary.scope_name}
-                      <span :if={summary.event.defines_presence?} class="badge badge-sm badge-primary ml-1">
+                      <span
+                        :if={summary.event.defines_presence?}
+                        class="badge badge-sm badge-primary ml-1"
+                      >
                         define presencia
                       </span>
                     </h2>

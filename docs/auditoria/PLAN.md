@@ -8,8 +8,8 @@ empieza por la tanda 2». Todo lo necesario está aquí.
 | Tanda | Qué | Estado |
 |---|---|---|
 | 1 | Ingreso solo por invitación | **Hecha**, commit `042d11a` |
-| 1b | Quitar la ruta `/register` (`router.ex`) | Hecha, **sin commit** |
-| 2 | Campos de contacto y token de alta pública | **Pendiente** (diseño elegido, ver abajo) |
+| 1b | Quitar la ruta `/register` (`router.ex`) | Hecha, commit `ba9f149` |
+| 2 | Campos de contacto y token de alta pública | **Hecha** (field_policies + caché `managed_group_ids` en el actor; el borrador se borró) |
 | 3 | Alta pública: IP real y límite de intentos | Pendiente |
 | 4 | Limpieza | Pendiente |
 

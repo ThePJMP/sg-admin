@@ -356,7 +356,7 @@ defmodule SgAdminWeb.AlertsComponents do
         Deshacer
       </button>
       <a
-        :if={!@contact && @profile.phone}
+        :if={!@contact && is_binary(@profile.phone)}
         href={
           ContactLinks.whatsapp(@profile.phone, :first_contact, %{
             name: @profile.first_name || @profile.name,

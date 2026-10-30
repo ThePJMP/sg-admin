@@ -82,6 +82,17 @@ defmodule SgAdmin.Groups.Checks.ActorManagesMembershipGroup do
     led_group_ids ++ descendant_ids(led_group_ids, @max_hops)
   end
 
+  @doc """
+  `managed_group_ids/2` for an actor, reading the value `LiveUserAuth` cached in
+  the actor's metadata at mount (field policies run once per loaded record, so
+  re-walking the tree each time is too costly). Falls back to computing it.
+  A permission change shows up after the next page load.
+  """
+  def managed_group_ids_for(%{__metadata__: %{managed_group_ids: ids}}), do: ids
+
+  def managed_group_ids_for(actor),
+    do: managed_group_ids(SgAdmin.Accounts.Checks.ActorProfile.id(actor))
+
   defp descendant_ids(_frontier, 0), do: []
   defp descendant_ids([], _hops_left), do: []
 

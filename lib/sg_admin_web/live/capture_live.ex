@@ -195,8 +195,9 @@ defmodule SgAdminWeb.CaptureLive do
 
   defp search_matches(socket) do
     params = socket.assigns.params
+    actor = socket.assigns.current_user
     by_phone = phone_matches(params["phone"])
-    by_name = name_matches(params["first_name"], params["paternal_last_name"])
+    by_name = name_matches(params["first_name"], params["paternal_last_name"], actor)
 
     matches =
       (by_phone ++ by_name)
@@ -214,18 +215,27 @@ defmodule SgAdminWeb.CaptureLive do
     if String.length(digits) >= 7 do
       tail = String.slice(digits, -10..-1//1)
 
-      Accounts.list_profiles!(query: [filter: [phone: [contains: tail]], limit: @matches_limit])
+      # Sin autorizar a propósito: detectar duplicados es de toda la iglesia.
+      # Solo se trae el nombre; el teléfono ajeno no se muestra (`shown_phone/1`).
+      Accounts.list_profiles!(
+        authorize?: false,
+        query: [filter: [phone: [contains: tail]], select: [:id, :name], limit: @matches_limit]
+      )
     else
       []
     end
   end
 
-  defp name_matches(first, last) do
+  # Vedado (`%Ash.ForbiddenField{}`) o no cargado: no hay teléfono que mostrar.
+  defp shown_phone(%{phone: phone}) when is_binary(phone), do: phone
+  defp shown_phone(_profile), do: nil
+
+  defp name_matches(first, last, actor) do
     first = String.trim(first || "")
     last = String.trim(last || "")
 
     if String.length(first) >= 2 and String.length(last) >= 2 do
-      Accounts.search_profiles_by_name!(first, last, limit: @matches_limit)
+      Accounts.search_profiles_by_name!(first, last, actor: actor, limit: @matches_limit)
     else
       []
     end
@@ -299,7 +309,7 @@ defmodule SgAdminWeb.CaptureLive do
             <div class="min-w-0">
               <div class="truncate text-sm font-semibold">{@selected.name}</div>
               <div class="text-xs text-base-content/70">
-                Persona que ya existe{(@selected.phone && " · #{@selected.phone}") || ""}
+                Persona que ya existe{(shown_phone(@selected) && " · #{shown_phone(@selected)}") || ""}
               </div>
             </div>
             <button type="button" phx-click="clear_profile" class="btn btn-ghost btn-xs">
@@ -354,7 +364,9 @@ defmodule SgAdminWeb.CaptureLive do
               <li :for={m <- @matches} class="flex items-center justify-between gap-3 text-sm">
                 <span class="min-w-0 truncate">
                   {m.name}
-                  <span :if={m.phone} class="text-xs text-base-content/70">· {m.phone}</span>
+                  <span :if={shown_phone(m)} class="text-xs text-base-content/70">
+                    · {shown_phone(m)}
+                  </span>
                 </span>
                 <button
                   type="button"

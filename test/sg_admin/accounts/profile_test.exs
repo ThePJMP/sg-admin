@@ -104,7 +104,8 @@ defmodule SgAdmin.Accounts.ProfileTest do
     assert profile.name == "Roster Only"
     # Normalizado a E.164 (`Changes.NormalizePhone`, ETAPA_9.md §3/9b) con el
     # `default_country_code` de la organización por defecto.
-    assert profile.phone == "+525551234"
+    # El creador no lidera a la persona recién creada: no ve su teléfono.
+    assert Ash.get!(Profile, profile.id, authorize?: false).phone == "+525551234"
     assert profile.user_id == nil
   end
 

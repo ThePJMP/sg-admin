@@ -34,6 +34,18 @@ defmodule SgAdmin.Groups.Group do
     end
   end
 
+  # El token del enlace de alta pública solo lo ve quien maneja el grupo.
+  field_policies do
+    field_policy :public_signup_token do
+      authorize_if SgAdmin.Accounts.Checks.ActorIsAdmin
+      authorize_if SgAdmin.Groups.Checks.ActorManagesGroup
+    end
+
+    field_policy :* do
+      authorize_if always()
+    end
+  end
+
   # Soft-archive instead of destroy (design_handoff_admin/PLAN.md Etapa 2).
   # Archiving a group archives its whole subtree — an active child under an
   # archived parent would be orphaned in every tree view. Restoring is

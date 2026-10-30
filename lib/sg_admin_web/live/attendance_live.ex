@@ -156,10 +156,7 @@ defmodule SgAdminWeb.AttendanceLive do
     # Computed once per request and reused (via each query's `context:`) by
     # every Membership read below instead of each re-walking the group tree
     # from scratch — see the moduledoc note above `ActorManagesMembershipGroup.filter/3`.
-    managed_group_ids =
-      ActorManagesMembershipGroup.managed_group_ids(
-        SgAdmin.Accounts.Checks.ActorProfile.id(actor)
-      )
+    managed_group_ids = ActorManagesMembershipGroup.managed_group_ids_for(actor)
 
     socket =
       assign(socket,

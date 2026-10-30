@@ -71,7 +71,16 @@ defmodule SgAdminWeb.LiveUserAuth do
       Ash.load!(socket.assigns.current_user, [profile: [:admin]], authorize?: false).profile
 
     if profile do
-      {:cont, assign(socket, :current_profile, profile)}
+      # Cached on the actor so contact-field policies don't re-walk the group
+      # tree per record; see `ActorManagesMembershipGroup.managed_group_ids_for/1`.
+      user =
+        Ash.Resource.put_metadata(
+          socket.assigns.current_user,
+          :managed_group_ids,
+          SgAdmin.Groups.Checks.ActorManagesMembershipGroup.managed_group_ids(profile.id)
+        )
+
+      {:cont, socket |> assign(:current_user, user) |> assign(:current_profile, profile)}
     else
       {:halt, Phoenix.LiveView.redirect(socket, to: ~p"/onboarding")}
     end

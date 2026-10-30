@@ -18,6 +18,21 @@ defmodule SgAdmin.Accounts.Profile do
     end
   end
 
+  # Contacto: solo admin, la propia persona o quien lidera alguno de sus
+  # grupos. El resto de la ficha (nombre, etc.) sigue abierta a quien tenga
+  # sesión; los campos vedados llegan como `%Ash.ForbiddenField{}`.
+  field_policies do
+    field_policy [:phone, :address, :date_of_birth] do
+      authorize_if SgAdmin.Accounts.Checks.ActorIsAdmin
+      authorize_if relates_to_actor_via(:user)
+      authorize_if SgAdmin.Groups.Checks.ActorManagesProfile
+    end
+
+    field_policy :* do
+      authorize_if always()
+    end
+  end
+
   # Digest diario de tareas :pending vencidas (design_handoff_asistencia
   # ETAPA_9.md §5f): un trigger por Profile, no un worker plano, para
   # reutilizar el mismo patrón que `Event.generate_meeting`. `where` solo
