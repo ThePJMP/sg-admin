@@ -92,6 +92,64 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
     refute Enum.any?(attendances, &(&1.profile_id == inactive_membership.profile_id))
   end
 
+  describe "membership added after the meeting exists" do
+    defp meeting_for_week!(actor, group, week_date) do
+      Meeting
+      |> Ash.Changeset.for_create(:create, %{group_id: group.id, week_date: week_date},
+        actor: actor
+      )
+      |> Ash.create!()
+    end
+
+    defp attendance_profile_ids(actor, meeting) do
+      meeting
+      |> Ash.load!([:attendances], actor: actor)
+      |> Map.fetch!(:attendances)
+      |> Enum.map(& &1.profile_id)
+    end
+
+    test "appears in the current week's attendances" do
+      actor = admin_actor()
+      group = create_group!(actor)
+      meeting = meeting_for_week!(actor, group, Date.beginning_of_week(SgAdmin.LocalDate.today()))
+
+      late = create_membership!(actor, group)
+
+      assert attendance_profile_ids(actor, meeting) == [late.profile_id]
+    end
+
+    test "a pending membership only appears once approved" do
+      actor = admin_actor()
+      group = create_group!(actor)
+      meeting = meeting_for_week!(actor, group, Date.beginning_of_week(SgAdmin.LocalDate.today()))
+
+      profile = Ash.Seed.seed!(Profile, %{name: "Pendiente"})
+
+      pending =
+        Ash.Seed.seed!(Membership, %{
+          group_id: group.id,
+          profile_id: profile.id,
+          approval_status: :pending
+        })
+
+      assert attendance_profile_ids(actor, meeting) == []
+
+      pending |> Ash.Changeset.for_update(:approve, %{}, actor: actor) |> Ash.update!()
+      assert attendance_profile_ids(actor, meeting) == [pending.profile_id]
+    end
+
+    test "past weeks are left untouched" do
+      actor = admin_actor()
+      group = create_group!(actor)
+      past = Date.beginning_of_week(Date.add(SgAdmin.LocalDate.today(), -14))
+      meeting = meeting_for_week!(actor, group, past)
+
+      create_membership!(actor, group)
+
+      assert attendance_profile_ids(actor, meeting) == []
+    end
+  end
+
   test "creating a meeting with no active memberships generates zero attendances" do
     actor = admin_actor()
     group = create_group!(actor)

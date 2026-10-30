@@ -69,12 +69,14 @@ defmodule SgAdmin.Groups.Membership do
       accept [:role, :active, :kind, :profile_id, :group_id]
       change SgAdmin.Groups.Changes.EnforceMemberCreationMode
       validate SgAdmin.Groups.Validations.EnforceExclusiveMembership
+      change SgAdmin.Groups.Changes.AddToCurrentWeekAttendances
     end
 
     update :update do
       accept [:role, :active]
       require_atomic? false
       validate SgAdmin.Groups.Validations.EnforceExclusiveMembership
+      change SgAdmin.Groups.Changes.AddToCurrentWeekAttendances
     end
 
     update :approve do
@@ -82,6 +84,7 @@ defmodule SgAdmin.Groups.Membership do
       require_atomic? false
       change set_attribute(:approval_status, :approved)
       validate SgAdmin.Groups.Validations.EnforceExclusiveMembership
+      change SgAdmin.Groups.Changes.AddToCurrentWeekAttendances
     end
 
     update :reject do
@@ -96,6 +99,7 @@ defmodule SgAdmin.Groups.Membership do
       change set_attribute(:kind, :member)
       change SgAdmin.Groups.Changes.EnforceMemberCreationMode
       validate SgAdmin.Groups.Validations.EnforceExclusiveMembership
+      change SgAdmin.Groups.Changes.AddToCurrentWeekAttendances
     end
 
     update :reassign_to do
