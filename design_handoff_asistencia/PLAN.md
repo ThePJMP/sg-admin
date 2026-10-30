@@ -169,8 +169,8 @@ asistió a un evento en la ventana no genera alerta por ese evento.
 > `AttendanceAlertsLive` en `/alertas`, ítem de nav. Config en vivo → persiste
 > en `AttendanceAlertSettings`, solo admin. `Queries.GroupSubtree` compartido
 > con `HomeLive`. Cambios de config auditados con `ash_paper_trail` en
-> `Organization`. **Pendiente**: contador "Alertas · N" en el nav; sin "undo"
-> del contacto (solo admin puede borrar).
+> `Organization`. El contador "Alertas · N" del nav y el "undo" del contacto
+> llegaron después (`AlertCountBadge`; `Activity` con deshacer en la sesión).
 
 **Archivos:** `lib/sg_admin_web/live/attendance_alerts_live.ex`, `router.ex`,
 recurso nuevo `AttendanceContact` (`profile_id`, `by_profile_id`,

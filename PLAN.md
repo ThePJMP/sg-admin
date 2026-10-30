@@ -5,6 +5,11 @@ asistencia semanal**, y sus líderes vean quién se está desconectando. Una
 sola iglesia por despliegue (multitenancy real pospuesto). Interfaz Phoenix
 LiveView; la API JSON:API queda disponible pero fuera de alcance.
 
+Tres dominios Ash: `SgAdmin.Accounts` (credenciales y personas),
+`SgAdmin.Groups` (jerarquía, eventos, asistencia) y `SgAdmin.FollowUp`
+(actividades y seguimiento de nuevos por casos). La estructura de módulos
+y componentes vive en `ARCHITECTURE.md`.
+
 Este documento describe el **estado actual**. El handoff de diseño del panel
 de administración vive en `design_handoff_admin/` (README + mockups).
 
@@ -36,7 +41,11 @@ nullable con `User` en ambos sentidos.
 - Acciones destacadas: `create`, `create_roster_member` (sin `User`),
   `link_user` (admin), `merge_into` (fusión de duplicados, admin, §6).
 
-**`ProfileNote`** — nota pastoral libre sobre un `Profile`, con `author_profile`.
+**`Household`** — hogar de una organización; `Profile.household_id` +
+`household_role`. Quien gestiona a un miembro puede editar el hogar
+(`ActorManagesHouseholdMembers`). `Profile` también guarda `photo_consent`
+(+ fecha sellada por `StampPhotoConsent`) y el teléfono se normaliza a
+E.164 (`NormalizePhone`).
 
 ### `SgAdmin.Groups`
 
@@ -117,13 +126,35 @@ cargo transversal sin crear un grupo para ello.
   la racha.
 - Agregado `uses_this_month`. `AshArchival` + paper trail.
 
-**`AttendanceContact`** — registro de que un líder contactó a alguien tras
-una alerta. Una vez registrado, la fila de alerta cuenta como atendida
-dentro de la ventana.
 
 **`Title`** / **`ProfileTitle`** — cargos eclesiásticos transversales
 ("Anciano"), independientes de `Membership.role`. `ProfileTitle.scope_group_id`
 nullable (nil = nivel org). `AshArchival` + paper trail.
+
+### `SgAdmin.FollowUp`
+
+**`Activity`** — bitácora y tareas (Etapa 8). Reemplazó a `ProfileNote` y
+`AttendanceContact`. `kind`: `note | call | visit | message | task`, más
+los autogenerados `handoff`, `stage_change`, `case_opened`, `case_closed`,
+`case_update`. Objetivo: persona **o** grupo **o** evento **o** ninguno
+(`SingleTarget`). Las tareas tienen `due_date`, `status`
+(`pending | done | cancelled`), asignado y recurrencia
+(`none | weekly | biweekly | monthly`, la siguiente se genera al completar).
+Un contacto reciente atenúa la fila en Alertas (capa LiveView, no el motor).
+
+**`FollowUpTrack`** — ruta de seguimiento por organización ("Nuevo
+creyente"). Cuelga de ella: `ConsolidationStage` (etapas), `ClosureReason`
+(motivos con `outcome`), `ClosureCriterion` (requisitos de cierre; kinds
+`attendance`, `membership`, `activity_count`, `time_elapsed`,
+`manual_check`, `manual_count`), `CaseSource` (fuentes) y `TrackTeamMember`
+(`:coordinator` cierra, `:capture` captura; no es `Membership.role`).
+
+**`FollowUpCase`** — una persona en una ruta, por ciclo. Estados
+`open → closure_requested → closed` (reabrible). El responsable vive en el
+caso y es reasignable (`OwnerAssignment`, `EligibleOwners`, `OwnerLock`).
+`CaseCheck` marca criterios manuales; al cerrar se guarda un snapshot de los
+criterios. El digest diario de tareas vencidas (`TaskDigest`, AshOban +
+Resend) respeta `Profile.wants_task_email?`.
 
 ### Agregación (módulos planos, no recursos)
 
@@ -163,15 +194,19 @@ nullable (nil = nivel org). `AshArchival` + paper trail.
 
 | Ruta | LiveView |
 |---|---|
-| `/` | `HomeLive` — panel de red / selector |
+| `/` | `HomeLive` — panel de red; "Pendientes" y "Primeros pasos" |
 | `/attendance` | `AttendanceEntryLive` |
-| `/alerts` | `AttendanceAlertsLive` (regla en solo-lectura; carriles de silencio y recién llegados) |
+| `/alerts` | `AttendanceAlertsLive` (regla en solo-lectura; carriles de silencio, recién llegados y en seguimiento) |
 | `/people` | `PeopleLive` — directorio con pulso de 6 semanas |
-| `/profiles/:id` | `ProfileLive` |
+| `/consolidation` · `/consolidation/cases/:id` · `/consolidation/capture` | `ConsolidationLive` (bandeja y tablero) · `CaseLive` · `CaptureLive` |
+| `/profiles/:id` | `ProfileLive` — línea de tiempo de `Activity`, hogar, seguimiento |
 | `/events/:id/attendance` · `/groups/:id/attendance` | `AttendanceLive` |
 | `/groups/:id/members` | `MembersLive` |
 | `/events/:id/dashboard` · `/groups/:id/dashboard` | dashboards |
 | `/onboarding` | `OnboardingLive` |
+
+Pública (sin sesión): `/signup/:token` → `SignupLive`, alta por enlace de
+grupo (`Group.public_signup_token`).
 
 ### Panel de administración (`design_handoff_admin/`)
 
@@ -187,7 +222,8 @@ nullable (nil = nivel org). `AshArchival` + paper trail.
 | `/admin/alerts` | `AdminAlertsConfigLive` — la regla base |
 | `/admin/absence-reasons` | `AdminAbsenceReasonsLive` |
 | `/admin/audit` | `AdminAuditLive` |
-| `/admin/catalog` · `/admin/titles/*` | catálogo y cargos |
+| `/admin/titles` · `/admin/titles/new` · `/admin/titles/:id` | cargos (tabla + alta + detalle) |
+| `/admin/consolidation` | `AdminConsolidationStagesLive` — rutas, etapas, requisitos, motivos, fuentes y equipo |
 
 Las cinco tablas de `/admin` usan `Cinder.collection` (paginación, orden,
 búsqueda y filtros sincronizados en la URL); el eje Activos/Todos lo lleva
@@ -197,7 +233,7 @@ un segmento propio (`admin_segment/1`) y el param `?filtro=`.
 
 ## Estado del panel de administración
 
-Plan de 12 etapas (`design_handoff_admin/README.md` §§). Estado:
+Plan de 12 etapas (el handoff `design_handoff_admin/` ya se retiró; `git show f20c0a9:design_handoff_admin/README.md`). Estado:
 
 | Etapa | Estado |
 |---|---|
@@ -238,8 +274,6 @@ Fuera del plan de etapas, esta tanda de trabajo también:
 - El "toast oscuro" de la Etapa 10 usa el sistema de flash existente; las
   filas de tabla siguen usando `data-confirm` nativo para archivar (solo las
   zonas destructivas de las páginas de detalle tienen el diálogo con estilo).
-- `list_organizations!() |> hd` en varias pantallas asume una sola
-  organización.
 
 ---
 
@@ -289,6 +323,19 @@ Fuera del plan de etapas, esta tanda de trabajo también:
 
 - Multitenancy real de Ash (pospuesto hasta definir el modelo SaaS).
 - Exposición del dominio de grupos vía JSON:API.
-- Notificaciones reales (email/push) — hoy los avisos son listas en pantalla.
+- Push y SMS. El correo (Resend) solo cubre magic links y el digest de tareas.
 - Importación masiva, branding, facturación, cursos, finanzas.
-- CRM de personas / embudo de consolidación: `design_handoff_asistencia/ETAPA_9.md`.
+
+---
+
+## Handoff de asistencia y seguimiento
+
+Los planes viven en `design_handoff_asistencia/`. Estado:
+
+| Etapa | Estado |
+|---|---|
+| 1–7 · Captura, atribución, panel, presencia, alertas, Personas | ✅ |
+| 8 · `Activity` (CRM ligero) | ✅ (incluye el feed en los dashboards de grupo y evento, `TargetFeed`) |
+| 9 · CRM de personas (9b alta pública + WhatsApp, 9c hogar, 9d digest, 9e primeros pasos) | ✅ (9a la reemplazó la 10) |
+| 10a–10c · Rutas, casos, captura, criterios de cierre | ✅ |
+| 10d · Plazos, tareas plantilla, `CaseReport`, métricas | ⏳ pendiente |

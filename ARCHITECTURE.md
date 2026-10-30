@@ -155,5 +155,5 @@ y `attendance_network` (383).
 ## Pendiente
 
 - [ ] Evaluar `SgAdmin.Attendance` como dominio propio (módulos 3 y 4), solo si el piloto confirma que va a crecer.
-- [ ] Documentar cobertura de tests del check recursivo y del flujo de aprobación de membresías.
+- [x] Cobertura de tests documentada: el check recursivo en `test/sg_admin/groups/checks/actor_manages_group_recursively_test.exs` (relación self/ancestor/none, nil-safety, roles acotados, tope de 10 saltos, `managed_group_ids/2`) y la aprobación de membresías en `test/sg_admin/groups/membership_approval_test.exs` (modos `:direct`, `:requires_approval`, `:disabled` y lectura de pendientes).
 - Duplicación aceptada: `AdminGroupComponents` y `MembersComponents` conservan por separado la sección de personas y la tarjeta de registro; lo común vive en `GroupRosterComponents`.
