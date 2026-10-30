@@ -24,7 +24,8 @@ defmodule SgAdmin.Accounts.User do
     strategies do
       magic_link do
         identity_field :email
-        registration_enabled? true
+        # Solo con invitación: `Accounts.invite_user/3` crea la credencial.
+        registration_enabled? false
         require_interaction? true
 
         sender SgAdmin.Accounts.User.Senders.SendMagicLinkEmail
@@ -46,7 +47,7 @@ defmodule SgAdmin.Accounts.User do
     change_tracking_mode :changes_only
     store_action_name? true
     ignore_attributes [:inserted_at, :updated_at, :last_signed_in_at]
-    ignore_actions [:sign_in_with_magic_link]
+    ignore_actions [:record_sign_in]
     reference_source? false
     belongs_to_actor :user, SgAdmin.Accounts.User, domain: SgAdmin.Accounts
   end
@@ -90,8 +91,11 @@ defmodule SgAdmin.Accounts.User do
       get_by :email
     end
 
-    create :sign_in_with_magic_link do
-      description "Sign in or register a user with magic link."
+    # Sin registro abierto la librería exige una acción de lectura: solo entra
+    # quien ya tiene credencial (`invite`).
+    read :sign_in_with_magic_link do
+      description "Sign in an invited user with magic link."
+      get? true
 
       argument :token, :string do
         description "The token from the magic link that was sent to the user"
@@ -103,23 +107,28 @@ defmodule SgAdmin.Accounts.User do
         allow_nil? true
       end
 
-      upsert? true
-      upsert_identity :unique_email
-      upsert_fields [:email, :last_signed_in_at]
+      prepare AshAuthentication.Strategy.MagicLink.SignInPreparation
 
-      # Uses the information from the token to create or sign in the user
-      change AshAuthentication.Strategy.MagicLink.SignInChange
+      prepare {AshAuthentication.Strategy.RememberMe.MaybeGenerateTokenPreparation,
+               strategy_name: :remember_me}
 
       # Feeds the "Último acceso" column of the admin Usuarios table
-      # (`design_handoff_admin` §3, PLAN.md Etapa 6).
-      change set_attribute(:last_signed_in_at, &DateTime.utc_now/0)
-
-      change {AshAuthentication.Strategy.RememberMe.MaybeGenerateTokenChange,
-              strategy_name: :remember_me}
+      # (`design_handoff_admin` §3, PLAN.md Etapa 6). Va después de las
+      # preparaciones de arriba para conservar su metadata (tokens).
+      prepare fn query, _context ->
+        Ash.Query.after_action(query, fn _query, records ->
+          {:ok, Enum.map(records, &stamp_sign_in/1)}
+        end)
+      end
 
       metadata :token, :string do
         allow_nil? false
       end
+    end
+
+    update :record_sign_in do
+      accept []
+      change set_attribute(:last_signed_in_at, &DateTime.utc_now/0)
     end
 
     action :request_magic_link do
@@ -189,5 +198,11 @@ defmodule SgAdmin.Accounts.User do
 
   identities do
     identity :unique_email, [:email]
+  end
+
+  @doc false
+  def stamp_sign_in(user) do
+    updated = Ash.update!(user, %{}, action: :record_sign_in, authorize?: false)
+    %{updated | __metadata__: user.__metadata__}
   end
 end

@@ -15,28 +15,40 @@ defmodule SgAdmin.Accounts.UserTest do
     %{strategy: strategy}
   end
 
-  test "registers a new user via magic link sign in", %{strategy: strategy} do
+  test "an uninvited email cannot register via magic link", %{strategy: strategy} do
     email = "newperson@example.com"
 
     assert {:ok, token} =
              MagicLink.request_token_for(strategy, %User{email: email}, [])
 
-    assert {:ok, user} = Strategy.action(strategy, :sign_in, %{"token" => token})
-    assert to_string(user.email) == email
+    assert {:error, _} = Strategy.action(strategy, :sign_in, %{"token" => token})
+    assert [] = Ash.read!(User, authorize?: false) |> Enum.filter(&(to_string(&1.email) == email))
+  end
+
+  test "requesting a link for an uninvited email sends nothing" do
+    assert :ok = SgAdmin.Accounts.request_magic_link("stranger@example.com", authorize?: false)
+    refute_received {:email, _}
+
+    assert [] =
+             Ash.read!(User, authorize?: false)
+             |> Enum.filter(&(to_string(&1.email) == "stranger@example.com"))
   end
 
   test "signs in an existing user via magic link and reuses the same user id", %{
     strategy: strategy
   } do
     email = "existing@example.com"
+    user = Ash.Seed.seed!(User, %{email: email})
 
-    {:ok, token} = MagicLink.request_token_for(strategy, %User{email: email}, [])
+    {:ok, token} = MagicLink.request_token_for(strategy, user, [])
     assert {:ok, first_user} = Strategy.action(strategy, :sign_in, %{"token" => token})
 
-    {:ok, second_token} = MagicLink.request_token_for(strategy, %User{email: email}, [])
+    {:ok, second_token} = MagicLink.request_token_for(strategy, user, [])
     assert {:ok, second_user} = Strategy.action(strategy, :sign_in, %{"token" => second_token})
 
     assert first_user.id == second_user.id
+    assert first_user.last_signed_in_at
+    assert second_user.__metadata__.token
   end
 
   test "get_by_email finds a user by their email" do
