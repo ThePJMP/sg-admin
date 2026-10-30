@@ -17,7 +17,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
   alias SgAdmin.{Accounts, FollowUp, Groups}
   alias SgAdminWeb.ConsolidationAdmin.{CriteriaPanel, Helpers, TrackDetail, TrackList}
 
-  @tabs ~w(stages criteria reasons sources team)
+  @tabs ~w(stages criteria reasons sources rules team)
 
   @outcomes [{:success, "Éxito"}, {:lost, "Perdido"}, {:other, "Otro"}]
   @roles [{:coordinator, "Coordinación"}, {:capture, "Registro"}]

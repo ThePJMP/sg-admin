@@ -10,6 +10,7 @@ defmodule SgAdminWeb.ConsolidationAdmin.TrackDetail do
   alias SgAdminWeb.ConsolidationAdmin.{
     CriteriaPanel,
     ReasonsPanel,
+    RulesPanel,
     SourcesPanel,
     StagesPanel,
     TeamPanel
@@ -85,35 +86,6 @@ defmodule SgAdminWeb.ConsolidationAdmin.TrackDetail do
           </span>
           Destino del alta pública
         </button>
-        <form id="report-weekday-form" phx-change="set_report_weekday">
-          <label class="flex items-center gap-2 whitespace-nowrap text-[13px] font-medium">
-            Reporte semanal
-            <select name="weekday" class="select select-sm rounded-[7px]">
-              <option value="" selected={is_nil(@track.report_weekday)}>No se pide</option>
-              <option
-                :for={{day, label} <- weekdays()}
-                value={day}
-                selected={@track.report_weekday == day}
-              >
-                {label}
-              </option>
-            </select>
-          </label>
-        </form>
-        <form id="aging-days-form" phx-change="set_aging_days" phx-debounce="blur">
-          <label class="flex items-center gap-2 whitespace-nowrap text-[13px] font-medium">
-            Envejece tras
-            <input
-              type="number"
-              name="days"
-              min="1"
-              value={@track.aging_days}
-              placeholder="—"
-              aria-label="Días sin contacto para considerar envejecido un seguimiento"
-              class="h-8 w-16 rounded-[7px] border border-base-300 bg-base-100 px-2 text-sm"
-            /> días sin contacto
-          </label>
-        </form>
         <button
           type="button"
           phx-click="archive_track"
@@ -141,14 +113,19 @@ defmodule SgAdminWeb.ConsolidationAdmin.TrackDetail do
               "border-transparent font-medium text-base-content/70 hover:text-base-content"
           ]}
         >
-          {label} <span class="ml-0.5 text-xs font-medium text-base-content/70">{count}</span>
+          {label}
+          <span :if={count} class="ml-0.5 text-xs font-medium text-base-content/70">{count}</span>
         </.link>
       </nav>
 
+      <RulesPanel.panel
+        :if={@tab == "rules"}
+        track={@track}
+        stages={Enum.reject(@stages, & &1.archived_at)}
+      />
       <StagesPanel.panel
         :if={@tab == "stages"}
         stages={@stages}
-        reports?={!is_nil(@track.report_weekday)}
         show_archived?={@show_archived?}
         form_key={@form_key}
       />
@@ -189,6 +166,7 @@ defmodule SgAdminWeb.ConsolidationAdmin.TrackDetail do
       {"criteria", "Qué falta para cerrar", length(assigns.criteria)},
       {"reasons", "Motivos de cierre", length(assigns.reasons)},
       {"sources", "Fuentes", length(assigns.sources)},
+      {"rules", "Plazos y reportes", nil},
       {"team", "Equipo", length(assigns.team)}
     ]
   end
