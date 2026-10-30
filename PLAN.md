@@ -202,7 +202,7 @@ Resend) respeta `Profile.wants_task_email?`.
 | `/profiles/:id` | `ProfileLive` — línea de tiempo de `Activity`, hogar, seguimiento |
 | `/events/:id/attendance` · `/groups/:id/attendance` | `AttendanceLive` |
 | `/groups/:id/members` | `MembersLive` |
-| `/events/:id/dashboard` · `/groups/:id/dashboard` | dashboards |
+| `/events/:id/dashboard` · `/groups/:id/dashboard` | dashboards; el de grupo trae la matriz miembro × semana por evento y el feed de actividad |
 | `/onboarding` | `OnboardingLive` |
 
 Pública (sin sesión): `/signup/:token` → `SignupLive`, alta por enlace de
@@ -266,11 +266,6 @@ Fuera del plan de etapas, esta tanda de trabajo también:
 
 ### Límites conocidos
 
-- Un administrador sin `Profile` puede operar el dominio pero no el shell de
-  `/admin` (necesita nombre para la barra lateral). `:ensure_profile` lo
-  manda a onboarding.
-- `AttendanceAlerts.silent_groups` solo considera meetings scoped a grupo;
-  el silencio de un evento org-scoped no se atribuye a un grupo.
 - El "toast oscuro" de la Etapa 10 usa el sistema de flash existente; las
   filas de tabla siguen usando `data-confirm` nativo para archivar (solo las
   zonas destructivas de las páginas de detalle tienen el diálogo con estilo).
@@ -314,6 +309,11 @@ Fuera del plan de etapas, esta tanda de trabajo también:
   fila, no `Attendance.status`.
 - El panel usa el lenguaje visual de `Layouts.dashboard` (DaisyUI), no el
   Modernist estricto de 2px del mockup; se conserva estructura e IA.
+- Todo usuario necesita un `Profile` (su nombre) para entrar a la interfaz,
+  administradores incluidos: `:ensure_profile` los manda a `/onboarding`, un
+  solo campo. Un admin "sin ficha" solo existiría para operar el dominio desde
+  código; la barra lateral, "Mi perfil" y el contador de alertas cuelgan del
+  perfil, y sacarlo del camino tocaría casi todas las pantallas.
 - Archivar por defecto; borrar definitivamente solo desde la zona
   destructiva de una página de detalle y tecleando el nombre exacto.
 
