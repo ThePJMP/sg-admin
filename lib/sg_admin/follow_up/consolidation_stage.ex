@@ -44,7 +44,7 @@ defmodule SgAdmin.FollowUp.ConsolidationStage do
   end
 
   actions do
-    defaults [:read, :destroy, update: [:name, :position, :requires_report?]]
+    defaults [:read, :destroy, update: [:name, :position, :requires_report?, :sla_days]]
 
     read :ordered do
       description "Active stages of every track in funnel order."
@@ -109,6 +109,12 @@ defmodule SgAdmin.FollowUp.ConsolidationStage do
       allow_nil? false
       default 0
       public? true
+    end
+
+    attribute :sla_days, :integer do
+      description "Días que un caso puede estar en esta etapa; pasado el plazo se marca envejecido. Nulo = sin plazo."
+      public? true
+      constraints min: 1
     end
 
     attribute :requires_report?, :boolean do

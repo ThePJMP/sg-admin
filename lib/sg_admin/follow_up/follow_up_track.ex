@@ -39,7 +39,7 @@ defmodule SgAdmin.FollowUp.FollowUpTrack do
   end
 
   actions do
-    defaults [:read, :destroy, update: [:name, :position, :report_weekday]]
+    defaults [:read, :destroy, update: [:name, :position, :report_weekday, :aging_days]]
 
     read :ordered do
       description "Active tracks in display order."
@@ -115,6 +115,12 @@ defmodule SgAdmin.FollowUp.FollowUpTrack do
       description "Día de la semana (1 = lunes … 7 = domingo) en que vence el reporte de los casos; nulo = la ruta no pide reportes."
       public? true
       constraints min: 1, max: 7
+    end
+
+    attribute :aging_days, :integer do
+      description "Días sin contacto con la persona tras los cuales un caso se considera envejecido; nulo = la ruta no lo vigila."
+      public? true
+      constraints min: 1
     end
 
     attribute :public_signup_default?, :boolean do
