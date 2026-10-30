@@ -117,6 +117,7 @@ defmodule SgAdmin.FollowUp.FollowUpCase do
       description "El capturista deshace su propia captura poco después, mientras siga abierta y sin responsable (ETAPA_10.md §6a). No borra el perfil."
       require_atomic? false
       validate SgAdmin.FollowUp.Validations.CaseUntouched
+      change SgAdmin.FollowUp.Changes.CancelStageTasks
     end
 
     update :reassign_to do

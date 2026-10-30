@@ -27,6 +27,7 @@ defmodule SgAdmin.FollowUp do
       define :list_activities_involving, action: :involving, args: [:profile_id]
       define :log_activity, action: :log
       define :add_activity_task, action: :add_task
+      define :add_template_task, action: :add_template_task
       define :log_handoff, action: :log_handoff
       define :log_stage_change, action: :log_stage_change
       define :log_case_event, action: :log_case_event
@@ -94,6 +95,16 @@ defmodule SgAdmin.FollowUp do
       define :list_case_checks, action: :read
       define :mark_case_check, action: :mark
       define :clear_case_check, action: :clear
+    end
+
+    resource SgAdmin.FollowUp.StageTaskTemplate do
+      define :get_stage_task_template, action: :read, get_by: :id
+      define :list_stage_task_templates, action: :for_stage, args: [:stage_id]
+      define :list_all_stage_task_templates, action: :read
+      define :create_stage_task_template, action: :create
+      define :update_stage_task_template, action: :update
+      define :destroy_stage_task_template, action: :destroy
+      define :unarchive_stage_task_template, action: :unarchive
     end
 
     resource SgAdmin.FollowUp.CaseSource do

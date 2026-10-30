@@ -19,6 +19,7 @@ defmodule SgAdmin.FollowUp.Changes.LogCaseOwnerChange do
 
         CaseEvents.log_handoff(case, context.actor, body)
         CaseEvents.sync_profile_owner(case)
+        SgAdmin.FollowUp.StageTasks.rebuild_owner_tasks(case, context.actor)
       end
 
       {:ok, case}

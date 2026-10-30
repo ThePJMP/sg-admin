@@ -33,6 +33,7 @@ defmodule SgAdmin.FollowUp.Changes.StampCaseClosure do
 
       suffix = if exception?, do: " (por excepción)", else: ""
       CaseEvents.log_closed(case, context.actor, "Caso cerrado: #{reason.name}#{suffix}")
+      SgAdmin.FollowUp.StageTasks.cancel_pending(case)
       {:ok, case}
     end)
   end

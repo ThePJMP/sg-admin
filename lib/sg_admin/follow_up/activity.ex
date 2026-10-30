@@ -47,6 +47,7 @@ defmodule SgAdmin.FollowUp.Activity do
       reference :group, on_delete: :delete
       reference :event, on_delete: :delete
       reference :follow_up_case, on_delete: :nilify
+      reference :stage_task_template, on_delete: :nilify
       reference :created_by, on_delete: :nilify
       reference :assigned_to, on_delete: :nilify
     end
@@ -83,6 +84,23 @@ defmodule SgAdmin.FollowUp.Activity do
       change SgAdmin.FollowUp.Changes.AttachActivityParticipants
       validate SgAdmin.FollowUp.Validations.AssignedToInScope
       validate {SgAdmin.FollowUp.Validations.ParticipantsInScope, argument: :participant_ids}
+    end
+
+    create :add_template_task do
+      description "Tarea autogenerada por una plantilla de etapa (`SgAdmin.FollowUp.StageTasks`, ETAPA_10.md §8): se crea al entrar el caso a la etapa, ya asignada. Solo se invoca desde código; la asignación no pasa por `AssignedToInScope` porque la decide la configuración de la ruta, no quien movió el caso."
+
+      accept [
+        :body,
+        :due_on,
+        :profile_id,
+        :assigned_to_id,
+        :follow_up_case_id,
+        :stage_task_template_id
+      ]
+
+      change set_attribute(:kind, :task)
+      change set_attribute(:status, :pending)
+      change SgAdmin.FollowUp.Changes.StampActivityAuthor
     end
 
     create :log_handoff do
@@ -140,6 +158,7 @@ defmodule SgAdmin.FollowUp.Activity do
 
     update :cancel do
       accept []
+      require_atomic? false
       change set_attribute(:status, :cancelled)
     end
 
@@ -263,6 +282,12 @@ defmodule SgAdmin.FollowUp.Activity do
 
     # Anotación, no objetivo: `SingleTarget` no la cuenta (ETAPA_10.md §3.2).
     belongs_to :follow_up_case, SgAdmin.FollowUp.FollowUpCase do
+      allow_nil? true
+      public? true
+    end
+
+    # La plantilla de etapa que generó esta tarea (nulo si se creó a mano).
+    belongs_to :stage_task_template, SgAdmin.FollowUp.StageTaskTemplate do
       allow_nil? true
       public? true
     end

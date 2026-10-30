@@ -17,6 +17,7 @@ defmodule SgAdmin.FollowUp.Changes.LogCaseStageChange do
           "Consolidación: #{CaseEvents.stage_name(previous_id)} → #{CaseEvents.stage_name(case.stage_id)}"
 
         CaseEvents.log_stage_change(case, context.actor, body)
+        SgAdmin.FollowUp.StageTasks.enter_stage(case, context.actor)
       end
 
       {:ok, case}

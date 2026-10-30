@@ -21,6 +21,7 @@ defmodule SgAdmin.FollowUp.Changes.LogCaseOpened do
       )
 
       if case.owner_id, do: CaseEvents.sync_profile_owner(case)
+      SgAdmin.FollowUp.StageTasks.enter_stage(case, context.actor)
       {:ok, case}
     end)
   end
