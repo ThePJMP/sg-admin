@@ -124,6 +124,20 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
     {:noreply, reload_tracks(socket)}
   end
 
+  def handle_event("set_report_weekday", %{"weekday" => weekday}, socket) do
+    weekday =
+      case Integer.parse(weekday) do
+        {day, ""} when day in 1..7 -> day
+        _ -> nil
+      end
+
+    FollowUp.update_follow_up_track!(socket.assigns.track, %{report_weekday: weekday},
+      actor: socket.assigns.current_user
+    )
+
+    {:noreply, reload_tracks(socket)}
+  end
+
   def handle_event("archive_track", _params, socket) do
     FollowUp.destroy_follow_up_track!(socket.assigns.track, actor: socket.assigns.current_user)
     {:noreply, push_patch(socket, to: ~p"/admin/consolidation")}
@@ -176,6 +190,16 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
     end
 
     {:noreply, load_track(socket)}
+  end
+
+  def handle_event("toggle_requires_report", %{"id" => id}, socket) do
+    stage = find_stage(socket, id)
+
+    FollowUp.update_consolidation_stage!(stage, %{requires_report?: !stage.requires_report?},
+      actor: socket.assigns.current_user
+    )
+
+    {:noreply, reload_tracks(socket)}
   end
 
   def handle_event("toggle_archive", %{"id" => id}, socket) do

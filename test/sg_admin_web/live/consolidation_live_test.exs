@@ -473,6 +473,28 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
       refute Ash.reload!(ctx.a, actor: ctx.admin).public_signup_default?
     end
 
+    test "the weekly report day is set on the track and each step can opt out", ctx do
+      {:ok, view, _html} = live(ctx.conn, ~p"/admin/consolidation?track=#{ctx.a.id}")
+
+      # Without a report day there is nothing to opt out of.
+      refute has_element?(view, "input[phx-click=toggle_requires_report]")
+
+      view |> form("#report-weekday-form", %{weekday: "4"}) |> render_change()
+      assert Ash.reload!(ctx.a, actor: ctx.admin).report_weekday == 4
+
+      [stage | _] = FollowUp.list_track_stages!(ctx.a.id, actor: ctx.admin)
+      assert stage.requires_report?
+
+      view
+      |> element("#stage-#{stage.id} input[phx-click=toggle_requires_report]")
+      |> render_click()
+
+      refute Ash.reload!(stage, actor: ctx.admin).requires_report?
+
+      view |> form("#report-weekday-form", %{weekday: ""}) |> render_change()
+      assert is_nil(Ash.reload!(ctx.a, actor: ctx.admin).report_weekday)
+    end
+
     test "renaming a track saves it, and a duplicate name is rejected", ctx do
       {:ok, view, _html} = live(ctx.conn, ~p"/admin/consolidation?track=#{ctx.a.id}")
 

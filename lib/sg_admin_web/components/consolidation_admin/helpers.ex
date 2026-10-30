@@ -14,6 +14,19 @@ defmodule SgAdminWeb.ConsolidationAdmin.Helpers do
     name |> String.split() |> Enum.take(2) |> Enum.map_join(&String.first/1) |> String.upcase()
   end
 
+  @weekdays [
+    {1, "Lunes"},
+    {2, "Martes"},
+    {3, "Miércoles"},
+    {4, "Jueves"},
+    {5, "Viernes"},
+    {6, "Sábado"},
+    {7, "Domingo"}
+  ]
+
+  @doc "`{number, name}` for each weekday, Monday first — the report day selector."
+  def weekdays, do: @weekdays
+
   def plural(1, one, _many), do: "1 #{one}"
   def plural(n, _one, many), do: "#{n} #{many}"
 end

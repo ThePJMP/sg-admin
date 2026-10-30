@@ -7,6 +7,7 @@ defmodule SgAdminWeb.ConsolidationAdmin.StagesPanel do
   import SgAdminWeb.ConsolidationAdmin.Helpers
 
   attr :stages, :list, required: true
+  attr :reports?, :boolean, default: false, doc: "the route asks for a weekly report"
   attr :show_archived?, :boolean, required: true
   attr :form_key, :integer, required: true
 
@@ -55,6 +56,18 @@ defmodule SgAdminWeb.ConsolidationAdmin.StagesPanel do
               class="h-8 w-full rounded-[7px] border border-transparent bg-transparent px-2 text-sm font-semibold hover:border-base-300 focus:border-[#bab6b6]"
             />
           </form>
+          <label
+            :if={@reports? and !stage.archived_at}
+            class="flex items-center gap-1.5 whitespace-nowrap text-xs text-base-content/70"
+          >
+            <input
+              type="checkbox"
+              checked={stage.requires_report?}
+              phx-click="toggle_requires_report"
+              phx-value-id={stage.id}
+              class="checkbox checkbox-xs"
+            /> Pide reporte
+          </label>
           <span class="whitespace-nowrap text-xs text-base-content/70">
             {plural(stage.profiles_count, "seguimiento", "seguimientos")}
           </span>

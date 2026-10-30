@@ -85,6 +85,21 @@ defmodule SgAdminWeb.ConsolidationAdmin.TrackDetail do
           </span>
           Destino del alta pública
         </button>
+        <form id="report-weekday-form" phx-change="set_report_weekday">
+          <label class="flex items-center gap-2 whitespace-nowrap text-[13px] font-medium">
+            Reporte semanal
+            <select name="weekday" class="select select-sm rounded-[7px]">
+              <option value="" selected={is_nil(@track.report_weekday)}>No se pide</option>
+              <option
+                :for={{day, label} <- weekdays()}
+                value={day}
+                selected={@track.report_weekday == day}
+              >
+                {label}
+              </option>
+            </select>
+          </label>
+        </form>
         <button
           type="button"
           phx-click="archive_track"
@@ -119,6 +134,7 @@ defmodule SgAdminWeb.ConsolidationAdmin.TrackDetail do
       <StagesPanel.panel
         :if={@tab == "stages"}
         stages={@stages}
+        reports?={!is_nil(@track.report_weekday)}
         show_archived?={@show_archived?}
         form_key={@form_key}
       />
