@@ -85,6 +85,11 @@ defmodule SgAdmin.FollowUp do
       define :unarchive_closure_criterion, action: :unarchive
     end
 
+    resource SgAdmin.FollowUp.CaseReport do
+      define :list_case_reports, action: :read
+      define :submit_case_report, action: :submit
+    end
+
     resource SgAdmin.FollowUp.CaseCheck do
       define :list_case_checks, action: :read
       define :mark_case_check, action: :mark

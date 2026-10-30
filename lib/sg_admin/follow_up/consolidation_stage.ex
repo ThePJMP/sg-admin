@@ -44,7 +44,7 @@ defmodule SgAdmin.FollowUp.ConsolidationStage do
   end
 
   actions do
-    defaults [:read, :destroy, update: [:name, :position]]
+    defaults [:read, :destroy, update: [:name, :position, :requires_report?]]
 
     read :ordered do
       description "Active stages of every track in funnel order."
@@ -108,6 +108,13 @@ defmodule SgAdmin.FollowUp.ConsolidationStage do
     attribute :position, :integer do
       allow_nil? false
       default 0
+      public? true
+    end
+
+    attribute :requires_report?, :boolean do
+      description "Falso en las etapas en que basta una actualización de progreso, sin reporte periódico."
+      allow_nil? false
+      default true
       public? true
     end
 
