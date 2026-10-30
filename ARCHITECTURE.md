@@ -93,6 +93,7 @@ compilación conectada. No hay un ciclo directo Accounts ↔ Groups.
 ### 9. Infraestructura
 - **Ubicación:** `application.ex`, `repo.ex`, `mailer.ex`, `rate_limiter.ex`, `secrets.ex`, `local_date.ex`, `lib/mix/tasks/sg_admin.seed_org.ex`.
 - **Correo:** en producción `SgAdmin.Mailer` usa Resend. `Mailer.new_email/0` arma el correo con el remitente configurado (`:mail_from`). Variables obligatorias: `RESEND_API_KEY`, `MAIL_FROM_ADDRESS`, `PHX_HOST` (opcional: `MAIL_FROM_NAME`). El dominio del remitente debe estar verificado en Resend.
+- **Despliegue:** `Dockerfile` (generado con `mix phx.gen.release --docker`) construye un release; al arrancar corre `SgAdmin.Release.migrate` y luego el servidor en `PORT` (4000 por defecto). Variables obligatorias: `DATABASE_URL`, `SECRET_KEY_BASE`, `TOKEN_SIGNING_SECRET`, `PHX_HOST` y las de correo de arriba. Detrás de Traefik (Easypanel) la IP del alta pública sale de la última entrada de `x-forwarded-for` (`SignupLive`). El usuario de la base debe poder crear extensiones (las migraciones las instalan).
 - **Emails existentes:** magic link (`Accounts.User.Senders.SendMagicLinkEmail`) y digest de tareas (`FollowUp.TaskDigestEmail`), ambos en español.
 
 ## Frontera Accounts ↔ Groups / FollowUp
