@@ -214,6 +214,52 @@ defmodule SgAdmin.Groups.AttendanceAlertsTest do
              []
   end
 
+  describe "silence with an organization-wide event" do
+    setup do
+      actor = admin_actor()
+      org = org!(actor)
+      type = type!(actor, org, "Grupo pequeño")
+      olivos = group!(actor, org, "Los Olivos", type)
+      cedros = group!(actor, org, "Los Cedros", type)
+      ana = member!(actor, olivos, "Ana")
+      _beto = member!(actor, cedros, "Beto")
+
+      event =
+        SgAdmin.GroupFixtures.create_tracked_event!(actor, %{organization_id: org.id},
+          reporting_group_type_id: type.id
+        )
+
+      SgAdmin.GroupFixtures.generate_meeting!(event, actor)
+
+      meeting =
+        Meeting
+        |> Ash.Query.filter(event_id == ^event.id)
+        |> Ash.read_one!(authorize?: false)
+
+      %{actor: actor, olivos: olivos, cedros: cedros, ana: ana, meeting: meeting}
+    end
+
+    test "a group that marked the org event is not silent; one that didn't is, by name", ctx do
+      mark!(ctx.actor, ctx.meeting, ctx.ana, :present)
+
+      silent =
+        AttendanceAlerts.for_groups([ctx.olivos.id, ctx.cedros.id],
+          settings: %AttendanceAlertSettings{notify_network_leader_on_silence?: true}
+        ).silent_groups
+
+      assert [%{group: %{name: "Los Cedros"}}] = silent
+    end
+
+    test "both are silent while nobody marks", ctx do
+      silent =
+        AttendanceAlerts.for_groups([ctx.olivos.id, ctx.cedros.id],
+          settings: %AttendanceAlertSettings{notify_network_leader_on_silence?: true}
+        ).silent_groups
+
+      assert ["Los Cedros", "Los Olivos"] == Enum.map(silent, & &1.group.name)
+    end
+  end
+
   test ":dropped_event when one applicable event is fallen but another is still active" do
     actor = admin_actor()
     org = org!(actor)

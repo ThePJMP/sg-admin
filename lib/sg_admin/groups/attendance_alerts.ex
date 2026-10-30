@@ -120,7 +120,8 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
         ),
       silent_groups:
         if(settings.notify_network_leader_on_silence?,
-          do: silent_groups(events_by_group, group_ids, cutoff, anchor),
+          do:
+            silent_groups(events_by_group, groups_by_id(memberships), group_ids, cutoff, anchor),
           else: []
         ),
       settings: settings
@@ -129,34 +130,47 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
 
   # Groups with a tracked event that have recorded no marked attendance for
   # the whole window — a network leader should notice before it drifts
-  # (PLAN.md Etapa 7). Only group-scoped meetings are considered; an
-  # org-wide shared event's silence isn't attributable to one group.
-  defp silent_groups(events_by_group, group_ids, cutoff, anchor) do
+  # (PLAN.md Etapa 7). A mark counts for the group whose roster it came from
+  # (`source_meeting_attendance_group`), so an org-wide event's attendance is
+  # attributed to each group that took it, not just to meetings the group
+  # itself organizes.
+  defp silent_groups(events_by_group, groups_by_id, group_ids, cutoff, anchor) do
     tracked =
-      events_by_group
-      |> Enum.filter(fn {_gid, events} -> events != [] end)
-      |> Enum.map(fn {gid, events} -> {gid, hd(events).group || %{id: gid, name: "grupo"}} end)
+      for {gid, events} <- events_by_group, events != [], do: Map.fetch!(groups_by_id, gid)
 
     last_seen =
       Groups.list_meeting_attendances!(
         authorize?: false,
         query: [
           filter: [
-            meeting: [group_id: [in: group_ids], week_date: [greater_than_or_equal: cutoff]],
-            status: [in: [:present, :absent, :justified]]
+            meeting: [week_date: [greater_than_or_equal: cutoff]],
+            status: [in: [:present, :absent, :justified]],
+            or: [
+              [meeting: [group_id: [in: group_ids]]],
+              [source_meeting_attendance_group: [group_id: [in: group_ids]]]
+            ]
           ],
-          load: [:meeting]
+          load: [:meeting, :source_meeting_attendance_group]
         ]
       )
-      |> Enum.group_by(& &1.meeting.group_id)
+      |> Enum.group_by(&attributed_group_id/1)
       |> Map.new(fn {gid, atts} ->
         {gid, atts |> Enum.map(& &1.meeting.week_date) |> Enum.max(Date)}
       end)
 
-    for {gid, group} <- tracked, is_nil(Map.get(last_seen, gid)) do
+    for group <- tracked, is_nil(Map.get(last_seen, group.id)) do
       %{group: group, weeks: weeks_between(cutoff, anchor)}
     end
     |> Enum.sort_by(& &1.group.name)
+  end
+
+  defp attributed_group_id(%{source_meeting_attendance_group: %{group_id: group_id}}),
+    do: group_id
+
+  defp attributed_group_id(%{meeting: %{group_id: group_id}}), do: group_id
+
+  defp groups_by_id(memberships) do
+    memberships |> Enum.map(& &1.group) |> Map.new(&{&1.id, &1})
   end
 
   defp weeks_between(from, to), do: max(div(Date.diff(to, from), 7), 1)
