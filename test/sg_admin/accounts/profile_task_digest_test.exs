@@ -142,4 +142,63 @@ defmodule SgAdmin.Accounts.ProfileTaskDigestTest do
 
     refute_email_sent()
   end
+
+  describe "weekly case reports" do
+    import SgAdmin.FollowUpFixtures,
+      only: [admin_actor: 0, create_group!: 2, leader_of!: 2, track!: 2, open_case!: 4]
+
+    defp owed_report_setup do
+      admin = admin_actor()
+      group = create_group!(admin, "Los Olivos")
+      %{track: track} = track!(admin, group.organization_id)
+      # Monday: due from the first day of the week, whatever day the suite runs.
+      SgAdmin.FollowUp.update_follow_up_track!(track, %{report_weekday: 1}, actor: admin)
+
+      {_user, owner} = leader_of!(admin, group)
+      person = Ash.Seed.seed!(Profile, %{name: "Ana <b>Visita</b>"})
+      follow_up = open_case!(admin, track, person, %{owner_id: owner.id})
+      %{admin: admin, owner: owner, follow_up: follow_up}
+    end
+
+    test "the owner gets a reminder naming the case, with the name escaped" do
+      ctx = owed_report_setup()
+
+      send_digest!(ctx.owner)
+
+      assert_email_sent(fn email ->
+        email.subject == "Reportes de seguimiento por entregar" and
+          email.html_body =~ "Ana &lt;b&gt;Visita&lt;/b&gt;" and
+          email.html_body =~ "/consolidation/reports"
+      end)
+    end
+
+    test "nothing is sent once the report is delivered" do
+      ctx = owed_report_setup()
+
+      SgAdmin.FollowUp.submit_case_report!(%{follow_up_case_id: ctx.follow_up.id},
+        actor: ctx.admin
+      )
+
+      send_digest!(ctx.owner)
+
+      refute_email_sent()
+    end
+
+    test "overdue tasks and owed reports share one email" do
+      ctx = owed_report_setup()
+
+      seed_task!(%{
+        body: "Llamar a Luis",
+        due_on: Date.add(SgAdmin.LocalDate.today(), -1),
+        assigned_to_id: ctx.owner.id
+      })
+
+      send_digest!(ctx.owner)
+
+      assert_email_sent(fn email ->
+        email.subject == "Tareas vencidas y reportes por entregar" and
+          email.html_body =~ "Llamar a Luis" and email.html_body =~ "Entregar reportes"
+      end)
+    end
+  end
 end

@@ -338,4 +338,5 @@ Los planes viven en `design_handoff_asistencia/`. Estado:
 | 8 · `Activity` (CRM ligero) | ✅ (incluye el feed en los dashboards de grupo y evento, `TargetFeed`) |
 | 9 · CRM de personas (9b alta pública + WhatsApp, 9c hogar, 9d digest, 9e primeros pasos) | ✅ (9a la reemplazó la 10) |
 | 10a–10c · Rutas, casos, captura, criterios de cierre | ✅ |
-| 10d · Plazos, tareas plantilla, `CaseReport`, métricas | ⏳ pendiente |
+| 10d · `CaseReport` y su recordatorio (reporte semanal) | ✅ |
+| 10d · Plazos y envejecidos, tareas plantilla, métricas | ⏳ pendiente |

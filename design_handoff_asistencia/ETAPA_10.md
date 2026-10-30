@@ -6,7 +6,9 @@ amarrar el sistema a las reglas de una iglesia en particular. Es una
 decisión de producto posterior a la Etapa 9; **asume 9a–9e mergeadas**.
 
 > **Estado:** 10a, 10b y 10c implementadas (1–2 oct 2026). Las desviaciones
-> respecto a este plan están en §11 y §12. 10d pendiente.
+> respecto a este plan están en §11 y §12. 10d en curso: el reporte semanal
+> está hecho (ver «10d · reporte semanal»); faltan plazos, tareas plantilla y
+> métricas.
 
 Misma disciplina de siempre: nada de nombres hardcodeados
 (`memory/feedback_no_hardcoded_group_type_names.md`). Lo configurable vive
@@ -613,3 +615,33 @@ apiladas a dos vistas en la misma URL, navegables con `handle_params/3`:
   cambia: solo crea la organización y el admin.
 - Una base ya sembrada **no** se actualiza sola: los seeds son para bases
   nuevas. La ruta de la base de desarrollo se editó a mano para coincidir.
+
+### 10d · reporte semanal (30 oct 2026)
+
+Hecho: `CaseReport` y su cadencia. Lo que quedó distinto o concreto respecto
+a §12:
+
+- **Cadencia:** `FollowUpTrack.report_weekday` (1 = lunes … 7; nulo = la ruta
+  no pide reportes) y `ConsolidationStage.requires_report?` (por defecto sí;
+  las etapas con `false` solo piden actualización de progreso). Se configuran
+  en `/admin/consolidation`: selector en la cabecera de la ruta y casilla
+  «Pide reporte» por paso.
+- **Periodo:** semana ISO (`period_start` = lunes). Un caso debe reporte
+  **desde el día configurado** y solo la semana en curso; una semana sin
+  entregar no se arrastra. Entregar otra vez la misma semana corrige
+  (upsert por `(caso, periodo)`).
+- **Quién entrega:** quien puede trabajar el caso (`ActorCanWorkCase`:
+  responsable, coordinación de la ruta, líder que gestiona a la persona).
+  Se rechaza sobre casos cerrados o rutas que no piden reportes.
+- **Pantalla:** `/consolidation/reports` (`ConsolidationReportsLive`),
+  enlazada desde el tablero. Muestra al responsable sus casos con el
+  checklist ya evaluado (`CaseComponents.criteria_list`, compartido con
+  `CaseLive`); confirma lo manual, comenta y entrega. La coordinación (y
+  admin) ve además quién no ha reportado, por responsable.
+- **Recordatorio:** no hay trigger nuevo. El digest diario de 9d
+  (`TaskDigest`) suma los reportes pendientes del responsable y envía un
+  solo correo con tareas vencidas y reportes; respeta `wants_task_email?`.
+  Insiste cada día hasta que se entregue, igual que con las tareas.
+- **Pendiente de 10d:** plazos (`sla_days`, `aging_days`) y carril
+  «Envejecidos», tareas plantilla por etapa y tablero de métricas.
+
