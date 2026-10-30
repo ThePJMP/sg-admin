@@ -34,7 +34,7 @@ defmodule SgAdminWeb.AdminAbsenceReasonsLiveTest do
     |> Ash.create!()
   end
 
-  defp reason!(actor, org, name, breaks_streak? \\ true) do
+  defp reason!(actor, org, name, breaks_streak?) do
     Groups.create_absence_reason!(
       %{name: name, breaks_streak?: breaks_streak?, organization_id: org.id},
       actor: actor

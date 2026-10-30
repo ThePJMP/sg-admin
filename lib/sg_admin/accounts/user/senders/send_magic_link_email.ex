@@ -28,9 +28,12 @@ defmodule SgAdmin.Accounts.User.Senders.SendMagicLinkEmail do
   end
 
   defp body(params) do
+    link = url(~p"/magic_link/#{params[:token]}")
+    email = params[:email] |> to_string() |> Plug.HTML.html_escape()
+
     """
-    <p>Hola, #{params[:email]}. Entra con este enlace:</p>
-    <p><a href="#{url(~p"/magic_link/#{params[:token]}")}">#{url(~p"/magic_link/#{params[:token]}")}</a></p>
+    <p>Hola, #{email}. Entra con este enlace:</p>
+    <p><a href="#{link}">#{link}</a></p>
     """
   end
 end

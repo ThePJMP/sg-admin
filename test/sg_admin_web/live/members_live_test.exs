@@ -34,7 +34,7 @@ defmodule SgAdminWeb.MembersLiveTest do
     |> Ash.create!()
   end
 
-  defp create_profile!(name \\ "Miembro") do
+  defp create_profile!(name) do
     user = Ash.Seed.seed!(User, %{email: "profile-#{System.unique_integer()}@example.com"})
     Ash.Seed.seed!(Profile, %{name: name, user_id: user.id})
   end

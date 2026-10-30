@@ -11,7 +11,7 @@ empieza por la tanda 2». Todo lo necesario está aquí.
 | 1b | Quitar la ruta `/register` (`router.ex`) | Hecha, commit `ba9f149` |
 | 2 | Campos de contacto y token de alta pública | **Hecha** (field_policies + caché `managed_group_ids` en el actor; el borrador se borró) |
 | 3 | Alta pública: IP real y límite de intentos | **Hecha** (IP = última entrada de `x-forwarded-for`; falta confirmar el proxy) |
-| 4 | Limpieza | Pendiente |
+| 4 | Limpieza | **Hecha** |
 
 `config/dev.exs` ya venía modificado antes de la auditoría: no es de este plan,
 déjalo fuera de los commits.

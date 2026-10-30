@@ -4,7 +4,6 @@ defmodule SgAdminWeb.Router do
   import Oban.Web.Router
   use AshAuthentication.Phoenix.Router
 
-  import AshAuthentication.Plug.Helpers
 
   pipeline :browser do
     plug :accepts, ["html"]
@@ -14,12 +13,6 @@ defmodule SgAdminWeb.Router do
     plug :protect_from_forgery
     plug :put_secure_browser_headers
     plug :load_from_session
-  end
-
-  pipeline :api do
-    plug :accepts, ["json"]
-    plug :load_from_bearer
-    plug :set_actor, :user
   end
 
   scope "/", SgAdminWeb do
@@ -97,16 +90,6 @@ defmodule SgAdminWeb.Router do
     live "/signup/:token", SignupLive, :new
   end
 
-  scope "/api/json" do
-    pipe_through [:api]
-
-    forward "/swaggerui", OpenApiSpex.Plug.SwaggerUI,
-      path: "/api/json/open_api",
-      default_model_expand_depth: 4
-
-    forward "/", SgAdminWeb.AshJsonApiRouter
-  end
-
   scope "/", SgAdminWeb do
     pipe_through :browser
 
@@ -115,21 +98,12 @@ defmodule SgAdminWeb.Router do
 
     # Remove these if you'd like to use your own authentication views
     sign_in_route gettext_fn: {SgAdminWeb.AuthText, :translate},
-                  reset_path: "/reset",
                   auth_routes_prefix: "/auth",
                   on_mount: [{SgAdminWeb.LiveUserAuth, :live_no_user}],
                   overrides: [
                     SgAdminWeb.AuthOverrides,
                     Elixir.AshAuthentication.Phoenix.Overrides.Default
                   ]
-
-    # Remove this if you do not want to use the reset password feature
-    reset_route auth_routes_prefix: "/auth",
-                gettext_fn: {SgAdminWeb.AuthText, :translate},
-                overrides: [
-                  SgAdminWeb.AuthOverrides,
-                  Elixir.AshAuthentication.Phoenix.Overrides.Default
-                ]
 
     # Remove this if you do not use the confirmation strategy
     confirm_route SgAdmin.Accounts.User, :confirm_new_user,
@@ -143,11 +117,6 @@ defmodule SgAdminWeb.Router do
       overrides: [SgAdminWeb.AuthOverrides, Elixir.AshAuthentication.Phoenix.Overrides.Default]
     )
   end
-
-  # Other scopes may use custom stacks.
-  # scope "/api", SgAdminWeb do
-  #   pipe_through :api
-  # end
 
   # Enable LiveDashboard and Swoosh mailbox preview in development
   if Application.compile_env(:sg_admin, :dev_routes) do
