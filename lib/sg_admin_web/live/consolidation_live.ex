@@ -372,6 +372,13 @@ defmodule SgAdminWeb.ConsolidationLive do
           </button>
         </div>
         <.link
+          :if={@track && @track.report_weekday}
+          navigate={~p"/consolidation/reports?track=#{@track.id}"}
+          class="btn btn-outline btn-sm"
+        >
+          Reportes de la semana
+        </.link>
+        <.link
           :if={@can_capture?}
           navigate={~p"/consolidation/capture"}
           class="btn btn-outline btn-sm"

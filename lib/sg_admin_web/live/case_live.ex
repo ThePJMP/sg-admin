@@ -19,6 +19,7 @@ defmodule SgAdminWeb.CaseLive do
   alias SgAdmin.FollowUp
 
   alias SgAdmin.FollowUp.{CaseCriteria, EligibleOwners}
+  alias SgAdminWeb.CaseComponents
   alias SgAdminWeb.Helpers.EsDate
 
   @case_load [
@@ -203,12 +204,6 @@ defmodule SgAdminWeb.CaseLive do
     )
   end
 
-  defp progress_label(%{criterion: %{kind: kind}, current: current, target: target})
-       when kind in [:attendance, :activity_count, :time_elapsed, :manual_count],
-       do: "#{current} de #{target}#{if kind == :time_elapsed, do: " días", else: ""}"
-
-  defp progress_label(_result), do: nil
-
   defp missing(criteria), do: Enum.filter(criteria, &(&1.criterion.required? and not &1.met?))
 
   defp status_label(:open), do: "Abierto"
@@ -336,58 +331,7 @@ defmodule SgAdminWeb.CaseLive do
             class="rounded-lg border border-base-300 bg-base-100 p-4"
           >
             <h2 class="mb-3 text-sm font-semibold">Qué falta para cerrar</h2>
-            <ul class="flex flex-col divide-y divide-base-200">
-              <li
-                :for={r <- @criteria}
-                id={"criterion-#{r.criterion.id}"}
-                class="flex flex-wrap items-center gap-3 py-2.5 text-[13px]"
-              >
-                <span
-                  class={[
-                    "flex size-5 flex-none items-center justify-center rounded-full text-[11px] font-bold",
-                    (r.met? && "bg-success/20 text-success") || "bg-base-200 text-base-content/50"
-                  ]}
-                  aria-label={(r.met? && "Cumplido") || "Pendiente"}
-                >
-                  {(r.met? && "✓") || "·"}
-                </span>
-                <span class="min-w-0 flex-1">
-                  {r.criterion.label}
-                  <span :if={!r.criterion.required?} class="text-[11px] text-base-content/70">
-                    · opcional
-                  </span>
-                </span>
-                <span :if={progress_label(r)} class="text-xs tabular-nums text-base-content/70">
-                  {progress_label(r)}
-                </span>
-                <button
-                  :if={r.criterion.kind == :manual_check}
-                  type="button"
-                  phx-click="toggle_check"
-                  phx-value-criterion_id={r.criterion.id}
-                  class="btn btn-ghost btn-xs"
-                >
-                  {(r.met? && "Desmarcar") || "Marcar"}
-                </button>
-                <form
-                  :if={r.criterion.kind == :manual_count}
-                  id={"count-form-#{r.criterion.id}"}
-                  phx-submit="set_count"
-                  class="flex items-center gap-1"
-                >
-                  <input type="hidden" name="criterion_id" value={r.criterion.id} />
-                  <input
-                    type="number"
-                    name="value"
-                    min="0"
-                    value={r.current}
-                    aria-label={"Avance de #{r.criterion.label}"}
-                    class="h-7 w-16 rounded-[7px] border border-[#bab6b6] bg-base-100 px-2 text-xs"
-                  />
-                  <button type="submit" class="btn btn-ghost btn-xs">Guardar</button>
-                </form>
-              </li>
-            </ul>
+            <CaseComponents.criteria_list criteria={@criteria} case_id={@follow_up.id} />
           </div>
 
           <div

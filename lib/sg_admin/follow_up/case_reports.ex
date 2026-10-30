@@ -24,6 +24,24 @@ defmodule SgAdmin.FollowUp.CaseReports do
     do: date |> period_start() |> Date.add(weekday - 1)
 
   @doc """
+  Open cases whose track asks for reports and whose stage doesn't exempt
+  them, whether or not the report day has come or one was delivered.
+  Options: `:owner_id`, `:track_id`.
+  """
+  def owing(opts \\ []) do
+    FollowUpCase
+    |> Ash.Query.filter(
+      status != :closed and not is_nil(track.report_weekday) and
+        (is_nil(stage_id) or stage.requires_report? == true)
+    )
+    |> filter_by(:owner_id, opts[:owner_id])
+    |> filter_by(:track_id, opts[:track_id])
+    |> Ash.Query.sort(opened_at: :asc)
+    |> Ash.Query.load([:track, :profile, :owner, :stage])
+    |> Ash.read!(authorize?: false)
+  end
+
+  @doc """
   Open cases that owe a report now and haven't delivered it, oldest first.
   Options: `:owner_id`, `:track_id`, `:today` (default today).
   """
@@ -38,17 +56,25 @@ defmodule SgAdmin.FollowUp.CaseReports do
       |> Ash.read!(authorize?: false)
       |> MapSet.new(& &1.follow_up_case_id)
 
-    FollowUpCase
-    |> Ash.Query.filter(
-      status != :closed and not is_nil(track.report_weekday) and
-        (is_nil(stage_id) or stage.requires_report? == true)
-    )
-    |> filter_by(:owner_id, opts[:owner_id])
-    |> filter_by(:track_id, opts[:track_id])
-    |> Ash.Query.sort(opened_at: :asc)
-    |> Ash.Query.load([:track, :profile, :owner, :stage])
-    |> Ash.read!(authorize?: false)
+    opts
+    |> owing()
     |> Enum.filter(&(due?(&1, today) and not MapSet.member?(reported_ids, &1.id)))
+  end
+
+  @doc """
+  The reports delivered this week, newest first, with the case, its person
+  and whoever submitted them loaded. Options: `:owner_id`, `:track_id`, `:today`.
+  """
+  def delivered(opts \\ []) do
+    period = period_start(Keyword.get(opts, :today, SgAdmin.LocalDate.today()))
+
+    CaseReport
+    |> Ash.Query.filter(period_start == ^period)
+    |> filter_case(:owner_id, opts[:owner_id])
+    |> filter_case(:track_id, opts[:track_id])
+    |> Ash.Query.sort(submitted_at: :desc)
+    |> Ash.Query.load(follow_up_case: [:profile, :owner, :stage], submitted_by: [])
+    |> Ash.read!(authorize?: false)
   end
 
   @doc "Whether `follow_up` (with `:track` loaded) is past its report day this week."
@@ -65,6 +91,14 @@ defmodule SgAdmin.FollowUp.CaseReports do
     |> Ash.Query.filter(follow_up_case_id == ^follow_up_id and period_start == ^period)
     |> Ash.read_one!(authorize?: false)
   end
+
+  defp filter_case(query, _field, nil), do: query
+
+  defp filter_case(query, :owner_id, id),
+    do: Ash.Query.filter(query, follow_up_case.owner_id == ^id)
+
+  defp filter_case(query, :track_id, id),
+    do: Ash.Query.filter(query, follow_up_case.track_id == ^id)
 
   defp filter_by(query, _field, nil), do: query
   defp filter_by(query, :owner_id, id), do: Ash.Query.filter(query, owner_id == ^id)
