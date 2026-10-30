@@ -54,8 +54,20 @@ defmodule SgAdminWeb.Helpers.GroupRosterTest do
   describe "add_results/1" do
     setup do
       catalog = [
-        %{id: "1", name: "Ángela Ruiz", norm: "angela ruiz", meta: "Grupo A"},
-        %{id: "2", name: "Beto Soto", norm: "beto soto", meta: "Grupo B"}
+        %{
+          id: "1",
+          name: "Ángela Ruiz",
+          norm: "angela ruiz",
+          meta: "Grupo A",
+          type_ids: MapSet.new(["t"])
+        },
+        %{
+          id: "2",
+          name: "Beto Soto",
+          norm: "beto soto",
+          meta: "Grupo B",
+          type_ids: MapSet.new(["t"])
+        }
       ]
 
       %{
@@ -84,6 +96,55 @@ defmodule SgAdminWeb.Helpers.GroupRosterTest do
 
     test "reports the typed text when nothing matches", %{assigns: assigns} do
       assert GroupRoster.add_results(%{assigns | add_query: " zzz "}) == {:no_results, "zzz"}
+    end
+  end
+
+  describe "add_results/1 move flag" do
+    setup do
+      catalog = [
+        %{id: "1", name: "Ana", norm: "ana", meta: "G", type_ids: MapSet.new(["small"])}
+      ]
+
+      %{
+        assigns: %{
+          add_query: "ana",
+          catalog: catalog,
+          add_selected: [],
+          member_profile_ids: MapSet.new()
+        }
+      }
+    end
+
+    test "moves only when the target group has a type the person already holds", %{assigns: a} do
+      move = fn group ->
+        {:results, [row]} = GroupRoster.add_results(Map.put(a, :group, group))
+        row.moves?
+      end
+
+      exclusive = %{settings: %{exclusive_membership?: true}}
+
+      assert move.(%{group_type_id: "small", group_type: exclusive})
+      refute move.(%{group_type_id: "small", group_type: %{settings: %{}}})
+      refute move.(%{group_type_id: "mentoring", group_type: exclusive})
+      refute move.(%{group_type_id: nil, group_type: exclusive})
+    end
+  end
+
+  describe "catalog/2 with several groups" do
+    test "lists every group of a person and the types they belong to" do
+      %{admin: admin, org: org, a: a} = church!()
+      mentoring = create_group_type!(admin, org.id, "Mentoría", allow_root?: true)
+      m = create_group!(admin, org.id, "Mentoría X", group_type_id: mentoring.id)
+      person = create_profile!("Doble Grupo")
+
+      GroupRoster.move_to_group(person.id, a.id, admin)
+      GroupRoster.move_to_group(person.id, m.id, admin)
+
+      entry = Enum.find(GroupRoster.catalog(admin, org.id), &(&1.id == person.id))
+
+      assert entry.type_ids == MapSet.new([a.group_type_id, mentoring.id])
+      assert entry.meta =~ "Grupo A"
+      assert entry.meta =~ "Mentoría X"
     end
   end
 
@@ -159,11 +220,31 @@ defmodule SgAdminWeb.Helpers.GroupRosterTest do
     end
 
     test "moving to another group takes the person off their previous one", ctx do
+      make_exclusive!(ctx.admin, ctx.small_type)
       GroupRoster.move_to_group(ctx.person.id, ctx.a.id, ctx.admin)
       GroupRoster.move_to_group(ctx.person.id, ctx.b.id, ctx.admin)
 
       by_group = Map.new(memberships_of(ctx.person), &{&1.group_id, &1.active})
       assert by_group == %{ctx.a.id => false, ctx.b.id => true}
+    end
+
+    test "a non-exclusive type keeps the person in both groups", ctx do
+      GroupRoster.move_to_group(ctx.person.id, ctx.a.id, ctx.admin)
+      GroupRoster.move_to_group(ctx.person.id, ctx.b.id, ctx.admin)
+
+      by_group = Map.new(memberships_of(ctx.person), &{&1.group_id, &1.active})
+      assert by_group == %{ctx.a.id => true, ctx.b.id => true}
+    end
+
+    test "a group of another type doesn't take the person off their previous one", ctx do
+      mentoring = create_group_type!(ctx.admin, ctx.org.id, "Mentoría", allow_root?: true)
+      m = create_group!(ctx.admin, ctx.org.id, "Mentoría X", group_type_id: mentoring.id)
+
+      GroupRoster.move_to_group(ctx.person.id, ctx.a.id, ctx.admin)
+      GroupRoster.move_to_group(ctx.person.id, m.id, ctx.admin)
+
+      by_group = Map.new(memberships_of(ctx.person), &{&1.group_id, &1.active})
+      assert by_group == %{ctx.a.id => true, m.id => true}
     end
 
     test "coming back reactivates the old row instead of creating another", ctx do

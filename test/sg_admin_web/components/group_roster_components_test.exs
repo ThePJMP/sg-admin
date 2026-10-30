@@ -80,7 +80,9 @@ defmodule SgAdminWeb.GroupRosterComponentsTest do
           add_modal_open?: true,
           add_query: "",
           add_selected: [],
-          catalog: [%{id: "1", name: "Ana", norm: "ana", meta: "Grupo A"}],
+          catalog: [
+            %{id: "1", name: "Ana", norm: "ana", meta: "Grupo A", type_ids: MapSet.new(["t"])}
+          ],
           group: %{name: "Grupo A"},
           member_profile_ids: MapSet.new()
         },
@@ -111,6 +113,74 @@ defmodule SgAdminWeb.GroupRosterComponentsTest do
 
       assert html =~ "Ana"
       assert html =~ "Grupo A"
+    end
+  end
+
+  describe "add_people_modal/1 accessibility and move warning" do
+    test "is a labelled modal dialog whose search box takes focus on open" do
+      html = render_component(&Components.add_people_modal/1, modal_assigns(%{}))
+
+      assert html =~ ~s(role="dialog")
+      assert html =~ ~s(aria-modal="true")
+      assert html =~ ~s(aria-labelledby="add-people-title")
+      assert html =~ ~s(id="add-people-title")
+      assert html =~ "phx-mounted"
+    end
+
+    test "selected people can be removed with a labelled button" do
+      html =
+        render_component(
+          &Components.add_people_modal/1,
+          modal_assigns(%{add_selected: [%{id: "1", name: "Ana"}]})
+        )
+
+      assert html =~ ~s(aria-label="Quitar a Ana")
+    end
+
+    test "says a person will move only into an exclusive type they already hold" do
+      exclusive = %{settings: %{exclusive_membership?: true}}
+
+      non_exclusive =
+        render_component(
+          &Components.add_people_modal/1,
+          modal_assigns(%{
+            add_query: "an",
+            group: %{name: "Grupo B", group_type_id: "t", group_type: %{settings: %{}}}
+          })
+        )
+
+      refute non_exclusive =~ "Se moverá"
+
+      moving =
+        render_component(
+          &Components.add_people_modal/1,
+          modal_assigns(%{
+            add_query: "an",
+            group: %{name: "Grupo B", group_type_id: "t", group_type: exclusive}
+          })
+        )
+
+      staying =
+        render_component(
+          &Components.add_people_modal/1,
+          modal_assigns(%{
+            add_query: "an",
+            group: %{name: "Mentoría", group_type_id: "other", group_type: exclusive}
+          })
+        )
+
+      assert moving =~ "Se moverá a Grupo B"
+      refute staying =~ "Se moverá"
+    end
+
+    test "explains member vs guest according to the chosen kind" do
+      member =
+        render_component(&Components.add_people_modal/1, modal_assigns(%{add_kind: :member}))
+
+      guest = render_component(&Components.add_people_modal/1, modal_assigns(%{add_kind: :guest}))
+
+      assert member =~ "cuenta en las cifras"
+      assert guest =~ "no cuenta en las cifras oficiales"
     end
   end
 

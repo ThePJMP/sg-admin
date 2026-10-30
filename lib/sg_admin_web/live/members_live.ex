@@ -25,12 +25,13 @@ defmodule SgAdminWeb.MembersLive do
   alias SgAdminWeb.MembersComponents
   alias SgAdminWeb.Helpers.GroupRoster
 
-  def mount(%{"id" => group_id}, _session, socket) do
+  def mount(%{"id" => group_id} = params, _session, socket) do
     {:ok,
      socket
      |> assign(
        group_id: group_id,
-       add_modal_open?: false,
+       # `?add=1` lo usa el botón «Añadir persona» de Asistencia.
+       add_modal_open?: params["add"] == "1",
        add_query: "",
        add_selected: [],
        add_kind: :member,

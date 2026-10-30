@@ -43,6 +43,11 @@ defmodule SgAdmin.GroupFixtures do
     |> Ash.create!()
   end
 
+  @doc "Makes a person hold at most one active membership in groups of `type`."
+  def make_exclusive!(actor, type) do
+    Groups.update_group_type!(type, %{settings: %{exclusive_membership?: true}}, actor: actor)
+  end
+
   @doc "Lets groups of `child_type` hang under groups of `parent_type`."
   def allow_nesting!(actor, parent_type, child_type) do
     Groups.create_group_type_nesting!(

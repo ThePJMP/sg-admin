@@ -12,7 +12,7 @@ defmodule SgAdminWeb.Helpers.GroupRoster do
   alias SgAdminWeb.Helpers.EsDate
 
   def catalog(actor, organization_id) do
-    current_group =
+    current_groups =
       Groups.list_group_memberships!(
         authorize?: false,
         query: [
@@ -24,9 +24,7 @@ defmodule SgAdminWeb.Helpers.GroupRoster do
         ],
         load: [group: [:parent]]
       )
-      |> Map.new(fn m ->
-        {m.profile_id, {m.group.name, m.group.parent && m.group.parent.name}}
-      end)
+      |> Enum.group_by(& &1.profile_id, & &1.group)
 
     Accounts.list_profiles!(actor: actor)
     |> Enum.map(fn p ->
@@ -34,19 +32,20 @@ defmodule SgAdminWeb.Helpers.GroupRoster do
         id: p.id,
         name: p.name,
         norm: norm(p.name),
-        meta: catalog_meta(Map.get(current_group, p.id), p)
+        type_ids: MapSet.new(current_groups[p.id] || [], & &1.group_type_id),
+        meta: catalog_meta(current_groups[p.id], p)
       }
     end)
     |> Enum.sort_by(& &1.name)
   end
 
-  def catalog_meta({group_name, ancestor_name}, _p) when is_binary(ancestor_name),
-    do: "#{group_name} · #{ancestor_name}"
+  def catalog_meta([_ | _] = groups, _p), do: Enum.map_join(groups, " / ", &group_label/1)
 
-  def catalog_meta({group_name, _}, _p), do: group_name
-
-  def catalog_meta(nil, %{inserted_at: inserted_at}),
+  def catalog_meta(_none, %{inserted_at: inserted_at}),
     do: "Sin grupo · alta #{EsDate.short(DateTime.to_date(inserted_at))}"
+
+  defp group_label(%{name: name, parent: %{name: parent_name}}), do: "#{name} · #{parent_name}"
+  defp group_label(%{name: name}), do: name
 
   def norm(string) do
     string
@@ -85,19 +84,26 @@ defmodule SgAdminWeb.Helpers.GroupRoster do
 
   def resolve_profile_id(%{id: profile_id}, _actor), do: profile_id
 
-  # Adding someone already in another group *moves* them here: their other
-  # active memberships come off, and the row in this group is reactivated (or
+  # Adding someone already in another group *of the same type* moves them here:
+  # their other active memberships of that type come off (other types stay), and the row in this group is reactivated (or
   # created). Their attendance history stays untouched.
   def move_to_group(profile_id, group_id, actor, opts \\ []) do
     kind = Keyword.get(opts, :kind)
 
+    group = Groups.get_group!(group_id, authorize?: false, load: [:group_type])
+
     existing =
       Groups.list_group_memberships!(
         authorize?: false,
-        query: [filter: [profile_id: profile_id]]
+        query: [filter: [profile_id: profile_id]],
+        load: [:group]
       )
 
-    for m <- existing, m.group_id != group_id, m.active do
+    for m <- existing,
+        exclusive?(group),
+        m.group_id != group_id,
+        m.active,
+        m.group.group_type_id == group.group_type_id do
       Groups.update_membership!(m, %{active: false}, actor: actor)
     end
 
@@ -162,6 +168,7 @@ defmodule SgAdminWeb.Helpers.GroupRoster do
             name: c.name,
             meta: c.meta,
             member?: MapSet.member?(assigns.member_profile_ids, c.id),
+            moves?: moves?(c, assigns[:group]),
             selected?: MapSet.member?(selected_ids, c.id)
           }
         end)
@@ -169,6 +176,16 @@ defmodule SgAdminWeb.Helpers.GroupRoster do
       if rows == [], do: {:no_results, typed}, else: {:results, rows}
     end
   end
+
+  # Only a group of the same *exclusive* type conflicts (`exclusive_membership?`):
+  # a mentoring group and a small group aren't mutually exclusive.
+  defp moves?(c, %{group_type_id: type_id} = group) when not is_nil(type_id),
+    do: exclusive?(group) and MapSet.member?(c.type_ids, type_id)
+
+  defp moves?(_c, _group), do: false
+
+  defp exclusive?(%{group_type: %{settings: %{exclusive_membership?: true}}}), do: true
+  defp exclusive?(_group), do: false
 
   def since_label(%DateTime{} = inserted_at) do
     date = DateTime.to_date(inserted_at)

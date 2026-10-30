@@ -85,6 +85,21 @@ defmodule SgAdminWeb.MembersLiveTest do
     |> render_click()
   end
 
+  test "?add=1 opens the add-people modal straight away (Asistencia's «Añadir persona»)", %{
+    conn: conn
+  } do
+    group = create_group!(admin_actor())
+    leader = leader_actor(group)
+
+    {:ok, view, _html} =
+      conn |> log_in_user(leader) |> live(~p"/groups/#{group.id}/members?add=1")
+
+    assert has_element?(view, "[role=dialog][aria-modal=true]")
+
+    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/groups/#{group.id}/members")
+    refute has_element?(view, "[role=dialog]")
+  end
+
   test "a leader can open the add-people modal, search, and add an existing profile", %{
     conn: conn
   } do
@@ -422,7 +437,11 @@ defmodule SgAdminWeb.MembersLiveTest do
       |> log_in_user(leader)
       |> live(~p"/groups/#{group_a.id}/members")
 
-    assert has_element?(view, "#group-switcher a[href='/groups/#{group_b.id}/members']", "Grupo B")
+    assert has_element?(
+             view,
+             "#group-switcher a[href='/groups/#{group_b.id}/members']",
+             "Grupo B"
+           )
   end
 
   test "an ancestor's leader sees the sub-group they're viewing (and its siblings) in the switcher, without leading it directly",
@@ -457,6 +476,11 @@ defmodule SgAdminWeb.MembersLiveTest do
       |> live(~p"/groups/#{sub_group.id}/members")
 
     assert has_element?(view, "#group-switcher", "Los Olivos")
-    assert has_element?(view, "#group-switcher a[href='/groups/#{sibling.id}/members']", "Los Robles")
+
+    assert has_element?(
+             view,
+             "#group-switcher a[href='/groups/#{sibling.id}/members']",
+             "Los Robles"
+           )
   end
 end

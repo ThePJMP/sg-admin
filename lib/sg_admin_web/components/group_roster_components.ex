@@ -88,9 +88,14 @@ defmodule SgAdminWeb.GroupRosterComponents do
       phx-window-keydown="close_add_modal"
       phx-key="escape"
     >
-      <div class="flex max-h-full w-full max-w-[620px] flex-col rounded-lg bg-base-100 shadow-xl">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="add-people-title"
+        class="flex max-h-full w-full max-w-[620px] flex-col rounded-lg bg-base-100 shadow-xl"
+      >
         <div class="p-6 pb-0">
-          <h2 class="text-xl font-extrabold tracking-tight">
+          <h2 id="add-people-title" class="text-xl font-extrabold tracking-tight">
             Añadir personas a {@group.name}
           </h2>
           <p class="mt-2 text-sm text-base-content/70">
@@ -123,6 +128,12 @@ defmodule SgAdminWeb.GroupRosterComponents do
               Invitado
             </button>
           </div>
+          <p :if={@add_kind} class="mt-1 text-xs text-base-content/70">
+            {if @add_kind == :guest,
+              do:
+                "Invitado: viene de visita; no cuenta en las cifras oficiales hasta que lo pases a miembro.",
+              else: "Miembro: forma parte del grupo y cuenta en las cifras."}
+          </p>
 
           <div :if={@add_selected != []} class="mt-4 flex flex-wrap gap-2">
             <button
@@ -131,6 +142,7 @@ defmodule SgAdminWeb.GroupRosterComponents do
               phx-click="toggle_add_select"
               phx-value-id={s.id}
               phx-value-name={s.name}
+              aria-label={"Quitar a #{s.name}"}
               class="inline-flex items-center gap-2 bg-neutral px-2.5 py-1.5 text-[13px] font-semibold text-neutral-content hover:bg-error hover:text-error-content"
             >
               {s.name} <span class="opacity-70">×</span>
@@ -147,6 +159,7 @@ defmodule SgAdminWeb.GroupRosterComponents do
               type="text"
               name="q"
               value={@add_query}
+              phx-mounted={JS.focus()}
               autocomplete="off"
               phx-debounce="150"
               placeholder="Buscar por nombre"
@@ -181,11 +194,12 @@ defmodule SgAdminWeb.GroupRosterComponents do
                 phx-click="toggle_add_select"
                 phx-value-id={r.id}
                 phx-value-name={r.name}
+                aria-pressed={to_string(r.selected?)}
                 class="flex w-full items-center gap-3 px-6 py-2.5 text-left hover:bg-base-200"
               >
                 <span class={[
                   "flex h-[19px] w-[19px] flex-none items-center justify-center border text-xs font-extrabold",
-                  (r.selected? && "border-error bg-error text-error-content") ||
+                  (r.selected? && "border-primary bg-primary text-primary-content") ||
                     "border-base-content/70"
                 ]}>
                   {if r.selected?, do: "✓"}
@@ -193,6 +207,9 @@ defmodule SgAdminWeb.GroupRosterComponents do
                 <span class="min-w-0 flex-1">
                   <span class="block text-sm font-semibold">{r.name}</span>
                   <span class="block text-xs text-base-content/70">{r.meta}</span>
+                  <span :if={r.moves?} class="block text-xs font-semibold text-warning">
+                    Se moverá a {@group.name}
+                  </span>
                 </span>
               </button>
               <div :if={r.member?} class="flex items-center gap-3 px-6 py-2.5 opacity-45">

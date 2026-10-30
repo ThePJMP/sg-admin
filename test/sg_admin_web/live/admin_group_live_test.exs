@@ -259,11 +259,17 @@ defmodule SgAdminWeb.AdminGroupLiveTest do
     assert membership.active
   end
 
-  test "adding someone who is already in another group moves them", %{conn: conn} do
+  test "adding someone who is already in another group of an exclusive type moves them", %{
+    conn: conn
+  } do
     admin = admin_actor()
     org = org!(admin)
-    origin = group!(admin, org, "Grupo Origen")
-    target = group!(admin, org, "Grupo Destino")
+
+    type =
+      admin |> type!(org, "Célula") |> then(&SgAdmin.GroupFixtures.make_exclusive!(admin, &1))
+
+    origin = group!(admin, org, "Grupo Origen", group_type_id: type.id)
+    target = group!(admin, org, "Grupo Destino", group_type_id: type.id)
     person = person!(admin, "Persona Móvil")
     origin_m = member!(admin, origin, person)
 

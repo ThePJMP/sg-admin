@@ -107,6 +107,12 @@ defmodule SgAdminWeb.AttendanceComponents do
             No hubo reunión
           </button>
           <.link
+            navigate={~p"/groups/#{@group.id}/members?add=1"}
+            class="btn btn-sm btn-outline rounded-[7px]"
+          >
+            + Añadir persona
+          </.link>
+          <.link
             navigate={~p"/groups/#{@group.id}/dashboard"}
             class="link whitespace-nowrap text-xs text-base-content/70"
           >
