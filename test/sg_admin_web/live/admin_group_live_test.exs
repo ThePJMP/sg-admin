@@ -259,6 +259,33 @@ defmodule SgAdminWeb.AdminGroupLiveTest do
     assert membership.active
   end
 
+  test "an admin can add someone as a guest", %{conn: conn} do
+    admin = admin_actor()
+    org = org!(admin)
+    group = group!(admin, org, "Grupo Visitas")
+    person = person!(admin, "Persona Visitante")
+
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/groups/#{group.id}")
+
+    view |> element("button[phx-click='open_add_modal']") |> render_click()
+    view |> element("button[phx-click='set_add_kind'][phx-value-kind='guest']") |> render_click()
+
+    view |> form("form[phx-change='add_search']", %{"q" => "Visitante"}) |> render_change()
+
+    view
+    |> element("button[phx-click='toggle_add_select'][phx-value-id='#{person.id}']")
+    |> render_click()
+
+    view |> element("button[phx-click='confirm_add']") |> render_click()
+
+    membership =
+      Membership
+      |> Ash.Query.filter(group_id == ^group.id and profile_id == ^person.id)
+      |> Ash.read_one!(actor: admin)
+
+    assert membership.kind == :guest
+  end
+
   test "adding someone who is already in another group of an exclusive type moves them", %{
     conn: conn
   } do

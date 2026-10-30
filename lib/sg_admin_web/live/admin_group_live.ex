@@ -36,6 +36,7 @@ defmodule SgAdminWeb.AdminGroupLive do
        add_modal_open?: false,
        add_query: "",
        add_selected: [],
+       add_kind: :member,
        pending_remove_id: nil,
        just_added_ids: MapSet.new(),
        dialog: nil,
@@ -250,7 +251,8 @@ defmodule SgAdminWeb.AdminGroupLive do
   # --- Añadir personas: modal -------------------------------------------------
 
   def handle_event("open_add_modal", _params, socket) do
-    {:noreply, assign(socket, add_modal_open?: true, add_query: "", add_selected: [])}
+    {:noreply,
+     assign(socket, add_modal_open?: true, add_query: "", add_selected: [], add_kind: :member)}
   end
 
   def handle_event("close_add_modal", _params, socket) do
@@ -259,6 +261,10 @@ defmodule SgAdminWeb.AdminGroupLive do
 
   def handle_event("add_search", %{"q" => query}, socket) do
     {:noreply, assign(socket, add_query: query)}
+  end
+
+  def handle_event("set_add_kind", %{"kind" => kind}, socket) do
+    {:noreply, assign(socket, add_kind: String.to_existing_atom(kind))}
   end
 
   def handle_event("toggle_add_select", %{"id" => id} = params, socket) do
@@ -320,7 +326,7 @@ defmodule SgAdminWeb.AdminGroupLive do
     added_ids =
       for selection <- socket.assigns.add_selected do
         profile_id = GroupRoster.resolve_profile_id(selection, actor)
-        GroupRoster.move_to_group(profile_id, group_id, actor)
+        GroupRoster.move_to_group(profile_id, group_id, actor, kind: socket.assigns.add_kind)
         profile_id
       end
 
@@ -330,6 +336,7 @@ defmodule SgAdminWeb.AdminGroupLive do
        add_modal_open?: false,
        add_query: "",
        add_selected: [],
+       add_kind: :member,
        just_added_ids: MapSet.union(socket.assigns.just_added_ids, MapSet.new(added_ids))
      )
      |> put_flash(:info, GroupRoster.added_toast(length(added_ids)))
@@ -445,6 +452,7 @@ defmodule SgAdminWeb.AdminGroupLive do
       <.destructive_dialog dialog={@dialog} typed={@dialog_typed} />
 
       <GroupRosterComponents.add_people_modal
+        add_kind={@add_kind}
         add_modal_open?={@add_modal_open?}
         add_query={@add_query}
         add_selected={@add_selected}
