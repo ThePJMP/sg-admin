@@ -1,8 +1,9 @@
 defmodule SgAdminWeb.ConsolidationMetricsLiveTest do
   @moduledoc """
-  Métricas de la ruta (`ETAPA_10.md` §8, 10d): solo las ve la coordinación de
-  la ruta y admin; muestran la cohorte del periodo, el origen por evento o
-  fuente, los pasos, los cierres y los envejecidos.
+  Métricas de la ruta (`ETAPA_10.md` §8, 10d): cada quien ve las de los
+  seguimientos que ve en el tablero (la coordinación de la ruta y admin, todos;
+  un líder, los de su red); muestran la cohorte del periodo, el origen por
+  evento o fuente, los pasos, los cierres y los envejecidos.
   """
   use SgAdminWeb.ConnCase, async: true
 
@@ -80,11 +81,51 @@ defmodule SgAdminWeb.ConsolidationMetricsLiveTest do
     view
   end
 
-  test "someone who doesn't coordinate a route goes back to the board", ctx do
-    assert {:error, {:live_redirect, %{to: "/consolidation", flash: flash}}} =
-             build_conn() |> log_in_user(ctx.leader) |> live("/consolidation/metrics")
+  describe "scope" do
+    setup ctx do
+      other_group = create_group!(ctx.admin, "Otra red", ctx.track.organization_id)
+      outsider = Ash.Seed.seed!(Profile, %{name: "Eva Ajena"})
+      add_member!(ctx.admin, other_group, outsider)
+      open_case!(ctx.admin, ctx.track, outsider, %{opened_at: days_ago(10)})
 
-    assert flash["error"] =~ "coordinación"
+      {stranger, _} = leader_of!(ctx.admin, other_group, "Lider Ajeno")
+      Map.put(ctx, :stranger, stranger)
+    end
+
+    test "a leader sees the figures of their own network, not the whole route", ctx do
+      view = visit(ctx.leader)
+
+      assert has_element?(view, "#kpi-cases", "3")
+      refute has_element?(view, "#metrics-aged", "Eva Ajena")
+      assert has_element?(view, "#metrics-partial-scope", "tu red")
+    end
+
+    test "the route's coordination and admin see every case, without the notice", ctx do
+      for user <- [ctx.coordinator, ctx.admin] do
+        view = visit(user)
+
+        assert has_element?(view, "#kpi-cases", "4")
+        refute has_element?(view, "#metrics-partial-scope")
+      end
+    end
+
+    test "a leader of another network sees only theirs", ctx do
+      view = visit(ctx.stranger)
+
+      assert has_element?(view, "#kpi-cases", "1")
+      refute has_element?(view, "#kpi-success", "1 de")
+      refute has_element?(view, "#metrics-aged", "Carla Estancada")
+    end
+  end
+
+  test "someone with no cases in sight sees an empty screen, not an error", _ctx do
+    user = Ash.Seed.seed!(SgAdmin.Accounts.User, %{email: "sin-red@example.com"})
+    Ash.Seed.seed!(Profile, %{name: "Sin red", user_id: user.id})
+
+    view = visit(user)
+
+    assert has_element?(view, "#kpi-cases", "0")
+    assert has_element?(view, "#metrics-aged", "Ningún seguimiento envejecido")
   end
 
   test "the coordinator sees the cohort of the last 90 days", ctx do
@@ -144,15 +185,12 @@ defmodule SgAdminWeb.ConsolidationMetricsLiveTest do
     assert has_element?(visit(ctx.admin), "#kpi-cases", "3")
   end
 
-  test "the board links to the metrics only for the coordination", ctx do
-    {:ok, board, _html} =
-      build_conn() |> log_in_user(ctx.coordinator) |> live("/consolidation?track=#{ctx.track.id}")
+  test "the board links to the metrics for anyone who sees a route", ctx do
+    for user <- [ctx.coordinator, ctx.leader] do
+      {:ok, board, _html} =
+        build_conn() |> log_in_user(user) |> live("/consolidation?track=#{ctx.track.id}")
 
-    assert has_element?(board, "a", "Métricas")
-
-    {:ok, board, _html} =
-      build_conn() |> log_in_user(ctx.leader) |> live("/consolidation?track=#{ctx.track.id}")
-
-    refute has_element?(board, "a", "Métricas")
+      assert has_element?(board, "a", "Métricas")
+    end
   end
 end

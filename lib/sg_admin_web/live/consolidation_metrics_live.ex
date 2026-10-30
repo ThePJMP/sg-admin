@@ -5,9 +5,11 @@ defmodule SgAdminWeb.ConsolidationMetricsLive do
   solo se elige ruta, periodo y cómo agrupar el origen, y se pintan las
   secciones (`SgAdminWeb.MetricsComponents`).
 
-  Solo la ve la coordinación de la ruta (y admin): es lectura de conjunto,
-  incluye casos de personas que quien mira quizá no gestiona. Quien no
-  coordina ninguna ruta vuelve al tablero.
+  Cada quien ve las métricas **de los seguimientos que ve en el tablero**
+  (`TrackMetrics` lee con el actor, así que aplica la política del caso): la
+  coordinación de la ruta y admin, la ruta completa; un líder o coordinador de
+  red, los de su red y los que lleva. Cuando el alcance es parcial la pantalla
+  lo dice. Sin ninguna ruta creada, vuelve al tablero.
 
   Estado en la URL (`?track=&periodo=&por=`), como el tablero.
   """
@@ -27,15 +29,16 @@ defmodule SgAdminWeb.ConsolidationMetricsLive do
 
   @impl true
   def mount(_params, _session, socket) do
-    tracks = coordinated_tracks(socket.assigns.current_user, socket.assigns.current_profile)
+    case FollowUp.list_follow_up_tracks!(actor: socket.assigns.current_user) do
+      [] ->
+        {:ok,
+         socket
+         |> put_flash(:error, "Todavía no hay procesos de seguimiento.")
+         |> push_navigate(to: ~p"/consolidation")}
 
-    if tracks == [] do
-      {:ok,
-       socket
-       |> put_flash(:error, "Las métricas las ve la coordinación de la ruta.")
-       |> push_navigate(to: ~p"/consolidation")}
-    else
-      {:ok, assign(socket, page_title: "Métricas de la ruta", tracks: tracks, periods: @periods)}
+      tracks ->
+        {:ok,
+         assign(socket, page_title: "Métricas de la ruta", tracks: tracks, periods: @periods)}
     end
   end
 
@@ -43,7 +46,7 @@ defmodule SgAdminWeb.ConsolidationMetricsLive do
   def handle_params(params, _uri, socket) do
     track =
       Enum.find(socket.assigns.tracks, &(&1.id == params["track"])) ||
-        default_track(socket.assigns.tracks)
+        default_track(socket.assigns.tracks, socket.assigns.current_user)
 
     period_key =
       if params["periodo"] in Enum.map(@periods, &elem(&1, 0)),
@@ -59,7 +62,10 @@ defmodule SgAdminWeb.ConsolidationMetricsLive do
        track: track,
        period_key: period_key,
        by: by,
-       metrics: TrackMetrics.build(track, period: period, by: by)
+       full_scope?:
+         full_scope?(socket.assigns.current_user, socket.assigns.current_profile, track),
+       metrics:
+         TrackMetrics.build(track, actor: socket.assigns.current_user, period: period, by: by)
      )}
   end
 
@@ -87,25 +93,23 @@ defmodule SgAdminWeb.ConsolidationMetricsLive do
   defp by_param(:source), do: "fuente"
   defp by_param(:event), do: "evento"
 
-  # Without `?track=`, the first route that has any case (an empty one has
-  # nothing to show); else the first.
-  defp default_track(tracks) do
+  # Without `?track=`, the first route where the actor sees any case (an
+  # empty one has nothing to show); else the first.
+  defp default_track(tracks, actor) do
     with_cases =
-      [authorize?: false, query: [select: [:track_id]]]
+      [actor: actor, query: [select: [:track_id]]]
       |> FollowUp.list_follow_up_cases!()
       |> MapSet.new(& &1.track_id)
 
     Enum.find(tracks, &MapSet.member?(with_cases, &1.id)) || hd(tracks)
   end
 
-  defp coordinated_tracks(actor, profile) do
-    tracks = FollowUp.list_follow_up_tracks!(actor: actor)
+  # Admins and the route's coordination see every case of it; anyone else
+  # sees the part the case policy lets through.
+  defp full_scope?(%{admin: true}, _profile, _track), do: true
 
-    if actor.admin,
-      do: tracks,
-      else:
-        Enum.filter(tracks, &FollowUp.track_coordinator?(&1.id, profile.id, authorize?: false))
-  end
+  defp full_scope?(_actor, profile, track),
+    do: FollowUp.track_coordinator?(track.id, profile.id, authorize?: false)
 
   @impl true
   def render(assigns) do
@@ -149,6 +153,14 @@ defmodule SgAdminWeb.ConsolidationMetricsLive do
             Cómo avanzan los seguimientos abiertos en el periodo, de dónde llegan y cómo terminan.
           </p>
         </div>
+
+        <p
+          :if={!@full_scope?}
+          id="metrics-partial-scope"
+          class="rounded-[7px] bg-base-200 px-3 py-2 text-[13px] text-base-content/70"
+        >
+          Ves las métricas de los seguimientos de tu red y de los que llevas. La coordinación de la ruta ve todos.
+        </p>
 
         <MetricsComponents.kpi_tiles kpis={@metrics.kpis} />
         <MetricsComponents.origin_table rows={@metrics.origin} by={@metrics.by} />

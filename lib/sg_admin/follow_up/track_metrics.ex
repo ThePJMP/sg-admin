@@ -24,8 +24,14 @@ defmodule SgAdmin.FollowUp.TrackMetrics do
     * *Cierre exitoso* — closed cases whose reason has `outcome: :success`,
       over the closed ones.
 
-  Medians, not means, so one straggler doesn't bend the figure. Reads run with
-  `authorize?: false`: the caller decides who may see a route's metrics.
+  Medians, not means, so one straggler doesn't bend the figure.
+
+  **Who sees what:** with `actor:` the case reads go through the case's own
+  policy (`ActorCanSeeCase`), so the figures cover exactly the cases that
+  person sees on the board — a leader gets their network's, the route's
+  coordination and admins get all. Without `actor:` nothing is filtered.
+  The catalogues (stages, reasons, events, sources) and the activity lookups
+  for cases already visible are not sensitive and read unauthorized.
   """
   require Ash.Query
 
@@ -38,19 +44,20 @@ defmodule SgAdmin.FollowUp.TrackMetrics do
   @aged_list_size 5
 
   @doc """
-  Metrics for `track`. Options: `:period` (`90`, `180`, `365` days or `:all`,
-  default `:all`), `:by` (`:event` or `:source`, how origin is grouped) and
-  `:today`.
+  Metrics for `track`. Options: `:actor` (scope to what they may see),
+  `:period` (`90`, `180`, `365` days or `:all`, default `:all`), `:by`
+  (`:event` or `:source`, how origin is grouped) and `:today`.
   """
   def build(track, opts \\ []) do
     today = Keyword.get(opts, :today, SgAdmin.LocalDate.today())
     period = Keyword.get(opts, :period, :all)
     by = Keyword.get(opts, :by, :event)
+    actor = Keyword.get(opts, :actor)
 
-    cohort = cohort(track, period, today)
+    cohort = cohort(track, period, today, actor)
     closed = Enum.filter(cohort, &(&1.status == :closed))
     reasons = reasons_by_id(track)
-    open_now = open_now(track)
+    open_now = open_now(track, actor)
     aging = CaseAging.evaluate(open_now, today: today)
     aged = Enum.filter(open_now, &aging[&1.id].aged?)
 
@@ -68,11 +75,11 @@ defmodule SgAdmin.FollowUp.TrackMetrics do
 
   # --- cohort ---------------------------------------------------------
 
-  defp cohort(track, period, today) do
+  defp cohort(track, period, today, actor) do
     FollowUpCase
     |> Ash.Query.filter(track_id == ^track.id)
     |> since(period, today)
-    |> Ash.read!(authorize?: false)
+    |> read_cases(actor)
   end
 
   defp since(query, :all, _today), do: query
@@ -82,12 +89,15 @@ defmodule SgAdmin.FollowUp.TrackMetrics do
     Ash.Query.filter(query, opened_at >= ^from)
   end
 
-  defp open_now(track) do
+  defp open_now(track, actor) do
     FollowUpCase
     |> Ash.Query.filter(track_id == ^track.id and status != :closed)
     |> Ash.Query.load([:profile, :owner, :stage])
-    |> Ash.read!(authorize?: false)
+    |> read_cases(actor)
   end
+
+  defp read_cases(query, nil), do: Ash.read!(query, authorize?: false)
+  defp read_cases(query, actor), do: Ash.read!(query, actor: actor)
 
   defp reasons_by_id(track) do
     ClosureReason

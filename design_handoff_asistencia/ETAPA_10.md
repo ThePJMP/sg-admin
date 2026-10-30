@@ -759,10 +759,16 @@ Definiciones:
   **Cierres:** por resultado y motivo; los motivos archivados se siguen
   contando.
 
-Quién la ve: la coordinación de la ruta y admin (es lectura de conjunto, con
-casos de personas que quien mira quizá no gestiona). El tablero enlaza con
-«Métricas» solo a ellos. Quien no coordina ninguna ruta vuelve al tablero.
-Sin `?track=`, abre la primera ruta que tenga casos.
+Quién la ve: **cada quien, lo que ve en el tablero.** `TrackMetrics` lee los
+casos con el actor, así que aplica la política del caso (`ActorCanSeeCase`):
+la coordinación de la ruta y admin ven la ruta completa; un líder o
+coordinador de red, los seguimientos de su red y los que lleva como
+responsable. Con alcance parcial la pantalla lo avisa («Ves las métricas de
+los seguimientos de tu red…»). Los catálogos (pasos, motivos, eventos,
+fuentes) no son sensibles y se leen sin filtro. El tablero enlaza con
+«Métricas» a todos. Sin `?track=`, abre la primera ruta donde el actor ve algún
+caso. *(Primera versión, corregida el mismo día: la restringía a la coordinación
+de la ruta, lo que dejaba sin ver sus propios números a quien coordina una red.)*
 
 **No se hizo:** exportar, comparar periodos ni métricas por responsable o por
 grupo; el avance de requisitos de cierre.

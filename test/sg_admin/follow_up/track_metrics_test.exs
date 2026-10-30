@@ -84,6 +84,50 @@ defmodule SgAdmin.FollowUp.TrackMetricsTest do
            } = metrics(ctx)
   end
 
+  describe "actor scope" do
+    test "with an actor the figures cover only the cases that person sees" do
+      ctx = setup!()
+      {leader, _} = leader_of!(ctx.admin, ctx.group, "Lider Olivos")
+      other_group = create_group!(ctx.admin, "Otra red", ctx.track.organization_id)
+      {stranger, _} = leader_of!(ctx.admin, other_group, "Lider Ajeno")
+
+      new_case!(ctx, "De los Olivos", 10)
+
+      outsider = Ash.Seed.seed!(Profile, %{name: "De otra red"})
+      add_member!(ctx.admin, other_group, outsider)
+      open_case!(ctx.admin, ctx.track, outsider, %{opened_at: days_ago(10)})
+
+      {_, coordinator} = team_user!(ctx.admin, ctx.track, :coordinator, "Coordi")
+      coordinator_user = Ash.load!(coordinator, :user, authorize?: false).user
+
+      cases = fn actor -> metrics(ctx, actor: actor).kpis.cases end
+
+      assert cases.(leader) == 1
+      assert cases.(stranger) == 1
+      assert cases.(coordinator_user) == 2
+      assert cases.(ctx.admin) == 2
+      assert metrics(ctx).kpis.cases == 2
+    end
+
+    test "the aged list of a scoped actor leaves out cases they can't see" do
+      ctx = setup!()
+      FollowUp.update_follow_up_track!(ctx.track, %{aging_days: 5}, actor: ctx.admin)
+      {leader, _} = leader_of!(ctx.admin, ctx.group, "Lider Olivos")
+      other_group = create_group!(ctx.admin, "Otra red", ctx.track.organization_id)
+
+      new_case!(ctx, "Mía", 30)
+      outsider = Ash.Seed.seed!(Profile, %{name: "Ajena"})
+      add_member!(ctx.admin, other_group, outsider)
+      open_case!(ctx.admin, ctx.track, outsider, %{opened_at: days_ago(40)})
+
+      result = metrics(ctx, actor: leader)
+
+      assert result.aged_count == 1
+      assert ["Mía"] == Enum.map(result.aged, & &1.follow_up.profile.name)
+      assert [%{count: 1}, %{count: 0}] = Enum.map(result.stages, &Map.take(&1, [:count]))
+    end
+  end
+
   describe "period" do
     test "the cohort is the cases opened within it; «ahora» ignores it" do
       ctx = setup!()
