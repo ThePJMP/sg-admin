@@ -199,6 +199,7 @@ Resend) respeta `Profile.wants_task_email?`.
 | `/alerts` | `AttendanceAlertsLive` (regla en solo-lectura; carriles de silencio, recién llegados y en seguimiento) |
 | `/people` | `PeopleLive` — directorio con pulso de 6 semanas |
 | `/consolidation` · `/consolidation/cases/:id` · `/consolidation/capture` | `ConsolidationLive` (bandeja y tablero) · `CaseLive` · `CaptureLive` |
+| `/consolidation/reports` · `/consolidation/metrics` | `ConsolidationReportsLive` (reportes de la semana) · `ConsolidationMetricsLive` (métricas de la ruta, solo coordinación) |
 | `/profiles/:id` | `ProfileLive` — línea de tiempo de `Activity`, hogar, seguimiento |
 | `/events/:id/attendance` · `/groups/:id/attendance` | `AttendanceLive` |
 | `/groups/:id/members` | `MembersLive` |
@@ -341,4 +342,4 @@ Los planes viven en `design_handoff_asistencia/`. Estado:
 | 10d · `CaseReport` y su recordatorio (reporte semanal) | ✅ |
 | 10d · Plazos y envejecidos (`CaseAging`) | ✅ |
 | 10d · Tareas plantilla por paso (`StageTasks`) | ✅ |
-| 10d · Métricas por ruta | ⏳ pendiente |
+| 10d · Métricas por ruta (`TrackMetrics`) | ✅ |

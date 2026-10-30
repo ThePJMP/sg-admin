@@ -373,6 +373,13 @@ defmodule SgAdminWeb.ConsolidationLive do
           </button>
         </div>
         <.link
+          :if={@track && @coordinator?}
+          navigate={~p"/consolidation/metrics?track=#{@track.id}"}
+          class="btn btn-outline btn-sm"
+        >
+          Métricas
+        </.link>
+        <.link
           :if={@track && @track.report_weekday}
           navigate={~p"/consolidation/reports?track=#{@track.id}"}
           class="btn btn-outline btn-sm"

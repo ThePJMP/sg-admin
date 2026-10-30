@@ -9,7 +9,7 @@ decisión de producto posterior a la Etapa 9; **asume 9a–9e mergeadas**.
 > respecto a este plan están en §11 y §12. 10d en curso: el reporte semanal
 > está hecho (ver «10d · reporte semanal»), igual que los plazos y envejecidos
 > (ver «10d · plazos y envejecidos») y las tareas plantilla (ver «10d · tareas
-> por paso»); falta el tablero de métricas.
+> por paso») y el tablero de métricas (ver «10d · métricas»). **10d completa.**
 
 Misma disciplina de siempre: nada de nombres hardcodeados
 (`memory/feedback_no_hardcoded_group_type_names.md`). Lo configurable vive
@@ -727,5 +727,43 @@ regenera las tareas; archivar una plantilla no toca las ya creadas.
   envejecimiento, 3 días de plazo para «Papeleta recibida» y cuatro tareas
   (una por paso, más una de coordinación en «En seguimiento»);
   `priv/repo/seeds.exs` añade un coordinador de ruta antes de abrir los casos.
-- **Pendiente de 10d:** el tablero de métricas.
+
+### 10d · métricas (30 oct 2026)
+
+Hecho: `SgAdmin.FollowUp.TrackMetrics` y `/consolidation/metrics`
+(`ConsolidationMetricsLive` + `MetricsComponents`), diseñada primero como
+mockup y construida tal cual. Derivado al leer, nada guardado.
+
+**Dos vistas de la misma ruta, a propósito.** La *cohorte* son los casos
+abiertos dentro del periodo (90 días, 6 meses, 1 año o todo; por defecto 90):
+resumen, origen, cierres. *Ahora* son todos los casos abiertos hoy, sea cual
+sea su periodo: pasos y envejecidos — un caso viejo y atascado no debe
+desaparecer porque el periodo sea corto.
+
+Definiciones:
+
+- **Primer contacto:** días desde `opened_at` hasta la primera `Activity`
+  humana sobre la persona (las filas de sistema no cuentan, igual que en
+  `CaseAging`; un contacto anterior a la apertura tampoco). Corre desde la
+  apertura **aunque nadie sea responsable todavía**: esa espera es lo que la
+  coordinación quiere ver. Sin contacto, el caso queda fuera de la mediana y
+  del «% en menos de 3 días».
+- **Ciclo:** `opened_at` a `closed_at`, solo cerrados. **Cierre exitoso:**
+  cerrados cuyo motivo tiene `outcome: :success`, sobre los cerrados.
+  Medianas, no promedios, para que un caso rezagado no deforme la cifra.
+- **Origen:** por evento de origen o por fuente (botón), con «Sin evento de
+  origen» / «Sin fuente» para los que no lo traen. Es la tasa de cierre
+  `:success` por celebración que pedía el criterio de aceptación.
+- **Pasos:** casos abiertos, días medios en el paso, plazo si lo hay y
+  cuántos envejecidos. Un paso archivado solo aparece si aún tiene casos.
+  **Cierres:** por resultado y motivo; los motivos archivados se siguen
+  contando.
+
+Quién la ve: la coordinación de la ruta y admin (es lectura de conjunto, con
+casos de personas que quien mira quizá no gestiona). El tablero enlaza con
+«Métricas» solo a ellos. Quien no coordina ninguna ruta vuelve al tablero.
+Sin `?track=`, abre la primera ruta que tenga casos.
+
+**No se hizo:** exportar, comparar periodos ni métricas por responsable o por
+grupo; el avance de requisitos de cierre.
 
