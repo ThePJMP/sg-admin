@@ -18,7 +18,7 @@ defmodule SgAdminWeb.ConsolidationLive do
   use SgAdminWeb, :live_view
 
   alias SgAdmin.{Accounts, FollowUp, Groups}
-  alias SgAdmin.FollowUp.EligibleOwners
+  alias SgAdmin.FollowUp.{CaseAging, EligibleOwners}
   alias SgAdmin.Groups.Queries.GroupSubtree
   alias SgAdminWeb.Helpers.EsDate
 
@@ -28,10 +28,8 @@ defmodule SgAdminWeb.ConsolidationLive do
     {"unassigned", "Sin responsable"},
     {"closure_requested", "Cierre pendiente de aprobar"}
   ]
-  @filter_keys Enum.map(@filters, &elem(&1, 0))
-
-  # Filas de sistema: no cuentan como "última actividad" con la persona.
-  @system_kinds [:handoff, :stage_change, :case_opened, :case_closed, :case_update]
+  @aging_filter {"aging", "Envejecidos"}
+  @filter_keys Enum.map([@aging_filter | @filters], &elem(&1, 0))
 
   @impl true
   def mount(_params, _session, socket) do
@@ -220,6 +218,8 @@ defmodule SgAdminWeb.ConsolidationLive do
         by_stage: %{},
         progress: %{},
         last_activity: %{},
+        aging: %{},
+        aging_enabled?: false,
         coordinator?: false,
         leaders: []
       )
@@ -235,8 +235,11 @@ defmodule SgAdminWeb.ConsolidationLive do
         query: [filter: [track_id: track_id]],
         load: [:owner, :suggested_owner, profile: [memberships: [:group]]]
       )
-      |> Enum.filter(&matches_filter?(&1, socket.assigns.filter, me))
       |> Enum.sort_by(& &1.opened_at, {:asc, DateTime})
+
+    last_activity = CaseAging.last_activity_by_profile(Enum.map(cases, & &1.profile_id))
+    aging = CaseAging.evaluate(cases, last_activity: last_activity)
+    cases = Enum.filter(cases, &matches_filter?(&1, socket.assigns.filter, me, aging))
 
     coordinator? = coordinator?(actor, socket.assigns.current_profile, socket.assigns.track)
 
@@ -247,7 +250,9 @@ defmodule SgAdminWeb.ConsolidationLive do
       selected: MapSet.intersection(socket.assigns.selected, MapSet.new(cases, & &1.id)),
       by_stage: Enum.group_by(cases, & &1.stage_id),
       progress: requirements_progress(cases),
-      last_activity: last_activity_by_profile(Enum.map(cases, & &1.profile_id))
+      last_activity: last_activity,
+      aging: aging,
+      aging_enabled?: aging_enabled?(socket.assigns.track, socket.assigns.stages)
     )
   end
 
@@ -284,12 +289,21 @@ defmodule SgAdminWeb.ConsolidationLive do
   defp track_params(nil), do: []
   defp track_params(track), do: [track: track.id]
 
-  defp matches_filter?(_case, "all", _me), do: true
-  defp matches_filter?(follow_up, "mine", me), do: follow_up.owner_id == me
-  defp matches_filter?(follow_up, "unassigned", _me), do: is_nil(follow_up.owner_id)
+  defp matches_filter?(_case, "all", _me, _aging), do: true
+  defp matches_filter?(follow_up, "mine", me, _aging), do: follow_up.owner_id == me
+  defp matches_filter?(follow_up, "unassigned", _me, _aging), do: is_nil(follow_up.owner_id)
 
-  defp matches_filter?(follow_up, "closure_requested", _me),
+  defp matches_filter?(follow_up, "closure_requested", _me, _aging),
     do: follow_up.status == :closure_requested
+
+  defp matches_filter?(follow_up, "aging", _me, aging), do: aging[follow_up.id].aged?
+
+  # The «Envejecidos» filter only means something once the route or a step
+  # sets a threshold; otherwise it would always be empty.
+  defp aging_enabled?(nil, _stages), do: false
+
+  defp aging_enabled?(track, stages),
+    do: not is_nil(track.aging_days) or Enum.any?(stages, &(not is_nil(&1.sla_days)))
 
   defp group_name(%{profile: %{memberships: memberships}}) do
     memberships
@@ -299,23 +313,10 @@ defmodule SgAdminWeb.ConsolidationLive do
     |> List.first()
   end
 
-  defp last_activity_by_profile([]), do: %{}
-
-  defp last_activity_by_profile(profile_ids) do
-    FollowUp.list_activities!(
-      authorize?: false,
-      query: [
-        filter: [profile_id: [in: profile_ids], not: [kind: [in: @system_kinds]]],
-        select: [:profile_id, :inserted_at]
-      ]
-    )
-    |> Enum.group_by(& &1.profile_id, & &1.inserted_at)
-    |> Map.new(fn {id, dates} -> {id, Enum.max(dates, DateTime)} end)
-  end
-
   # --- rendering helpers ---------------------------------------------
 
-  defp filters, do: @filters
+  defp filters(true), do: @filters ++ [@aging_filter]
+  defp filters(false), do: @filters
 
   defp neighbor(stages, stage_id, offset) do
     index = Enum.find_index(stages, &(&1.id == stage_id))
@@ -358,7 +359,7 @@ defmodule SgAdminWeb.ConsolidationLive do
         </form>
         <div class="flex gap-0.5 overflow-x-auto rounded-[7px] border border-base-300 bg-base-200 p-0.5">
           <button
-            :for={{key, label} <- filters()}
+            :for={{key, label} <- filters(@aging_enabled?)}
             type="button"
             phx-click="filter"
             phx-value-filter={key}
@@ -516,6 +517,24 @@ defmodule SgAdminWeb.ConsolidationLive do
               </div>
               <div class="mt-1.5 text-[11px] text-base-content/70">
                 {last_activity_label(@last_activity[follow_up.profile_id])}
+              </div>
+              <div
+                :if={@aging[follow_up.id].aged?}
+                id={"aged-#{follow_up.id}"}
+                class="mt-1 flex flex-wrap gap-1"
+              >
+                <span
+                  :if={@aging[follow_up.id].aging?}
+                  class="rounded-full bg-[#fff2ef] px-1.5 py-0.5 text-[10px] font-semibold text-[#7c1405]"
+                >
+                  Sin contacto hace {@aging[follow_up.id].idle_days} días
+                </span>
+                <span
+                  :if={@aging[follow_up.id].over_sla?}
+                  class="rounded-full bg-[#fff2ef] px-1.5 py-0.5 text-[10px] font-semibold text-[#7c1405]"
+                >
+                  Pasó el plazo del paso ({@aging[follow_up.id].stage_days} días)
+                </span>
               </div>
               <div
                 :if={@progress[follow_up.id]}

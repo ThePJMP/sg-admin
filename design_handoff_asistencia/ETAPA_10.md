@@ -7,8 +7,8 @@ decisión de producto posterior a la Etapa 9; **asume 9a–9e mergeadas**.
 
 > **Estado:** 10a, 10b y 10c implementadas (1–2 oct 2026). Las desviaciones
 > respecto a este plan están en §11 y §12. 10d en curso: el reporte semanal
-> está hecho (ver «10d · reporte semanal»); faltan plazos, tareas plantilla y
-> métricas.
+> está hecho (ver «10d · reporte semanal»), igual que los plazos y envejecidos
+> (ver «10d · plazos y envejecidos»); faltan tareas plantilla y métricas.
 
 Misma disciplina de siempre: nada de nombres hardcodeados
 (`memory/feedback_no_hardcoded_group_type_names.md`). Lo configurable vive
@@ -642,6 +642,29 @@ a §12:
   (`TaskDigest`) suma los reportes pendientes del responsable y envía un
   solo correo con tareas vencidas y reportes; respeta `wants_task_email?`.
   Insiste cada día hasta que se entregue, igual que con las tareas.
-- **Pendiente de 10d:** plazos (`sla_days`, `aging_days`) y carril
-  «Envejecidos», tareas plantilla por etapa y tablero de métricas.
+- **Pendiente de 10d:** tareas plantilla por etapa y tablero de métricas.
+
+### 10d · plazos y envejecidos (30 oct 2026)
+
+Hecho: `FollowUpTrack.aging_days`, `ConsolidationStage.sla_days`, el módulo
+`SgAdmin.FollowUp.CaseAging` y el filtro «Envejecidos» del tablero. Concreto:
+
+- **Dos señales independientes y opcionales.** *Sin contacto*: la persona
+  lleva `aging_days` días o más sin contacto humano (cualquier `Activity` que
+  no sea fila de sistema: `handoff`, `stage_change`, `case_*`), contados
+  desde el último contacto o, si no hay, desde que se abrió el caso. *Plazo
+  del paso*: el caso lleva **más de** `sla_days` días en su etapa, contados
+  desde su último `:stage_change` o desde que se abrió. Cambiar de paso
+  reinicia el reloj del plazo, no el de contacto.
+- **Derivado al leer**, nunca guardado, y fuera del motor de
+  `AttendanceAlerts`. `CaseAging.evaluate/2` es por lote: dos consultas para
+  cualquier número de casos. Comparte con el tablero la consulta de último
+  contacto (`last_activity_by_profile/1`).
+- **Tablero:** cada tarjeta envejecida lleva «Sin contacto hace N días»
+  y/o «Pasó el plazo del paso (N días)». El filtro «Envejecidos» solo aparece
+  si la ruta o algún paso tiene umbral (sin umbrales siempre estaría vacío).
+- **Admin:** campo «Envejece tras N días sin contacto» en la cabecera de la
+  ruta y «Plazo N días» por paso; vacío o ≤ 0 lo quita.
+- **No se hizo:** notificar por correo los casos envejecidos (se puede sumar
+  al digest como los reportes) ni contarlos en la navegación.
 

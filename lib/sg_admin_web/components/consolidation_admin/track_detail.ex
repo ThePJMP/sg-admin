@@ -100,6 +100,20 @@ defmodule SgAdminWeb.ConsolidationAdmin.TrackDetail do
             </select>
           </label>
         </form>
+        <form id="aging-days-form" phx-change="set_aging_days" phx-debounce="blur">
+          <label class="flex items-center gap-2 whitespace-nowrap text-[13px] font-medium">
+            Envejece tras
+            <input
+              type="number"
+              name="days"
+              min="1"
+              value={@track.aging_days}
+              placeholder="—"
+              aria-label="Días sin contacto para considerar envejecido un seguimiento"
+              class="h-8 w-16 rounded-[7px] border border-base-300 bg-base-100 px-2 text-sm"
+            /> días sin contacto
+          </label>
+        </form>
         <button
           type="button"
           phx-click="archive_track"

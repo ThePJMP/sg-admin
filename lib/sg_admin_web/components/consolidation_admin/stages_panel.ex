@@ -56,6 +56,24 @@ defmodule SgAdminWeb.ConsolidationAdmin.StagesPanel do
               class="h-8 w-full rounded-[7px] border border-transparent bg-transparent px-2 text-sm font-semibold hover:border-base-300 focus:border-[#bab6b6]"
             />
           </form>
+          <form
+            :if={!stage.archived_at}
+            id={"sla-stage-#{stage.id}"}
+            phx-change="set_sla_days"
+            phx-debounce="blur"
+            class="flex items-center gap-1.5 whitespace-nowrap text-xs text-base-content/70"
+          >
+            <input type="hidden" name="stage_id" value={stage.id} /> Plazo
+            <input
+              type="number"
+              name="days"
+              min="1"
+              value={stage.sla_days}
+              placeholder="—"
+              aria-label={"Plazo en días del paso #{stage.name}"}
+              class="h-7 w-14 rounded-[7px] border border-base-300 bg-base-100 px-1.5 text-xs"
+            /> días
+          </form>
           <label
             :if={@reports? and !stage.archived_at}
             class="flex items-center gap-1.5 whitespace-nowrap text-xs text-base-content/70"

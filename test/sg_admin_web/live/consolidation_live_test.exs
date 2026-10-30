@@ -185,6 +185,61 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
     end
   end
 
+  describe "Envejecidos (ETAPA_10.md §8, 10d)" do
+    setup %{conn: conn} do
+      admin = admin_actor()
+      group = create_group!(admin, "Los Olivos")
+      {leader, _} = leader_of!(admin, group)
+      %{track: track, stages: [first, _second]} = track!(admin, group.organization_id)
+
+      old_case =
+        open_case!(admin, track, person_in!(admin, group, "Ana Antigua"), %{
+          opened_at: DateTime.add(DateTime.utc_now(), -10 * 86_400, :second)
+        })
+
+      fresh_case = open_case!(admin, track, person_in!(admin, group, "Beto Reciente"))
+
+      %{
+        conn: conn,
+        admin: admin,
+        leader: leader,
+        track: track,
+        first: first,
+        old_case: old_case,
+        fresh_case: fresh_case
+      }
+    end
+
+    test "the filter and the badges appear once the route sets a threshold", ctx do
+      {:ok, view, _html} = ctx.conn |> log_in_user(ctx.leader) |> live(~p"/consolidation")
+
+      refute has_element?(view, "button", "Envejecidos")
+      refute has_element?(view, "#aged-#{ctx.old_case.id}")
+
+      FollowUp.update_follow_up_track!(ctx.track, %{aging_days: 5}, actor: ctx.admin)
+
+      {:ok, view, _html} = ctx.conn |> log_in_user(ctx.leader) |> live(~p"/consolidation")
+
+      assert has_element?(view, "#aged-#{ctx.old_case.id}", "Sin contacto hace 10 días")
+      refute has_element?(view, "#aged-#{ctx.fresh_case.id}")
+
+      view |> element("button", "Envejecidos") |> render_click()
+
+      assert has_element?(view, "#card-#{ctx.old_case.id}")
+      refute has_element?(view, "#card-#{ctx.fresh_case.id}")
+    end
+
+    test "a step deadline marks the case that exceeds it", ctx do
+      FollowUp.update_consolidation_stage!(ctx.first, %{sla_days: 3}, actor: ctx.admin)
+
+      {:ok, view, _html} = ctx.conn |> log_in_user(ctx.leader) |> live(~p"/consolidation")
+
+      assert has_element?(view, "#aged-#{ctx.old_case.id}", "Pasó el plazo del paso (10 días)")
+      refute has_element?(view, "#aged-#{ctx.fresh_case.id}")
+      assert has_element?(view, "button", "Envejecidos")
+    end
+  end
+
   test "a card shows required-criteria progress only when the track has criteria", %{conn: conn} do
     admin = admin_actor()
     group = create_group!(admin, "Los Olivos")
@@ -493,6 +548,23 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
 
       view |> form("#report-weekday-form", %{weekday: ""}) |> render_change()
       assert is_nil(Ash.reload!(ctx.a, actor: ctx.admin).report_weekday)
+    end
+
+    test "aging days on the route and a deadline per step are set and cleared", ctx do
+      {:ok, view, _html} = live(ctx.conn, ~p"/admin/consolidation?track=#{ctx.a.id}")
+
+      view |> form("#aging-days-form", %{days: "7"}) |> render_change()
+      assert Ash.reload!(ctx.a, actor: ctx.admin).aging_days == 7
+
+      [stage | _] = FollowUp.list_track_stages!(ctx.a.id, actor: ctx.admin)
+      view |> form("#sla-stage-#{stage.id}", %{days: "3"}) |> render_change()
+      assert Ash.reload!(stage, actor: ctx.admin).sla_days == 3
+
+      view |> form("#sla-stage-#{stage.id}", %{days: ""}) |> render_change()
+      assert is_nil(Ash.reload!(stage, actor: ctx.admin).sla_days)
+
+      view |> form("#aging-days-form", %{days: "0"}) |> render_change()
+      assert is_nil(Ash.reload!(ctx.a, actor: ctx.admin).aging_days)
     end
 
     test "renaming a track saves it, and a duplicate name is rejected", ctx do

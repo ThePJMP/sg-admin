@@ -138,6 +138,14 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
     {:noreply, reload_tracks(socket)}
   end
 
+  def handle_event("set_aging_days", %{"days" => days}, socket) do
+    FollowUp.update_follow_up_track!(socket.assigns.track, %{aging_days: positive_days(days)},
+      actor: socket.assigns.current_user
+    )
+
+    {:noreply, reload_tracks(socket)}
+  end
+
   def handle_event("archive_track", _params, socket) do
     FollowUp.destroy_follow_up_track!(socket.assigns.track, actor: socket.assigns.current_user)
     {:noreply, push_patch(socket, to: ~p"/admin/consolidation")}
@@ -190,6 +198,14 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
     end
 
     {:noreply, load_track(socket)}
+  end
+
+  def handle_event("set_sla_days", %{"stage_id" => id, "days" => days}, socket) do
+    FollowUp.update_consolidation_stage!(find_stage(socket, id), %{sla_days: positive_days(days)},
+      actor: socket.assigns.current_user
+    )
+
+    {:noreply, reload_tracks(socket)}
   end
 
   def handle_event("toggle_requires_report", %{"id" => id}, socket) do
@@ -355,6 +371,14 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
       if stage.position != position,
         do: FollowUp.update_consolidation_stage!(stage, %{position: position}, actor: actor)
     end)
+  end
+
+  # A blank or non-positive field clears the threshold.
+  defp positive_days(value) do
+    case Integer.parse(String.trim(value)) do
+      {days, ""} when days > 0 -> days
+      _ -> nil
+    end
   end
 
   defp find_stage(socket, id), do: Enum.find(socket.assigns.stages, &(&1.id == id))
