@@ -143,6 +143,36 @@ defmodule SgAdminWeb.GroupDashboardLiveTest do
     assert has_element?(view, "*", "1")
   end
 
+  test "the week-by-week matrix shows each member's status per meeting", %{conn: conn} do
+    admin = admin_actor()
+    group = create_group!(admin)
+    ana = create_member!(admin, group, "Ana")
+    beto = create_member!(admin, group, "Beto")
+    event = create_tracked_event!(admin, group)
+
+    meeting =
+      Meeting
+      |> Ash.Changeset.for_create(
+        :create,
+        %{group_id: group.id, event_id: event.id, week_date: ~D[2026-07-13]},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    mark_attendance!(admin, meeting, ana.id, :present)
+    mark_attendance!(admin, meeting, beto.id, :absent)
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/groups/#{group.id}/dashboard")
+
+    matrix = "#matrix-#{event.id}"
+    assert has_element?(view, "#{matrix}-row-#{ana.id} span[data-status=present]")
+    assert has_element?(view, "#{matrix}-row-#{beto.id} span[data-status=absent]")
+    assert has_element?(view, matrix, "Presente")
+  end
+
   test "surfaces a member with low attendance in the cross-event alerts list", %{conn: conn} do
     admin = admin_actor()
     group = create_group!(admin)

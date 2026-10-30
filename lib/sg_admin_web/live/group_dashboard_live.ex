@@ -12,6 +12,7 @@ defmodule SgAdminWeb.GroupDashboardLive do
   alias SgAdmin.Groups.{AttendanceThresholds, EventAttendanceReport}
   alias SgAdminWeb.ActivityFeedComponents
   alias SgAdminWeb.Components.GroupSwitcher
+  alias SgAdminWeb.GroupDashboardComponents
   alias SgAdmin.Groups.EventScope
   alias SgAdmin.Groups.TrackedEvents
   alias SgAdminWeb.Helpers.GroupTrackedEvents
@@ -65,7 +66,7 @@ defmodule SgAdminWeb.GroupDashboardLive do
         event = Ash.load!(event, [:group, :organization], actor: actor, authorize?: false)
         report = EventAttendanceReport.by_member(event, actor)
         group_rows = Enum.filter(report.rows, &(&1.membership.group_id == group.id))
-        build_event_summary(event, group_rows, shared_event_ids, group)
+        build_event_summary(event, report, group_rows, shared_event_ids, group)
       end)
 
     all_alerts =
@@ -129,9 +130,10 @@ defmodule SgAdminWeb.GroupDashboardLive do
     |> Enum.sort_by(& &1.name)
   end
 
-  defp build_event_summary(event, group_rows, shared_event_ids, group) do
+  defp build_event_summary(event, report, group_rows, shared_event_ids, group) do
     %{
       event: event,
+      weeks: report.weeks,
       rows: group_rows,
       average_percent: average(group_rows),
       alerts: alerts(group_rows),
@@ -332,7 +334,12 @@ defmodule SgAdminWeb.GroupDashboardLive do
               <div class="card-body p-4">
                 <div class="flex items-start justify-between gap-4">
                   <div class="min-w-0">
-                    <h2 class="font-semibold">{summary.event.title || summary.scope_name}</h2>
+                    <h2 class="font-semibold">
+                      {summary.event.title || summary.scope_name}
+                      <span :if={summary.event.defines_presence?} class="badge badge-sm badge-primary ml-1">
+                        define presencia
+                      </span>
+                    </h2>
                     <p :if={summary.event.title} class="text-xs opacity-70">{summary.scope_name}</p>
                   </div>
                   <div class="flex items-center gap-3 shrink-0">
@@ -375,6 +382,17 @@ defmodule SgAdminWeb.GroupDashboardLive do
                   </div>
                   <p class="text-xs opacity-70">última reunión</p>
                 </div>
+
+                <details :if={summary.weeks != []} class="mt-3">
+                  <summary class="link cursor-pointer text-sm">Matriz por semana</summary>
+                  <div class="mt-3">
+                    <GroupDashboardComponents.attendance_matrix
+                      id={"matrix-#{summary.event.id}"}
+                      weeks={summary.weeks}
+                      rows={summary.rows}
+                    />
+                  </div>
+                </details>
 
                 <div class="flex gap-3 mt-3">
                   <.link navigate={summary.dashboard_path} class="link text-sm">Ver panel completo</.link>
