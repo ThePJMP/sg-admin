@@ -55,7 +55,7 @@ defmodule SgAdmin.MixProject do
       {:cinder, "~> 0.16"},
       {:usage_rules, "~> 1.0", only: [:dev]},
       {:ash_paper_trail, "~> 0.6"},
-      {:tidewave, "~> 0.8", only: [:dev]},
+      {:tidewave, "~> 0.9", only: [:dev]},
       {:live_debugger, "~> 1.0", only: [:dev]},
       {:ash_archival, "~> 2.0"},
       {:oban_web, "~> 2.0"},

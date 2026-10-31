@@ -23,9 +23,10 @@ config :sg_admin, SgAdmin.Repo,
 #
 #     PHX_HOST=7rzs9zzq-4000.usw3.devtunnels.ms mix phx.server
 #
-# PHX_SCHEME/PHX_PORT default to the https/443 that tunnels use; unset PHX_HOST
-# falls back to the normal http://localhost:4000.
-tunnel_host = System.get_env("PHX_HOST")
+# PHX_SCHEME/PHX_PORT default to the https/443 that tunnels use; unset or
+# "localhost" PHX_HOST falls back to the normal http://localhost:4000.
+tunnel_host =
+  System.get_env("PHX_HOST") |> then(&if(&1 in [nil, "", "localhost"], do: nil, else: &1))
 
 config :sg_admin, SgAdminWeb.Endpoint,
   # Binding to loopback ipv4 address prevents access from other machines.
