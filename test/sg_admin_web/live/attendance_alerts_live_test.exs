@@ -182,6 +182,43 @@ defmodule SgAdminWeb.AttendanceAlertsLiveTest do
     assert length(contacts) == 1
   end
 
+  test "Hoy offers WhatsApp and Llamar on each alert, logs the contact and can undo it",
+       %{conn: conn} do
+    %{leader: leader, ana: ana} = disconnecting_setup()
+
+    Profile
+    |> Ash.get!(ana.profile_id, authorize?: false)
+    |> Ash.Seed.update!(%{phone: "+5215512345678"})
+
+    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/")
+
+    assert has_element?(view, "#home-wa-#{ana.profile_id}[href^='https://wa.me/5215512345678']")
+    assert has_element?(view, "#home-call-#{ana.profile_id}[href='tel:+5215512345678']")
+
+    # the colocated JS hook pushes this when the link is tapped
+    render_hook(view, "log-contact", %{
+      "profile" => ana.profile_id,
+      "kind" => "message",
+      "body" => "WhatsApp · prueba"
+    })
+
+    assert has_element?(view, "#home-alert-#{ana.profile_id}", "Contactado")
+    refute has_element?(view, "#home-wa-#{ana.profile_id}")
+
+    logged = fn ->
+      SgAdmin.FollowUp.Activity
+      |> Ash.Query.filter(profile_id == ^ana.profile_id and kind == :message)
+      |> Ash.read!(authorize?: false)
+    end
+
+    assert length(logged.()) == 1
+
+    view |> element("#home-alert-#{ana.profile_id} button", "Deshacer") |> render_click()
+
+    assert has_element?(view, "#home-wa-#{ana.profile_id}")
+    assert logged.() == []
+  end
+
   test "the owner picker is prominent without an owner and compact once assigned",
        %{conn: conn} do
     %{leader: leader, ana: ana} = disconnecting_setup()

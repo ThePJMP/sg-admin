@@ -35,7 +35,7 @@ Este checklist se va marcando aquí; al cerrar cada fase también se actualiza l
   - Subir los `text-[10px]/[11px]/text-xs` que llevan información (no los decorativos) en esa pantalla.
   - Test: `attendance_live_test.exs` existente sigue pasando; añadir aserción de que los botones de estado traen el texto «Presente»/«Ausente».
   - Verificación visual: en un teléfono o emulador a 360 px (lo pide `UX_ANALISIS.md`: tamaños de toque pendientes de validar en dispositivo real).
-- [ ] 1.3 **Alertas de Hoy accionables** (`home_metrics_components.ex:274-314`)
+- [x] 1.3 **Alertas de Hoy accionables** *(hecho: botones WhatsApp y Llamar de 44 px que registran el contacto; «Contactado · Deshacer»; el hook `.LogContact` vive en `home_metrics_components.ex`, separado del de `/alerts` y de perfil — 3 usos, extraer a un componente común queda como deuda opcional)* (`home_metrics_components.ex:274-314`)
   - Cada fila: dos botones grandes «WhatsApp» y «Llamar» (`tel:`), reusando `ContactLinks.whatsapp/3` y el hook `.LogWhatsappContact` de `alerts_components.ex`. Para no duplicar el hook, extraerlo a un componente compartido solo si ya hay dos usos reales.
   - Tras contactar, ocultar la fila / mostrar «Contactado · Deshacer» igual que en `/alerts`.
   - Test: `home_live_test.exs` — click en WhatsApp registra la actividad (`FollowUp.log_activity`, como en `profile_live.ex` `log-contact`).

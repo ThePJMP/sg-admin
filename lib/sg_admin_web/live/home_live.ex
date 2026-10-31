@@ -45,6 +45,7 @@ defmodule SgAdminWeb.HomeLive do
        admin_summary: admin_summary,
        leads_network?: leads_network?,
        panel: nil,
+       contacted: %{},
        page_title: "Panel"
      )
      |> assign_pending_tasks()
@@ -98,6 +99,40 @@ defmodule SgAdminWeb.HomeLive do
       {:noreply, socket}
     else
       {:noreply, push_patch(socket, to: panel_path(socket, week: Date.to_iso8601(week)))}
+    end
+  end
+
+  # WhatsApp / llamada desde una alerta de Hoy: el hook `.LogContact` avisa al
+  # tocar y aquí queda registrada como Activity; «Deshacer» solo en esta sesión.
+  def handle_event("log-contact", %{"profile" => profile_id, "kind" => kind} = params, socket)
+      when kind in ~w(call message) do
+    case FollowUp.log_activity(
+           %{kind: String.to_existing_atom(kind), profile_id: profile_id, body: params["body"]},
+           actor: socket.assigns.current_user
+         ) do
+      {:ok, activity} ->
+        {:noreply,
+         socket
+         |> update(:contacted, &Map.put(&1, profile_id, activity.id))
+         |> put_flash(:info, "Contacto registrado.")}
+
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, "No se pudo registrar el contacto.")}
+    end
+  end
+
+  def handle_event("undo-contact", %{"profile" => profile_id}, socket) do
+    actor = socket.assigns.current_user
+
+    with activity_id when is_binary(activity_id) <- socket.assigns.contacted[profile_id],
+         {:ok, activity} <- FollowUp.get_activity(activity_id, actor: actor),
+         :ok <- FollowUp.destroy_activity(activity, actor: actor) do
+      {:noreply,
+       socket
+       |> update(:contacted, &Map.delete(&1, profile_id))
+       |> put_flash(:info, "Contacto deshecho.")}
+    else
+      _ -> {:noreply, put_flash(socket, :error, "No se pudo deshacer.")}
     end
   end
 
@@ -233,7 +268,11 @@ defmodule SgAdminWeb.HomeLive do
 
       <div :if={@view != :metrics} class="mb-4 flex flex-col gap-4">
         <HomeComponents.attendance_cta :if={@can_take_attendance?} path={@cta_path} />
-        <HomeMetricsComponents.alerts_card panel={@panel} />
+        <HomeMetricsComponents.alerts_card
+          panel={@panel}
+          contacted={@contacted}
+          leader_name={@current_profile.name}
+        />
         <HomeComponents.pending_tasks_card tasks={@pending_tasks} />
         <details id="my-activities-fold" class="group">
           <summary class="cursor-pointer select-none px-1 py-2 text-sm font-semibold text-base-content/70">

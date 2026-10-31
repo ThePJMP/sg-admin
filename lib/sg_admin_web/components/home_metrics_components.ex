@@ -8,6 +8,7 @@ defmodule SgAdminWeb.HomeMetricsComponents do
   use SgAdminWeb, :html
 
   alias SgAdmin.Groups.AttendanceThresholds
+  alias SgAdminWeb.ContactLinks
   alias SgAdminWeb.Helpers.EsDate
 
   @doc "KPI row: compliance, delta vs. the previous period, groups reported, people in alert."
@@ -268,8 +269,10 @@ defmodule SgAdminWeb.HomeMetricsComponents do
     """
   end
 
-  @doc "People in alert (disconnecting or dropped from the event)."
+  @doc "People in alert (disconnecting or dropped from the event), each with a one-tap WhatsApp / call that logs the contact."
   attr :panel, :map, required: true
+  attr :contacted, :map, default: %{}, doc: "profile_id => activity_id logged this session"
+  attr :leader_name, :string, default: nil
 
   def alerts_card(assigns) do
     ~H"""
@@ -285,25 +288,75 @@ defmodule SgAdminWeb.HomeMetricsComponents do
         {alert_summary_line(@panel.alerts)}
       </div>
       <div class="flex flex-col gap-1.5">
-        <button
+        <div
           :for={alert <- Enum.take(@panel.alerts.alerts, 3)}
-          type="button"
-          phx-click={JS.navigate(~p"/profiles/#{alert.profile.id}")}
-          class="flex items-center justify-between gap-2.5 rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-2 text-left hover:border-base-content/25 hover:bg-base-200"
+          id={"home-alert-#{alert.profile.id}"}
+          class="flex flex-col gap-2 rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-2"
         >
-          <span class="min-w-0">
-            <span class="block text-[13px] font-semibold">{alert.profile.name}</span>
-            <span class="block truncate text-xs text-base-content/70">
-              {alert_context_line(alert)}
+          <.link
+            navigate={~p"/profiles/#{alert.profile.id}"}
+            class="flex items-center justify-between gap-2.5 text-left"
+          >
+            <span class="min-w-0">
+              <span class="block text-[15px] font-semibold">{alert.profile.name}</span>
+              <span class="block truncate text-xs text-base-content/70">
+                {alert_context_line(alert)}
+              </span>
             </span>
-          </span>
-          <span class={[
-            "flex-none rounded-full px-2 py-0.5 text-[10px] font-semibold",
-            alert_tone(alert.level)
-          ]}>
-            {alert_weeks_label(alert)}
-          </span>
-        </button>
+            <span class={[
+              "flex-none rounded-full px-2 py-0.5 text-[10px] font-semibold",
+              alert_tone(alert.level)
+            ]}>
+              {alert_weeks_label(alert)}
+            </span>
+          </.link>
+          <div :if={@contacted[alert.profile.id]} class="flex items-center gap-2 text-sm">
+            <span class="font-semibold text-base-content/70">✓ Contactado</span>
+            <button
+              type="button"
+              phx-click="undo-contact"
+              phx-value-profile={alert.profile.id}
+              class="link text-xs text-base-content/70"
+            >
+              Deshacer
+            </button>
+          </div>
+          <div
+            :if={!@contacted[alert.profile.id] && is_binary(alert.profile.phone)}
+            class="flex gap-2"
+          >
+            <a
+              id={"home-wa-#{alert.profile.id}"}
+              phx-hook=".LogContact"
+              data-profile={alert.profile.id}
+              data-kind="message"
+              data-body={"WhatsApp · #{ContactLinks.template(:follow_up)}"}
+              href={
+                ContactLinks.whatsapp(alert.profile.phone, :follow_up, %{
+                  name: alert.profile.first_name || alert.profile.name,
+                  leader: @leader_name,
+                  group: alert.membership.group.name
+                })
+              }
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-sm btn-primary h-11 flex-1 rounded-[7px] text-sm"
+            >
+              WhatsApp
+            </a>
+            <a
+              id={"home-call-#{alert.profile.id}"}
+              phx-hook=".LogContact"
+              data-profile={alert.profile.id}
+              data-kind="call"
+              data-body="Llamada"
+              href={"tel:#{alert.profile.phone}"}
+              class="btn btn-sm h-11 flex-1 rounded-[7px] text-sm"
+            >
+              Llamar
+            </a>
+          </div>
+        </div>
         <p
           :if={@panel.alerts.alerts == []}
           class="py-3 text-center text-xs text-base-content/70"
@@ -311,6 +364,19 @@ defmodule SgAdminWeb.HomeMetricsComponents do
           Todo al día: nadie necesita contacto por ahora.
         </p>
       </div>
+      <script :type={Phoenix.LiveView.ColocatedHook} name=".LogContact">
+        export default {
+          mounted() {
+            this.el.addEventListener("click", () => {
+              this.pushEvent("log-contact", {
+                profile: this.el.dataset.profile,
+                kind: this.el.dataset.kind,
+                body: this.el.dataset.body
+              })
+            })
+          }
+        }
+      </script>
     </div>
     """
   end
