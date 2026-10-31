@@ -447,7 +447,7 @@ defmodule SgAdminWeb.ProfileComponents do
   defp membership_label(membership) do
     role =
       case membership.role do
-        r when r in [:leader, :sub_leader, :coordinator] -> "líder"
+        r when r in [:leader, :coordinator] -> "líder"
         _ -> "miembro"
       end
 

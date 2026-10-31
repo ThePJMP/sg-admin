@@ -57,7 +57,7 @@ defmodule SgAdminWeb.MembersLive do
       |> Enum.sort_by(&{row_rank(&1), &1.profile.name})
 
     leadership =
-      for role <- [:coordinator, :leader, :sub_leader] do
+      for role <- [:coordinator, :leader] do
         {role,
          Enum.filter(
            memberships,

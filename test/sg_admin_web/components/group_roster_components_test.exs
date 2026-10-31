@@ -8,8 +8,8 @@ defmodule SgAdminWeb.GroupRosterComponentsTest do
   defp leadership(user_id \\ "u1") do
     [
       {:coordinator, []},
-      {:leader, [%{role: :leader, profile: %{name: "Ana Lider", user_id: user_id}}]},
-      {:sub_leader, [%{role: :sub_leader, profile: %{name: "Beto Sub", user_id: nil}}]}
+      {:leader,
+       [%{role: :leader, label: "Sublíder", profile: %{name: "Ana Lider", user_id: user_id}}]}
     ]
   end
 
@@ -29,7 +29,7 @@ defmodule SgAdminWeb.GroupRosterComponentsTest do
       html = render_component(&Components.leadership_section/1, leadership_assigns())
 
       assert html =~ "Ana Lider"
-      assert html =~ "Beto Sub"
+      assert html =~ "· Sublíder"
       assert html =~ "Sin asignar"
       assert html =~ "Grupo pequeño"
     end
@@ -61,7 +61,7 @@ defmodule SgAdminWeb.GroupRosterComponentsTest do
     end
 
     test "flags a leader without an account in red" do
-      leadership = [{:leader, [%{role: :leader, profile: %{name: "Sin Cuenta", user_id: nil}}]}]
+      leadership = [{:leader, [%{role: :leader, label: nil, profile: %{name: "Sin Cuenta", user_id: nil}}]}]
 
       html =
         render_component(
@@ -189,9 +189,6 @@ defmodule SgAdminWeb.GroupRosterComponentsTest do
       assert Components.access_label(%{role: :leader, profile: %{user_id: "u"}}) ==
                "Líder de grupo"
 
-      assert Components.access_label(%{role: :sub_leader, profile: %{user_id: "u"}}) ==
-               "Sub-líder"
-
       assert Components.access_label(%{role: :coordinator, profile: %{user_id: "u"}}) ==
                "Coordinador"
 
@@ -204,7 +201,7 @@ defmodule SgAdminWeb.GroupRosterComponentsTest do
                Components.leadership_status(%{role: :leader, profile: %{user_id: nil}})
 
       assert {:tag, "Sin cuenta"} =
-               Components.leadership_status(%{role: :sub_leader, profile: %{user_id: nil}})
+               Components.leadership_status(%{role: :coordinator, profile: %{user_id: nil}})
 
       assert {:tag, "Líder de grupo"} =
                Components.leadership_status(%{role: :leader, profile: %{user_id: "u"}})

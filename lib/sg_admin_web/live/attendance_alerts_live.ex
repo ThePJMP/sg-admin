@@ -67,7 +67,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
             query: [
               filter: [
                 group_id: [in: group_ids],
-                role: [in: [:leader, :sub_leader, :coordinator]],
+                role: [in: SgAdmin.Groups.Roles.leader_roles()],
                 active: true
               ],
               load: [:profile]

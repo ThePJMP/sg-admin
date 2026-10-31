@@ -67,7 +67,7 @@ defmodule SgAdminWeb.AdminGroupLive do
     # design "Responsables": every leadership role, each with its people
     # (roles are named by the GroupType — see role_label/2).
     leadership =
-      for role <- [:coordinator, :leader, :sub_leader] do
+      for role <- [:coordinator, :leader] do
         {role, Enum.filter(memberships, &(&1.role == role))}
       end
 
@@ -211,7 +211,7 @@ defmodule SgAdminWeb.AdminGroupLive do
   # never touches another's (no demotion — that was the old single-leader
   # model). "Responsables" is the read-out; this is where it's set.
   def handle_event("set_role", %{"id" => membership_id, "role" => role}, socket)
-      when role in ~w(member sub_leader leader coordinator) do
+      when role in ~w(member leader coordinator) do
     actor = socket.assigns.current_user
     membership = Enum.find(socket.assigns.memberships, &(&1.id == membership_id))
 
@@ -221,6 +221,22 @@ defmodule SgAdminWeb.AdminGroupLive do
      socket
      |> put_flash(:info, "#{membership.profile.name}: rol actualizado")
      |> load()}
+  end
+
+  # `label` is display-only and `responsible?` only marks the point person —
+  # neither changes what the person may do (that's `role`).
+  def handle_event("set_details", %{"id" => membership_id} = params, socket) do
+    actor = socket.assigns.current_user
+    membership = Enum.find(socket.assigns.memberships, &(&1.id == membership_id))
+
+    attrs = %{
+      label: params |> Map.get("label", "") |> String.trim() |> blank(),
+      responsible?: params["responsible"] == "true"
+    }
+
+    Groups.update_membership!(membership, attrs, actor: actor)
+
+    {:noreply, load(socket)}
   end
 
   # --- Sacar del grupo: confirmación en la propia fila, sin modal --------------
@@ -384,8 +400,7 @@ defmodule SgAdminWeb.AdminGroupLive do
 
   defp role_rank(:coordinator), do: 0
   defp role_rank(:leader), do: 1
-  defp role_rank(:sub_leader), do: 2
-  defp role_rank(_), do: 3
+  defp role_rank(_), do: 2
 
   @impl true
   def render(assigns) do

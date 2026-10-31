@@ -88,7 +88,7 @@ defmodule SgAdminWeb.Layouts do
   attr :can_take_attendance?, :boolean,
     default: true,
     doc:
-      "whether to show \"Tomar asistencia\" in the nav (§14: hidden for a pure Sublíder). Assigned by SgAdminWeb.LiveUserAuth's :assign_can_take_attendance on_mount."
+      "whether to show \"Tomar asistencia\" in the nav. Assigned by SgAdminWeb.LiveUserAuth's :assign_can_take_attendance on_mount."
 
   attr :crumb, :string,
     default: nil,

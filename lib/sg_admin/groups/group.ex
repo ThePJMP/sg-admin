@@ -188,9 +188,10 @@ defmodule SgAdmin.Groups.Group do
     has_many :leader_memberships, SgAdmin.Groups.Membership do
       source_attribute :id
       destination_attribute :group_id
+      # Keep in sync with SgAdmin.Groups.Roles.leader_roles/0 (DSL filters need a literal).
 
       filter expr(
-               role in [:leader, :sub_leader, :coordinator] and active == true and
+               role in [:leader, :coordinator] and active == true and
                  approval_status == :approved
              )
     end

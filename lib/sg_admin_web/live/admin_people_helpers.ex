@@ -11,7 +11,7 @@ defmodule SgAdminWeb.AdminPeopleHelpers do
   (see the project's memory on this).
   """
 
-  @leader_roles [:leader, :sub_leader, :coordinator]
+  @leader_roles SgAdmin.Groups.Roles.leader_roles()
 
   @doc "The membership roles that count as leading a group."
   def leader_roles, do: @leader_roles

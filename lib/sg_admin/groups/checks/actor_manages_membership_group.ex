@@ -2,7 +2,7 @@ defmodule SgAdmin.Groups.Checks.ActorManagesMembershipGroup do
   @moduledoc """
   FilterCheck for Membership read policy: only allows reading memberships
   for groups the actor manages — groups they directly lead (as
-  leader/sub_leader/coordinator) or any of their descendants.
+  leader/coordinator) or any of their descendants.
 
   This is the read-safe counterpart to `ActorManagesGroupRecursively` (a
   SimpleCheck). SimpleCheck is called with the Ash.Query as subject for read
@@ -13,7 +13,7 @@ defmodule SgAdmin.Groups.Checks.ActorManagesMembershipGroup do
   use Ash.Policy.FilterCheck
   require Ash.Query
 
-  @default_roles [:leader, :sub_leader, :coordinator]
+  @default_roles SgAdmin.Groups.Roles.leader_roles()
   @max_hops 10
   @context_key :actor_managed_group_ids
 
@@ -59,7 +59,7 @@ defmodule SgAdmin.Groups.Checks.ActorManagesMembershipGroup do
   @doc """
   The set of group ids `profile_id` manages: groups they directly lead
   through an active, approved `Membership` (`roles`, default
-  leader/sub_leader/coordinator) plus all descendants of
+  leader/coordinator) plus all descendants of
   those groups. Shared with `ActorManagesProfileGroups`, which needs the
   same "leads this subtree" semantics for a `Profile` (rather than a
   `Membership`) read policy.

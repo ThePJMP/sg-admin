@@ -1,6 +1,6 @@
 defmodule SgAdmin.Groups.Checks.ActorManagesGroupRecursively do
   @moduledoc """
-  True when the actor's `Profile` is a leader (`:leader`, `:sub_leader`, or
+  True when the actor's `Profile` is a leader (`:leader` or
   `:coordinator`) of the given `Group`, or of any of its ancestors, walked
   via `parent_id`.
 
@@ -37,7 +37,7 @@ defmodule SgAdmin.Groups.Checks.ActorManagesGroupRecursively do
   routes through `MeetingAttendanceGroup`/`MeetingAttendanceTitle` above
   and stays organizer-only.
 
-  Accepts a `:roles` option (default `[:leader, :sub_leader, :coordinator]`)
+  Accepts a `:roles` option (default `Roles.leader_roles/0`)
   to narrow which membership roles count as "leading" the group — e.g.
   `{__MODULE__, roles: [:coordinator]}` restricts to coordinators only, for
   actions with more impact than day-to-day group management (see
@@ -72,7 +72,7 @@ defmodule SgAdmin.Groups.Checks.ActorManagesGroupRecursively do
   require Ash.Query
 
   @max_hops 10
-  @default_roles [:leader, :sub_leader, :coordinator]
+  @default_roles SgAdmin.Groups.Roles.leader_roles()
 
   def describe(_opts), do: "actor's profile leads this group or one of its ancestors"
 

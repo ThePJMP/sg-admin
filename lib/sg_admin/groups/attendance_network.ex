@@ -255,29 +255,33 @@ defmodule SgAdmin.Groups.AttendanceNetwork do
       query: [
         filter: [
           group_id: [in: group_ids],
-          role: [in: [:leader, :sub_leader, :coordinator]],
+          role: [in: SgAdmin.Groups.Roles.leader_roles()],
           active: true
         ]
       ],
       load: [:profile]
     )
-    |> Map.new(&{&1.group_id, &1.profile.name})
+    |> Enum.group_by(& &1.group_id)
+    |> Map.new(fn {group_id, mships} -> {group_id, SgAdmin.Groups.Roles.leader_names(mships)} end)
   end
 
   @doc """
-  The name of `group`'s active leader, or `nil`.
+  The names of `group`'s active leaders ("Ana, Luis"), or `nil`.
   """
   def group_leader_name(group, actor, managed_group_ids) do
     Groups.list_group_memberships!(
       actor: actor,
       context: %{ActorManagesMembershipGroup.context_key() => managed_group_ids},
-      query: [filter: [group_id: group.id, role: :leader, active: true]],
+      query: [
+        filter: [
+          group_id: group.id,
+          role: [in: SgAdmin.Groups.Roles.leader_roles()],
+          active: true
+        ]
+      ],
       load: [:profile]
     )
-    |> case do
-      [%{profile: %{name: name}} | _] -> name
-      _ -> nil
-    end
+    |> SgAdmin.Groups.Roles.leader_names()
   end
 
   @doc """

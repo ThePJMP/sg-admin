@@ -19,7 +19,7 @@ defmodule SgAdminWeb.AdminMergeLive do
   alias SgAdmin.Groups
   alias SgAdminWeb.Helpers.EsDate
 
-  @leader_roles [:leader, :sub_leader, :coordinator]
+  @leader_roles SgAdmin.Groups.Roles.leader_roles()
 
   @impl true
   def mount(%{"a" => a, "b" => b}, _session, socket) do

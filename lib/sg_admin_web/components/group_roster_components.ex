@@ -53,6 +53,7 @@ defmodule SgAdminWeb.GroupRosterComponents do
             <p :if={people == []} class="text-sm text-base-content/70">Sin asignar</p>
             <div :for={m <- people} class="flex flex-wrap items-center gap-2">
               <span class="text-sm font-semibold">{m.profile.name}</span>
+              <span :if={m.label} class="text-xs text-base-content/70">· {m.label}</span>
               <% {kind, text} = leadership_status(m) %>
               <.admin_pill kind={kind}>{text}</.admin_pill>
             </div>
@@ -245,7 +246,6 @@ defmodule SgAdminWeb.GroupRosterComponents do
   def access_label(%{profile: %{user_id: user_id}} = m) when not is_nil(user_id) do
     case m.role do
       :leader -> "Líder de grupo"
-      :sub_leader -> "Sub-líder"
       :coordinator -> "Coordinador"
       _ -> "Con acceso"
     end

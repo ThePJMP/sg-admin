@@ -13,7 +13,7 @@ defmodule SgAdmin.FollowUp.EligibleOwners do
   """
   require Ash.Query
 
-  @leader_roles [:leader, :sub_leader, :coordinator]
+  @leader_roles SgAdmin.Groups.Roles.leader_roles()
 
   @doc "`[%{id:, name:, label:}]` ordenado por nombre; el label lista solo los grupos elegibles."
   def list do

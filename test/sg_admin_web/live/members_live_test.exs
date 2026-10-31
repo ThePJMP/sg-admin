@@ -469,7 +469,7 @@ defmodule SgAdminWeb.MembersLiveTest do
       |> Ash.create!()
 
     # `leader` manages `sub_group` only recursively, through `network` —
-    # not as a direct :leader/:sub_leader/:coordinator membership on it.
+    # not as a direct :leader/:coordinator membership on it.
     {:ok, view, _html} =
       conn
       |> log_in_user(leader)

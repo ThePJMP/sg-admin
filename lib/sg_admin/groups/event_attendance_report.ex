@@ -351,7 +351,7 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
 
   defp group_node(group_id, groups_by_id, rows_by_group, group_ids, visitor_counts_by_group) do
     node_rows = Map.get(rows_by_group, group_id, [])
-    leader = Enum.find(node_rows, &(&1.membership.role in [:leader, :sub_leader, :coordinator]))
+    leader_names = node_rows |> Enum.map(& &1.membership) |> SgAdmin.Groups.Roles.leader_names()
 
     children =
       group_ids
@@ -363,7 +363,7 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
 
     %{
       group: groups_by_id[group_id],
-      leader_name: leader && leader.membership.profile.name,
+      leader_name: leader_names,
       rows: node_rows,
       present: Enum.count(node_rows, &(&1.last_status == :present)),
       absent: Enum.count(node_rows, &(&1.last_status == :absent)),

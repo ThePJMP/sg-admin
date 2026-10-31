@@ -63,13 +63,20 @@ defmodule SgAdmin.Groups.PublicSignup do
     |> Map.put(:default_country_code, Groups.default_country_code(group_id))
   end
 
-  # El responsable es el único líder activo del grupo, si además es elegible
-  # (su tipo de grupo admite seguimiento); con 0, varios o un tipo no
-  # habilitado queda "sin responsable" y cae en la bandeja del coordinador
+  # El responsable es el único líder activo marcado `responsible?` (o, si
+  # nadie lo está, el único líder), si además es elegible (su tipo de grupo
+  # admite seguimiento); con 0 o varios candidatos, o un tipo no habilitado,
+  # queda "sin responsable" y cae en la bandeja del coordinador
   # (ETAPA_9.md §2). Elegir uno no elegible fallaría la validación del caso
   # y revertiría el alta entera.
   defp sole_leader_id(group_id) do
-    case active_leaders(group_id) do
+    leaders = active_leaders(group_id)
+
+    case Enum.filter(leaders, & &1.responsible?) do
+      [] -> leaders
+      responsible -> responsible
+    end
+    |> case do
       [leader] ->
         if FollowUp.EligibleOwners.eligible?(leader.profile_id), do: leader.profile_id
 
@@ -84,7 +91,7 @@ defmodule SgAdmin.Groups.PublicSignup do
       query: [
         filter: [
           group_id: group_id,
-          role: [in: [:leader, :sub_leader, :coordinator]],
+          role: [in: SgAdmin.Groups.Roles.leader_roles()],
           active: true,
           kind: :member
         ]

@@ -331,13 +331,15 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
     assert %DateTime{} = updated.marked_at
   end
 
-  test "a Sublíder cannot mark attendance, but a Líder can (design_handoff_admin §14)" do
+  test "any leader of the group can mark attendance, a plain member cannot" do
     admin = admin_actor()
     group = create_group!(admin)
-    {sub_leader, sub_leader_profile} = actor_with_profile!("Sublíder")
-    assign_leader!(admin, group, sub_leader_profile, :sub_leader)
-    {leader, leader_profile} = actor_with_profile!("Líder")
-    assign_leader!(admin, group, leader_profile, :leader)
+    {first, first_profile} = actor_with_profile!("Líder 1")
+    assign_leader!(admin, group, first_profile, :leader)
+    {second, second_profile} = actor_with_profile!("Líder 2")
+    assign_leader!(admin, group, second_profile, :leader)
+    {member, member_profile} = actor_with_profile!("Miembro")
+    assign_leader!(admin, group, member_profile, :member)
     membership = create_membership!(admin, group)
 
     {:ok, meeting} =
@@ -351,12 +353,14 @@ defmodule SgAdmin.Groups.MeetingAttendanceTest do
       |> Ash.read_one!(actor: admin)
 
     assert {:error, %Ash.Error.Forbidden{}} =
-             SgAdmin.Groups.set_attendance_status(attendance, %{status: :present},
-               actor: sub_leader
-             )
+             SgAdmin.Groups.set_attendance_status(attendance, %{status: :present}, actor: member)
 
-    assert %Attendance{status: :present} =
-             SgAdmin.Groups.set_attendance_status!(attendance, %{status: :present}, actor: leader)
+    for leader <- [first, second] do
+      assert %Attendance{status: :present} =
+               SgAdmin.Groups.set_attendance_status!(attendance, %{status: :present},
+                 actor: leader
+               )
+    end
   end
 
   test "a status change with no actor (seeds, system) leaves the marker blank" do

@@ -45,10 +45,10 @@ defmodule SgAdmin.Groups.GroupTypeSettings do
     person who leads groups of several types counts as long as one of them
     has this on. See `SgAdmin.FollowUp.EligibleOwners`.
 
-  - `member_label` / `sub_leader_label` / `leader_label` / `coordinator_label`
+  - `member_label` / `leader_label` / `coordinator_label`
     — optional per-`GroupType` display names for each `Membership.role`
     (e.g. "Discípulo" instead of "Miembro" for a "Mentoría" type). Purely
-    cosmetic: `Membership.role` itself stays one of the four fixed atoms
+    cosmetic: `Membership.role` itself stays one of the three fixed atoms
     everywhere in policies/business logic — only the rendered text changes.
     `nil`/blank falls back to the generic Spanish label. See
     `RoleLabels.role_label/2` in the web layer.
@@ -88,10 +88,6 @@ defmodule SgAdmin.Groups.GroupTypeSettings do
     end
 
     attribute :member_label, :string do
-      public? true
-    end
-
-    attribute :sub_leader_label, :string do
       public? true
     end
 

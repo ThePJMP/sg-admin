@@ -5,7 +5,6 @@ defmodule SgAdminWeb.RoleLabels do
 
   @default_role_labels %{
     member: "Miembro",
-    sub_leader: "Sublíder",
     leader: "Líder",
     coordinator: "Coordinador"
   }
@@ -24,9 +23,16 @@ defmodule SgAdminWeb.RoleLabels do
     custom_role_label(settings, role) || Map.get(@default_role_labels, role, to_string(role))
   end
 
+  @doc """
+  What to call one person: their own `Membership.label` if set, else the
+  per-`GroupType` / generic name of their role.
+  """
+  def membership_label(settings, %{label: label, role: role}) do
+    presence(label) || role_label(settings, role)
+  end
+
   defp custom_role_label(nil, _role), do: nil
   defp custom_role_label(settings, :member), do: presence(settings.member_label)
-  defp custom_role_label(settings, :sub_leader), do: presence(settings.sub_leader_label)
   defp custom_role_label(settings, :leader), do: presence(settings.leader_label)
   defp custom_role_label(settings, :coordinator), do: presence(settings.coordinator_label)
   defp custom_role_label(_settings, _role), do: nil

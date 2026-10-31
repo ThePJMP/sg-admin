@@ -139,7 +139,7 @@ defmodule SgAdminWeb.MembersComponents do
                     class="h-8 rounded-[7px] border border-base-300 bg-base-100 px-2 text-[13px]"
                   >
                     <option
-                      :for={r <- [:member, :sub_leader, :leader, :coordinator]}
+                      :for={r <- [:member, :leader, :coordinator]}
                       value={r}
                       selected={m.role == r}
                     >

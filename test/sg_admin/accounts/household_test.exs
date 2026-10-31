@@ -62,7 +62,7 @@ defmodule SgAdmin.Accounts.HouseholdTest do
 
     for {profile, role} <- [
           {leader_profile, :leader},
-          {sub_leader_profile, :sub_leader},
+          {sub_leader_profile, :leader},
           {target_profile, :member},
           {target2_profile, :member}
         ] do

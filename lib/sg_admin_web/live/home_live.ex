@@ -196,7 +196,7 @@ defmodule SgAdminWeb.HomeLive do
       leader_count:
         Groups.list_group_memberships!(
           actor: actor,
-          query: [filter: [role: [in: [:leader, :sub_leader, :coordinator]], active: true]]
+          query: [filter: [role: [in: SgAdmin.Groups.Roles.leader_roles()], active: true]]
         )
         |> length()
     }

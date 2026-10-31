@@ -165,7 +165,7 @@ defmodule SgAdmin.Groups do
     SgAdmin.Groups.Membership
     |> Ash.Query.filter(
       profile_id == ^profile_id and active == true and approval_status == :approved and
-        role in [:leader, :coordinator]
+        role in ^SgAdmin.Groups.Roles.leader_roles()
     )
     |> Ash.exists?(opts)
   end

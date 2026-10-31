@@ -98,13 +98,10 @@ defmodule SgAdminWeb.LiveUserAuth do
     end
   end
 
-  # `design_handoff_admin` §14: group roles are hierarchical (Coordinador >
-  # Líder > Sublíder > Miembro) and only Líder-and-above take attendance — a
-  # Sublíder shouldn't even see the action. Assigns `@can_take_attendance?`
-  # once per LiveView mount (via `Layouts.dashboard`'s nav) so every
-  # `:authenticated_routes` screen can hide "Tomar asistencia" for a pure
-  # Sublíder. Admins always see it (their bypass already lets them mark
-  # attendance anywhere). Requires `:ensure_profile` to have already run.
+  # Assigns `@can_take_attendance?` once per LiveView mount (via
+  # `Layouts.dashboard`'s nav) so every `:authenticated_routes` screen can hide
+  # "Tomar asistencia" for non-leaders. Admins always see it. Requires
+  # `:ensure_profile` to have already run.
   def on_mount(
         :assign_can_take_attendance,
         _params,

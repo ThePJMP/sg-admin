@@ -3,10 +3,16 @@ defmodule SgAdmin.Groups.Membership do
   Unifies what used to be `Member` and `GroupLeader` (and later,
   `NetworkLeader`/`ZoneLeader`): a `Profile`'s relationship to a `Group` —
   network, zone, small group, ministry, whatever — with a `role`
-  (`:member`, `:sub_leader`, `:leader`, or `:coordinator`) and an `active`
+  (`:member`, `:leader`, or `:coordinator`) and an `active`
   flag. One row per profile per group — role changes happen via `:update`,
   not by creating a second row (see `unique_profile_group` below). Any role
-  is valid at any group type; there's no per-level restriction.
+  is valid at any group type; there's no per-level restriction, and a group
+  may have any number of leaders.
+
+  `label` and `responsible?` are deliberately *not* roles: `label` is a free
+  display title ("Sublíder", "Anfitrión") that never feeds a policy, and
+  `responsible?` marks the group's point person (shown first, default owner
+  of public signups) without granting or removing any permission.
 
   `active` and `approval_status` are independent axes: `active` is whether
   the person is currently in the group (toggled off when someone leaves,
@@ -66,15 +72,17 @@ defmodule SgAdmin.Groups.Membership do
     defaults [:read, :destroy]
 
     create :create do
-      accept [:role, :active, :kind, :profile_id, :group_id]
+      accept [:role, :active, :kind, :label, :responsible?, :profile_id, :group_id]
+      change SgAdmin.Groups.Changes.ClearResponsibleForMembers
       change SgAdmin.Groups.Changes.EnforceMemberCreationMode
       validate SgAdmin.Groups.Validations.EnforceExclusiveMembership
       change SgAdmin.Groups.Changes.AddToCurrentWeekAttendances
     end
 
     update :update do
-      accept [:role, :active]
+      accept [:role, :active, :label, :responsible?]
       require_atomic? false
+      change SgAdmin.Groups.Changes.ClearResponsibleForMembers
       validate SgAdmin.Groups.Validations.EnforceExclusiveMembership
       change SgAdmin.Groups.Changes.AddToCurrentWeekAttendances
     end
@@ -133,9 +141,19 @@ defmodule SgAdmin.Groups.Membership do
     uuid_primary_key :id
 
     attribute :role, :atom do
-      constraints one_of: [:member, :sub_leader, :leader, :coordinator]
+      constraints one_of: [:member, :leader, :coordinator]
       allow_nil? false
       default :member
+      public? true
+    end
+
+    attribute :label, :string do
+      public? true
+    end
+
+    attribute :responsible?, :boolean do
+      allow_nil? false
+      default false
       public? true
     end
 

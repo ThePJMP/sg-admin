@@ -217,7 +217,7 @@ defmodule SgAdmin.Groups.PublicSignupTest do
   end
 
   test "does not assign a follow-up owner when the group has more than one active leader" do
-    group = setup_group!(leader_roles: [:leader, :sub_leader])
+    group = setup_group!(leader_roles: [:leader, :leader])
 
     {:ok, profile} =
       PublicSignup.register(%{
@@ -228,6 +228,28 @@ defmodule SgAdmin.Groups.PublicSignupTest do
 
     profile = Ash.load!(profile, :follow_up_owner, authorize?: false)
     assert profile.follow_up_owner == nil
+  end
+
+  test "with several leaders, the one marked responsible owns the follow-up" do
+    group = setup_group!(leader_roles: [:leader, :leader])
+
+    [responsible | _] =
+      SgAdmin.Groups.list_group_memberships!(
+        authorize?: false,
+        query: [filter: [group_id: group.id]]
+      )
+
+    SgAdmin.Groups.update_membership!(responsible, %{responsible?: true}, authorize?: false)
+
+    {:ok, profile} =
+      PublicSignup.register(%{
+        first_name: "Visita",
+        paternal_last_name: "Nueva",
+        group_id: group.id
+      })
+
+    profile = Ash.load!(profile, :follow_up_owner, authorize?: false)
+    assert profile.follow_up_owner.id == responsible.profile_id
   end
 
   test "logs an Activity{kind: :note} when how_did_you_hear is given" do

@@ -32,7 +32,7 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
     :follow_up_assignable?
   ]
 
-  @role_labels [:member_label, :sub_leader_label, :leader_label, :coordinator_label]
+  @role_labels [:member_label, :leader_label, :coordinator_label]
 
   @flag_copy %{
     allow_direct_members?: {
@@ -472,7 +472,6 @@ defmodule SgAdminWeb.AdminGroupTypeLive do
                 :for={
                   {field, placeholder} <- [
                     {"member_label", "Miembro"},
-                    {"sub_leader_label", "Sublíder"},
                     {"leader_label", "Líder"},
                     {"coordinator_label", "Coordinador"}
                   ]

@@ -57,7 +57,7 @@ defmodule SgAdminWeb.HomeLiveTest do
     Membership
     |> Ash.Changeset.for_create(
       :create,
-      %{group_id: group.id, profile_id: profile.id, role: :sub_leader},
+      %{group_id: group.id, profile_id: profile.id, role: :leader},
       actor: admin
     )
     |> Ash.create!()
@@ -195,21 +195,6 @@ defmodule SgAdminWeb.HomeLiveTest do
     # Alertas must be reachable on mobile (bottom nav) and from the panel card
     assert has_element?(view, ~s(nav[aria-label="Navegación principal"] a[href="/alerts"]))
     assert has_element?(view, ~s(main a[href="/alerts"]), "Ver todas")
-  end
-
-  test "a Sublíder doesn't see 'Tomar asistencia' in the nav (design_handoff_admin §14)", %{
-    conn: conn
-  } do
-    admin = admin_actor()
-    group = create_group!(admin, "Grupo Sin Eventos")
-    sub_leader = sub_leader_actor(group)
-
-    {:ok, view, _html} =
-      conn
-      |> log_in_user(sub_leader)
-      |> live(~p"/")
-
-    refute has_element?(view, "a", "Tomar asistencia")
   end
 
   test "picking a different period patches the ?range param", %{conn: conn} do

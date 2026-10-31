@@ -154,6 +154,7 @@ defmodule SgAdminWeb.AdminGroupComponents do
                   <.admin_name_link navigate={~p"/profiles/#{m.profile_id}"}>
                     <span class="font-semibold">{m.profile.name}</span>
                   </.admin_name_link>
+                  <span :if={m.label} class="text-xs text-base-content/70">· {m.label}</span>
                   <span
                     :if={MapSet.member?(@just_added_ids, m.profile_id)}
                     class="inline-block bg-error px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-error-content"
@@ -173,13 +174,43 @@ defmodule SgAdminWeb.AdminGroupComponents do
                     class="h-8 rounded-[7px] border border-base-300 bg-base-100 px-2 text-[13px]"
                   >
                     <option
-                      :for={r <- [:member, :sub_leader, :leader, :coordinator]}
+                      :for={r <- [:member, :leader, :coordinator]}
                       value={r}
                       selected={m.role == r}
                     >
                       {role_label(@group_type_settings, r)}
                     </option>
                   </select>
+                </form>
+                <form
+                  id={"details-#{m.id}"}
+                  phx-change="set_details"
+                  phx-value-id={m.id}
+                  class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1"
+                >
+                  <input
+                    type="text"
+                    name="label"
+                    value={m.label}
+                    aria-label="Etiqueta"
+                    placeholder={role_label(@group_type_settings, m.role)}
+                    maxlength="40"
+                    phx-debounce="blur"
+                    class="h-7 w-36 rounded-[7px] border border-base-300 bg-base-100 px-2 text-xs"
+                  />
+                  <label
+                    :if={m.role != :member}
+                    class="flex items-center gap-1.5 text-xs text-base-content/70"
+                  >
+                    <input type="hidden" name="responsible" value="false" />
+                    <input
+                      type="checkbox"
+                      name="responsible"
+                      value="true"
+                      checked={m.responsible?}
+                      class="checkbox checkbox-xs"
+                    /> Responsable
+                  </label>
                 </form>
               </td>
               <td>

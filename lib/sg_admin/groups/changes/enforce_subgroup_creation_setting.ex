@@ -17,7 +17,7 @@ defmodule SgAdmin.Groups.Changes.EnforceSubgroupCreationSetting do
   alias SgAdmin.Accounts.Checks.ActorProfile
   alias SgAdmin.Groups.Checks.ActorManagesGroupRecursively
 
-  @roles [:leader, :sub_leader, :coordinator]
+  @roles SgAdmin.Groups.Roles.leader_roles()
 
   @impl true
   def change(changeset, _opts, context) do

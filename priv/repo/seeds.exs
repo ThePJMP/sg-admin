@@ -311,11 +311,11 @@ north =
        ]},
     small_group_leads: [
       {"Juan Pérez", "juan.perez@example.com",
-       [{"María López", :sub_leader}, {"Carlos Ramírez", :member}, {"Ana Torres", :member}]},
+       [{"María López", :leader}, {"Carlos Ramírez", :member}, {"Ana Torres", :member}]},
       {"Pedro Sánchez", "pedro.sanchez@example.com",
-       [{"Lucía Fernández", :sub_leader}, {"Miguel Ortiz", :member}]},
+       [{"Lucía Fernández", :leader}, {"Miguel Ortiz", :member}]},
       {"Rosa Medina", "rosa.medina@example.com",
-       [{"Diego Castro", :sub_leader}, {"Valentina Rojas", :member}]}
+       [{"Diego Castro", :leader}, {"Valentina Rojas", :member}]}
     ]
   })
 
@@ -327,11 +327,11 @@ south =
     mentorship: nil,
     small_group_leads: [
       {"Sofía Guzmán", "sofia.guzman@example.com",
-       [{"Tomás Bravo", :sub_leader}, {"Isabel Reyes", :member}, {"Nicolás Peña", :member}]},
+       [{"Tomás Bravo", :leader}, {"Isabel Reyes", :member}, {"Nicolás Peña", :member}]},
       {"Ignacio Soto", "ignacio.soto@example.com",
-       [{"Renata Duarte", :sub_leader}, {"Felipe Contreras", :member}]},
+       [{"Renata Duarte", :leader}, {"Felipe Contreras", :member}]},
       {"Paula Aguirre", "paula.aguirre@example.com",
-       [{"Joaquín Vidal", :sub_leader}, {"Antonia Cerda", :member}]}
+       [{"Joaquín Vidal", :leader}, {"Antonia Cerda", :member}]}
     ]
   })
 

@@ -15,7 +15,7 @@ defmodule SgAdmin.Groups.NetworkPeople do
   alias SgAdmin.Groups.AttendanceAlerts
   alias SgAdmin.Groups.Queries.GroupSubtree
 
-  @leader_roles [:leader, :sub_leader, :coordinator]
+  @leader_roles SgAdmin.Groups.Roles.leader_roles()
   @weeks 6
 
   @doc """
@@ -143,8 +143,8 @@ defmodule SgAdmin.Groups.NetworkPeople do
 
   defp leader_names(memberships) do
     memberships
-    |> Enum.filter(&(&1.role in @leader_roles))
-    |> Map.new(&{&1.group_id, &1.profile.name})
+    |> Enum.group_by(& &1.group_id)
+    |> Map.new(fn {group_id, mships} -> {group_id, SgAdmin.Groups.Roles.leader_names(mships)} end)
   end
 
   defp at_risk_ids(group_ids) do

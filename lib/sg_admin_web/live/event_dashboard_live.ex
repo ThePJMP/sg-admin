@@ -74,7 +74,7 @@ defmodule SgAdminWeb.EventDashboardLive do
       |> Enum.find(
         &Enum.any?(&1.rows, fn row ->
           row.membership.profile_id == profile_id and
-            row.membership.role in [:leader, :sub_leader, :coordinator]
+            row.membership.role in SgAdmin.Groups.Roles.leader_roles()
         end)
       )
       |> case do
