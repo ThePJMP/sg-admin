@@ -13,7 +13,7 @@ defmodule SgAdminWeb.AttendanceComponents do
   alias SgAdmin.Groups.AttendanceNetwork
   alias SgAdminWeb.Components.GroupSwitcher
 
-  @roster_btn "min-h-8 rounded-[7px] px-2.5 py-1 text-xs font-semibold whitespace-nowrap"
+  @roster_btn "min-h-9 rounded-[7px] px-3 py-1 text-sm font-semibold whitespace-nowrap"
 
   @doc "Event picker, week label and badges above the meeting header."
   attr :event, :map, required: true
@@ -288,7 +288,7 @@ defmodule SgAdminWeb.AttendanceComponents do
             type="button"
             phx-click="open_reason_sheet"
             phx-value-id={attendance.id}
-            class="flex items-center gap-2 self-start text-xs text-[#7c1405]"
+            class="flex items-center gap-2 self-start text-sm text-[#7c1405]"
           >
             <span :if={attendance.status == :justified} class="font-bold">
               Justificada · {reason_name(attendance)}

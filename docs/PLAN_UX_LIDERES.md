@@ -30,7 +30,7 @@ Este checklist se va marcando aquí; al cerrar cada fase también se actualiza l
   - Quitar `my_activities_card` de Hoy; esa actividad ya se ve en el perfil de cada persona (`ProfileLive`). Quitar también `assign_my_activities` si queda sin uso (grep antes de borrar).
   - Métricas solo para quien lidera una red (la lógica `leads_network?` ya existe).
   - Test: ampliar `test/sg_admin_web/live/home_live_test.exs` (botón presente; máx. 3 alertas; sin tarjeta de actividad reciente; líder de red sigue viendo métricas).
-- [ ] 1.2 **Botones de la lista de asistencia más grandes** (`attendance_components.ex:16, 359-368, 262-274`)
+- [x] 1.2 **Botones de la lista de asistencia más grandes** *(corrección: en móvil ya medían 44 px; lo pequeño era el texto `text-xs` y los botones de escritorio `min-h-8`. Ahora `text-sm`, `min-h-9` y el enlace «cambiar motivo» en `text-sm`. Falta validar en teléfono real)* (`attendance_components.ex:16, 359-368, 262-274`)
   - `@roster_btn`: `min-h-11` y `text-sm`/`text-base` en móvil; estado con color **y** palabra.
   - Subir los `text-[10px]/[11px]/text-xs` que llevan información (no los decorativos) en esa pantalla.
   - Test: `attendance_live_test.exs` existente sigue pasando; añadir aserción de que los botones de estado traen el texto «Presente»/«Ausente».

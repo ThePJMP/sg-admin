@@ -267,6 +267,31 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     refute render(view) =~ "¿Sabes por qué faltó"
   end
 
+  test "each person's status buttons say Presente / Ausente in words, not just color", %{
+    conn: conn
+  } do
+    admin = admin_actor()
+    group = create_group!(admin)
+    member = create_member!(admin, group, name: "Con Palabras")
+    leader = leader_actor(group)
+    event = create_tracked_event!(admin, group)
+
+    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/events/#{event.id}/attendance")
+
+    [attendance] =
+      SgAdmin.Groups.Attendance
+      |> Ash.Query.filter(profile_id == ^member.profile.id)
+      |> Ash.read!(actor: admin)
+
+    for {status, word} <- [{"present", "Presente"}, {"absent", "Ausente"}] do
+      assert has_element?(
+               view,
+               "#roster button[phx-value-id='#{attendance.id}'][phx-value-status='#{status}']",
+               word
+             )
+    end
+  end
+
   test "'todos presentes' marks only the still-unmarked rows", %{conn: conn} do
     admin = admin_actor()
     group = create_group!(admin)
