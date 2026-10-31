@@ -24,7 +24,7 @@ Este checklist se va marcando aquí; al cerrar cada fase también se actualiza l
 - Los commits terminan con `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`. Al preparar cada commit se verifica con `git status` que no se cuelen archivos ajenos (el repo tiene archivos sin formatear; no correr `mix format` global).
 
 ### Fase 1 — Lo que frena a un líder nuevo (hallazgos 1, 2, 3)
-- [ ] 1.1 **Hoy moderado** (`home_live.ex:218-262`, `home_components.ex`, `home_metrics_components.ex`)
+- [x] 1.1 **Hoy moderado** *(hecho; «Mi actividad reciente» se repliega en un `<details>` en vez de quitarse: es el único sitio donde un colíder ve las visitas hechas con él; tareas: 3 visibles y «Ver N más»)* (`home_live.ex:218-262`, `home_components.ex`, `home_metrics_components.ex`)
   - Botón grande «Pasar lista de esta semana» arriba (reusar `cta_path/1` de `home_live.ex`; ya existe `HomeComponents.controls`).
   - Alertas y Pendientes recortados a 3 cada uno, con «Ver todas →».
   - Quitar `my_activities_card` de Hoy; esa actividad ya se ve en el perfil de cada persona (`ProfileLive`). Quitar también `assign_my_activities` si queda sin uso (grep antes de borrar).

@@ -192,6 +192,9 @@ defmodule SgAdminWeb.HomeLiveTest do
     # KPI reflects the event-scoped average
     assert has_element?(view, "*", "100.0%")
     assert has_element?(view, "a", "Tomar asistencia")
+    assert has_element?(view, "#attendance-cta", "Pasar lista de esta semana")
+    # recent activity stays reachable but folded away from the first screen
+    assert has_element?(view, "details#my-activities-fold #my-activities")
     # Alertas must be reachable on mobile (bottom nav) and from the panel card
     assert has_element?(view, ~s(nav[aria-label="Navegación principal"] a[href="/alerts"]))
     assert has_element?(view, ~s(main a[href="/alerts"]), "Ver todas")

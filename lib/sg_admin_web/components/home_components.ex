@@ -68,6 +68,22 @@ defmodule SgAdminWeb.HomeComponents do
     """
   end
 
+  @doc "Big «Pasar lista» button for the top of Hoy on mobile (desktop has it in the header)."
+  attr :path, :string, default: nil
+
+  def attendance_cta(assigns) do
+    ~H"""
+    <.link
+      :if={@path}
+      id="attendance-cta"
+      navigate={@path}
+      class="btn btn-primary btn-lg h-14 w-full text-base lg:hidden"
+    >
+      Pasar lista de esta semana
+    </.link>
+    """
+  end
+
   @doc "Home for someone with no groups: their pending tasks and activities, plus the admin setup checklist."
   attr :admin_summary, :any, default: nil
   attr :can_take_attendance?, :boolean, required: true
@@ -165,6 +181,7 @@ defmodule SgAdminWeb.HomeComponents do
   # tasks, shared between both render clauses (an admin with no groups still
   # sees theirs).
   attr :tasks, :list, required: true
+  attr :max_visible, :integer, default: 3
 
   def pending_tasks_card(assigns) do
     ~H"""
@@ -175,46 +192,57 @@ defmodule SgAdminWeb.HomeComponents do
       <p :if={@tasks == []} class="px-4 py-6 text-center text-sm text-base-content/70">
         Sin pendientes. Estás al día.
       </p>
-      <div
-        :for={task <- @tasks}
-        class="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 border-b border-base-200 px-4 py-3 last:border-b-0"
-      >
-        <div class="min-w-0 flex-1 basis-60">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="text-[13px] font-semibold">{task.body}</span>
-            <span
-              :if={task_due_label(task.due_on)}
-              class={[
-                "rounded-full px-2 py-0.5 text-[10px] font-semibold",
-                (task_overdue?(task.due_on) && "bg-primary text-primary-content") ||
-                  "bg-base-200 text-base-content/70"
-              ]}
-            >
-              {task_due_label(task.due_on)}
-            </span>
-          </div>
-          <p :if={task_target_line(task)} class="mt-0.5 text-xs text-base-content/70">
-            {task_target_line(task)}
-          </p>
-        </div>
-        <div class="flex flex-none gap-1.5">
-          <button
-            type="button"
-            phx-click="complete-task"
-            phx-value-activity={task.id}
-            class="whitespace-nowrap rounded-[7px] border border-primary bg-primary px-2.5 py-1.5 text-xs font-semibold text-primary-content hover:bg-primary/90"
+      <.task_row :for={task <- Enum.take(@tasks, @max_visible)} task={task} />
+      <details :if={length(@tasks) > @max_visible} class="border-t border-base-200">
+        <summary class="cursor-pointer px-4 py-3 text-xs font-semibold text-primary">
+          Ver {length(@tasks) - @max_visible} más
+        </summary>
+        <.task_row :for={task <- Enum.drop(@tasks, @max_visible)} task={task} />
+      </details>
+    </div>
+    """
+  end
+
+  attr :task, :map, required: true
+
+  defp task_row(assigns) do
+    ~H"""
+    <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 border-b border-base-200 px-4 py-3 last:border-b-0">
+      <div class="min-w-0 flex-1 basis-60">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-[13px] font-semibold">{@task.body}</span>
+          <span
+            :if={task_due_label(@task.due_on)}
+            class={[
+              "rounded-full px-2 py-0.5 text-[10px] font-semibold",
+              (task_overdue?(@task.due_on) && "bg-primary text-primary-content") ||
+                "bg-base-200 text-base-content/70"
+            ]}
           >
-            Completar
-          </button>
-          <button
-            type="button"
-            phx-click="postpone-task"
-            phx-value-activity={task.id}
-            class="whitespace-nowrap rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-1.5 text-xs font-semibold hover:bg-base-200"
-          >
-            Posponer
-          </button>
+            {task_due_label(@task.due_on)}
+          </span>
         </div>
+        <p :if={task_target_line(@task)} class="mt-0.5 text-xs text-base-content/70">
+          {task_target_line(@task)}
+        </p>
+      </div>
+      <div class="flex flex-none gap-1.5">
+        <button
+          type="button"
+          phx-click="complete-task"
+          phx-value-activity={@task.id}
+          class="whitespace-nowrap rounded-[7px] border border-primary bg-primary px-2.5 py-1.5 text-xs font-semibold text-primary-content hover:bg-primary/90"
+        >
+          Completar
+        </button>
+        <button
+          type="button"
+          phx-click="postpone-task"
+          phx-value-activity={@task.id}
+          class="whitespace-nowrap rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-1.5 text-xs font-semibold hover:bg-base-200"
+        >
+          Posponer
+        </button>
       </div>
     </div>
     """

@@ -232,9 +232,15 @@ defmodule SgAdminWeb.HomeLive do
       </:controls>
 
       <div :if={@view != :metrics} class="mb-4 flex flex-col gap-4">
+        <HomeComponents.attendance_cta :if={@can_take_attendance?} path={@cta_path} />
         <HomeMetricsComponents.alerts_card panel={@panel} />
         <HomeComponents.pending_tasks_card tasks={@pending_tasks} />
-        <HomeComponents.my_activities_card activities={@my_activities} me={@current_profile.id} />
+        <details id="my-activities-fold" class="group">
+          <summary class="cursor-pointer select-none px-1 py-2 text-sm font-semibold text-base-content/70">
+            Mi actividad reciente
+          </summary>
+          <HomeComponents.my_activities_card activities={@my_activities} me={@current_profile.id} />
+        </details>
       </div>
 
       <div :if={@panel.events == []} class="card border border-base-300 bg-base-100 p-8 text-center">

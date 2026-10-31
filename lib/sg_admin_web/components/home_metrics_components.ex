@@ -286,7 +286,7 @@ defmodule SgAdminWeb.HomeMetricsComponents do
       </div>
       <div class="flex flex-col gap-1.5">
         <button
-          :for={alert <- Enum.take(@panel.alerts.alerts, 4)}
+          :for={alert <- Enum.take(@panel.alerts.alerts, 3)}
           type="button"
           phx-click={JS.navigate(~p"/profiles/#{alert.profile.id}")}
           class="flex items-center justify-between gap-2.5 rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-2 text-left hover:border-base-content/25 hover:bg-base-200"
