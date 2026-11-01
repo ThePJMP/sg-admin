@@ -387,6 +387,56 @@ defmodule SgAdminWeb.ProfileLiveTest do
       assert pid == ana.id
     end
 
+    test "«Registrar una llamada» abre el formulario ya como llamada", %{conn: conn} do
+      %{view: view} = leader_viewing_ana!(conn)
+
+      view |> element("button", "Registrar una llamada") |> render_click()
+
+      assert has_element?(view, "select[name='kind'] option[value='call'][selected]")
+    end
+
+    test "a pending task can be completed from the profile", %{conn: conn} do
+      %{view: view} = leader_viewing_ana!(conn)
+
+      view |> element("button", "Dejar un recordatorio") |> render_click()
+
+      view
+      |> form("form[phx-submit='add_note']", %{kind: "task", body: "Visitar el sábado"})
+      |> render_submit()
+
+      view |> element("button", "Completar") |> render_click()
+
+      assert [%{status: :done}] = activities(:task)
+      refute has_element?(view, "button", "Completar")
+    end
+
+    test "a guest reads «invitado» and can be converted to member from the profile", %{
+      conn: conn
+    } do
+      admin = admin_actor()
+      group = create_group!(admin, "Grupo A")
+      leader = leader_actor(admin, group)
+      {_user, leo} = create_person!("Leonel Acosta")
+
+      Membership
+      |> Ash.Changeset.for_create(
+        :create,
+        %{profile_id: leo.id, group_id: group.id, role: :member, kind: :guest},
+        actor: admin
+      )
+      |> Ash.create!()
+
+      {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/profiles/#{leo.id}")
+
+      assert render(view) =~ "Grupo A (invitado)"
+      refute render(view) =~ "Grupo A (miembro)"
+
+      view |> element("button", "Convertir a miembro") |> render_click()
+
+      assert render(view) =~ "Grupo A (miembro)"
+      refute has_element?(view, "button", "Convertir a miembro")
+    end
+
     test "a task assigned to someone outside the leader's scope is refused with a flash", %{
       conn: conn
     } do

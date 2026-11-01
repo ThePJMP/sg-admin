@@ -246,9 +246,12 @@ defmodule SgAdminWeb.AttendanceComponents do
         >
           <div class="flex items-start justify-between gap-2.5">
             <div class="min-w-0 flex-1 pt-0.5">
-              <span class="block text-[15px] font-semibold leading-tight">
+              <.link
+                navigate={~p"/profiles/#{attendance.profile.id}"}
+                class="block text-[15px] font-semibold leading-tight hover:text-primary"
+              >
                 {attendance.profile.name}
-              </span>
+              </.link>
               <div
                 :if={member_meta(attendance, @member_history)}
                 class="mt-0.5 text-xs leading-snug text-base-content/70"
@@ -333,7 +336,12 @@ defmodule SgAdminWeb.AttendanceComponents do
               class="[&>td]:border-b [&>td]:border-base-200 [&>td]:px-2.5 [&>td]:py-2.5 [&>td:first-child]:pl-4 lg:[&>td:first-child]:pl-[22px]"
             >
               <td>
-                <span class="font-semibold">{attendance.profile.name}</span>
+                <.link
+                  navigate={~p"/profiles/#{attendance.profile.id}"}
+                  class="font-semibold hover:text-primary"
+                >
+                  {attendance.profile.name}
+                </.link>
                 <div
                   :if={member_meta(attendance, @member_history)}
                   class="text-xs text-base-content/70"

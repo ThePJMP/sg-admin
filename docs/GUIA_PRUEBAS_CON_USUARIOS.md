@@ -119,6 +119,20 @@ Recorrido manual en el navegador, como Juan, Laura y Admin. **Funcionó de punta
 - La tarea se crea desde el perfil con «Dejar un recordatorio» (antes había que ir a «Agregar una nota» y cambiar el selector a «Tarea»). Cambiado el 2026-11-01: **no se ha probado con ningún líder todavía**; la tarjeta A5 mide si se encuentra.
 - La página del link dice «Entrar a SG Admin» pero no indica con qué cuenta (el token no lo permite). Corregido el 2026-11-01: el aviso al asignar responsable en Casos («Responsable asignado.») y la etiqueta «Sin reunión» en la lista de Asistencia.
 
+### Primera sesión real: Andrea Solís (taller)
+
+Primera persona real con la tarjeta A (taller). Lo que observó quien conducía y lo que se hizo:
+
+| Tarea | Qué pasó | Causa | Cambio |
+|---|---|---|---|
+| 1 Pasar lista | Fue a **Gente** a buscar dónde registrar y volvió a Hoy, donde encontró «Pasar lista». | La tarea decía «quién vino» (sin «lista» ni «asistencia»); para un líder, «quién vino» son personas. | Ninguno todavía: es **una** persona. Si dos o más hacen lo mismo, replantear el menú. |
+| 2 A quién llamar | Bien. | — | — |
+| 3 Dejar constancia | Registró la llamada como **nota**. | En el perfil el tipo «Llamada» estaba en un selector escondido que por defecto dice «Nota». Una nota **no cuenta como contacto** en Alertas. | Botones visibles «Registrar una llamada» y «Registrar una visita» en el perfil. |
+| 5 Tarea vencida | Tocó la tarea **en el perfil** y no pasó nada; la completó desde Hoy. | En el perfil las tareas eran tarjetas sin acciones. | «Completar» y «Posponer» en las tareas pendientes del perfil. |
+| 7 Invitado | No terminó. Tocó su nombre en Pasar lista (no hacía nada), lo encontró en Gente y no halló dónde volverlo miembro. «Grupo Taller 1 (miembro)» le hizo creer que ya lo era. | El nombre en Pasar lista no era enlace; el perfil escribía «(miembro)» para un invitado (error); «Convertir a miembro» solo estaba en la pantalla Miembros, sin ruta desde el perfil. | Nombre en Pasar lista lleva al perfil; el perfil dice «(invitado)» y trae «Convertir a miembro»; Gente muestra «Invitado». |
+
+Las tareas 4 y 6 no se reportaron.
+
 ### Ruta de aprendizaje (para el taller C)
 Orden que construye de lo conocido a lo nuevo. Cada paso es un flujo; no pases al siguiente hasta que todos lo logren.
 

@@ -103,6 +103,24 @@ defmodule SgAdminWeb.ProfileComponents do
             <span :if={note.tag} class="font-semibold text-error">{note.tag} · </span>
             {note.author || "—"} · {EsDate.short(note.at)}
           </p>
+          <div :if={Map.get(note, :pending_task?)} class="mt-2 flex gap-2">
+            <button
+              type="button"
+              phx-click="complete-task"
+              phx-value-activity={note.id}
+              class="btn btn-xs btn-primary rounded-[7px]"
+            >
+              Completar
+            </button>
+            <button
+              type="button"
+              phx-click="postpone-task"
+              phx-value-activity={note.id}
+              class="btn btn-xs btn-ghost rounded-[7px]"
+            >
+              Posponer
+            </button>
+          </div>
         </div>
 
         <p :if={@notes == []} class="py-2 text-xs text-base-content/70">
@@ -183,19 +201,20 @@ defmodule SgAdminWeb.ProfileComponents do
 
         <div :if={!@adding_note?} class="flex flex-wrap gap-2">
           <button
+            :for={
+              {kind, label} <- [
+                {"note", "Agregar una nota"},
+                {"call", "Registrar una llamada"},
+                {"visit", "Registrar una visita"},
+                {"task", "Dejar un recordatorio"}
+              ]
+            }
             type="button"
             phx-click="toggle_note_form"
+            phx-value-kind={kind}
             class="rounded-[7px] border border-[#bab6b6] bg-base-100 px-3 py-2 text-[13px] font-semibold hover:bg-base-200"
           >
-            Agregar una nota
-          </button>
-          <button
-            type="button"
-            phx-click="toggle_note_form"
-            phx-value-kind="task"
-            class="rounded-[7px] border border-[#bab6b6] bg-base-100 px-3 py-2 text-[13px] font-semibold hover:bg-base-200"
-          >
-            Dejar un recordatorio
+            {label}
           </button>
         </div>
       </div>
@@ -273,6 +292,15 @@ defmodule SgAdminWeb.ProfileComponents do
             <.link navigate={~p"/groups/#{m.group_id}/dashboard"} class="link link-hover">
               {membership_label(m)}
             </.link>
+            <button
+              :if={m.kind == :guest and m.active}
+              type="button"
+              phx-click="convert-guest"
+              phx-value-id={m.id}
+              class="btn btn-xs btn-primary ml-1 rounded-[7px]"
+            >
+              Convertir a miembro
+            </button>
           </span>
         </.fact>
         <.fact :if={@profile.user} label="Correo">{@profile.user.email}</.fact>
@@ -455,8 +483,9 @@ defmodule SgAdminWeb.ProfileComponents do
 
   defp membership_label(membership) do
     role =
-      case membership.role do
-        r when r in [:leader, :coordinator] -> "líder"
+      case {membership.kind, membership.role} do
+        {:guest, _} -> "invitado"
+        {_, r} when r in [:leader, :coordinator] -> "líder"
         _ -> "miembro"
       end
 

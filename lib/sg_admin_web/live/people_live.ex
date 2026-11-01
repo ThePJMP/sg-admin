@@ -106,8 +106,9 @@ defmodule SgAdminWeb.PeopleLive do
     end
   end
 
-  defp role_label(true), do: "Líder"
-  defp role_label(false), do: "Miembro"
+  defp role_label(%{guest?: true}), do: "Invitado"
+  defp role_label(%{leader?: true}), do: "Líder"
+  defp role_label(_person), do: "Miembro"
 
   @impl true
   def render(assigns) do
@@ -192,6 +193,7 @@ defmodule SgAdminWeb.PeopleLive do
               <div class="truncate text-[15px] font-semibold">{person.profile.name}</div>
               <div class="truncate text-xs text-base-content/70">
                 {person.group_name}
+                <span :if={person.guest?}>· invitado</span>
                 <span :if={person.at_risk?} class="text-error">· en riesgo</span>
                 <span :if={person.profile.open_follow_up_case}>
                   · {person.profile.open_follow_up_case.stage.name}
@@ -236,7 +238,7 @@ defmodule SgAdminWeb.PeopleLive do
                     {person.profile.name}
                   </.link>
                   <div class="text-xs text-base-content/70">
-                    {role_label(person.leader?)}
+                    {role_label(person)}
                     <span :if={person.at_risk?} class="ml-1 text-error">· en riesgo</span>
                   </div>
                 </td>
