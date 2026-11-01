@@ -594,6 +594,54 @@ SgAdmin.FollowUp.log_activity!(
   authorize?: false
 )
 
+# Miguel cumple todo lo obligatorio y ya pidió el cierre: la coordinación (Laura,
+# Admin) lo ve en «Cierre pendiente de aprobar» para aprobarlo o devolverlo.
+# Isabel, en cambio, se queda a medias a propósito (lecciones 5 de 8).
+celebration
+|> Ash.Changeset.for_update(:generate_meeting, %{week_date: List.last(alert_weeks)},
+  authorize?: false
+)
+|> Ash.update!()
+
+celebration_meeting =
+  Meeting
+  |> Ash.Query.filter(event_id == ^celebration.id)
+  |> Ash.Query.sort(week_date: :desc)
+  |> Ash.Query.limit(1)
+  |> Ash.read_one!(authorize?: false)
+
+Ash.Seed.seed!(Attendance, %{
+  meeting_id: celebration_meeting.id,
+  profile_id: miguel.id,
+  status: :present
+})
+
+for label <- ["Asistió a su fiesta de bienvenida"] do
+  SgAdmin.FollowUp.mark_case_check!(
+    %{follow_up_case_id: miguel_case.id, criterion_id: criterion_labeled.(label).id},
+    authorize?: false
+  )
+end
+
+SgAdmin.FollowUp.mark_case_check!(
+  %{
+    follow_up_case_id: miguel_case.id,
+    criterion_id: criterion_labeled.("Lecciones del Manual de Fundamentos").id,
+    value: 8
+  },
+  authorize?: false
+)
+
+SgAdmin.FollowUp.log_activity!(
+  %{kind: :visit, body: "Visita en su casa.", profile_id: miguel.id},
+  authorize?: false
+)
+
+SgAdmin.FollowUp.propose_case_closure!(miguel_case,
+  actor: pedro_sanchez_user,
+  authorize?: false
+)
+
 # --- Seguimiento de ausencias: la ruta que recibe «Abrir seguimiento» en Alertas
 # (la marca `absence_followup?` se elige en /admin/alerts). Pendiente es la
 # inicial; Resuelto y Perdido son etapas de salida. Carlos trae su caso abierto.
