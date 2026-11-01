@@ -13,6 +13,7 @@ defmodule SgAdminWeb.HomeComponents do
   attr :panel, :map, required: true
   attr :view, :atom, required: true
   attr :cta_path, :string, default: nil
+  attr :cta_done, :map, default: nil
 
   def controls(assigns) do
     ~H"""
@@ -58,12 +59,18 @@ defmodule SgAdminWeb.HomeComponents do
     </div>
 
     <%!-- redundant with the "Asistencia" bottom-nav tab on mobile --%>
+    <span :if={@cta_path && @cta_done} class="hidden text-xs text-base-content/70 lg:inline">
+      {done_summary(@cta_done)}
+    </span>
     <.link
       :if={@cta_path}
       navigate={@cta_path}
-      class="btn btn-sm btn-primary hidden whitespace-nowrap rounded-[7px] lg:inline-flex"
+      class={[
+        "btn btn-sm hidden whitespace-nowrap rounded-[7px] lg:inline-flex",
+        (@cta_done && "btn-outline") || "btn-primary"
+      ]}
     >
-      Tomar asistencia
+      {(@cta_done && "✓ Editar lista") || "Pasar lista"}
     </.link>
     """
   end
@@ -86,11 +93,7 @@ defmodule SgAdminWeb.HomeComponents do
       <div class="min-w-0 flex-1">
         <p class="font-semibold">Lista de esta semana</p>
         <p class="text-sm text-base-content/70">
-          <%= if @done.skipped? do %>
-            {@done.group} · Sin reunión esta semana
-          <% else %>
-            {@done.group} · Presentes: {@done.present} · Ausentes: {@done.absent} · Justificadas: {@done.justified}
-          <% end %>
+          {done_summary(@done)}
         </p>
       </div>
       <.link navigate={@path} class="btn btn-sm btn-outline">Editar</.link>
@@ -109,6 +112,12 @@ defmodule SgAdminWeb.HomeComponents do
       Pasar lista de esta semana
     </.link>
     """
+  end
+
+  defp done_summary(%{skipped?: true} = done), do: "#{done.group} · Sin reunión esta semana"
+
+  defp done_summary(done) do
+    "#{done.group} · Presentes: #{done.present} · Ausentes: #{done.absent} · Justificadas: #{done.justified}"
   end
 
   @doc "Home for someone with no groups: their pending tasks and activities, plus the admin setup checklist."

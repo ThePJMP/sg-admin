@@ -266,7 +266,12 @@ defmodule SgAdminWeb.HomeLive do
       active={(@view == :metrics && :metrics) || :panel}
     >
       <:controls>
-        <HomeComponents.controls panel={@panel} view={@view} cta_path={@cta_path} />
+        <HomeComponents.controls
+          panel={@panel}
+          view={@view}
+          cta_path={@cta_path}
+          cta_done={@cta_done}
+        />
       </:controls>
 
       <div :if={@view != :metrics} class="mb-4 flex flex-col gap-4">

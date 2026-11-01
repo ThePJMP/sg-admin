@@ -191,7 +191,7 @@ defmodule SgAdminWeb.HomeLiveTest do
     assert has_element?(view, "td", "Grupo Con Evento")
     # KPI reflects the event-scoped average
     assert has_element?(view, "*", "100.0%")
-    assert has_element?(view, "a", "Tomar asistencia")
+    assert has_element?(view, "a", "Pasar lista")
     assert has_element?(view, "#attendance-cta", "Pasar lista de esta semana")
     # recent activity stays reachable but folded away from the first screen
     assert has_element?(view, "details#my-activities-fold #my-activities")
@@ -231,6 +231,9 @@ defmodule SgAdminWeb.HomeLiveTest do
            )
 
     assert has_element?(view, "#attendance-cta a", "Editar")
+    # desktop header: outline «Editar lista» instead of the primary «Pasar lista»
+    assert has_element?(view, "a.btn-outline", "Editar lista")
+    refute has_element?(view, "a.btn-primary", "Pasar lista")
     refute has_element?(view, "#attendance-cta", "Pasar lista de esta semana")
   end
 
