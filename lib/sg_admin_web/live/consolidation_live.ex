@@ -133,7 +133,7 @@ defmodule SgAdminWeb.ConsolidationLive do
   def handle_event("assign", %{"case_id" => case_id, "owner_id" => owner_id}, socket)
       when owner_id != "" do
     case assign_owner(socket, case_id, owner_id) do
-      :ok -> {:noreply, load_board(socket)}
+      :ok -> {:noreply, socket |> load_board() |> put_flash(:info, "Responsable asignado.")}
       :error -> {:noreply, put_flash(socket, :error, "No se pudo asignar el responsable.")}
     end
   end

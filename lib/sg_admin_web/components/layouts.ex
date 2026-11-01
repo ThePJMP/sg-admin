@@ -49,23 +49,27 @@ defmodule SgAdminWeb.Layouts do
 
   def app(assigns) do
     ~H"""
-    <header class="navbar px-4 sm:px-6 lg:px-8">
-      <div class="flex-1">
-        <a href="/" class="flex w-fit items-center gap-2">
-          <img src={~p"/images/logo.svg"} width="36" alt="" />
-          <span class="text-sm font-semibold">SG Admin</span>
-        </a>
-      </div>
-      <div class="flex-none">
-        <.theme_toggle />
-      </div>
-    </header>
+    <div class="min-h-screen bg-base-200 text-base-content">
+      <header class="navbar px-4 sm:px-6 lg:px-8">
+        <div class="flex-1">
+          <a href="/" class="flex w-fit items-center gap-2.5">
+            <span class="flex size-[26px] items-center justify-center rounded-md bg-primary text-[12px] font-bold text-primary-content">
+              SG
+            </span>
+            <span class="text-sm font-bold">SG Admin</span>
+          </a>
+        </div>
+        <div class="flex-none">
+          <.theme_toggle />
+        </div>
+      </header>
 
-    <main class="px-4 py-20 sm:px-6 lg:px-8">
-      <div class="mx-auto max-w-2xl space-y-4">
-        {render_slot(@inner_block)}
-      </div>
-    </main>
+      <main class="px-4 py-20 sm:px-6 lg:px-8">
+        <div class="mx-auto max-w-2xl space-y-4">
+          {render_slot(@inner_block)}
+        </div>
+      </main>
+    </div>
 
     <.flash_group flash={@flash} />
     """
