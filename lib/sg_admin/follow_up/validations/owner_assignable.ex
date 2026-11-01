@@ -59,7 +59,8 @@ defmodule SgAdmin.FollowUp.Validations.OwnerAssignable do
       actor,
       Ash.Changeset.get_data(changeset, :owner_id),
       new_owner_id,
-      Ash.Changeset.get_data(changeset, :track_id)
+      Ash.Changeset.get_data(changeset, :track_id),
+      Ash.Changeset.get_data(changeset, :profile_id)
     )
   end
 
@@ -78,15 +79,16 @@ defmodule SgAdmin.FollowUp.Validations.OwnerAssignable do
   defp coordinator?(_changeset, nil), do: false
 
   defp coordinator?(changeset, actor_profile_id) do
-    track_id =
-      Ash.Changeset.get_attribute(changeset, :track_id) ||
-        Ash.Changeset.get_data(changeset, :track_id)
+    attribute = fn name ->
+      Ash.Changeset.get_attribute(changeset, name) || Ash.Changeset.get_data(changeset, name)
+    end
 
-    SgAdmin.FollowUp.TrackTeamMember
-    |> Ash.Query.filter(
-      track_id == ^track_id and profile_id == ^actor_profile_id and role == :coordinator
+    SgAdmin.FollowUp.TeamScope.covers?(
+      actor_profile_id,
+      attribute.(:track_id),
+      attribute.(:profile_id),
+      [:coordinator]
     )
-    |> Ash.exists?(authorize?: false)
   end
 
   defp manages?(nil, _owner_id), do: false

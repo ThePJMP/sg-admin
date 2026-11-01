@@ -4,6 +4,11 @@ defmodule SgAdmin.FollowUp.TrackTeamMember do
   y aprueba el cierre; `:capture` abre casos desde la celebración. No es
   `Membership.role :coordinator` (un rol dentro de un grupo): este vive en
   la ruta, no en el árbol de grupos.
+
+  `scope_group_id` limita el alcance a una red: el grupo y todo lo que cuelga
+  de él. Sin alcance cubre toda la ruta. Quien atiende varias redes (un pastor
+  con más de una) tiene una fila por red; lo que cubre es la unión de sus filas
+  (`SgAdmin.FollowUp.TeamScope`).
   """
   use Ash.Resource,
     otp_app: :sg_admin,
@@ -19,6 +24,7 @@ defmodule SgAdmin.FollowUp.TrackTeamMember do
     references do
       reference :track, on_delete: :delete
       reference :profile, on_delete: :delete
+      reference :scope_group, on_delete: :delete
     end
   end
 
@@ -31,7 +37,12 @@ defmodule SgAdmin.FollowUp.TrackTeamMember do
   end
 
   actions do
-    defaults [:read, :destroy, create: [:track_id, :profile_id, :role], update: [:role]]
+    defaults [
+      :read,
+      :destroy,
+      create: [:track_id, :profile_id, :role, :scope_group_id],
+      update: [:role]
+    ]
   end
 
   policies do
@@ -63,9 +74,17 @@ defmodule SgAdmin.FollowUp.TrackTeamMember do
   relationships do
     belongs_to :track, SgAdmin.FollowUp.FollowUpTrack, allow_nil?: false
     belongs_to :profile, SgAdmin.Accounts.Profile, allow_nil?: false
+
+    belongs_to :scope_group, SgAdmin.Groups.Group do
+      description "La red que cubre; nulo = toda la ruta."
+      allow_nil? true
+      public? true
+    end
   end
 
   identities do
-    identity :unique_track_profile, [:track_id, :profile_id]
+    # One row per (route, person, network); `nil` (the whole route) counts as a value.
+    identity :unique_track_profile_scope, [:track_id, :profile_id, :scope_group_id],
+      nils_distinct?: false
   end
 end

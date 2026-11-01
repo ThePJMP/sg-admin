@@ -2,8 +2,9 @@ defmodule SgAdmin.FollowUp.Checks.ActorOnTrackTeam do
   @moduledoc """
   SimpleCheck for `FollowUpCase` writes (`ETAPA_10.md` §5): true when the
   actor's `Profile` is a `TrackTeamMember` of the case's track with one of
-  `roles` (default: any). The track comes from the changeset — the accepted
-  `track_id` when opening a case, the record's own otherwise.
+  `roles` (default: any) whose scope covers the case's person. Track and person
+  come from the changeset — the accepted `track_id`/`profile_id` when opening a
+  case, the record's own otherwise.
   """
   use Ash.Policy.SimpleCheck
   require Ash.Query
@@ -14,12 +15,13 @@ defmodule SgAdmin.FollowUp.Checks.ActorOnTrackTeam do
 
   def match?(actor, %{subject: %Ash.Changeset{} = changeset}, opts) do
     with profile_id when not is_nil(profile_id) <- ActorProfile.id(actor),
-         track_id when not is_nil(track_id) <- track_id(changeset) do
-      roles = roles(opts)
-
-      SgAdmin.FollowUp.TrackTeamMember
-      |> Ash.Query.filter(track_id == ^track_id and profile_id == ^profile_id and role in ^roles)
-      |> Ash.exists?(authorize?: false)
+         track_id when not is_nil(track_id) <- attribute(changeset, :track_id) do
+      SgAdmin.FollowUp.TeamScope.covers?(
+        profile_id,
+        track_id,
+        attribute(changeset, :profile_id),
+        roles(opts)
+      )
     else
       _ -> false
     end
@@ -29,8 +31,7 @@ defmodule SgAdmin.FollowUp.Checks.ActorOnTrackTeam do
 
   defp roles(opts), do: Keyword.get(opts, :roles, [:coordinator, :capture])
 
-  defp track_id(changeset) do
-    Ash.Changeset.get_attribute(changeset, :track_id) ||
-      Ash.Changeset.get_data(changeset, :track_id)
+  defp attribute(changeset, name) do
+    Ash.Changeset.get_attribute(changeset, name) || Ash.Changeset.get_data(changeset, name)
   end
 end

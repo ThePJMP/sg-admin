@@ -16,7 +16,7 @@ defmodule SgAdmin.FollowUp.StageTasks do
       something finished.
 
   An `:owner` template on a case with no owner, and every `:coordinator`
-  template, go to the route's coordinators — one task each, so it never
+  template, go to the route's coordinators covering that person — one task each, so it never
   depends on a single person. With no coordinators either, nothing is
   created. Moving a case on leaves the previous stage's pending tasks alone:
   whoever has them decides if they still matter.
@@ -27,7 +27,7 @@ defmodule SgAdmin.FollowUp.StageTasks do
   require Ash.Query
 
   alias SgAdmin.FollowUp
-  alias SgAdmin.FollowUp.{Activity, TrackTeamMember}
+  alias SgAdmin.FollowUp.{Activity, TeamScope}
 
   @doc "Creates the tasks of the case's current stage. Returns `:ok`."
   def enter_stage(%{stage_id: nil}, _actor), do: :ok
@@ -96,14 +96,8 @@ defmodule SgAdmin.FollowUp.StageTasks do
   defp assignees(%{owner_id: owner_id}, %{assignee: :owner}) when not is_nil(owner_id),
     do: [owner_id]
 
-  defp assignees(case, _template), do: coordinator_ids(case.track_id)
-
-  defp coordinator_ids(track_id) do
-    TrackTeamMember
-    |> Ash.Query.filter(track_id == ^track_id and role == :coordinator)
-    |> Ash.Query.select([:profile_id])
-    |> Ash.read!(authorize?: false)
-    |> Enum.map(& &1.profile_id)
-    |> Enum.uniq()
-  end
+  # Coordinators whose scope covers the case's person: a network's coordinator
+  # never gets a task about a case they can't open.
+  defp assignees(case, _template),
+    do: TeamScope.members_covering(case.track_id, case.profile_id, :coordinator)
 end

@@ -16,7 +16,7 @@ defmodule SgAdmin.FollowUp.CaseInbox do
   actor never sees a number about a case they can't open.
   """
   alias SgAdmin.FollowUp
-  alias SgAdmin.FollowUp.CaseAging
+  alias SgAdmin.FollowUp.{CaseAging, TeamScope}
 
   @type entry :: %{
           track: struct(),
@@ -50,17 +50,20 @@ defmodule SgAdmin.FollowUp.CaseInbox do
   defp entry(_track, [], _aging, _actor, _profile), do: nil
 
   defp entry(track, cases, aging, actor, profile) do
-    coordinator? =
-      actor.admin || FollowUp.track_coordinator?(track.id, profile.id, authorize?: false)
+    # Coordinator per case: only the cases whose person the actor's scope covers.
+    coordinated =
+      if actor.admin,
+        do: MapSet.new(cases, & &1.id),
+        else: TeamScope.coordinated_case_ids(profile.id, cases)
 
+    coordinated? = &MapSet.member?(coordinated, &1.id)
     aged = Enum.filter(cases, &aging[&1.id].aged?)
 
     counts = %{
-      aged:
-        if(coordinator?, do: length(aged), else: Enum.count(aged, &(&1.owner_id == profile.id))),
-      unassigned: if(coordinator?, do: Enum.count(cases, &is_nil(&1.owner_id)), else: 0),
+      aged: Enum.count(aged, &(coordinated?.(&1) or &1.owner_id == profile.id)),
+      unassigned: Enum.count(cases, &(coordinated?.(&1) and is_nil(&1.owner_id))),
       closure_requested:
-        if(coordinator?, do: Enum.count(cases, &(&1.status == :closure_requested)), else: 0)
+        Enum.count(cases, &(coordinated?.(&1) and &1.status == :closure_requested))
     }
 
     Map.merge(counts, %{

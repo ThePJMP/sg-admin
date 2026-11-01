@@ -154,7 +154,8 @@ defmodule SgAdminWeb.CaseLive do
   defp blank_to_nil(""), do: nil
   defp blank_to_nil(value), do: value
 
-  defp error_message(%Ash.Error.Forbidden{}), do: "No tienes permiso para hacer eso en este seguimiento."
+  defp error_message(%Ash.Error.Forbidden{}),
+    do: "No tienes permiso para hacer eso en este seguimiento."
 
   defp error_message(%{errors: [first | _]}), do: Exception.message(first)
   defp error_message(_), do: "No se pudo completar la acción."
@@ -192,8 +193,14 @@ defmodule SgAdminWeb.CaseLive do
 
   defp coordinator?(_follow_up, _profile, %{admin: true}), do: true
 
+  # Coordinator for *this* case: the team scope must cover its person.
   defp coordinator?(follow_up, profile, _actor) do
-    FollowUp.track_coordinator?(follow_up.track_id, profile.id, authorize?: false)
+    SgAdmin.FollowUp.TeamScope.covers?(
+      profile.id,
+      follow_up.track_id,
+      follow_up.profile_id,
+      [:coordinator]
+    )
   end
 
   defp timeline(follow_up) do
