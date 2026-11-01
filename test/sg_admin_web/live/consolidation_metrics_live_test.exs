@@ -118,6 +118,20 @@ defmodule SgAdminWeb.ConsolidationMetricsLiveTest do
     end
   end
 
+  test "a case parked in a lost stage is not aged and the stage reads as an exit", ctx do
+    view = visit(ctx.coordinator)
+    assert has_element?(view, "#metrics-aged", "Carla Estancada")
+
+    [_initial, exit_stage] = FollowUp.list_track_stages!(ctx.track.id, actor: ctx.admin)
+
+    FollowUp.set_consolidation_stage_kind!(exit_stage, %{kind: :lost}, actor: ctx.admin)
+    FollowUp.set_case_stage!(ctx.stale, %{stage_id: exit_stage.id}, actor: ctx.admin)
+
+    view = visit(ctx.coordinator)
+    refute has_element?(view, "#metrics-aged", "Carla Estancada")
+    assert has_element?(view, "#metrics-stage-#{exit_stage.id}", "etapa de salida")
+  end
+
   test "someone with no cases in sight sees an empty screen, not an error", _ctx do
     user = Ash.Seed.seed!(SgAdmin.Accounts.User, %{email: "sin-red@example.com"})
     Ash.Seed.seed!(Profile, %{name: "Sin red", user_id: user.id})
