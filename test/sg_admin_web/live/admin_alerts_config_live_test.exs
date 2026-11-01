@@ -84,4 +84,24 @@ defmodule SgAdminWeb.AdminAlertsConfigLiveTest do
     assert settings.watch_newcomers?
     assert settings.notify_network_leader_on_silence?
   end
+
+  test "picking the absence track flags it and clears the previous one", %{conn: conn} do
+    admin = admin_actor()
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/alerts")
+
+    assert render(view) =~ "Alertas no ofrece"
+
+    [org | _] = Groups.list_organizations!(actor: admin)
+
+    track =
+      SgAdmin.FollowUp.create_follow_up_track!(%{name: "Ausencias", organization_id: org.id},
+        actor: admin
+      )
+
+    {:ok, view, _html} = conn |> log_in_user(admin) |> live(~p"/admin/alerts")
+    view |> form("#absence-track-form", %{track_id: track.id}) |> render_change()
+
+    assert SgAdmin.FollowUp.get_follow_up_track!(track.id, actor: admin).absence_followup?
+    refute render(view) =~ "Alertas no ofrece"
+  end
 end

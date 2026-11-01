@@ -13,6 +13,7 @@ defmodule SgAdminWeb.AdminAlertsConfigLive do
   """
   use SgAdminWeb, :live_view
 
+  alias SgAdmin.FollowUp
   alias SgAdmin.Groups
   alias SgAdmin.Groups.{AttendanceAlerts, AttendanceAlertSettings}
 
@@ -38,6 +39,7 @@ defmodule SgAdminWeb.AdminAlertsConfigLive do
        page_title: "Configuración de alertas",
        organization: organization,
        group_ids: group_ids,
+       tracks: FollowUp.list_follow_up_tracks!(actor: actor),
        saved: settings_map(settings),
        pending: settings_map(settings),
        dirty?: false
@@ -59,6 +61,23 @@ defmodule SgAdminWeb.AdminAlertsConfigLive do
     field = String.to_existing_atom(key)
     pending = Map.update!(socket.assigns.pending, field, &(!&1))
     {:noreply, commit_pending(socket, pending)}
+  end
+
+  # Se guarda al instante: no forma parte de la regla de umbral/ventana.
+  def handle_event("set_absence_track", %{"track_id" => track_id}, socket) do
+    actor = socket.assigns.current_user
+    tracks = socket.assigns.tracks
+
+    if current = Enum.find(tracks, & &1.absence_followup?),
+      do: FollowUp.clear_absence_followup!(current, actor: actor)
+
+    if chosen = Enum.find(tracks, &(&1.id == track_id)),
+      do: FollowUp.set_absence_followup!(chosen, actor: actor)
+
+    {:noreply,
+     socket
+     |> assign(tracks: FollowUp.list_follow_up_tracks!(actor: actor))
+     |> put_flash(:info, "Proceso de ausencias guardado")}
   end
 
   def handle_event("save", _params, socket) do
@@ -224,6 +243,37 @@ defmodule SgAdminWeb.AdminAlertsConfigLive do
               label="Vigilar a los recién llegados"
               hint="Quien se integró hace menos de dos meses y ya faltó dos veces sale en un carril aparte."
             />
+          </section>
+
+          <section>
+            <h3 class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
+              Proceso de seguimiento de ausencias
+            </h3>
+            <p class="mt-1 max-w-[58ch] text-xs text-base-content/70">
+              Donde se abren los casos con «Abrir seguimiento» en Alertas. Los motivos de
+              ausencia se editan en <.link
+                navigate={~p"/admin/absence-reasons"}
+                class="link font-semibold"
+              >Motivos de ausencia</.link>.
+            </p>
+            <form id="absence-track-form" phx-change="set_absence_track" class="mt-2">
+              <select
+                name="track_id"
+                aria-label="Proceso de seguimiento de ausencias"
+                class="h-9 rounded-[7px] border border-[#bab6b6] bg-base-100 px-2 text-sm"
+              >
+                <option value="">Ninguno</option>
+                <option :for={t <- @tracks} value={t.id} selected={t.absence_followup?}>
+                  {t.name}
+                </option>
+              </select>
+            </form>
+            <p
+              :if={!Enum.any?(@tracks, & &1.absence_followup?)}
+              class="mt-2 text-xs text-warning-content"
+            >
+              Sin proceso elegido, Alertas no ofrece «Abrir seguimiento».
+            </p>
           </section>
 
           <p :if={@dirty?} class="text-xs text-base-content/70">

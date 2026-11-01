@@ -125,17 +125,6 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
     {:noreply, reload_tracks(socket)}
   end
 
-  def handle_event("toggle_absence_followup", _params, socket) do
-    actor = socket.assigns.current_user
-    track = socket.assigns.track
-
-    if track.absence_followup?,
-      do: FollowUp.clear_absence_followup!(track, actor: actor),
-      else: FollowUp.set_absence_followup!(track, actor: actor)
-
-    {:noreply, reload_tracks(socket)}
-  end
-
   def handle_event("set_report_weekday", %{"weekday" => weekday}, socket) do
     weekday =
       case Integer.parse(weekday) do
