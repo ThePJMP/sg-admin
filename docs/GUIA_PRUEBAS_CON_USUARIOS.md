@@ -79,6 +79,8 @@ Contrastado con los 20 flujos de [`casos_de_uso/`](casos_de_uso/README.md). Esta
 
 Recorrido manual en el navegador, como Juan, Laura y Admin. **Funcionó de punta a punta:** Hoy y Pendientes, Alertas y registrar contacto (T3, T4), pasar lista con motivo y «No hubo reunión» (T1, T2), crear y completar una tarea (T5), Gente y perfil (T6), añadir una persona nueva y convertir un invitado (T7, F4), alta pública (F13: la persona aparece sin responsable en Casos y su tarea de bienvenida llega a la coordinación), asignar responsable (F6), aprobar un cierre (F10), panel de red (T9) y la configuración de ausencias del admin.
 
+**En vista de teléfono (390×844, solo Juan):** Hoy, Alertas con registrar contacto y la hoja de motivos de ausencia («¿Sabes por qué faltó…?», con «No sé por qué») se ven y funcionan bien. Problemas: la lista de miembros del grupo es una tabla con scroll horizontal y «Sacar» / «Convertir a miembro» quedan fuera de pantalla; la barra inferior (Hoy, Alertas, Asistencia, Gente) no trae «Casos», que solo se alcanza desde la tarjeta de Hoy; y en escritorio el mismo menú dice «Tomar asistencia». Es un navegador de escritorio con ventana angosta, **no un teléfono real**.
+
 **No se recorrió:** T8 con Rosa, la prueba de roles con Sofía y Rosa, fusión de duplicados, usuarios y auditoría, y todo en teléfono real. Lo que dice la tabla de roles (D) sigue sin comprobarse salvo que Laura ve solo los grupos de su red y Juan solo los suyos.
 
 **Dónde se atoraría un líder nuevo** (observado, no medido con personas):

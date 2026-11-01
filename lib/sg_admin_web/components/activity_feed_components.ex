@@ -24,7 +24,7 @@ defmodule SgAdminWeb.ActivityFeedComponents do
           >
             <p class="text-[13px] leading-relaxed">{activity.body}</p>
             <p class="mt-1 text-[11px] text-base-content/70">
-              <span :if={ActivityLabels.tag(activity)} class="font-semibold text-[#7c1405]">
+              <span :if={ActivityLabels.tag(activity)} class="font-semibold text-error">
                 {ActivityLabels.tag(activity)} ·
               </span>
               {ActivityLabels.author(activity) || "—"} · {EsDate.short(

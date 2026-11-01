@@ -288,7 +288,7 @@ defmodule SgAdminWeb.AttendanceComponents do
             type="button"
             phx-click="open_reason_sheet"
             phx-value-id={attendance.id}
-            class="flex items-center gap-2 self-start text-sm text-[#7c1405]"
+            class="flex items-center gap-2 self-start text-sm text-error"
           >
             <span :if={attendance.status == :justified} class="font-bold">
               Justificada · {reason_name(attendance)}
