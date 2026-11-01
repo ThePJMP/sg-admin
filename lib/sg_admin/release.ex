@@ -78,6 +78,24 @@ defmodule SgAdmin.Release do
     "https://#{System.fetch_env!("PHX_HOST")}/magic_link/#{token}"
   end
 
+  @doc """
+  Envía un correo de prueba a `to` con el remitente configurado y devuelve lo que
+  responde el proveedor (`{:ok, %{id: ...}}` o `{:error, motivo}`). No crea
+  usuarios ni toca la base: sirve para comprobar `RESEND_API_KEY`,
+  `MAIL_FROM_ADDRESS` y el dominio verificado.
+
+      bin/sg_admin rpc 'SgAdmin.Release.test_email("tu@correo.com")'
+  """
+  def test_email("" <> to) do
+    import Swoosh.Email, only: [to: 2, subject: 2, text_body: 2]
+
+    SgAdmin.Mailer.new_email()
+    |> to(to)
+    |> subject("Prueba de correo de SG Admin")
+    |> text_body("Si lees esto, el envío de correos de SG Admin funciona.")
+    |> SgAdmin.Mailer.deliver()
+  end
+
   defp repos do
     Application.fetch_env!(@app, :ecto_repos)
   end
