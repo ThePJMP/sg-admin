@@ -3,7 +3,7 @@
 # seeds.exs y seeds_usabilidad.exs; no es idempotente:
 #
 #     mix usability.reset                      # recrea la base y corre los tres
-#     bin/sg_admin rpc "SgAdmin.Release.reset_demo()"   # en prod
+#     bin/sg_admin rpc 'IO.inspect(SgAdmin.Release.reset_demo())'   # en prod
 #
 # Cada líder (`<nombre>.<apellido>@example.com`) lidera «Grupo Taller N» dentro de
 # «Zona Taller» (Red Norte) con el mismo reparto de escenarios, con nombres

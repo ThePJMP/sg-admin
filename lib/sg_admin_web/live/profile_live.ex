@@ -46,10 +46,48 @@ defmodule SgAdminWeb.ProfileLive do
   def handle_event("edit", _params, socket), do: {:noreply, assign(socket, editing: true)}
   def handle_event("cancel_edit", _params, socket), do: {:noreply, assign(socket, editing: false)}
 
-  # `kind: "task"` abre el formulario ya como recordatorio («Dejar un recordatorio»).
+  # `kind` abre el formulario ya con ese tipo: «Registrar una llamada», «Dejar un
+  # recordatorio», etc. Sin `kind` (o con uno desconocido) es una nota.
+  @note_kinds ~w(note call visit message task)
+
   def handle_event("toggle_note_form", params, socket) do
-    kind = if params["kind"] == "task", do: :task, else: :note
+    kind =
+      if params["kind"] in @note_kinds, do: String.to_existing_atom(params["kind"]), else: :note
+
     {:noreply, assign(socket, adding_note?: !socket.assigns.adding_note?, note_kind: kind)}
+  end
+
+  def handle_event("complete-task", %{"activity" => activity_id}, socket) do
+    actor = socket.assigns.current_user
+
+    with {:ok, activity} <- FollowUp.get_activity(activity_id, actor: actor),
+         {:ok, _} <- FollowUp.complete_activity(activity, actor: actor) do
+      {:noreply, socket |> put_flash(:info, "Tarea completada.") |> assign_notes()}
+    else
+      _ -> {:noreply, put_flash(socket, :error, "No se pudo completar la tarea.")}
+    end
+  end
+
+  def handle_event("postpone-task", %{"activity" => activity_id}, socket) do
+    actor = socket.assigns.current_user
+
+    with {:ok, activity} <- FollowUp.get_activity(activity_id, actor: actor),
+         {:ok, _} <- FollowUp.postpone_activity(activity, actor: actor) do
+      {:noreply, socket |> put_flash(:info, "Tarea pospuesta una semana.") |> assign_notes()}
+    else
+      _ -> {:noreply, put_flash(socket, :error, "No se pudo posponer la tarea.")}
+    end
+  end
+
+  def handle_event("convert-guest", %{"id" => membership_id}, socket) do
+    actor = socket.assigns.current_user
+
+    with {:ok, membership} <- Groups.get_membership(membership_id, actor: actor),
+         {:ok, _} <- Groups.convert_guest_to_member(membership, actor: actor) do
+      {:noreply, socket |> put_flash(:info, "Convertido a miembro.") |> assign_memberships()}
+    else
+      _ -> {:noreply, put_flash(socket, :error, "No se pudo convertir a miembro.")}
+    end
   end
 
   def handle_event("note_kind_changed", %{"kind" => kind}, socket) do
@@ -343,6 +381,8 @@ defmodule SgAdminWeb.ProfileLive do
       )
       |> Enum.map(fn activity ->
         %{
+          id: activity.id,
+          pending_task?: activity.kind == :task and activity.status == :pending,
           at: DateTime.to_date(activity.inserted_at),
           author: ActivityLabels.author(activity),
           body: activity.body,

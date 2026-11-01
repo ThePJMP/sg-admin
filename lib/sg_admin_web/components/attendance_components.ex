@@ -27,11 +27,11 @@ defmodule SgAdminWeb.AttendanceComponents do
     <div class="flex flex-wrap items-center gap-2.5 border-b border-base-200 bg-base-200 px-4 py-2.5 lg:px-[22px]">
       <span class="hidden text-[11px] font-semibold text-base-content/70 lg:inline">Evento</span>
       <GroupSwitcher.mobile_trigger rows={@sidebar_groups} current_group_name={@group.name} />
-      <form :if={@events != []} id="pick_event_form" phx-change="pick_event">
+      <form :if={@events != []} id="pick_event_form" phx-change="pick_event" class="max-md:basis-full">
         <select
           aria-label="Evento"
           name="event_id"
-          class="h-11 rounded-[7px] border border-[#bab6b6] bg-base-100 px-2 text-[13px] font-semibold disabled:opacity-100 lg:h-8"
+          class="h-11 rounded-[7px] border border-[#bab6b6] bg-base-100 px-2 text-[13px] font-semibold disabled:opacity-100 max-md:w-full lg:h-8"
           disabled={length(@events) <= 1}
         >
           <option :for={e <- @events} value={e.id} selected={e.id == @event.id}>
@@ -94,7 +94,7 @@ defmodule SgAdminWeb.AttendanceComponents do
             }
             type="button"
             phx-click="mark_all_present"
-            class="btn btn-sm btn-neutral flex-1 rounded-[7px] lg:flex-none"
+            class="btn btn-sm btn-neutral flex-1 whitespace-nowrap rounded-[7px] lg:flex-none"
           >
             Todos presentes
           </button>
@@ -102,13 +102,13 @@ defmodule SgAdminWeb.AttendanceComponents do
             :if={@meeting && @current_mag && not @current_mag.skipped?}
             type="button"
             phx-click="skip_meeting"
-            class="btn btn-sm flex-1 rounded-[7px] lg:btn-ghost lg:flex-none"
+            class="btn btn-sm flex-1 whitespace-nowrap rounded-[7px] lg:btn-ghost lg:flex-none"
           >
             No hubo reunión
           </button>
           <.link
             navigate={~p"/groups/#{@group.id}/members?add=1"}
-            class="btn btn-sm btn-outline rounded-[7px]"
+            class="btn btn-sm btn-outline whitespace-nowrap rounded-[7px]"
           >
             + Añadir persona
           </.link>
@@ -246,9 +246,12 @@ defmodule SgAdminWeb.AttendanceComponents do
         >
           <div class="flex items-start justify-between gap-2.5">
             <div class="min-w-0 flex-1 pt-0.5">
-              <span class="block text-[15px] font-semibold leading-tight">
+              <.link
+                navigate={~p"/profiles/#{attendance.profile.id}"}
+                class="block text-[15px] font-semibold leading-tight hover:text-primary"
+              >
                 {attendance.profile.name}
-              </span>
+              </.link>
               <div
                 :if={member_meta(attendance, @member_history)}
                 class="mt-0.5 text-xs leading-snug text-base-content/70"
@@ -333,7 +336,12 @@ defmodule SgAdminWeb.AttendanceComponents do
               class="[&>td]:border-b [&>td]:border-base-200 [&>td]:px-2.5 [&>td]:py-2.5 [&>td:first-child]:pl-4 lg:[&>td:first-child]:pl-[22px]"
             >
               <td>
-                <span class="font-semibold">{attendance.profile.name}</span>
+                <.link
+                  navigate={~p"/profiles/#{attendance.profile.id}"}
+                  class="font-semibold hover:text-primary"
+                >
+                  {attendance.profile.name}
+                </.link>
                 <div
                   :if={member_meta(attendance, @member_history)}
                   class="text-xs text-base-content/70"

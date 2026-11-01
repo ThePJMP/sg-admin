@@ -55,6 +55,7 @@ defmodule SgAdmin.Groups.NetworkPeople do
         group_name: primary.group.name,
         mentor_name: leader_names[primary.group_id],
         leader?: Enum.any?(mships, &(&1.role in @leader_roles)),
+        guest?: Enum.all?(mships, &(&1.kind == :guest)),
         at_risk?: MapSet.member?(at_risk, profile_id),
         strip: strip,
         percent: strip_percent(strip),

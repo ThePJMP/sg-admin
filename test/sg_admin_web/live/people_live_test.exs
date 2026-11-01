@@ -122,7 +122,7 @@ defmodule SgAdminWeb.PeopleLiveTest do
       |> Ash.update!()
     end
 
-    %{leader: leader, ana: ana, beto: beto}
+    %{admin: admin, group: group, leader: leader, ana: ana, beto: beto}
   end
 
   test "lists the subtree and links each row to the profile", %{conn: conn} do
@@ -132,6 +132,26 @@ defmodule SgAdminWeb.PeopleLiveTest do
 
     assert has_element?(view, "a[href='/profiles/#{ana.profile_id}']", "Ana Torres")
     assert has_element?(view, "td", "Beto Ruiz")
+  end
+
+  test "a guest reads «Invitado», not «Miembro»", %{conn: conn} do
+    %{admin: admin, group: group, leader: leader} = setup_network()
+
+    user = Ash.Seed.seed!(User, %{email: "leo-#{System.unique_integer()}@example.com"})
+    leo = Ash.Seed.seed!(Profile, %{name: "Leonel Acosta", user_id: user.id})
+
+    Membership
+    |> Ash.Changeset.for_create(
+      :create,
+      %{profile_id: leo.id, group_id: group.id, role: :member, kind: :guest},
+      actor: admin
+    )
+    |> Ash.create!()
+
+    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/people")
+
+    assert view |> element("tr", "Leonel Acosta") |> render() =~ "Invitado"
+    refute view |> element("tr", "Beto Ruiz") |> render() =~ "Invitado"
   end
 
   test "search narrows by name", %{conn: conn} do

@@ -122,7 +122,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       |> log_in_user(leader)
       |> live(~p"/events/#{event.id}/attendance")
 
-    assert has_element?(view, "span", member.profile.name)
+    assert has_element?(view, "a[href^=\'/profiles/\']", member.profile.name)
 
     [attendance] =
       SgAdmin.Groups.Attendance
@@ -401,13 +401,13 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       |> log_in_user(leader)
       |> live(~p"/events/#{event.id}/attendance")
 
-    refute has_element?(view, "span", mentoring_group_member.profile.name)
+    refute has_element?(view, "a[href^=\'/profiles/\']", mentoring_group_member.profile.name)
 
     view
     |> form("form[phx-submit='attach_group']", %{"group_id" => mentoring_group.id})
     |> render_submit()
 
-    assert has_element?(view, "span", mentoring_group_member.profile.name)
+    assert has_element?(view, "a[href^=\'/profiles/\']", mentoring_group_member.profile.name)
     assert has_element?(view, "li", "Mentoria")
 
     attached =
@@ -463,8 +463,13 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       |> log_in_user(mentor)
       |> live(~p"/groups/#{mentoring_group.id}/attendance")
 
-    assert has_element?(mentor_view, "span", mentoring_group_member.profile.name)
-    refute has_element?(mentor_view, "span", service_member.profile.name)
+    assert has_element?(
+             mentor_view,
+             "a[href^=\'/profiles/\']",
+             mentoring_group_member.profile.name
+           )
+
+    refute has_element?(mentor_view, "a[href^=\'/profiles/\']", service_member.profile.name)
     refute has_element?(mentor_view, "h2", "Grupos que aportan asistencia")
     assert has_element?(mentor_view, "p", mentoring_group.name)
 
@@ -475,8 +480,13 @@ defmodule SgAdminWeb.AttendanceLiveTest do
 
     assert all_meetings == []
 
-    assert has_element?(service_view, "span", mentoring_group_member.profile.name)
-    assert has_element?(service_view, "span", service_member.profile.name)
+    assert has_element?(
+             service_view,
+             "a[href^=\'/profiles/\']",
+             mentoring_group_member.profile.name
+           )
+
+    assert has_element?(service_view, "a[href^=\'/profiles/\']", service_member.profile.name)
   end
 
   test "a mentor can mark attendance for their own roster in a meeting organized by another group",
@@ -512,7 +522,11 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     to = ~p"/events/#{service_event.id}/attendance?viewing_group_id=#{mentoring_group.id}"
     {:ok, mentor_view, _html} = conn |> log_in_user(mentor) |> live(to)
 
-    assert has_element?(mentor_view, "span", mentoring_group_member.profile.name)
+    assert has_element?(
+             mentor_view,
+             "a[href^=\'/profiles/\']",
+             mentoring_group_member.profile.name
+           )
 
     [attendance] =
       SgAdmin.Groups.Attendance
@@ -1064,7 +1078,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     |> render_click()
 
     refute has_element?(view, "p", "No hay una reunión para esta semana todavía.")
-    assert has_element?(view, "span", member.profile.name)
+    assert has_element?(view, "a[href^=\'/profiles/\']", member.profile.name)
 
     [meeting] =
       SgAdmin.Groups.Meeting |> Ash.Query.filter(group_id == ^group.id) |> Ash.read!(actor: admin)
@@ -1199,7 +1213,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
       |> live(~p"/groups/#{group.id}/attendance")
 
     assert has_element?(view, "h1", event.title)
-    assert has_element?(view, "span", member.profile.name)
+    assert has_element?(view, "a[href^=\'/profiles/\']", member.profile.name)
     # one event: the selector shows it but is disabled (nothing to switch to)
     assert has_element?(view, "#pick_event_form select[disabled]")
   end
@@ -1288,7 +1302,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
              "Este evento todavía no tiene grupos adjuntos para tomar asistencia."
            )
 
-    assert has_element?(view, "span", member.profile.name)
+    assert has_element?(view, "a[href^=\'/profiles/\']", member.profile.name)
 
     [meeting] =
       SgAdmin.Groups.Meeting
@@ -1364,13 +1378,13 @@ defmodule SgAdminWeb.AttendanceLiveTest do
         ~p"/events/#{event.id}/attendance?week=#{past_week}&viewing_group_id=#{mentoring_group.id}"
       )
 
-    refute has_element?(view, "span", member.profile.name)
+    refute has_element?(view, "a[href^=\'/profiles/\']", member.profile.name)
 
     view
     |> element("button[phx-click='create_meeting_for_week']")
     |> render_click()
 
-    assert has_element?(view, "span", member.profile.name)
+    assert has_element?(view, "a[href^=\'/profiles/\']", member.profile.name)
 
     [meeting] =
       SgAdmin.Groups.Meeting
@@ -1480,7 +1494,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     # of every other small group's roster.
     render_click(view, "create_meeting_for_week", %{})
 
-    refute has_element?(view, "span", other_member.profile.name)
+    refute has_element?(view, "a[href^=\'/profiles/\']", other_member.profile.name)
     refute has_element?(view, "button", "Grupos adjuntos")
 
     assert SgAdmin.Groups.Meeting
