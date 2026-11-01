@@ -62,7 +62,7 @@ Anota **textualmente** las palabras que uses para referirte a lo que haces (deci
 |---|---|---|---|---|
 | 1 | Cambia a 3 las ausencias seguidas que se consideran riesgo y mira cuánta gente quedaría en alerta. | ☐ | ☐ | ☐ |
 | 2 | Elige a qué proceso van los seguimientos que se abren desde Alertas. | ☐ | ☐ | ☐ |
-| 3 | Agrega un motivo de ausencia nuevo: «Familiar». | ☐ | ☐ | ☐ |
+| 3 | Agrega un motivo de ausencia nuevo: «Duelo». | ☐ | ☐ | ☐ |
 | 4 | Dos fichas son la misma persona (Carlos Ramírez). Únelas sin perder sus notas. | ☐ | ☐ | ☐ |
 | 5 | Da de alta a un líder nuevo y ponlo a cargo de un grupo. | ☐ | ☐ | ☐ |
 
@@ -70,7 +70,7 @@ Anota **textualmente** las palabras que uses para referirte a lo que haces (deci
 
 ## Notas para quien reparte las tarjetas (no se las des al líder)
 
-- **Qué está verificado.** Las tareas de la tarjeta A y las 1 a 3 de la B se recorrieron en el demo (ver «Qué se verificó» en la guía). La B4 se vio solo en parte (las alertas en Hoy). **La tarjeta C (Marcos Díaz) y toda la D no se han recorrido**, salvo ver cargar la pantalla de configuración de alertas con su selector de proceso: pruébalas tú antes con alguien del equipo.
+- **Qué está verificado.** Las tarjetas A, B y C se recorrieron en el demo (ver «Qué se verificó» en la guía), salvo B4 (solo las alertas en Hoy). De la D se recorrieron las tareas 2 (se vio el selector), 3 y 4; **no** las 1 y 5. Pruébalas tú antes con alguien del equipo.
 - **Orden.** La tarea 6 de A («tarea vencida») solo existe si el demo se cargó con `reset_demo` el mismo día o poco antes; con el tiempo deja de estar vencida si la completaron antes.
 - **No des pistas.** Si alguien pregunta «¿dónde está…?», responde «¿dónde lo buscarías?» y anota dónde miró.
 - **Problemas ya conocidos** (no te sorprendas si los líderes tropiezan ahí): el paso A5 (el botón «Dejar un recordatorio» es nuevo y aún no lo ha usado nadie; si falla en todos, ya sabes qué corregir).

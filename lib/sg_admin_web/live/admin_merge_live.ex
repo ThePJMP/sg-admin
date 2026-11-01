@@ -33,7 +33,7 @@ defmodule SgAdminWeb.AdminMergeLive do
            page_title: "Fusionar personas",
            left: left,
            right: right,
-           keep_id: left.id,
+           keep_id: default_keep(left, right).id,
            blocked?: left.has_user? or right.has_user?,
            dialog: nil,
            dialog_typed: ""
@@ -45,6 +45,13 @@ defmodule SgAdminWeb.AdminMergeLive do
          |> put_flash(:error, "Una de las fichas ya no existe.")
          |> push_navigate(to: ~p"/admin/people")}
     end
+  end
+
+  # La ficha que se propone conservar es la que trae más historial y, a igualdad,
+  # la que ya está en un grupo: así «Fusionar» sin tocar nada no deja de lado la real.
+  defp default_keep(left, right) do
+    score = fn card -> {card.records, card.group != "Sin grupo"} end
+    if score.(right) > score.(left), do: right, else: left
   end
 
   defp load_pair(a, b, _actor) when a == b, do: :error
