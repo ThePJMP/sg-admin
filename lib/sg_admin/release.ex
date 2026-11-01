@@ -21,11 +21,30 @@ defmodule SgAdmin.Release do
 
   @doc """
   BORRA todos los datos y carga el demo (`seeds.exs` + `seeds_usabilidad.exs`).
-  Solo para prod sin datos reales. Corre con la app arriba:
+  Se niega si hay algún usuario que no sea `@example.com`: esa es la señal de que
+  ya hay gente real. Corre con la app arriba:
 
       bin/sg_admin rpc "SgAdmin.Release.reset_demo()"
   """
   def reset_demo do
+    case real_users() do
+      0 ->
+        wipe_and_seed()
+
+      n ->
+        {:error,
+         "Hay #{n} usuario(s) reales; no se borra nada. Si de verdad quieres vaciar la base, hazlo a mano."}
+    end
+  end
+
+  defp real_users do
+    %{rows: [[n]]} =
+      SgAdmin.Repo.query!("SELECT count(*) FROM users WHERE email NOT LIKE '%@example.com'")
+
+    n
+  end
+
+  defp wipe_and_seed do
     %{rows: rows} =
       SgAdmin.Repo.query!(
         "SELECT quote_ident(tablename) FROM pg_tables " <>
