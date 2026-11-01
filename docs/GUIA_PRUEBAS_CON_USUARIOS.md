@@ -36,6 +36,27 @@ Con el demo cargado en prod (`bin/sg_admin rpc "SgAdmin.Release.reset_demo()"`):
 | `sofia.guzman@example.com` | Líder en la otra red | Para comprobar que no ve la red de Juan y Laura (prueba D). |
 | `admin@example.com` | Administración | Estructura, usuarios, reglas, duplicados. |
 
+### Cuentas del taller (un grupo por líder)
+
+Para el taller (C) o el ejercicio autónomo con varias personas a la vez, `seeds_taller.exs` crea 10 líderes con su propio grupo en «Zona Taller» (Red Norte). Nadie pisa los datos de otro, y cada grupo trae el mismo reparto de escenarios con **nombres distintos**:
+
+| # | Correo | Grupo | Invitado |
+|---|---|---|---|
+| 1 | `andrea.solis@example.com` | Grupo Taller 1 | Leonel Acosta |
+| 2 | `bernardo.cruz@example.com` | Grupo Taller 2 | Saúl Campos |
+| 3 | `camila.ortega@example.com` | Grupo Taller 3 | Yolanda Escobar |
+| 4 | `damian.herrera@example.com` | Grupo Taller 4 | Fabián Galindo |
+| 5 | `esther.molina@example.com` | Grupo Taller 5 | Leonel Ibarra |
+| 6 | `fernando.gil@example.com` | Grupo Taller 6 | Saúl Lugo |
+| 7 | `gabriela.rivas@example.com` | Grupo Taller 7 | Yolanda Nieto |
+| 8 | `hugo.salinas@example.com` | Grupo Taller 8 | Fabián Paredes |
+| 9 | `ingrid.lara@example.com` | Grupo Taller 9 | Leonel Rangel |
+| 10 | `joel.navarro@example.com` | Grupo Taller 10 | Saúl Trejo |
+
+Cada grupo tiene 5 personas más el líder: una con **3 faltas seguidas** sin contactar (sale en Alertas), una con **2 faltas justificadas** por enfermedad, **dos tareas** (una vencida) sobre una tercera persona, dos sin incidencias, y el invitado de la tabla. La reunión de esta semana está sin marcar. Al cargar el demo, el seed imprime la tabla completa (quién tiene las 3 faltas, quién está enferma y sobre quién son las tareas) para repartirla.
+
+Las tarjetas de [`TARJETAS_EJERCICIO_AUTONOMO.md`](TARJETAS_EJERCICIO_AUTONOMO.md) nombran a las personas de Juan Pérez. En el taller usa la **tarjeta A (taller)**, que las describe sin nombre. Verificado: el motor de alertas devuelve 1 alerta y 1 caso en seguimiento por grupo, y las tareas vencidas existen. **No se recorrió el taller completo como uno de estos líderes** en el navegador.
+
 ### Casos ya sembrados
 
 | Persona | Situación | Sirve para |
@@ -157,7 +178,7 @@ Escenarios con `admin@example.com`:
 
 1. «Cambia a 3 las ausencias seguidas que se consideran riesgo y ve cuánta gente queda en alerta.» → `/admin/alerts`.
 2. «Elige a qué proceso van los seguimientos que se abren desde Alertas.» → misma pantalla.
-3. «Agrega un motivo de ausencia nuevo, "Familiar".» → `/admin/absence-reasons`.
+3. «Agrega un motivo de ausencia nuevo, "Transporte".» → `/admin/absence-reasons`.
 4. «Dos fichas son la misma persona. Únelas sin perder sus notas.» → `/admin/people`, Carlos Ramirez.
 5. «Da de alta a un líder nuevo con su cuenta y ponlo a cargo de un grupo.» → `/admin/users` y `/admin/groups`.
 6. «Agrega una etapa nueva al proceso de nuevos creyentes y un requisito de cierre.» → `/admin/consolidation`.
