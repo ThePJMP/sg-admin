@@ -251,7 +251,10 @@ defmodule SgAdminWeb.HomeLive do
   end
 
   def render(assigns) do
-    assigns = assign(assigns, :cta_path, cta_path(assigns.panel))
+    assigns =
+      assigns
+      |> assign(:cta_path, cta_path(assigns.panel))
+      |> assign(:cta_done, cta_done(assigns.panel))
 
     ~H"""
     <Layouts.dashboard
@@ -267,7 +270,7 @@ defmodule SgAdminWeb.HomeLive do
       </:controls>
 
       <div :if={@view != :metrics} class="mb-4 flex flex-col gap-4">
-        <HomeComponents.attendance_cta :if={@can_take_attendance?} path={@cta_path} />
+        <HomeComponents.attendance_cta :if={@can_take_attendance?} path={@cta_path} done={@cta_done} />
         <HomeMetricsComponents.alerts_card
           panel={@panel}
           contacted={@contacted}
@@ -347,4 +350,21 @@ defmodule SgAdminWeb.HomeLive do
   end
 
   defp cta_path(_), do: nil
+
+  # «Done» only when the CTA's group has a record for the selected week itself:
+  # `reported?` can come from an earlier meeting when the week had none.
+  defp cta_done(%{compliance: [%{reported?: true} = entry | _]} = panel) do
+    week = panel.compliance_week
+    date = panel[:compliance_meeting_date]
+
+    if date && Date.compare(date, week) != :lt && Date.compare(date, Date.add(week, 6)) != :gt,
+      do: %{
+        group: entry.group.name,
+        present: entry.present,
+        absent: entry.absent,
+        skipped?: entry.skipped?
+      }
+  end
+
+  defp cta_done(_), do: nil
 end

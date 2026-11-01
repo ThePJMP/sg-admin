@@ -200,6 +200,66 @@ defmodule SgAdminWeb.HomeLiveTest do
     assert has_element?(view, ~s(main a[href="/alerts"]), "Ver todas")
   end
 
+  test "once this week's attendance is recorded the CTA becomes a confirmation", %{conn: conn} do
+    admin = admin_actor()
+    group = create_group!(admin, "Grupo Con Evento")
+    leader = leader_actor(group)
+    ana = create_member!(admin, group, "Ana")
+    event = create_tracked_event!(admin, group)
+
+    meeting =
+      Meeting
+      |> Ash.Changeset.for_create(
+        :create,
+        %{
+          group_id: group.id,
+          event_id: event.id,
+          week_date: Date.beginning_of_week(SgAdmin.LocalDate.today())
+        },
+        actor: admin
+      )
+      |> Ash.create!()
+
+    mark_attendance!(admin, meeting, ana.id, :present)
+
+    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/")
+
+    assert has_element?(view, "#attendance-cta", "Grupo Con Evento · Presentes: 1 · Ausentes: 0")
+    assert has_element?(view, "#attendance-cta a", "Editar")
+    refute has_element?(view, "#attendance-cta", "Pasar lista de esta semana")
+  end
+
+  test "a skipped meeting shows «Sin reunión» in the CTA confirmation", %{conn: conn} do
+    admin = admin_actor()
+    group = create_group!(admin, "Grupo Con Evento")
+    leader = leader_actor(group)
+    create_member!(admin, group, "Ana")
+    event = create_tracked_event!(admin, group)
+
+    meeting =
+      Meeting
+      |> Ash.Changeset.for_create(
+        :create,
+        %{
+          group_id: group.id,
+          event_id: event.id,
+          week_date: Date.beginning_of_week(SgAdmin.LocalDate.today())
+        },
+        actor: admin
+      )
+      |> Ash.create!()
+
+    SgAdmin.Groups.MeetingAttendanceGroup
+    |> Ash.Query.filter(meeting_id == ^meeting.id and group_id == ^group.id)
+    |> Ash.read_one!(actor: admin)
+    |> Ash.Changeset.for_update(:skip, %{}, actor: admin)
+    |> Ash.update!()
+
+    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/")
+
+    assert has_element?(view, "#attendance-cta", "Sin reunión esta semana")
+  end
+
   test "picking a different period patches the ?range param", %{conn: conn} do
     admin = admin_actor()
     group = create_group!(admin, "Grupo Periodo")

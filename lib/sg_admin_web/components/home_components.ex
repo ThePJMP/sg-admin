@@ -68,8 +68,35 @@ defmodule SgAdminWeb.HomeComponents do
     """
   end
 
-  @doc "Big «Pasar lista» button for the top of Hoy on mobile (desktop has it in the header)."
+  @doc """
+  Big «Pasar lista» button for the top of Hoy on mobile (desktop has it in the header).
+  Once the week is recorded (`done`) it becomes a quiet confirmation with an «Editar» link.
+  """
   attr :path, :string, default: nil
+  attr :done, :map, default: nil
+
+  def attendance_cta(%{done: %{}} = assigns) do
+    ~H"""
+    <div
+      :if={@path}
+      id="attendance-cta"
+      class="card flex flex-row items-center gap-3 border border-base-300 bg-base-100 p-4 lg:hidden"
+    >
+      <span class="text-success text-xl" aria-hidden="true">✓</span>
+      <div class="min-w-0 flex-1">
+        <p class="font-semibold">Lista de esta semana</p>
+        <p class="text-sm text-base-content/70">
+          <%= if @done.skipped? do %>
+            {@done.group} · Sin reunión esta semana
+          <% else %>
+            {@done.group} · Presentes: {@done.present} · Ausentes: {@done.absent}
+          <% end %>
+        </p>
+      </div>
+      <.link navigate={@path} class="btn btn-sm btn-outline">Editar</.link>
+    </div>
+    """
+  end
 
   def attendance_cta(assigns) do
     ~H"""
