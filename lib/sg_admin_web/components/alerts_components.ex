@@ -169,13 +169,13 @@ defmodule SgAdminWeb.AlertsComponents do
       <div
         :for={alert <- @alerts}
         class={[
-          "flex flex-wrap items-start gap-x-3 gap-y-2.5 border-b border-base-200 px-4 py-3 lg:flex-nowrap",
+          "flex flex-wrap items-start gap-x-3 gap-y-2.5 border-b border-base-200 px-4 py-3 2xl:flex-nowrap",
           Map.has_key?(@contacted, alert.profile.id) && "bg-base-200"
         ]}
       >
         <span class={["mt-1.5 size-2.5 flex-none rounded-full", signal_dot(alert.level)]}></span>
 
-        <div class="min-w-0 flex-1 basis-[calc(100%-1.5rem)] lg:basis-auto">
+        <div class="min-w-0 flex-1 basis-[calc(100%-1.5rem)] 2xl:basis-auto">
           <div class="flex flex-wrap items-center gap-2">
             <.link
               navigate={~p"/profiles/#{alert.profile.id}"}
@@ -255,11 +255,11 @@ defmodule SgAdminWeb.AlertsComponents do
 
       <div
         :for={f <- @followups}
-        class="flex flex-wrap items-start gap-x-3 gap-y-2.5 border-b border-base-200 px-4 py-3 last:border-b-0 lg:flex-nowrap"
+        class="flex flex-wrap items-start gap-x-3 gap-y-2.5 border-b border-base-200 px-4 py-3 last:border-b-0 2xl:flex-nowrap"
       >
         <span class="mt-1.5 size-2.5 flex-none rounded-full bg-[#bab6b6]"></span>
 
-        <div class="min-w-0 flex-1 basis-[calc(100%-1.5rem)] lg:basis-auto">
+        <div class="min-w-0 flex-1 basis-[calc(100%-1.5rem)] 2xl:basis-auto">
           <div class="flex flex-wrap items-center gap-2">
             <.link
               navigate={~p"/profiles/#{f.profile.id}"}
