@@ -13,7 +13,7 @@ defmodule SgAdmin.FollowUp.OwnerAssignment do
       writing it on the profile would let the two drift apart
       (`ETAPA_10.md` §2);
     * otherwise the owner must be the actor themselves or someone the actor manages
-      (`nil`, to remove the owner, is always valid; no actor skips the check),
+      (`nil`, to remove the owner, is always valid; admins and no actor skip the check),
       and a current owner outside the actor's reach can't be replaced or
       cleared by them (`OwnerLock`);
     * a real change logs an `Activity{kind: :handoff}` on the profile.
@@ -90,6 +90,7 @@ defmodule SgAdmin.FollowUp.OwnerAssignment do
 
   defp ensure_new_owner_in_scope(changeset, nil, _actor), do: changeset
   defp ensure_new_owner_in_scope(changeset, _owner_id, nil), do: changeset
+  defp ensure_new_owner_in_scope(changeset, _owner_id, %{admin: true}), do: changeset
 
   defp ensure_new_owner_in_scope(changeset, owner_id, actor) do
     actor_profile_id = ActorProfile.id(actor)

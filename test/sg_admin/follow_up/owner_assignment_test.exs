@@ -124,6 +124,15 @@ defmodule SgAdmin.FollowUp.OwnerAssignmentTest do
     assert handoffs_for(target.id) == []
   end
 
+  test "an admin can assign anyone as follow-up owner, even without leading a group" do
+    %{outsider_profile: outsider, target_profile: target} = setup!()
+
+    assert {:ok, updated} =
+             FollowUp.assign_profile_owner(target, outsider.id, actor: admin_actor())
+
+    assert updated.follow_up_owner_id == outsider.id
+  end
+
   test "clearing the follow-up owner is always valid and logs the removal" do
     %{leader_user: leader_user, sub_leader_profile: sub_leader, target_profile: target} =
       setup!()

@@ -111,6 +111,36 @@ defmodule SgAdmin.Groups.FollowUpCaseTest do
   end
 
   describe "owner" do
+    test "an admin can hand a case to a leader outside any group they manage", ctx do
+      other_group = create_group!(ctx.admin, "Otra red", ctx.group.organization_id)
+      {_outsider, outsider_profile} = leader_of!(ctx.admin, other_group, "Lider Ajeno")
+      case = open_case!(ctx.admin, ctx.track, ctx.person)
+
+      assigned =
+        FollowUp.assign_case_owner!(case, %{owner_id: outsider_profile.id}, actor: ctx.admin)
+
+      assert assigned.owner_id == outsider_profile.id
+    end
+
+    test "an owner outside the leader's reach is locked, but an admin can replace them", ctx do
+      other_group = create_group!(ctx.admin, "Otra red", ctx.group.organization_id)
+      {_outsider, outsider_profile} = leader_of!(ctx.admin, other_group, "Lider Ajeno")
+      case = open_case!(ctx.admin, ctx.track, ctx.person)
+
+      locked =
+        FollowUp.assign_case_owner!(case, %{owner_id: outsider_profile.id}, actor: ctx.admin)
+
+      assert {:error, %Ash.Error.Invalid{}} =
+               FollowUp.assign_case_owner(locked, %{owner_id: ctx.leader_profile.id},
+                 actor: ctx.leader
+               )
+
+      replaced =
+        FollowUp.assign_case_owner!(locked, %{owner_id: ctx.leader_profile.id}, actor: ctx.admin)
+
+      assert replaced.owner_id == ctx.leader_profile.id
+    end
+
     test "the coordinator assigns any leader, logs a handoff and mirrors it on the profile",
          ctx do
       {coordinator, _} = team_user!(ctx.admin, ctx.track, :coordinator)
