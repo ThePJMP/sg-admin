@@ -97,6 +97,28 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
   def handle_event("tab", %{"tab" => tab}, socket) when tab in ~w(contact followup no_data),
     do: {:noreply, assign(socket, tab: String.to_existing_atom(tab))}
 
+  def handle_event("open-case", %{"profile" => profile_id}, socket) do
+    case socket.assigns.absence_track do
+      nil ->
+        {:noreply, socket}
+
+      track ->
+        attrs = %{
+          profile_id: profile_id,
+          track_id: track.id,
+          source_note: "Abierto desde Alertas"
+        }
+
+        case FollowUp.open_follow_up_case(attrs, actor: socket.assigns.current_user) do
+          {:ok, _case} ->
+            {:noreply, socket |> put_flash(:info, "Seguimiento abierto.") |> load_alerts()}
+
+          {:error, _} ->
+            {:noreply, put_flash(socket, :error, "No se pudo abrir el seguimiento.")}
+        end
+    end
+  end
+
   def handle_event("open-contact-form", %{"profile" => profile_id}, socket) do
     {:noreply,
      assign(socket,
@@ -195,6 +217,8 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
       silent_groups: [],
       contacted: %{},
       follow_up_owners: %{},
+      absence_track: nil,
+      absence_cases: %{},
       counts: %{disconnecting: 0, dropped_event: 0, no_data: 0}
     )
   end
@@ -226,7 +250,8 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
 
     follow_up_owners = follow_up_owners(Enum.uniq(profile_ids ++ followup_ids))
 
-    assign(socket,
+    socket
+    |> assign(
       settings: settings,
       alerts: alerts,
       no_data: no_data,
@@ -241,6 +266,28 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
         no_data: no_data |> Enum.map(& &1.profile.id) |> Enum.uniq() |> length()
       }
     )
+    |> assign_absence_cases(Enum.uniq(profile_ids ++ followup_ids))
+  end
+
+  # The route that «Abrir seguimiento» opens cases in (flagged in
+  # /admin/consolidation) and, for the people on screen, the case already open there.
+  defp assign_absence_cases(socket, profile_ids) do
+    actor = socket.assigns.current_user
+    track = Enum.find(FollowUp.list_follow_up_tracks!(actor: actor), & &1.absence_followup?)
+
+    cases =
+      if track && profile_ids != [] do
+        FollowUp.list_open_follow_up_cases!(
+          actor: actor,
+          query: [filter: [track_id: track.id, profile_id: [in: profile_ids]]],
+          load: [:stage]
+        )
+        |> Map.new(&{&1.profile_id, &1})
+      else
+        %{}
+      end
+
+    assign(socket, absence_track: track, absence_cases: cases)
   end
 
   # profile_id => most recent contact-kind activity within the alert window
@@ -354,6 +401,8 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
           contact_form_for={@contact_form_for}
           contacted={@contacted}
           participant_extras={@participant_extras}
+          absence_track={@absence_track}
+          absence_cases={@absence_cases}
           participant_results={@participant_results}
           current_profile={@current_profile}
           follow_up_owners={@follow_up_owners}
@@ -366,6 +415,8 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
           contact_form_for={@contact_form_for}
           contacted={@contacted}
           participant_extras={@participant_extras}
+          absence_track={@absence_track}
+          absence_cases={@absence_cases}
           participant_results={@participant_results}
           current_profile={@current_profile}
           follow_up_owners={@follow_up_owners}

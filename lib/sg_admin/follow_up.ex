@@ -67,6 +67,8 @@ defmodule SgAdmin.FollowUp do
       define :unarchive_follow_up_track, action: :unarchive
       define :set_public_signup_default, action: :set_public_signup_default
       define :clear_public_signup_default, action: :clear_public_signup_default
+      define :set_absence_followup, action: :set_absence_followup
+      define :clear_absence_followup, action: :clear_absence_followup
     end
 
     resource SgAdmin.FollowUp.ClosureReason do

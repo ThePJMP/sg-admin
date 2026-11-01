@@ -108,6 +108,12 @@ defmodule SgAdminWeb.ConsolidationAdmin.TrackList do
             >
               Alta pública
             </span>
+            <span
+              :if={t.absence_followup?}
+              class="rounded-full bg-warning px-2.5 py-0.5 text-xs font-semibold text-warning-content"
+            >
+              Ausencias
+            </span>
             <.admin_pill :if={t.archived_at} kind={:tag}>Archivada</.admin_pill>
             <span class="flex-1"></span>
             <span class="whitespace-nowrap text-[13px] text-base-content/70">

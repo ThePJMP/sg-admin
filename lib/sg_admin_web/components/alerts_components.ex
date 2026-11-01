@@ -150,6 +150,8 @@ defmodule SgAdminWeb.AlertsComponents do
   attr :assignable_leaders, :any, required: true
   attr :contact_form_for, :any, required: true
   attr :participant_extras, :map, default: %{}
+  attr :absence_track, :map, default: nil
+  attr :absence_cases, :map, default: %{}
   attr :participant_results, :list, default: []
   attr :contacted, :any, required: true
   attr :current_profile, :any, required: true
@@ -211,6 +213,8 @@ defmodule SgAdminWeb.AlertsComponents do
           contact={@contacted[alert.profile.id]}
           contact_form_for={@contact_form_for}
           participant_extras={@participant_extras}
+          absence_track={@absence_track}
+          absence_case={@absence_cases[alert.profile.id]}
           participant_results={@participant_results}
           undoable={@undoable}
         />
@@ -227,6 +231,8 @@ defmodule SgAdminWeb.AlertsComponents do
   attr :assignable_leaders, :any, required: true
   attr :contact_form_for, :any, required: true
   attr :participant_extras, :map, default: %{}
+  attr :absence_track, :map, default: nil
+  attr :absence_cases, :map, default: %{}
   attr :participant_results, :list, default: []
   attr :contacted, :any, required: true
   attr :current_profile, :any, required: true
@@ -283,6 +289,8 @@ defmodule SgAdminWeb.AlertsComponents do
           contact={@contacted[f.profile.id]}
           contact_form_for={@contact_form_for}
           participant_extras={@participant_extras}
+          absence_track={@absence_track}
+          absence_case={@absence_cases[f.profile.id]}
           participant_results={@participant_results}
           undoable={@undoable}
         />
@@ -417,6 +425,22 @@ defmodule SgAdminWeb.AlertsComponents do
         class="whitespace-nowrap rounded-[7px] border border-primary bg-primary px-2.5 py-1.5 text-xs font-semibold text-primary-content hover:bg-primary/90"
       >
         Registrar contacto
+      </button>
+      <.link
+        :if={@absence_case}
+        navigate={~p"/consolidation/cases/#{@absence_case.id}"}
+        class="whitespace-nowrap rounded-[7px] border border-primary/50 bg-primary/10 px-2.5 py-1.5 text-xs font-semibold text-primary"
+      >
+        En seguimiento · {@absence_case.stage.name}
+      </.link>
+      <button
+        :if={@absence_track && !@absence_case && @contact_form_for != @profile.id}
+        type="button"
+        phx-click="open-case"
+        phx-value-profile={@profile.id}
+        class="whitespace-nowrap rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-1.5 text-xs font-semibold text-base-content/70 hover:bg-base-200"
+      >
+        Abrir seguimiento
       </button>
       <.link
         :if={@contact_form_for != @profile.id}
