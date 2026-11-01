@@ -653,6 +653,9 @@ defmodule SgAdminWeb.AttendanceComponents do
 
   defp member_meta(attendance, member_history) do
     case member_history[attendance.profile.id] do
+      %{membership: %{kind: :guest, inserted_at: %{} = at}} ->
+        "Invitado desde #{at.year}"
+
       %{membership: %{role: role}} when role in [:leader, :coordinator] ->
         "Líder del grupo"
 

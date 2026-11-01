@@ -153,6 +153,31 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     assert mag.visitor_count == 3
   end
 
+  test "a guest reads «Invitado desde», not «Miembro desde», in the roster", %{conn: conn} do
+    admin = admin_actor()
+    group = create_group!(admin)
+    member = create_member!(admin, group)
+    leader = leader_actor(group)
+    event = create_tracked_event!(admin, group)
+
+    guest_profile = Ash.Seed.seed!(SgAdmin.Accounts.Profile, %{name: "Leonel Acosta"})
+
+    SgAdmin.Groups.Membership
+    |> Ash.Changeset.for_create(
+      :create,
+      %{profile_id: guest_profile.id, group_id: group.id, role: :member, kind: :guest},
+      actor: admin
+    )
+    |> Ash.create!()
+
+    {:ok, view, _html} =
+      conn |> log_in_user(leader) |> live(~p"/events/#{event.id}/attendance")
+
+    assert has_element?(view, "a[href^='/profiles/']", member.profile.name)
+    assert render(view) =~ "Invitado desde"
+    assert render(view) =~ "Miembro desde"
+  end
+
   test "the visitor count field is hidden when the event does not allow visitors", %{conn: conn} do
     admin = admin_actor()
     group = create_group!(admin)
