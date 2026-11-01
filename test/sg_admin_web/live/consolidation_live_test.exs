@@ -345,7 +345,7 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
       admin = admin_actor()
       group = create_group!(admin, "Los Olivos")
 
-      %{track: track, stages: [_pendiente, proceso, resuelto, perdido]} =
+      %{track: track, stages: [_pendiente, proceso, resuelto, perdido], reasons: [success, gone]} =
         track!(admin, group.organization_id,
           stages: ["Pendiente", "En proceso", "Resuelto", "Perdido"]
         )
@@ -363,7 +363,9 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
         follow_up: follow_up,
         proceso: proceso,
         resuelto: resuelto,
-        perdido: perdido
+        perdido: perdido,
+        success: success,
+        gone: gone
       }
     end
 
@@ -384,6 +386,48 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
       refute has_element?(view, "#{card} button", "Avanzar")
       refute has_element?(view, "#{card} button[phx-value-to='#{ctx.perdido.id}']")
       assert has_element?(view, "#{card} button[phx-value-to='#{ctx.proceso.id}']", "Retroceder")
+    end
+
+    test "advancing to «Resuelto» asks for the reason and closes the case", ctx do
+      {:ok, view, _html} = live(ctx.conn, ~p"/consolidation?track=#{ctx.track.id}")
+      card = "#card-#{ctx.follow_up.id}"
+
+      view |> element("#{card} button[phx-value-to='#{ctx.resuelto.id}']") |> render_click()
+      assert has_element?(view, "#closing-#{ctx.follow_up.id}", "Pasar a «Resuelto»")
+
+      view
+      |> form("#closing-#{ctx.follow_up.id}", %{closure_reason_id: ctx.success.id})
+      |> render_submit()
+
+      assert %{status: :closed, closure_reason_id: reason_id} =
+               Ash.get!(FollowUp.FollowUpCase, ctx.follow_up.id, authorize?: false)
+
+      assert reason_id == ctx.success.id
+      assert has_element?(view, "#closed-#{ctx.follow_up.id}", "Integrado")
+    end
+
+    test "giving a case up as lost needs a note and keeps it open without one", ctx do
+      {:ok, view, _html} = live(ctx.conn, ~p"/consolidation?track=#{ctx.track.id}")
+      card = "#card-#{ctx.follow_up.id}"
+
+      view |> element("#{card} button[phx-value-to='#{ctx.perdido.id}']") |> render_click()
+
+      view
+      |> form("#closing-#{ctx.follow_up.id}", %{closure_reason_id: ctx.gone.id})
+      |> render_submit()
+
+      assert %{status: :open} =
+               Ash.get!(FollowUp.FollowUpCase, ctx.follow_up.id, authorize?: false)
+
+      view
+      |> form("#closing-#{ctx.follow_up.id}", %{
+        closure_reason_id: ctx.gone.id,
+        closure_note: "Se mudó"
+      })
+      |> render_submit()
+
+      assert %{status: :closed} =
+               Ash.get!(FollowUp.FollowUpCase, ctx.follow_up.id, authorize?: false)
     end
 
     test "the server refuses to jump from one exit stage to another", ctx do

@@ -18,7 +18,7 @@ defmodule SgAdminWeb.ConsolidationLive do
   use SgAdminWeb, :live_view
 
   alias SgAdmin.{Accounts, FollowUp, Groups}
-  alias SgAdmin.FollowUp.{CaseAging, EligibleOwners}
+  alias SgAdmin.FollowUp.{CaseAging, CaseExit, EligibleOwners}
   alias SgAdmin.Groups.Queries.GroupSubtree
   alias SgAdminWeb.Helpers.EsDate
 
@@ -47,6 +47,7 @@ defmodule SgAdminWeb.ConsolidationLive do
        tracks: FollowUp.list_follow_up_tracks!(actor: actor),
        can_capture?: can_capture?(actor, profile),
        selected: MapSet.new(),
+       closing: nil,
        adding?: false
      )}
   end
@@ -86,12 +87,46 @@ defmodule SgAdminWeb.ConsolidationLive do
 
   def handle_event("move", %{"id" => case_id, "to" => stage_id}, socket) do
     actor = socket.assigns.current_user
+    stage = Enum.find(socket.assigns.stages, &(&1.id == stage_id))
 
     with %{} = follow_up <- Enum.find(socket.assigns.cases, &(&1.id == case_id)),
+         false <- exit_stage?(stage),
          {:ok, _case} <- FollowUp.set_case_stage(follow_up, %{stage_id: stage_id}, actor: actor) do
       {:noreply, load_board(socket)}
     else
+      # An exit stage ends the case: ask for the reason first (see `close_into_stage`).
+      true -> {:noreply, assign(socket, closing: %{case_id: case_id, stage_id: stage_id})}
       _ -> {:noreply, put_flash(socket, :error, "No se pudo mover este seguimiento.")}
+    end
+  end
+
+  def handle_event("cancel_closing", _params, socket),
+    do: {:noreply, assign(socket, closing: nil)}
+
+  def handle_event(
+        "close_into_stage",
+        %{"case_id" => case_id, "stage_id" => stage_id} = params,
+        socket
+      ) do
+    attrs = %{
+      closure_reason_id: blank_to_nil(params["closure_reason_id"]),
+      closure_note: blank_to_nil(String.trim(params["closure_note"] || ""))
+    }
+
+    with %{} = follow_up <- Enum.find(socket.assigns.cases, &(&1.id == case_id)),
+         %{} = stage <- Enum.find(socket.assigns.stages, &(&1.id == stage_id)),
+         {:ok, _case} <- CaseExit.move(follow_up, stage, attrs, socket.assigns.current_user) do
+      {:noreply,
+       socket
+       |> assign(closing: nil)
+       |> put_flash(
+         :info,
+         closing_flash(stage, MapSet.member?(socket.assigns.coordinated, case_id))
+       )
+       |> load_board()}
+    else
+      {:error, error} -> {:noreply, put_flash(socket, :error, exit_error(error))}
+      _ -> {:noreply, put_flash(socket, :error, "No se pudo cerrar este seguimiento.")}
     end
   end
 
@@ -196,6 +231,16 @@ defmodule SgAdminWeb.ConsolidationLive do
     )
   end
 
+  defp blank_to_nil(""), do: nil
+  defp blank_to_nil(value), do: value
+
+  defp closing_flash(%{kind: :lost}, _coordinated?), do: "Seguimiento dado por perdido."
+  defp closing_flash(_stage, true), do: "Seguimiento resuelto y cerrado."
+  defp closing_flash(_stage, false), do: "Cierre propuesto: la coordinación lo revisará."
+
+  defp exit_error(error) when is_binary(error), do: error
+  defp exit_error(error), do: Exception.message(error)
+
   defp assign_owner(socket, case_id, owner_id) do
     with %{} = follow_up <- Enum.find(socket.assigns.cases, &(&1.id == case_id)),
          {:ok, _case} <-
@@ -232,6 +277,8 @@ defmodule SgAdminWeb.ConsolidationLive do
         aging_enabled?: false,
         coordinator?: false,
         coordinated: MapSet.new(),
+        closed_by_stage: %{},
+        reasons: [],
         leaders: []
       )
 
@@ -253,6 +300,29 @@ defmodule SgAdminWeb.ConsolidationLive do
     cases = Enum.filter(cases, &matches_filter?(&1, socket.assigns.filter, me, aging))
 
     coordinator? = coordinator?(actor, socket.assigns.current_profile, socket.assigns.track)
+
+    # Cases that ended in an exit stage in the last 30 days stay visible there.
+    exit_ids = for s <- socket.assigns.stages, CaseExit.exit_kind?(s.kind), do: s.id
+    cutoff = DateTime.add(DateTime.utc_now(), -30 * 86_400, :second)
+
+    closed =
+      if exit_ids == [] do
+        []
+      else
+        FollowUp.list_follow_up_cases!(
+          actor: actor,
+          query: [
+            filter: [
+              track_id: track_id,
+              status: :closed,
+              stage_id: [in: exit_ids],
+              closed_at: [greater_than_or_equal: cutoff]
+            ],
+            sort: [closed_at: :desc]
+          ],
+          load: [:profile, :closure_reason]
+        )
+      end
 
     # Per card, not per route: a network's coordinator only gets the assignment
     # controls on the cases whose person their scope covers.
@@ -276,6 +346,8 @@ defmodule SgAdminWeb.ConsolidationLive do
         ),
       selected: MapSet.intersection(socket.assigns.selected, coordinated),
       by_stage: Enum.group_by(cases, & &1.stage_id),
+      closed_by_stage: Enum.group_by(closed, & &1.stage_id),
+      reasons: FollowUp.list_closure_reasons!(track_id, actor: actor),
       progress: requirements_progress(cases),
       last_activity: last_activity,
       aging: aging,
@@ -348,7 +420,19 @@ defmodule SgAdminWeb.ConsolidationLive do
   # Board moves. Exit stages (`:done` / `:lost`) are where a case ends up, not
   # steps to walk through: from them there is no «Avanzar» and going back lands
   # on the previous working stage; «Perdido» is its own action, not a step past «Resuelto».
-  defp exit_stage?(stage), do: stage.kind in [:done, :lost]
+  defp exit_stage?(nil), do: false
+  defp exit_stage?(stage), do: CaseExit.exit_kind?(stage.kind)
+
+  # Open + recently closed, so «Resuelto · 3» matches what the column shows.
+  defp stage_count(by_stage, closed_by_stage, stage) do
+    length(Map.get(by_stage, stage.id, [])) + length(Map.get(closed_by_stage, stage.id, []))
+  end
+
+  # Reasons that make sense for the exit stage: success for done, lost for lost; «otro» for both.
+  defp reason_options(reasons, :done),
+    do: Enum.filter(reasons, &(&1.outcome in [:success, :other]))
+
+  defp reason_options(reasons, :lost), do: Enum.filter(reasons, &(&1.outcome in [:lost, :other]))
 
   defp prev_stage(stages, stage) do
     stages
@@ -547,7 +631,7 @@ defmodule SgAdminWeb.ConsolidationLive do
               "border-base-300 bg-base-100 text-base-content/80"
           ]}
         >
-          {stage.name} · {length(Map.get(@by_stage, stage.id, []))}
+          {stage.name} · {stage_count(@by_stage, @closed_by_stage, stage)}
         </button>
       </div>
 
@@ -566,7 +650,7 @@ defmodule SgAdminWeb.ConsolidationLive do
           <header class="flex items-center justify-between border-b border-base-200 px-3 py-2.5">
             <h2 class="text-[13px] font-semibold">{stage.name}</h2>
             <span class="rounded-full bg-base-200 px-2 py-0.5 text-[11px] font-semibold tabular-nums">
-              {length(Map.get(@by_stage, stage.id, []))}
+              {stage_count(@by_stage, @closed_by_stage, stage)}
             </span>
           </header>
 
@@ -665,10 +749,57 @@ defmodule SgAdminWeb.ConsolidationLive do
               >
                 Cierre pendiente de aprobar
               </div>
-              <div class="mt-2 flex justify-between gap-2">
+              <form
+                :if={@closing && @closing.case_id == follow_up.id}
+                id={"closing-#{follow_up.id}"}
+                phx-submit="close_into_stage"
+                class="mt-2 flex flex-col gap-2 rounded-[7px] border border-base-300 bg-base-200/40 p-2"
+              >
+                <% target = Enum.find(@stages, &(&1.id == @closing.stage_id)) %>
+                <input type="hidden" name="case_id" value={follow_up.id} />
+                <input type="hidden" name="stage_id" value={@closing.stage_id} />
+                <p class="text-xs font-semibold">Pasar a «{target.name}»</p>
+                <%= if MapSet.member?(@coordinated, follow_up.id) do %>
+                  <select
+                    name="closure_reason_id"
+                    aria-label="Motivo de cierre"
+                    class="select select-xs rounded-[7px]"
+                  >
+                    <option value="">Motivo…</option>
+                    <option :for={r <- reason_options(@reasons, target.kind)} value={r.id}>
+                      {r.name}
+                    </option>
+                  </select>
+                  <textarea
+                    name="closure_note"
+                    rows="2"
+                    placeholder={
+                      (target.kind == :lost && "Nota (obligatoria al dar por perdido)") ||
+                        "Nota (opcional)"
+                    }
+                    class="textarea textarea-xs rounded-[7px]"
+                  ></textarea>
+                <% else %>
+                  <p class="text-[11px] text-base-content/70">
+                    Se enviará a la coordinación para que apruebe el cierre.
+                  </p>
+                <% end %>
+                <div class="flex justify-end gap-1">
+                  <button type="button" phx-click="cancel_closing" class="btn btn-ghost btn-xs">
+                    Cancelar
+                  </button>
+                  <button type="submit" class="btn btn-primary btn-xs">
+                    {(MapSet.member?(@coordinated, follow_up.id) && "Cerrar") || "Proponer cierre"}
+                  </button>
+                </div>
+              </form>
+              <div
+                :if={!(@closing && @closing.case_id == follow_up.id)}
+                class="mt-2 flex justify-between gap-2"
+              >
                 <% prev = prev_stage(@stages, stage) %>
                 <% next = next_stage(@stages, stage) %>
-                <% lost = lost_stage(@stages, stage) %>
+                <% lost = MapSet.member?(@coordinated, follow_up.id) && lost_stage(@stages, stage) %>
                 <button
                   :if={prev}
                   type="button"
@@ -707,8 +838,27 @@ defmodule SgAdminWeb.ConsolidationLive do
                 </div>
               </div>
             </article>
+            <article
+              :for={closed <- Map.get(@closed_by_stage, stage.id, [])}
+              id={"closed-#{closed.id}"}
+              class="rounded-[7px] border border-base-200 bg-base-200/40 p-2.5 opacity-80"
+            >
+              <.link
+                navigate={~p"/consolidation/cases/#{closed.id}"}
+                class="block truncate text-[13px] font-semibold hover:text-primary"
+              >
+                {closed.profile.name}
+              </.link>
+              <div class="text-[11px] text-base-content/70">
+                Cerrado {EsDate.short(SgAdmin.LocalDate.from_utc(closed.closed_at))}
+                <span :if={closed.closure_reason}>· {closed.closure_reason.name}</span>
+              </div>
+            </article>
             <p
-              :if={Map.get(@by_stage, stage.id, []) == []}
+              :if={
+                Map.get(@by_stage, stage.id, []) == [] and
+                  Map.get(@closed_by_stage, stage.id, []) == []
+              }
               class="px-1 py-4 text-center text-xs text-base-content/70"
             >
               Nadie en este paso.

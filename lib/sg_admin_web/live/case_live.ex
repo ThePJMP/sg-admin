@@ -60,9 +60,14 @@ defmodule SgAdminWeb.CaseLive do
   end
 
   def handle_event("set_stage", %{"stage_id" => stage_id}, socket) do
-    transition(socket, &FollowUp.set_case_stage(&1, %{stage_id: stage_id}, opts(socket)),
-      ok: "Paso actualizado."
-    )
+    if Enum.any?(socket.assigns.stages, &(&1.id == stage_id and exit_stage?(&1))) do
+      {:noreply,
+       put_flash(socket, :error, "Para terminar el seguimiento usa el cierre de más abajo.")}
+    else
+      transition(socket, &FollowUp.set_case_stage(&1, %{stage_id: stage_id}, opts(socket)),
+        ok: "Paso actualizado."
+      )
+    end
   end
 
   def handle_event("propose_closure", _params, socket) do
@@ -191,6 +196,8 @@ defmodule SgAdminWeb.CaseLive do
     )
   end
 
+  defp exit_stage?(stage), do: SgAdmin.FollowUp.CaseExit.exit_kind?(stage.kind)
+
   defp coordinator?(_follow_up, _profile, %{admin: true}), do: true
 
   # Coordinator for *this* case: the team scope must cover its person.
@@ -291,8 +298,10 @@ defmodule SgAdminWeb.CaseLive do
                         :for={stage <- @stages}
                         value={stage.id}
                         selected={@follow_up.stage_id == stage.id}
+                        disabled={exit_stage?(stage) and @follow_up.stage_id != stage.id}
                       >
-                        {stage.name}
+                        {stage.name}{if exit_stage?(stage) and @follow_up.stage_id != stage.id,
+                          do: " (se cierra con el cierre de abajo)"}
                       </option>
                     </select>
                   </form>
