@@ -49,6 +49,7 @@ defmodule SgAdminWeb.HomeLive do
        page_title: "Panel"
      )
      |> assign_pending_tasks()
+     |> assign_case_inbox()
      |> assign_my_activities()}
   end
 
@@ -175,6 +176,18 @@ defmodule SgAdminWeb.HomeLive do
     ~p"/?#{params}"
   end
 
+  # What waits for me in the cases of every route (`CaseInbox`), so Hoy doesn't
+  # say "al día" while a board has unassigned or stale cases.
+  defp assign_case_inbox(socket) do
+    inbox =
+      SgAdmin.FollowUp.CaseInbox.for_actor(
+        socket.assigns.current_user,
+        socket.assigns.current_profile
+      )
+
+    assign(socket, case_inbox: inbox)
+  end
+
   # "Mis actividades" (Etapa 9c, participantes múltiples): contacts
   # I registered *or took part in* — a sub-leader sees the visit their leader
   # logged with them. Tasks stay in "Pendientes"; system rows (handoff,
@@ -242,6 +255,7 @@ defmodule SgAdminWeb.HomeLive do
     <HomeComponents.no_groups_home
       admin_summary={@admin_summary}
       can_take_attendance?={@can_take_attendance?}
+      case_inbox={@case_inbox}
       current_profile={@current_profile}
       flash={@flash}
       my_activities={@my_activities}
@@ -307,6 +321,7 @@ defmodule SgAdminWeb.HomeLive do
           contacted={@contacted}
           leader_name={@current_profile.name}
         />
+        <HomeComponents.case_inbox_card inbox={@case_inbox} />
         <HomeComponents.pending_tasks_card tasks={@pending_tasks} />
         <details id="my-activities-fold" class="group">
           <summary class="cursor-pointer select-none px-1 py-2 text-sm font-semibold text-base-content/70">

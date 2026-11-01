@@ -89,6 +89,22 @@ defmodule SgAdmin.FollowUp.CaseAgingTest do
 
       assert %{aging?: false, idle_days: 2} = evaluate(follow_up)
     end
+
+    test "a task (e.g. one a stage template creates) is not contact with the person" do
+      ctx = setup!()
+      watch_idle!(ctx, 5)
+      follow_up = open!(ctx, 30)
+
+      Ash.Seed.seed!(Activity, %{
+        kind: :task,
+        body: "Asignar un responsable",
+        profile_id: ctx.person.id,
+        follow_up_case_id: follow_up.id,
+        inserted_at: days_ago(1)
+      })
+
+      assert %{aging?: true, idle_days: 30} = evaluate(follow_up)
+    end
   end
 
   describe "sla_days (plazo de la etapa)" do

@@ -153,6 +153,7 @@ defmodule SgAdminWeb.HomeComponents do
   @doc "Home for someone with no groups: their pending tasks and activities, plus the admin setup checklist."
   attr :admin_summary, :any, default: nil
   attr :can_take_attendance?, :boolean, required: true
+  attr :case_inbox, :list, default: []
   attr :current_profile, :map, required: true
   attr :flash, :map, required: true
   attr :my_activities, :list, required: true
@@ -168,6 +169,7 @@ defmodule SgAdminWeb.HomeComponents do
       active={:panel}
     >
       <div class="flex flex-col gap-4">
+        <.case_inbox_card inbox={@case_inbox} />
         <.pending_tasks_card tasks={@pending_tasks} />
         <.my_activities_card activities={@my_activities} me={@current_profile.id} />
       </div>
@@ -243,6 +245,49 @@ defmodule SgAdminWeb.HomeComponents do
     """
   end
 
+  @doc """
+  «Casos que te esperan»: per route, what waits for me (`SgAdmin.FollowUp.CaseInbox`).
+  Each count opens that route's board already filtered. Hidden when nothing waits.
+  """
+  attr :inbox, :list, required: true
+
+  def case_inbox_card(assigns) do
+    ~H"""
+    <div :if={@inbox != []} id="case-inbox" class="rounded-lg border border-base-300 bg-base-100">
+      <div class="border-b border-base-200 px-4 py-3">
+        <div class="text-sm font-semibold">
+          Casos que te esperan · {Enum.sum(Enum.map(@inbox, & &1.total))}
+        </div>
+      </div>
+      <div :for={entry <- @inbox} class="border-b border-base-200 px-4 py-3 last:border-b-0">
+        <div class="text-[13px] font-semibold">{entry.track.name}</div>
+        <div class="mt-2 flex flex-wrap gap-1.5">
+          <.link
+            :for={
+              {key, filter} <- [
+                unassigned: "unassigned",
+                aged: "aging",
+                closure_requested: "closure_requested"
+              ]
+            }
+            :if={Map.fetch!(entry, key) > 0}
+            navigate={~p"/consolidation?#{[track: entry.track.id, filter: filter]}"}
+            class="rounded-full border border-base-300 bg-base-200 px-3 py-1.5 text-xs font-semibold"
+          >
+            {inbox_label(key, Map.fetch!(entry, key))}
+          </.link>
+        </div>
+      </div>
+    </div>
+    """
+  end
+
+  defp inbox_label(:unassigned, n), do: "#{n} sin responsable"
+  defp inbox_label(:aged, 1), do: "1 envejecido"
+  defp inbox_label(:aged, n), do: "#{n} envejecidos"
+  defp inbox_label(:closure_requested, 1), do: "1 cierre por aprobar"
+  defp inbox_label(:closure_requested, n), do: "#{n} cierres por aprobar"
+
   # "Pendientes" (design_handoff_asistencia/ETAPA_8.md §4b): my own pending
   # tasks, shared between both render clauses (an admin with no groups still
   # sees theirs).
@@ -256,7 +301,7 @@ defmodule SgAdminWeb.HomeComponents do
         <div class="text-sm font-semibold">Pendientes · {length(@tasks)}</div>
       </div>
       <p :if={@tasks == []} class="px-4 py-6 text-center text-sm text-base-content/70">
-        Sin pendientes. Estás al día.
+        Sin tareas pendientes.
       </p>
       <.task_row :for={task <- Enum.take(@tasks, @max_visible)} task={task} />
       <details :if={length(@tasks) > @max_visible} class="border-t border-base-200">

@@ -330,6 +330,25 @@ defmodule SgAdminWeb.HomeLiveTest do
     )
   end
 
+  test "a route coordinator who leads no groups sees the cases waiting for them", %{conn: conn} do
+    admin = SgAdmin.FollowUpFixtures.admin_actor()
+    group = SgAdmin.FollowUpFixtures.create_group!(admin, "Los Olivos")
+    %{track: track} = SgAdmin.FollowUpFixtures.track!(admin, group.organization_id)
+    {coordinator, _} = SgAdmin.FollowUpFixtures.team_user!(admin, track, :coordinator, "Coordi")
+
+    {:ok, view, _html} = conn |> log_in_user(coordinator) |> live(~p"/")
+    refute has_element?(view, "#case-inbox")
+
+    person = Ash.Seed.seed!(Profile, %{name: "Ana Nueva"})
+    SgAdmin.FollowUpFixtures.add_member!(admin, group, person)
+    SgAdmin.FollowUpFixtures.open_case!(admin, track, person)
+
+    {:ok, view, _html} = conn |> log_in_user(coordinator) |> live(~p"/")
+
+    assert has_element?(view, "#case-inbox", track.name)
+    assert has_element?(view, "#case-inbox a", "1 sin responsable")
+  end
+
   describe "Mis actividades (Etapa 9c, participantes múltiples)" do
     defp profile_of!(user),
       do: Ash.read_first!(Profile |> Ash.Query.filter(user_id == ^user.id), authorize?: false)
