@@ -248,7 +248,7 @@ defmodule SgAdminWeb.AttendanceComponents do
             <div class="min-w-0 flex-1 pt-0.5">
               <.link
                 navigate={~p"/profiles/#{attendance.profile.id}"}
-                class="block text-[15px] font-semibold leading-tight hover:text-primary"
+                class="block text-[15px] font-semibold leading-tight underline decoration-base-content/30 decoration-dotted underline-offset-4 hover:text-primary"
               >
                 {attendance.profile.name}
               </.link>
@@ -338,7 +338,7 @@ defmodule SgAdminWeb.AttendanceComponents do
               <td>
                 <.link
                   navigate={~p"/profiles/#{attendance.profile.id}"}
-                  class="font-semibold hover:text-primary"
+                  class="font-semibold underline decoration-base-content/30 decoration-dotted underline-offset-4 hover:text-primary"
                 >
                   {attendance.profile.name}
                 </.link>
