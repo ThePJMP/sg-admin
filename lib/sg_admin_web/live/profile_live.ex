@@ -46,8 +46,10 @@ defmodule SgAdminWeb.ProfileLive do
   def handle_event("edit", _params, socket), do: {:noreply, assign(socket, editing: true)}
   def handle_event("cancel_edit", _params, socket), do: {:noreply, assign(socket, editing: false)}
 
-  def handle_event("toggle_note_form", _params, socket) do
-    {:noreply, assign(socket, adding_note?: !socket.assigns.adding_note?, note_kind: :note)}
+  # `kind: "task"` abre el formulario ya como recordatorio («Dejar un recordatorio»).
+  def handle_event("toggle_note_form", params, socket) do
+    kind = if params["kind"] == "task", do: :task, else: :note
+    {:noreply, assign(socket, adding_note?: !socket.assigns.adding_note?, note_kind: kind)}
   end
 
   def handle_event("note_kind_changed", %{"kind" => kind}, socket) do

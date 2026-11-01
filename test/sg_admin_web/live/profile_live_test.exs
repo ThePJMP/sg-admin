@@ -368,6 +368,25 @@ defmodule SgAdminWeb.ProfileLiveTest do
       assert pid == ana.id
     end
 
+    test "«Dejar un recordatorio» abre el formulario ya como tarea, con fecha", %{conn: conn} do
+      %{view: view, ana: ana} = leader_viewing_ana!(conn)
+
+      view |> element("button", "Dejar un recordatorio") |> render_click()
+
+      assert has_element?(view, "form[phx-submit='add_note'] input[name='due_on']")
+
+      view
+      |> form("form[phx-submit='add_note']", %{
+        kind: "task",
+        body: "Visitar el sábado",
+        due_on: "2026-10-10"
+      })
+      |> render_submit()
+
+      assert [%{body: "Visitar el sábado", profile_id: pid}] = activities(:task)
+      assert pid == ana.id
+    end
+
     test "a task assigned to someone outside the leader's scope is refused with a flash", %{
       conn: conn
     } do

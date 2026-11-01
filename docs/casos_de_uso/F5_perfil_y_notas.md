@@ -6,11 +6,11 @@
 
 ## Qué muestra
 - Asistencia de las últimas seis semanas, **por evento** (nunca mezclada).
-- **Notas del líder**: línea de tiempo con notas, llamadas, visitas, mensajes y tareas, junto con los motivos de ausencia anotados en la captura.
+- **Notas y recordatorios**: línea de tiempo con notas, llamadas, visitas, mensajes y tareas, junto con los motivos de ausencia anotados en la captura.
 - **Datos**: teléfono, cumpleaños, ingreso, ocupación, domicilio, grupos, correo, responsable de seguimiento, seguimiento activo, consentimiento de foto y hogar.
 
 ## Flujo principal: dejar una nota
-1. Abrir el formulario de nota.
+1. Abrir el formulario: **Agregar una nota** o **Dejar un recordatorio** (este último ya viene como tarea, con fecha y responsable).
 2. Elegir tipo: **Nota**, **Llamada**, **Visita**, **Mensaje** o **Tarea**.
 3. Escribir el texto. Opcionalmente indicar participantes ("Yo mismo" u otros). Para **Tarea**: fecha límite y responsable.
 4. **Guardar**. Queda en la línea de tiempo (y las tareas, en Pendientes de F3).

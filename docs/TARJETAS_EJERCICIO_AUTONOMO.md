@@ -73,6 +73,6 @@ Anota **textualmente** las palabras que uses para referirte a lo que haces (deci
 - **Qué está verificado.** Las tareas de la tarjeta A y las 1 a 3 de la B se recorrieron en el demo (ver «Qué se verificó» en la guía). La B4 se vio solo en parte (las alertas en Hoy). **La tarjeta C (Marcos Díaz) y toda la D no se han recorrido**, salvo ver cargar la pantalla de configuración de alertas con su selector de proceso: pruébalas tú antes con alguien del equipo.
 - **Orden.** La tarea 6 de A («tarea vencida») solo existe si el demo se cargó con `reset_demo` el mismo día o poco antes; con el tiempo deja de estar vencida si la completaron antes.
 - **No des pistas.** Si alguien pregunta «¿dónde está…?», responde «¿dónde lo buscarías?» y anota dónde miró.
-- **Problemas ya conocidos** (no te sorprendas si los líderes tropiezan ahí): crear la tarea del paso A5 (está dentro de «Agregar una nota») y que el aviso al entrar salga en inglés. Si la creación de la tarea falla en todos, ya sabes qué corregir antes de seguir probando.
+- **Problemas ya conocidos** (no te sorprendas si los líderes tropiezan ahí): el paso A5 (el botón «Dejar un recordatorio» es nuevo y aún no lo ha usado nadie; si falla en todos, ya sabes qué corregir).
 - **Tiempo orientativo:** tarjeta A, 25–30 min; B, 15 min; C, 10 min; D, 25 min.
 - **Qué haces con las hojas:** junta las marcas («me atoré» y «no supe») y aplica la tabla de interpretación de la guía (§6).
