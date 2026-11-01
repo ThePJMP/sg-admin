@@ -229,7 +229,8 @@ defmodule SgAdminWeb.HomeLive do
         ],
         load: [:profile, :group, :event, :created_by]
       )
-      |> Enum.sort_by(&{&1.due_on == nil, &1.due_on || SgAdmin.LocalDate.today()})
+      # Date no se compara con < (es un mapa): pasa por días para ordenar por fecha.
+      |> Enum.sort_by(&Date.to_gregorian_days(&1.due_on || ~D[9999-12-31]))
 
     assign(socket, pending_tasks: tasks)
   end

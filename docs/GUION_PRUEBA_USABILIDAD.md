@@ -91,7 +91,7 @@ Cada tarea tiene un escenario (lo que lees), el camino esperado, cómo se mide e
 ### T4 — Dejar constancia de una llamada (F2)
 > "Acabas de llamar a una de esas personas y platicaron un rato. Deja constancia."
 
-- **Éxito:** registra el contacto (llamada) y la persona sale de la lista.
+- **Éxito:** registra el contacto (llamada). La persona **no sale** de la lista: queda con la marca «Contactado el …» y el botón «Deshacer».
 - **Observa:** si entiende "Registrar contacto"; si escribe nota; si le parece trabajo extra (pregúntalo después).
 
 ### T5 — Una tarea para la semana (F5 y F3)

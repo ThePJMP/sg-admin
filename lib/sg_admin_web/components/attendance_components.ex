@@ -231,7 +231,7 @@ defmodule SgAdminWeb.AttendanceComponents do
     <div
       :if={@meeting && @current_mag && not @current_mag.skipped?}
       id="roster-mobile"
-      class="flex flex-col lg:hidden"
+      class="flex flex-col xl:hidden"
     >
       <%= for group_attendances <- grouped_attendances(@attendances) do %>
         <div
@@ -306,7 +306,7 @@ defmodule SgAdminWeb.AttendanceComponents do
     <div
       :if={@meeting && @current_mag && not @current_mag.skipped?}
       id="roster"
-      class="hidden overflow-x-auto lg:block"
+      class="hidden overflow-x-auto xl:block"
     >
       <table class="w-full min-w-[680px] text-[13px]">
         <thead>
@@ -503,7 +503,7 @@ defmodule SgAdminWeb.AttendanceComponents do
 
   def reason_sheet(assigns) do
     ~H"""
-    <div :if={@attendance} class="fixed inset-0 z-50 lg:hidden">
+    <div :if={@attendance} class="fixed inset-0 z-50 xl:hidden">
       <button
         type="button"
         phx-click="close_reason_sheet"

@@ -1,0 +1,184 @@
+# Guía de pruebas con usuarios — SG Admin
+
+Qué tipos de prueba podemos hacer con líderes y equipo, con qué datos del demo y qué decide cada una. El paso a paso de las sesiones moderadas está en [`GUION_PRUEBA_USABILIDAD.md`](GUION_PRUEBA_USABILIDAD.md); los flujos de referencia, en [`casos_de_uso/`](casos_de_uso/README.md).
+
+## 1. Qué tipo de prueba elegir
+
+| Tipo | Para qué sirve | Quién | Duración | Cuándo |
+|---|---|---|---|---|
+| **A. Sesión moderada** | Ver dónde se atora alguien sin ayuda. Mide éxito, tiempo y errores. | 1 líder a la vez + 1 persona que conduce | 45 min | Primero. Es la que da más información por persona. |
+| **B. Ejercicio autónomo** | Que muchos líderes usen el demo por su cuenta, con tareas escritas, sin supervisión. | Todos los líderes, en su teléfono | 15–20 min | Después de A, cuando ya corregimos lo grave. |
+| **C. Taller en vivo** | Aprender el sistema y probarlo a la vez: todos hacen lo mismo mientras alguien guía. | Grupo de 5–15 líderes | 60–90 min | Sirve de capacitación para el piloto. |
+| **D. Prueba de roles** | Comprobar que cada rol ve y puede solo lo suyo (líder, red, registro, admin). | 1 persona por rol | 20 min por rol | Antes de dar cuentas reales. |
+| **E. Prueba de configuración (admin)** | Que quien administra pueda armar y cambiar reglas sin ayuda. | Admin / pastor / coordinación | 30 min | Antes del piloto. |
+| **F. Seguimiento en el tiempo** | Saber si lo usan solos varias semanas. No se mide en una sesión. | Los líderes del piloto | 3–4 semanas | Ya con datos reales. |
+
+**Regla:** A y D antes que B y C. Si algo falla en una sesión moderada, no lo descubras con 15 líderes a la vez.
+
+## 2. Preparar el demo (todas las pruebas)
+
+Con el demo cargado en prod (`bin/sg_admin rpc "SgAdmin.Release.reset_demo()"`):
+
+- **Cada prueba modifica datos.** Si dos líderes comparten cuenta, se pisan. Para B y C, lo mejor es repetir `reset_demo` antes de cada ronda; si no, que cada grupo de participantes use una cuenta distinta.
+- **Los correos `@example.com` no llegan a nadie.** Antes de cada sesión genera un link por cuenta con `SgAdmin.Release.demo_link("correo")`. El link dura poco (el valor por defecto de AshAuthentication, unos 10 minutos): genéralo justo antes y pásalo por mensaje.
+- **Las fechas son relativas al día de la carga.** Si el demo tiene más de 2–3 semanas, haz `reset_demo` otra vez: las faltas y tareas se verán viejas.
+- **Dile a los participantes que es un demo**: los nombres son ficticios y nada de lo que hagan afecta a gente real.
+
+### Cuentas del demo
+
+| Correo | Rol | Qué tiene |
+|---|---|---|
+| `juan.perez@example.com` | Líder de célula | Grupos Los Olivos (10 personas), Las Higueras y Nuevo Amanecer (5). Carlos con 3 faltas sin contactar; tareas pendientes (una vencida). |
+| `pedro.sanchez@example.com` | Líder de célula | Seguimientos de Miguel (ya contactado) e Isabel (en clases). |
+| `laura.mendoza@example.com` | Líder de red y coordinación del proceso | Vista de red, aprobar cierres, bandeja «Sin asignar». |
+| `rosa.medina@example.com` | Equipo de seguimiento, rol Registro | Registra decisiones nuevas; no asigna responsable. |
+| `sofia.guzman@example.com` | Líder en la otra red | Para comprobar que no ve la red de Juan y Laura (prueba D). |
+| `admin@example.com` | Administración | Estructura, usuarios, reglas, duplicados. |
+
+### Casos ya sembrados
+
+| Persona | Situación | Sirve para |
+|---|---|---|
+| Carlos Ramírez | 3 faltas seguidas, sin contacto; ya tiene un caso en «Seguimiento de ausencias» (En proceso) | Alertas, registrar contacto, abrir/ver seguimiento |
+| Miguel Ortiz | 3 faltas, contacto ya registrado; su seguimiento de nuevo creyente ya cumple todo y está en «Cierre pendiente de aprobar» | Alertas no vuelve a pedir contacto; aprobar o devolver el cierre (F10) con Laura o Admin |
+| Ana Torres | 2 faltas justificadas por enfermedad; caso nuevo sin responsable | Carril «En seguimiento» de Alertas; asignar responsable |
+| Isabel Reyes | En clases, 5 de 8 lecciones (a propósito, no está lista) | Cierre: el botón «Pedir cierre» está bloqueado y dice qué falta |
+| Tomás Herrera | Invitado (no miembro) en Los Olivos; el grupo tiene enlace de alta pública | Invitados y «Convertir a miembro» (F4); enlace de alta (F13) |
+| Carlos Ramirez (ficha duplicada) | Mismo teléfono que Carlos Ramírez | Fusión de duplicados (admin) |
+| Héctor Mena | Tarea vencida de Juan | Pendientes en Hoy |
+
+## 3. Cobertura: qué flujos cubre el demo y la guía
+
+Contrastado con los 20 flujos de [`casos_de_uso/`](casos_de_uso/README.md). Esta guía **prueba** los flujos; para **aprender**, el taller (C) los recorre en la «ruta de aprendizaje» de más abajo.
+
+| Flujo | Datos en el demo | En esta guía |
+|---|---|---|
+| F1 Tomar asistencia | Sí | Guion T1, T2 |
+| F2 Atender alerta | Sí (Carlos, Miguel, Ana) | Guion T3, T4 |
+| F3 Tareas pendientes | Sí (11, una vencida) | Guion T5 |
+| F4 Miembros e invitados | Sí (invitado Tomás Herrera) | Guion T7 + escenarios de invitados (abajo) |
+| F5 Perfil y notas | Sí | Guion T5, T6 |
+| F6 Responsable de seguimiento | Sí (Ana sin responsable) | Escenario añadido |
+| F7 Panel de red | Sí | Guion T9 |
+| F8 Grupos que no reportan | **No**: el aviso de grupos en silencio viene apagado y ningún grupo lleva toda la ventana sin registrar | Activar «Avisar de grupos en silencio» en `/admin/alerts` y dejar un grupo sin pasar lista; **no probado** |
+| F9 Tablero de nuevos | Sí (4 casos) | Escenarios de red |
+| F10 Cierre | Sí (Miguel pendiente, Isabel bloqueada) | Escenarios de red |
+| F11 Aprobar sugerencias | **No**: exige cambiar el tipo de grupo a «requiere aprobación», lo que rompe T7 | Solo en una sesión aparte con admin; ver abajo |
+| F12 Nueva decisión | Sí (Rosa) | Guion T8 |
+| F13 Alta pública | Enlace creado en Los Olivos | Escenario añadido |
+| F14 Acceso | Solo por magic link generado a mano | Parte de la preparación |
+| F15 Onboarding | **No**: todas las cuentas demo ya tienen ficha | Solo invitando a un correo real nuevo (`/admin/users`) |
+| F16 Estructura | Sí | Prueba E |
+| F17 Duplicados | Sí (Carlos) | Prueba E |
+| F18 Usuarios y permisos | Sí | Prueba E y D |
+| F19 Reglas | Sí | Prueba E |
+| F20 Auditoría | Se llena sola con lo que se pruebe | Prueba E (mirar `/admin/audit` al final) |
+
+### Qué se verificó recorriendo el demo (2026-11-01)
+
+Recorrido manual en el navegador, como Juan, Laura y Admin. **Funcionó de punta a punta:** Hoy y Pendientes, Alertas y registrar contacto (T3, T4), pasar lista con motivo y «No hubo reunión» (T1, T2), crear y completar una tarea (T5), Gente y perfil (T6), añadir una persona nueva y convertir un invitado (T7, F4), alta pública (F13: la persona aparece sin responsable en Casos y su tarea de bienvenida llega a la coordinación), asignar responsable (F6), aprobar un cierre (F10), panel de red (T9) y la configuración de ausencias del admin.
+
+**No se recorrió:** T8 con Rosa, la prueba de roles con Sofía y Rosa, fusión de duplicados, usuarios y auditoría, y todo en teléfono real. Lo que dice la tabla de roles (D) sigue sin comprobarse salvo que Laura ve solo los grupos de su red y Juan solo los suyos.
+
+**Dónde se atoraría un líder nuevo** (observado, no medido con personas):
+- La tarea se crea desde el perfil con «Agregar una nota» y luego el selector «Nota ▾» → «Tarea». Nada dice «recordatorio» ni «tarea» a la vista.
+- En «Miembros del grupo» las acciones (Convertir a miembro, Sacar) quedan al final de una tabla con scroll horizontal.
+- El aviso al entrar sale en inglés («You are now signed in»), y la página del link solo dice «Entrar».
+- Al asignar un responsable en Casos la tarjeta desaparece del filtro sin aviso.
+- La lista de grupos en Asistencia puede seguir diciendo «Sin marcar» después de «No hubo reunión».
+
+### Ruta de aprendizaje (para el taller C)
+Orden que construye de lo conocido a lo nuevo. Cada paso es un flujo; no pases al siguiente hasta que todos lo logren.
+
+**Líder de célula:** entrar (F14) → pasar lista y «No hubo reunión» (F1) → ver quién necesita atención y registrar un contacto (F2) → crear y completar una tarea (F3) → mirar un perfil y dejar una nota (F5) → agregar una persona y un invitado, convertirlo a miembro (F4) → dejar a alguien como responsable (F6).
+
+**Líder de red / coordinación:** lo anterior en lo que aplique → panel de red (F7) → grupos en silencio (F8) → tablero de nuevos (F9) → decidir un cierre (F10).
+
+**Equipo de seguimiento:** entrar → registrar una decisión nueva (F12) → ver su caso en el tablero (F9).
+
+**Administración:** prueba E completa.
+
+Lo que **no** enseña esta ruta, porque el demo no lo trae: sugerencias de membresía con aprobación (F11) y completar perfil al primer acceso (F15). Si el piloto los va a usar, hay que añadirlos en una sesión aparte.
+
+## 4. Escenarios por tipo de prueba
+
+### A. Sesión moderada
+Usa el guion tal cual: T1–T9 con Juan, Laura y Rosa. Ahí ya está la hoja de registro y cómo interpretar resultados.
+
+Escenarios que **no cubre** el guion y que conviene añadir en una segunda ronda:
+
+| Escenario (se lee tal cual) | Cuenta | Éxito |
+|---|---|---|
+| «Hay una persona de tu grupo que lleva varias semanas faltando y quieres que alguien de seguimiento formal la atienda.» | Juan | Abre el seguimiento desde Alertas y llega al caso |
+| «Isabel ya terminó casi todo su proceso. Averigua si ya se puede cerrar y qué falta.» | Pedro | Encuentra qué falta (lecciones) sin ayuda |
+| «Ana Torres llegó de la papeleta y nadie la atiende. Deja a alguien a cargo.» | Laura | La asigna desde «Sin asignar» |
+| «Pedro pidió cerrar el seguimiento de Miguel Ortiz. Revísalo y decide.» | Laura | Aprueba (con motivo) o devuelve con nota |
+
+Más escenarios de líder de célula:
+
+| Escenario | Cuenta | Éxito |
+|---|---|---|
+| «Tomás Herrera viene al grupo pero aún no es miembro. Encuéntralo y conviértelo en miembro.» | Juan | Lo convierte sin duplicarlo (F4) |
+| «Quieres que alguien se registre desde su teléfono, sin cuenta. Comparte el enlace de tu grupo.» | Juan | Encuentra el enlace de alta pública en el panel del grupo (F13); pide a alguien que lo abra y se registre |
+
+### B. Ejercicio autónomo (hoja de 5 tareas)
+Una hoja por rol, con las tareas redactadas igual que en el guion y una casilla «lo logré / me atoré / no supe». Al final tres preguntas: qué fue lo más confuso, si lo usarías cada semana y cuánto trabajo extra sientes. Sugerencia para líderes de célula: T1, T3, T4, T5, T7 (las más frecuentes en la vida real).
+
+Registra además **dónde** abandonaron: sin supervisor, eso es lo único que puedes saber. Pide que lo anoten en una frase.
+
+### C. Taller en vivo
+Orden propuesto (60–90 min):
+1. Cinco minutos: para qué sirve el sistema, sin demostración de pantallas.
+2. Ejercicio 1: cada quien entra con su link y toma asistencia (T1).
+3. Ejercicio 2: Alertas y registrar un contacto (T3, T4).
+4. Ejercicio 3: crear una persona nueva en su grupo (T7).
+5. Descanso y preguntas abiertas.
+6. Ejercicio 4 (solo líderes de red): cumplimiento por grupo (T9).
+
+Quien guía no clica por ellos; recorre las mesas y anota las dudas **textuales** que se repiten. Si 3 personas preguntan lo mismo, es un problema de diseño, no de capacitación.
+
+### D. Prueba de roles
+Misma lista para cada cuenta; marca lo que ve y puede hacer:
+
+| Comprobar | Juan | Pedro | Laura | Rosa | Sofía | Admin |
+|---|---|---|---|---|---|---|
+| Ve y pasa lista a sus grupos | ✔ | ✔ | por red | — | los suyos | todos |
+| Ve grupos de la otra red | ✘ | ✘ | ✘ | ✘ | ✘ | ✔ |
+| Registra una decisión nueva | — | — | ✔ | ✔ (sin asignar) | — | ✔ |
+| Asigna responsable / aprueba cierres | ✘ | ✘ | ✔ | ✘ | ✘ | ✔ |
+| Entra a `/admin` | ✘ | ✘ | ✘ | ✘ | ✘ | ✔ |
+
+Esta tabla es lo que **debería** pasar según el diseño; si algo no coincide, es un hallazgo (de permisos o de la tabla). Verifícala antes con una persona del equipo, no con un líder.
+
+### E. Prueba de configuración (admin)
+Escenarios con `admin@example.com`:
+
+1. «Cambia a 3 las ausencias seguidas que se consideran riesgo y ve cuánta gente queda en alerta.» → `/admin/alerts`.
+2. «Elige a qué proceso van los seguimientos que se abren desde Alertas.» → misma pantalla.
+3. «Agrega un motivo de ausencia nuevo, "Familiar".» → `/admin/absence-reasons`.
+4. «Dos fichas son la misma persona. Únelas sin perder sus notas.» → `/admin/people`, Carlos Ramirez.
+5. «Da de alta a un líder nuevo con su cuenta y ponlo a cargo de un grupo.» → `/admin/users` y `/admin/groups`.
+6. «Agrega una etapa nueva al proceso de nuevos creyentes y un requisito de cierre.» → `/admin/consolidation`.
+
+Observa si recurre al menú correcto a la primera: en particular si encuentra el proceso de ausencias en «Configuración de alertas».
+
+### F. Seguimiento en el tiempo
+No es una sesión: es medir uso. Con datos reales, cada semana:
+- Cuántos grupos pasaron lista (el panel de red ya lo muestra).
+- Cuántas alertas se atendieron (contacto registrado) frente a las que se dejaron.
+- Cuántos seguimientos abiertos llevan más de 14 días sin contacto.
+
+Una llamada corta de 10 minutos a 3 líderes a las dos semanas vale más que cualquier encuesta.
+
+## 5. Qué preguntar siempre
+
+Las siete preguntas finales del guion (§4) sirven para todos los tipos. Añade, para B y C: *«¿Qué hiciste cuando no supiste qué tocar?»* — la respuesta dice más que el botón que no encontraron.
+
+## 6. Qué hacer con los resultados
+
+Usa la tabla de interpretación y la escala de gravedad del guion (§5 y §6). Resumen de prioridad:
+
+1. Lo que fallan 2 o más personas, o la gravedad 3–4: se corrige antes de la siguiente ronda.
+2. Palabras que usaron distinto a las del sistema: anótalas literales; son candidatas a renombrar (ver `VOCABULARIO_PROPUESTO.md`).
+3. «Es mucho trabajo» al registrar un contacto o una tarea: es el riesgo central del proyecto. Simplificar antes de abrir el piloto.
+4. Registra los cambios en `docs/UX_ANALISIS.md`.

@@ -69,7 +69,7 @@ defmodule SgAdminWeb.ProfileComponents do
             <div class="w-9 flex-none text-right text-[13px] font-semibold tabular-nums">
               {(entry.percent && "#{entry.percent}%") || "—"}
             </div>
-            <div class="w-20 flex-none text-right text-[11px] font-semibold text-[#7c1405]">
+            <div class="w-20 flex-none text-right text-[11px] font-semibold text-error">
               {streak_chip(entry.streak)}
             </div>
           </div>
@@ -100,7 +100,7 @@ defmodule SgAdminWeb.ProfileComponents do
         >
           <p class="text-[13px] leading-relaxed">{note.body}</p>
           <p class="mt-1.5 text-[11px] text-base-content/70">
-            <span :if={note.tag} class="font-semibold text-[#7c1405]">{note.tag} · </span>
+            <span :if={note.tag} class="font-semibold text-error">{note.tag} · </span>
             {note.author || "—"} · {EsDate.short(note.at)}
           </p>
         </div>
@@ -117,7 +117,7 @@ defmodule SgAdminWeb.ProfileComponents do
           class="flex flex-col gap-2"
         >
           <select
-            aria-label="Tipo de membresía"
+            aria-label="Tipo de actividad"
             name="kind"
             class="select select-sm w-fit rounded-[7px]"
           >

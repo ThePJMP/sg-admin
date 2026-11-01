@@ -79,6 +79,23 @@ for name <- [
   add_membership.(olivos, profile, :member)
 end
 
+# Un invitado en Los Olivos (F4: se ve en el roster, no cuenta en cifras oficiales,
+# se puede convertir a miembro) y el enlace de alta pública del grupo (F13).
+guest =
+  Profile
+  |> Ash.Changeset.for_create(:create, split_name.("Tomás Herrera"), authorize?: false)
+  |> Ash.create!()
+
+Membership
+|> Ash.Changeset.for_create(
+  :create,
+  %{profile_id: guest.id, group_id: olivos.id, role: :member, kind: :guest},
+  authorize?: false
+)
+|> Ash.create!()
+
+SgAdmin.Groups.rotate_group_signup_token!(olivos, authorize?: false)
+
 # --- Grupo Nuevo Amanecer: segundo grupo de Juan Pérez (T2) ----------------------
 zona_centro = group_named.("Zona Centro")
 
