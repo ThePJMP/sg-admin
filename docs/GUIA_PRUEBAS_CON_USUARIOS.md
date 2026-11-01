@@ -81,7 +81,9 @@ Recorrido manual en el navegador, como Juan, Laura y Admin. **Funcionó de punta
 
 **En vista de teléfono (390×844, solo Juan):** Hoy, Alertas con registrar contacto y la hoja de motivos de ausencia («¿Sabes por qué faltó…?», con «No sé por qué») se ven y funcionan bien. Problemas: la lista de miembros era una tabla con scroll horizontal; ahora cada persona es una tarjeta con su rol y «Sacar» a la vista (la acción «Convertir a miembro» de un invitado no se volvió a comprobar en móvil); «Casos» no está en la barra inferior a propósito: vive dentro de «Gente», con un selector Personas / Casos. Es un navegador de escritorio con ventana angosta, **no un teléfono real**.
 
-**No se recorrió:** T8 con Rosa, la prueba de roles con Sofía y Rosa, fusión de duplicados, usuarios y auditoría, y todo en teléfono real. Lo que dice la tabla de roles (D) sigue sin comprobarse salvo que Laura ve solo los grupos de su red y Juan solo los suyos.
+**También recorrido después:** T8 con Rosa (registrar a Marcos Díaz: confirma que quedó «Sin asignar» para la coordinación y lo lista en «Registrados hoy»), crear un motivo de ausencia y abrir la fusión de duplicados. En esa pantalla se encontró y corrigió que proponía conservar la ficha vacía en lugar de la que ya está en un grupo.
+
+**No se recorrió:** la prueba de roles con Sofía, usuarios y auditoría, alta de un líder nuevo y el cambio de umbral de alertas, y todo en teléfono real. Lo que dice la tabla de roles (D) sigue sin comprobarse salvo que Laura ve solo los grupos de su red y Juan solo los suyos.
 
 **Dónde se atoraría un líder nuevo** (observado, no medido con personas):
 - La tarea se crea desde el perfil con «Dejar un recordatorio» (antes había que ir a «Agregar una nota» y cambiar el selector a «Tarea»). Cambiado el 2026-11-01: **no se ha probado con ningún líder todavía**; la tarjeta A5 mide si se encuentra.

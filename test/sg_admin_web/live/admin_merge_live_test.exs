@@ -47,6 +47,39 @@ defmodule SgAdminWeb.AdminMergeLiveTest do
     assert Ash.get!(Profile, keep.id, actor: admin)
   end
 
+  test "proposes keeping the ficha that already belongs to a group", %{conn: conn} do
+    admin = admin_actor()
+
+    org =
+      SgAdmin.Groups.Organization
+      |> Ash.Changeset.for_create(:create, %{name: "Iglesia"}, actor: admin)
+      |> Ash.create!()
+
+    group =
+      SgAdmin.Groups.Group
+      |> Ash.Changeset.for_create(:create, %{name: "Los Olivos", organization_id: org.id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    real = Ash.Seed.seed!(Profile, %{name: "Carlos Ramírez", phone: "9991234567"})
+    dup = Ash.Seed.seed!(Profile, %{name: "Carlos Ramirez", phone: "9991234567"})
+
+    SgAdmin.Groups.Membership
+    |> Ash.Changeset.for_create(
+      :create,
+      %{profile_id: real.id, group_id: group.id, role: :member},
+      actor: admin
+    )
+    |> Ash.create!()
+
+    # El duplicado va primero en la URL: antes eso lo dejaba como la ficha a conservar.
+    {:ok, view, _html} =
+      conn |> log_in_user(admin) |> live(~p"/admin/people/merge/#{dup.id}/#{real.id}")
+
+    assert render(view) =~ "Fusionar en Carlos Ramírez"
+  end
+
   test "blocks the merge when a ficha has a linked user", %{conn: conn} do
     admin = admin_actor()
     user = Ash.Seed.seed!(User, %{email: "sofia-#{System.unique_integer()}@example.com"})
