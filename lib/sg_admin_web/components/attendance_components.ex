@@ -94,7 +94,7 @@ defmodule SgAdminWeb.AttendanceComponents do
             }
             type="button"
             phx-click="mark_all_present"
-            class="btn btn-sm btn-neutral flex-1 rounded-[7px] lg:flex-none"
+            class="btn btn-sm btn-neutral flex-1 whitespace-nowrap rounded-[7px] lg:flex-none"
           >
             Todos presentes
           </button>
@@ -102,13 +102,13 @@ defmodule SgAdminWeb.AttendanceComponents do
             :if={@meeting && @current_mag && not @current_mag.skipped?}
             type="button"
             phx-click="skip_meeting"
-            class="btn btn-sm flex-1 rounded-[7px] lg:btn-ghost lg:flex-none"
+            class="btn btn-sm flex-1 whitespace-nowrap rounded-[7px] lg:btn-ghost lg:flex-none"
           >
             No hubo reunión
           </button>
           <.link
             navigate={~p"/groups/#{@group.id}/members?add=1"}
-            class="btn btn-sm btn-outline rounded-[7px]"
+            class="btn btn-sm btn-outline whitespace-nowrap rounded-[7px]"
           >
             + Añadir persona
           </.link>
