@@ -145,7 +145,9 @@ SgAdmin.FollowUp.add_activity_task!(
 )
 
 # --- Equipo del proceso de seguimiento (T8, T9, F10) ------------------------------
-track = SgAdmin.FollowUp.list_follow_up_tracks!(authorize?: false) |> hd()
+track =
+  SgAdmin.FollowUp.list_follow_up_tracks!(authorize?: false)
+  |> Enum.find(&(&1.name == "Nuevo creyente"))
 
 SgAdmin.FollowUp.create_track_team_member!(
   %{track_id: track.id, profile_id: laura.id, role: :coordinator},
