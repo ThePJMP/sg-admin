@@ -132,6 +132,30 @@ defmodule SgAdminWeb.ConsolidationMetricsLiveTest do
     assert has_element?(view, "#metrics-stage-#{exit_stage.id}", "etapa de salida")
   end
 
+  test "a coordinator of just one network gets the partial-scope notice", ctx do
+    network = create_group!(ctx.admin, "Red Neftalí", ctx.track.organization_id)
+    {user, profile} = user_with_profile!("Coord de red")
+
+    FollowUp.create_track_team_member!(
+      %{
+        track_id: ctx.track.id,
+        profile_id: profile.id,
+        role: :coordinator,
+        scope_group_id: network.id
+      },
+      actor: ctx.admin
+    )
+
+    assert has_element?(visit(user), "#metrics-partial-scope")
+  end
+
+  defp user_with_profile!(name) do
+    user =
+      Ash.Seed.seed!(SgAdmin.Accounts.User, %{email: "#{System.unique_integer()}@example.com"})
+
+    {user, Ash.Seed.seed!(Profile, %{name: name, user_id: user.id})}
+  end
+
   test "someone with no cases in sight sees an empty screen, not an error", _ctx do
     user = Ash.Seed.seed!(SgAdmin.Accounts.User, %{email: "sin-red@example.com"})
     Ash.Seed.seed!(Profile, %{name: "Sin red", user_id: user.id})

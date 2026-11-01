@@ -231,6 +231,7 @@ defmodule SgAdminWeb.ConsolidationLive do
         aging: %{},
         aging_enabled?: false,
         coordinator?: false,
+        coordinated: MapSet.new(),
         leaders: []
       )
 
@@ -253,15 +254,27 @@ defmodule SgAdminWeb.ConsolidationLive do
 
     coordinator? = coordinator?(actor, socket.assigns.current_profile, socket.assigns.track)
 
+    # Per card, not per route: a network's coordinator only gets the assignment
+    # controls on the cases whose person their scope covers.
+    coordinated =
+      if actor.admin,
+        do: MapSet.new(cases, & &1.id),
+        else:
+          SgAdmin.FollowUp.TeamScope.coordinated_case_ids(
+            socket.assigns.current_profile.id,
+            cases
+          )
+
     assign(socket,
       cases: cases,
       coordinator?: coordinator?,
+      coordinated: coordinated,
       leaders:
         if(coordinator?,
           do: EligibleOwners.list(track_id: socket.assigns.track.id),
           else: []
         ),
-      selected: MapSet.intersection(socket.assigns.selected, MapSet.new(cases, & &1.id)),
+      selected: MapSet.intersection(socket.assigns.selected, coordinated),
       by_stage: Enum.group_by(cases, & &1.stage_id),
       progress: requirements_progress(cases),
       last_activity: last_activity,
@@ -545,7 +558,7 @@ defmodule SgAdminWeb.ConsolidationLive do
             >
               <div class="flex items-start justify-between gap-2">
                 <input
-                  :if={@coordinator? and is_nil(follow_up.owner_id)}
+                  :if={MapSet.member?(@coordinated, follow_up.id) and is_nil(follow_up.owner_id)}
                   type="checkbox"
                   aria-label={"Seleccionar a #{follow_up.profile.name}"}
                   checked={MapSet.member?(@selected, follow_up.id)}
@@ -611,7 +624,7 @@ defmodule SgAdminWeb.ConsolidationLive do
                 Sugerido: {follow_up.suggested_owner.name}
               </div>
               <form
-                :if={@coordinator? and is_nil(follow_up.owner_id)}
+                :if={MapSet.member?(@coordinated, follow_up.id) and is_nil(follow_up.owner_id)}
                 id={"assign-#{follow_up.id}"}
                 phx-change="assign"
                 class="mt-2"

@@ -340,6 +340,44 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
              )
   end
 
+  test "a network coordinator gets the assign controls only on the cases they coordinate",
+       %{conn: conn} do
+    admin = admin_actor()
+    org = create_organization!(admin)
+    neftali = create_group!(admin, "Red Neftalí", org.id)
+    efrain = create_group!(admin, "Red Efraín", org.id)
+    %{track: track} = track!(admin, org.id)
+
+    ana = person_in!(admin, neftali, "Ana de Neftalí")
+    eva = person_in!(admin, efrain, "Eva de Efraín")
+    open_case!(admin, track, ana)
+    open_case!(admin, track, eva)
+
+    # Coordinates Neftalí only, but also leads a group in Efraín, so sees Eva too.
+    {user, profile} = leader_of!(admin, efrain, "Coordi y Líder")
+
+    FollowUp.create_track_team_member!(
+      %{
+        track_id: track.id,
+        profile_id: profile.id,
+        role: :coordinator,
+        scope_group_id: neftali.id
+      },
+      actor: admin
+    )
+
+    {:ok, view, _html} = conn |> log_in_user(user) |> live(~p"/consolidation?track=#{track.id}")
+
+    assert has_element?(view, "#card-#{case_id(admin, ana)} select[aria-label^='Asignar a']")
+    assert has_element?(view, "#card-#{case_id(admin, eva)}")
+    refute has_element?(view, "#card-#{case_id(admin, eva)} select[aria-label^='Asignar a']")
+  end
+
+  defp case_id(admin, profile) do
+    [follow_up] = FollowUp.list_follow_up_cases_for_profile!(profile.id, actor: admin)
+    follow_up.id
+  end
+
   test "an admin configures sources and closure criteria of a track", %{conn: conn} do
     admin = admin_actor()
     group = create_group!(admin, "Los Olivos")

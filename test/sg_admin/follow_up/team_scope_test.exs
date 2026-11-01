@@ -219,4 +219,38 @@ defmodule SgAdmin.FollowUp.TeamScopeTest do
     assert {:error, %Ash.Error.Invalid{}} =
              FollowUp.assign_case_owner(ctx.eva_case, %{owner_id: owner.id}, actor: ctx.admin)
   end
+
+  test "archiving the network of a scoped member fails closed" do
+    ctx = setup!()
+    {coord, _} = team!(ctx.admin, ctx.track, "Coord Neftalí", :coordinator, ctx.neftali)
+    assert visible_ids(coord) == MapSet.new([ctx.ana_case.id])
+
+    Ash.destroy!(ctx.neftali, authorize?: false)
+
+    assert visible_ids(coord) == MapSet.new()
+  end
+
+  test "case checks follow the same scope as their case" do
+    ctx = setup!()
+    {neftali_coord, _} = team!(ctx.admin, ctx.track, "Coord Neftalí", :coordinator, ctx.neftali)
+
+    criterion =
+      FollowUp.create_closure_criterion!(
+        %{track_id: ctx.track.id, kind: :manual_check, label: "Visita"},
+        actor: ctx.admin
+      )
+
+    for follow_up <- [ctx.ana_case, ctx.eva_case] do
+      FollowUp.mark_case_check!(
+        %{follow_up_case_id: follow_up.id, criterion_id: criterion.id},
+        actor: ctx.admin
+      )
+    end
+
+    case_ids =
+      FollowUp.list_case_checks!(actor: neftali_coord)
+      |> Enum.map(& &1.follow_up_case_id)
+
+    assert case_ids == [ctx.ana_case.id]
+  end
 end

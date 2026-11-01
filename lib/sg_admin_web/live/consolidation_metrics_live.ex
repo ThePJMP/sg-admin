@@ -104,12 +104,13 @@ defmodule SgAdminWeb.ConsolidationMetricsLive do
     Enum.find(tracks, &MapSet.member?(with_cases, &1.id)) || hd(tracks)
   end
 
-  # Admins and the route's coordination see every case of it; anyone else
-  # sees the part the case policy lets through.
+  # Admins and the route's coordination for the whole route see every case of
+  # it; anyone else (including a coordinator of just some networks) sees the
+  # part the case policy lets through.
   defp full_scope?(%{admin: true}, _profile, _track), do: true
 
   defp full_scope?(_actor, profile, track),
-    do: FollowUp.track_coordinator?(track.id, profile.id, authorize?: false)
+    do: SgAdmin.FollowUp.TeamScope.coverage(profile.id, [:coordinator])[track.id] == :all
 
   @impl true
   def render(assigns) do
