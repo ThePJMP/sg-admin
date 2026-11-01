@@ -265,6 +265,7 @@ defmodule SgAdminWeb.AttendanceLive do
         {:noreply,
          socket
          |> assign(current_mag: mag)
+         |> assign_attendance_groups()
          |> put_flash(:info, "Marcado: no hubo reunión esta semana.")}
 
       {:error, _error} ->
@@ -278,7 +279,7 @@ defmodule SgAdminWeb.AttendanceLive do
         actor: socket.assigns.current_user
       )
 
-    {:noreply, assign(socket, current_mag: mag)}
+    {:noreply, socket |> assign(current_mag: mag) |> assign_attendance_groups()}
   end
 
   # For a group-scoped event, offered to any leader viewing the "no meeting

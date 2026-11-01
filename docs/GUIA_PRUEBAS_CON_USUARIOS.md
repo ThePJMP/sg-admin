@@ -85,9 +85,7 @@ Recorrido manual en el navegador, como Juan, Laura y Admin. **Funcionó de punta
 
 **Dónde se atoraría un líder nuevo** (observado, no medido con personas):
 - La tarea se crea desde el perfil con «Dejar un recordatorio» (antes había que ir a «Agregar una nota» y cambiar el selector a «Tarea»). Cambiado el 2026-11-01: **no se ha probado con ningún líder todavía**; la tarjeta A5 mide si se encuentra.
-- La página del link solo dice «Entrar», sin decir con qué cuenta.
-- Al asignar un responsable en Casos la tarjeta desaparece del filtro sin aviso.
-- La lista de grupos en Asistencia puede seguir diciendo «Sin marcar» después de «No hubo reunión».
+- La página del link dice «Entrar a SG Admin» pero no indica con qué cuenta (el token no lo permite). Corregido el 2026-11-01: el aviso al asignar responsable en Casos («Responsable asignado.») y la etiqueta «Sin reunión» en la lista de Asistencia.
 
 ### Ruta de aprendizaje (para el taller C)
 Orden que construye de lo conocido a lo nuevo. Cada paso es un flujo; no pases al siguiente hasta que todos lo logren.

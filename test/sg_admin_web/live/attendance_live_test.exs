@@ -1567,6 +1567,77 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     assert view_b |> element("#group-switcher a", "Mentoria B") |> render() =~ "Sin marcar"
   end
 
+  test "a group marked «No hubo reunión» reads «Sin reunión» in the sidebar, for itself and for its siblings",
+       %{conn: conn} do
+    admin = admin_actor()
+
+    org =
+      Organization
+      |> Ash.Changeset.for_create(:create, %{name: "Iglesia"}, actor: admin)
+      |> Ash.create!()
+
+    type =
+      GroupType
+      |> Ash.Changeset.for_create(:create, %{name: "Mentoria", organization_id: org.id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    network =
+      Group
+      |> Ash.Changeset.for_create(:create, %{name: "Red Norte", organization_id: org.id},
+        actor: admin
+      )
+      |> Ash.create!()
+
+    [group_a, group_b] =
+      for name <- ["Mentoria A", "Mentoria B"] do
+        group =
+          Group
+          |> Ash.Changeset.for_create(
+            :create,
+            %{name: name, organization_id: org.id, parent_id: network.id, group_type_id: type.id},
+            actor: admin
+          )
+          |> Ash.create!()
+
+        create_member!(admin, group, name: "Miembro #{name}")
+        group
+      end
+
+    event =
+      SgAdmin.Groups.Event
+      |> Ash.Changeset.for_create(
+        :create,
+        %{
+          organization_id: org.id,
+          is_recurring?: true,
+          tracks_attendance?: true,
+          reporting_group_type_id: type.id,
+          weekday: SgAdmin.LocalDate.today() |> Date.day_of_week()
+        },
+        actor: admin
+      )
+      |> Ash.create!()
+
+    {:ok, view_a, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/events/#{event.id}/attendance?viewing_group_id=#{group_a.id}")
+
+    view_a |> element("button[phx-click='skip_meeting']") |> render_click()
+
+    assert view_a |> element("#group-switcher a", "Mentoria A") |> render() =~ "Sin reunión"
+
+    {:ok, view_b, _html} =
+      conn
+      |> log_in_user(admin)
+      |> live(~p"/events/#{event.id}/attendance?viewing_group_id=#{group_b.id}")
+
+    assert view_b |> element("#group-switcher a", "Mentoria A") |> render() =~ "Sin reunión"
+    assert view_b |> element("#group-switcher a", "Mentoria B") |> render() =~ "Sin marcar"
+  end
+
   test "a leader with no groups sees an empty state on the home page", %{conn: conn} do
     user = Ash.Seed.seed!(User, %{email: "noleader-#{System.unique_integer()}@example.com"})
     Ash.Seed.seed!(Profile, %{name: "Sin Grupo", user_id: user.id})

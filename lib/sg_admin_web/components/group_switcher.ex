@@ -231,8 +231,10 @@ defmodule SgAdminWeb.Components.GroupSwitcher do
   defp tag_label(:done), do: "Listo"
   defp tag_label(:partial), do: "Incompleto"
   defp tag_label(:untouched), do: "Sin marcar"
+  defp tag_label(:skipped), do: "Sin reunión"
 
   defp tag_class(:done), do: "bg-base-300 text-base-content/70"
+  defp tag_class(:skipped), do: "bg-base-300 text-base-content/70"
   defp tag_class(:partial), do: "bg-[#fff2ef] text-[#7c1405]"
   defp tag_class(:untouched), do: "bg-primary text-primary-content"
 end

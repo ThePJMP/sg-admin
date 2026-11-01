@@ -65,7 +65,7 @@ defmodule SgAdminWeb.AttendanceNav do
         group_id: ag.group_id,
         name: ag.group.name,
         leader_name: Map.get(leader_names, ag.group_id),
-        status: sidebar_status(counts),
+        status: if(Map.get(ag, :skipped?, false), do: :skipped, else: sidebar_status(counts)),
         path: attendance_path(outer_assigns, group_id: ag.group_id),
         section: :network
       }
