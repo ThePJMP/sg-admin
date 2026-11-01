@@ -10,7 +10,7 @@ defmodule SgAdminWeb.AuthText do
 
   @translations %{
     "Request magic link" => "Enviarme un enlace de acceso",
-    "Sign in" => "Entrar a SG Admin",
+    "Sign in" => "Entrar",
     "Sign out" => "Cerrar sesión",
     "Email" => "Correo electrónico",
     "is required" => "es obligatorio",

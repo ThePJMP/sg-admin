@@ -69,7 +69,7 @@ defmodule SgAdminWeb.AuthOverrides do
   end
 
   override Components.MagicLink.Input do
-    set :submit_label, "Entrar"
+    set :submit_label, "Entrar a SG Admin"
     set :submit_class, "btn btn-primary mt-4 w-full"
     set :remember_me_input_label, "Mantener la sesión iniciada"
     set :checkbox_class, "checkbox checkbox-sm mr-2"
