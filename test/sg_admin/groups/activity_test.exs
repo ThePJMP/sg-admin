@@ -315,8 +315,29 @@ defmodule SgAdmin.Groups.ActivityTest do
       assert participant_ids == Enum.sort([leader_profile.id, sub_leader.id])
     end
 
-    test "cannot add someone outside the actor's scope as a participant" do
+    test "someone with a login outside the actor's groups can join as a participant" do
       %{leader_user: leader_user, outsider_profile: outsider, target_profile: target} = setup!()
+
+      assert {:ok, visit} =
+               Activity
+               |> Ash.Changeset.for_create(
+                 :log,
+                 %{
+                   kind: :visit,
+                   body: "Visita",
+                   profile_id: target.id,
+                   participant_ids: [outsider.id]
+                 },
+                 actor: leader_user
+               )
+               |> Ash.create(load: [:participants])
+
+      assert outsider.id in Enum.map(visit.participants, & &1.id)
+    end
+
+    test "someone without a login outside the actor's scope cannot be a participant" do
+      %{leader_user: leader_user, target_profile: target} = setup!()
+      no_login = Ash.Seed.seed!(SgAdmin.Accounts.Profile, %{name: "Sin acceso"})
 
       assert {:error, %Ash.Error.Invalid{}} =
                Activity
@@ -326,7 +347,7 @@ defmodule SgAdmin.Groups.ActivityTest do
                    kind: :visit,
                    body: "Visita",
                    profile_id: target.id,
-                   participant_ids: [outsider.id]
+                   participant_ids: [no_login.id]
                  },
                  actor: leader_user
                )
