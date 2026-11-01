@@ -345,7 +345,7 @@ defmodule SgAdminWeb.MembersLive do
         <GroupSwitcher.aside rows={@switcher_rows} current_group_id={@group.id} />
 
         <div class="min-w-0 flex-1 overflow-y-auto p-4 lg:p-[22px]">
-          <div class="mx-auto grid max-w-5xl grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+          <div class="mx-auto grid max-w-5xl grid-cols-1 gap-6 2xl:grid-cols-[minmax(0,1fr)_280px]">
             <div class="min-w-0 space-y-8">
               <MembersComponents.group_header
                 group={@group}
