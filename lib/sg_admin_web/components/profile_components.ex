@@ -90,7 +90,7 @@ defmodule SgAdminWeb.ProfileComponents do
     ~H"""
     <div class="rounded-lg border border-base-300 bg-base-100 p-4">
       <div class="mb-3 flex items-center justify-between gap-2">
-        <div class="text-sm font-semibold">Notas del líder</div>
+        <div class="text-sm font-semibold">Notas y recordatorios</div>
       </div>
 
       <div class="flex flex-col gap-2.5">
@@ -181,14 +181,23 @@ defmodule SgAdminWeb.ProfileComponents do
           </div>
         </form>
 
-        <button
-          :if={!@adding_note?}
-          type="button"
-          phx-click="toggle_note_form"
-          class="self-start rounded-[7px] border border-[#bab6b6] bg-base-100 px-3 py-2 text-[13px] font-semibold hover:bg-base-200"
-        >
-          Agregar una nota
-        </button>
+        <div :if={!@adding_note?} class="flex flex-wrap gap-2">
+          <button
+            type="button"
+            phx-click="toggle_note_form"
+            class="rounded-[7px] border border-[#bab6b6] bg-base-100 px-3 py-2 text-[13px] font-semibold hover:bg-base-200"
+          >
+            Agregar una nota
+          </button>
+          <button
+            type="button"
+            phx-click="toggle_note_form"
+            phx-value-kind="task"
+            class="rounded-[7px] border border-[#bab6b6] bg-base-100 px-3 py-2 text-[13px] font-semibold hover:bg-base-200"
+          >
+            Dejar un recordatorio
+          </button>
+        </div>
       </div>
     </div>
     """
