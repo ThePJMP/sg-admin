@@ -22,9 +22,9 @@ defmodule SgAdmin.Release do
   @doc """
   BORRA todos los datos y carga el demo (`seeds.exs`, `seeds_usabilidad.exs` y `seeds_taller.exs`).
   Se niega si hay algún usuario que no sea `@example.com`: esa es la señal de que
-  ya hay gente real. Corre con la app arriba:
+  ya hay gente real. Corre con la app arriba (`rpc` no imprime lo que devuelve la función: va dentro de `IO.inspect`/`IO.puts`):
 
-      bin/sg_admin rpc "SgAdmin.Release.reset_demo()"
+      bin/sg_admin rpc 'IO.inspect(SgAdmin.Release.reset_demo())'
   """
   def reset_demo do
     case real_users() do
@@ -66,7 +66,7 @@ defmodule SgAdmin.Release do
   Magic link de una cuenta demo (el correo @example.com no llega a nadie).
   El token dura poco: genera el link justo antes de pasarlo.
 
-      bin/sg_admin rpc 'SgAdmin.Release.demo_link("juan.perez@example.com")'
+      bin/sg_admin rpc 'IO.puts(SgAdmin.Release.demo_link("juan.perez@example.com"))'
   """
   def demo_link("" <> email)
       when binary_part(email, byte_size(email) - 12, 12) == "@example.com" do
@@ -84,7 +84,7 @@ defmodule SgAdmin.Release do
   usuarios ni toca la base: sirve para comprobar `RESEND_API_KEY`,
   `MAIL_FROM_ADDRESS` y el dominio verificado.
 
-      bin/sg_admin rpc 'SgAdmin.Release.test_email("tu@correo.com")'
+      bin/sg_admin rpc 'IO.inspect(SgAdmin.Release.test_email("tu@correo.com"))'
   """
   def test_email("" <> to) do
     import Swoosh.Email, only: [to: 2, subject: 2, text_body: 2]

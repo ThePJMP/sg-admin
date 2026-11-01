@@ -17,11 +17,11 @@ Qué tipos de prueba podemos hacer con líderes y equipo, con qué datos del dem
 
 ## 2. Preparar el demo (todas las pruebas)
 
-Con el demo cargado en prod (`bin/sg_admin rpc "SgAdmin.Release.reset_demo()"`):
+Con el demo cargado en prod (`bin/sg_admin rpc 'IO.inspect(SgAdmin.Release.reset_demo())'`):
 
 - **`reset_demo` se niega si hay usuarios reales** (cualquier correo que no sea `@example.com`) y devuelve un error sin borrar nada. Es a propósito: una vez que los líderes reales tengan cuenta, el demo ya no se puede recargar sobre esa base.
 - **Cada prueba modifica datos.** Si dos líderes comparten cuenta, se pisan. Para B y C, lo mejor es repetir `reset_demo` antes de cada ronda; si no, que cada grupo de participantes use una cuenta distinta.
-- **Los correos `@example.com` no llegan a nadie.** Antes de cada sesión genera un link por cuenta con `SgAdmin.Release.demo_link("correo")`. El link dura poco (el valor por defecto de AshAuthentication, unos 10 minutos): genéralo justo antes y pásalo por mensaje.
+- **Los correos `@example.com` no llegan a nadie.** Antes de cada sesión genera un link por cuenta con `bin/sg_admin rpc 'IO.puts(SgAdmin.Release.demo_link("correo"))'` (sin el `IO.puts`, `rpc` no imprime nada). El link dura poco (el valor por defecto de AshAuthentication, unos 10 minutos): genéralo justo antes y pásalo por mensaje.
 - **Las fechas son relativas al día de la carga.** Si el demo tiene más de 2–3 semanas, haz `reset_demo` otra vez: las faltas y tareas se verán viejas.
 - **Dile a los participantes que es un demo**: los nombres son ficticios y nada de lo que hagan afecta a gente real.
 
@@ -30,7 +30,7 @@ Con el demo cargado en prod (`bin/sg_admin rpc "SgAdmin.Release.reset_demo()"`):
 El demo entra por links generados a mano; el correo real nunca se ha probado. En este orden:
 
 1. **Carga el demo primero** (`reset_demo`). Después de crear cualquier usuario con correo real, `reset_demo` se negará a volver a correr.
-2. **Comprueba el envío sin crear usuarios:** `bin/sg_admin rpc 'SgAdmin.Release.test_email("tu@correo.com")'`. Devuelve `{:ok, %{id: ...}}` si Resend lo aceptó, o `{:error, motivo}` (llave inválida, dominio sin verificar, remitente que no coincide con el dominio). Revisa también la carpeta de spam y que el remitente sea tu dominio.
+2. **Comprueba el envío sin crear usuarios:** `bin/sg_admin rpc 'IO.inspect(SgAdmin.Release.test_email("tu@correo.com"))'`. Devuelve `{:ok, %{id: ...}}` si Resend lo aceptó, o `{:error, motivo}` (llave inválida, dominio sin verificar, remitente que no coincide con el dominio). Revisa también la carpeta de spam y que el remitente sea tu dominio.
 3. **Prueba el correo del producto:** entra como `admin@example.com` (con `demo_link`), ve a `/admin/users` e invita **tu** correo real. Debe llegar el enlace de acceso, abrir `https://<PHX_HOST>/magic_link/…` y entrar con tu cuenta. Con eso quedas como usuario real, así que a partir de aquí no recargues el demo.
 4. Variables que deben estar en prod: `RESEND_API_KEY`, `MAIL_FROM_ADDRESS` (en el dominio verificado), `PHX_HOST` (solo el host, sin `https://`).
 
