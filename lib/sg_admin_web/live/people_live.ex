@@ -203,17 +203,10 @@ defmodule SgAdminWeb.PeopleLive do
                 </span>
               </div>
             </div>
-            <div class="flex flex-none items-center gap-2">
-              <div class="flex gap-[3px]">
-                <span
-                  :for={status <- person.strip}
-                  class={["h-4 w-[9px] rounded-[2px]", cell_class(status)]}
-                />
-              </div>
-              <div class="w-10 text-right text-sm font-bold tabular-nums">
-                {format_percent(person.percent)}
-              </div>
-            </div>
+            <% {label, chip} = last_seen_label(person.last_seen) %>
+            <span class={["flex-none rounded-full px-2 py-0.5 text-xs font-semibold", chip]}>
+              {(person.last_seen && "Vino #{label}") || "Sin datos"}
+            </span>
           </.link>
           <p :if={@people == []} class="px-4 py-8 text-center text-sm text-base-content/70">
             {(@scope_groups == [] && "No lideras ningún grupo todavía.") ||

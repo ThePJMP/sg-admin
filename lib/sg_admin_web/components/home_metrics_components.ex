@@ -274,6 +274,17 @@ defmodule SgAdminWeb.HomeMetricsComponents do
   attr :contacted, :map, default: %{}, doc: "profile_id => activity_id logged this session"
   attr :leader_name, :string, default: nil
 
+  def alerts_card(%{panel: %{alerts: %{alerts: []}}} = assigns) do
+    ~H"""
+    <.link
+      navigate={~p"/alerts"}
+      class="flex items-center gap-2 rounded-lg bg-success/15 px-4 py-3 text-sm font-semibold text-success"
+    >
+      <span aria-hidden="true">✓</span> Nadie necesita contacto
+    </.link>
+    """
+  end
+
   def alerts_card(assigns) do
     ~H"""
     <%!-- people in alert --%>

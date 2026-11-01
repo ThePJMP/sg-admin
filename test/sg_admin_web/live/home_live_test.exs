@@ -197,7 +197,7 @@ defmodule SgAdminWeb.HomeLiveTest do
     assert has_element?(view, "details#my-activities-fold #my-activities")
     # Alertas must be reachable on mobile (bottom nav) and from the panel card
     assert has_element?(view, ~s(nav[aria-label="Navegación principal"] a[href="/alerts"]))
-    assert has_element?(view, ~s(main a[href="/alerts"]), "Ver todas")
+    assert has_element?(view, ~s(main a[href="/alerts"]), "Nadie necesita contacto")
   end
 
   test "once this week's attendance is recorded the CTA becomes a confirmation", %{conn: conn} do

@@ -17,7 +17,13 @@ defmodule SgAdminWeb.HomeComponents do
 
   def controls(assigns) do
     ~H"""
-    <div :if={@panel.events != []} class="flex flex-1 items-center gap-2 lg:flex-none">
+    <div
+      :if={@panel.events != []}
+      class={[
+        "flex flex-1 items-center gap-2 lg:flex-none",
+        match?([_], @panel.events) && "max-lg:hidden"
+      ]}
+    >
       <span class="text-[11px] font-semibold text-base-content/70">Evento</span>
       <form id="panel-event-form" class="min-w-0 flex-1 lg:flex-none" phx-change="pick-event">
         <select
@@ -81,6 +87,30 @@ defmodule SgAdminWeb.HomeComponents do
   """
   attr :path, :string, default: nil
   attr :done, :map, default: nil
+  attr :groups, :list, default: [], doc: "per-group status when there are only a few groups"
+
+  def attendance_cta(%{groups: [_, _ | _]} = assigns) do
+    ~H"""
+    <div
+      id="attendance-cta"
+      class="card flex flex-col gap-1 border border-base-300 bg-base-100 p-2 lg:hidden"
+    >
+      <.link
+        :for={group <- @groups}
+        navigate={group.path}
+        class="flex min-h-12 items-center justify-between gap-3 rounded-lg px-2 py-2 hover:bg-base-200/50"
+      >
+        <span class="text-sm font-semibold">{group.name}</span>
+        <span class={[
+          "rounded-full px-2.5 py-1 text-xs font-semibold",
+          (group.done? && "bg-success/15 text-success") || "bg-primary text-primary-content"
+        ]}>
+          {(group.done? && "✓ Lista pasada") || "Pasar lista"}
+        </span>
+      </.link>
+    </div>
+    """
+  end
 
   def attendance_cta(%{done: %{}} = assigns) do
     ~H"""
@@ -243,8 +273,15 @@ defmodule SgAdminWeb.HomeComponents do
 
   defp task_row(assigns) do
     ~H"""
-    <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 border-b border-base-200 px-4 py-3 last:border-b-0">
-      <div class="min-w-0 flex-1 basis-60">
+    <div class="flex items-center gap-3 border-b border-base-200 px-4 py-3 last:border-b-0">
+      <button
+        type="button"
+        phx-click="complete-task"
+        phx-value-activity={@task.id}
+        aria-label="Completar"
+        class="size-6 flex-none rounded-full border-2 border-base-content/40 hover:border-primary hover:bg-primary/20"
+      ></button>
+      <div class="min-w-0 flex-1">
         <div class="flex flex-wrap items-center gap-2">
           <span class="text-[13px] font-semibold">{@task.body}</span>
           <span
@@ -262,24 +299,14 @@ defmodule SgAdminWeb.HomeComponents do
           {task_target_line(@task)}
         </p>
       </div>
-      <div class="flex flex-none gap-1.5">
-        <button
-          type="button"
-          phx-click="complete-task"
-          phx-value-activity={@task.id}
-          class="whitespace-nowrap rounded-[7px] border border-primary bg-primary px-2.5 py-1.5 text-xs font-semibold text-primary-content hover:bg-primary/90"
-        >
-          Completar
-        </button>
-        <button
-          type="button"
-          phx-click="postpone-task"
-          phx-value-activity={@task.id}
-          class="whitespace-nowrap rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-1.5 text-xs font-semibold hover:bg-base-200"
-        >
-          Posponer
-        </button>
-      </div>
+      <button
+        type="button"
+        phx-click="postpone-task"
+        phx-value-activity={@task.id}
+        class="flex-none text-xs font-semibold text-base-content/70 hover:text-base-content"
+      >
+        Posponer
+      </button>
     </div>
     """
   end

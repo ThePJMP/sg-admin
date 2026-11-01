@@ -43,11 +43,23 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
        admin?: socket.assigns.current_user.admin,
        page_title: "Alertas",
        contact_form_for: nil,
+       participant_extras: %{},
+       participant_results: [],
        undoable: MapSet.new()
      )
      |> assign_assignable_leaders()
-     |> load_alerts()}
+     |> load_alerts()
+     |> assign_default_tab()}
   end
+
+  # Open on the first tab that has someone in it.
+  defp assign_default_tab(%{assigns: %{alerts: [], followups: [_ | _]}} = socket),
+    do: assign(socket, tab: :followup)
+
+  defp assign_default_tab(%{assigns: %{alerts: [], no_data: [_ | _]}} = socket),
+    do: assign(socket, tab: :no_data)
+
+  defp assign_default_tab(socket), do: assign(socket, tab: :contact)
 
   # Candidatos a responsable de seguimiento (ETAPA_9.md §2): todo
   # líder/sub-líder/coordinador activo en el subárbol que el actor ya
@@ -82,8 +94,31 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
   end
 
   @impl true
+  def handle_event("tab", %{"tab" => tab}, socket) when tab in ~w(contact followup no_data),
+    do: {:noreply, assign(socket, tab: String.to_existing_atom(tab))}
+
   def handle_event("open-contact-form", %{"profile" => profile_id}, socket) do
-    {:noreply, assign(socket, contact_form_for: profile_id)}
+    {:noreply,
+     assign(socket,
+       contact_form_for: profile_id,
+       participant_extras: %{},
+       participant_results: []
+     )}
+  end
+
+  # Chips are server-tracked (not checkboxes) so a re-render can't drop a pick.
+  def handle_event("toggle-participant", %{"id" => id, "name" => name}, socket) do
+    extras =
+      case socket.assigns.participant_extras do
+        %{^id => _} = extras -> Map.delete(extras, id)
+        extras -> Map.put(extras, id, name)
+      end
+
+    {:noreply, assign(socket, participant_extras: extras, participant_results: [])}
+  end
+
+  def handle_event("search-participant", %{"participant_query" => q}, socket) do
+    {:noreply, assign(socket, participant_results: search_participants(q, socket.assigns))}
   end
 
   def handle_event("cancel-contact-form", _params, socket) do
@@ -244,6 +279,29 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
     |> Map.new(&{&1.id, &1.follow_up_owner})
   end
 
+  # Anyone with a login (church staff can join a visit without belonging to
+  # the group); same pool `ParticipantsInScope` accepts.
+  defp search_participants(q, assigns) do
+    q = String.trim(q)
+
+    if String.length(q) < 2 do
+      []
+    else
+      require Ash.Query
+      pattern = "%" <> String.replace(q, ~w(% _ \\), &("\\" <> &1)) <> "%"
+      taken = [assigns.current_profile.id | Map.keys(assigns.participant_extras)]
+
+      SgAdmin.Accounts.Profile
+      |> Ash.Query.filter(
+        not is_nil(user_id) and id not in ^taken and fragment("? ILIKE ?", name, ^pattern)
+      )
+      |> Ash.Query.sort(:name)
+      |> Ash.Query.limit(5)
+      |> Ash.Query.select([:id, :name])
+      |> Ash.read!(actor: assigns.current_user)
+    end
+  end
+
   defp blank_to_nil(""), do: nil
   defp blank_to_nil(value), do: value
 
@@ -273,7 +331,6 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
       page_title="Alertas"
       crumb={"umbral #{@settings.consecutive_absences_threshold} ausencias · #{AlertsComponents.people(length(@alerts))} en alerta"}
       active={:alerts}
-      back={~p"/"}
     >
       <div class="flex flex-col gap-4">
         <%!-- rule read-out; configured in /admin/alerts --%>
@@ -286,29 +343,36 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
         <AlertsComponents.newcomers newcomers={@newcomers} />
         <%!-- silent groups: a network leader should notice --%>
         <AlertsComponents.silent_groups silent_groups={@silent_groups} />
-        <%!-- signal summary --%>
-        <AlertsComponents.signal_summary counts={@counts} />
-        <%!-- alert list --%>
+        <AlertsComponents.tabs
+          tab={@tab}
+          counts={%{contact: length(@alerts), followup: length(@followups), no_data: @counts.no_data}}
+        />
         <AlertsComponents.alert_list
+          :if={@tab == :contact}
           alerts={@alerts}
           assignable_leaders={@assignable_leaders}
           contact_form_for={@contact_form_for}
           contacted={@contacted}
+          participant_extras={@participant_extras}
+          participant_results={@participant_results}
           current_profile={@current_profile}
           follow_up_owners={@follow_up_owners}
-          no_data={@no_data}
           undoable={@undoable}
         />
         <%!-- followups: away a while, but the leader is already on it --%>
         <AlertsComponents.followups
+          :if={@tab == :followup}
           assignable_leaders={@assignable_leaders}
           contact_form_for={@contact_form_for}
           contacted={@contacted}
+          participant_extras={@participant_extras}
+          participant_results={@participant_results}
           current_profile={@current_profile}
           follow_up_owners={@follow_up_owners}
           followups={@followups}
           undoable={@undoable}
         />
+        <AlertsComponents.no_data_list :if={@tab == :no_data} no_data={@no_data} />
       </div>
     </Layouts.dashboard>
     """
