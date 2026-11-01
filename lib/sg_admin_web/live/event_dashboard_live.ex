@@ -180,7 +180,7 @@ defmodule SgAdminWeb.EventDashboardLive do
             navigate={~p"/groups/#{@event.group_id}/members"}
             class="link text-sm"
           >Miembros</.link>
-          <.link navigate={~p"/events/#{@event.id}/attendance"} class="link text-sm">Tomar asistencia</.link>
+          <.link navigate={~p"/events/#{@event.id}/attendance"} class="link text-sm">Pasar lista</.link>
         </div>
       </div>
 

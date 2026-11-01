@@ -55,7 +55,7 @@ defmodule SgAdminWeb.MembersComponents do
           Panel · {event.title || "Evento"}
         </.link>
         <.link navigate={~p"/groups/#{@group.id}/attendance"} class="btn btn-soft btn-sm">
-          Tomar asistencia
+          Pasar lista
         </.link>
       </div>
     </div>

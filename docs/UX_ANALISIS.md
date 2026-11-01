@@ -10,7 +10,7 @@ Revisión de experto hecha sobre el código (rutas, layout, navegación y pantal
 |---|---|---|
 | 1 | Alertas en la barra inferior móvil | Hecho |
 | 2 | "Ver todas →" en la tarjeta de alertas de Hoy | Hecho |
-| 3 | Nombres de navegación unificados (escritorio ↔ móvil) | Hecho (Hoy, Gente); "Tomar asistencia"/"Asistencia" se mantienen: verbo en escritorio, etiqueta corta en móvil |
+| 3 | Nombres de navegación unificados (escritorio ↔ móvil) | Hecho (Hoy, Gente). Reabierto y resuelto el 2026-11-01: el menú de escritorio, la pestaña móvil, el título de la pantalla y los botones dicen **«Pasar lista»**, igual que el botón principal de Hoy («Lista pasada», «Editar lista»); antes convivían «Pasar lista», «Tomar asistencia» y «Asistencia» |
 | 4 | Alertas arriba en Hoy, junto a Pendientes | Hecho |
 | 5 | Consolidación visible como acceso de primer nivel | Parcial: botón "Seguimiento de nuevos →" en Gente; falta acceso directo desde Hoy |
 | — | Estado "todo al día" | Parcial: mensaje en la tarjeta de alertas |

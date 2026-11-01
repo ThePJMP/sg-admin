@@ -1,6 +1,6 @@
 defmodule SgAdminWeb.AttendanceEntryLive do
   @moduledoc """
-  The "Tomar asistencia" nav entry (`/attendance`) — a jump-off into capture.
+  The "Pasar lista" nav entry (`/attendance`) — a jump-off into capture.
   It only redirects when there is no ambiguity: the leader directly leads
   exactly one group that reports a tracked event, or the whole subtree has
   just one. Otherwise it lists the capturable groups so the leader picks one
@@ -25,7 +25,7 @@ defmodule SgAdminWeb.AttendanceEntryLive do
         {:ok, push_navigate(socket, to: capture_path(target))}
 
       targets ->
-        {:ok, assign(socket, page_title: "Tomar asistencia", targets: targets)}
+        {:ok, assign(socket, page_title: "Pasar lista", targets: targets)}
     end
   end
 
@@ -68,7 +68,7 @@ defmodule SgAdminWeb.AttendanceEntryLive do
       flash={@flash}
       current_profile={@current_profile}
       can_take_attendance?={@can_take_attendance?}
-      page_title="Tomar asistencia"
+      page_title="Pasar lista"
       active={:attendance}
     >
       <div class="rounded-lg border border-base-300 bg-base-100 p-8 text-center">
@@ -86,7 +86,7 @@ defmodule SgAdminWeb.AttendanceEntryLive do
       flash={@flash}
       current_profile={@current_profile}
       can_take_attendance?={@can_take_attendance?}
-      page_title="Tomar asistencia"
+      page_title="Pasar lista"
       crumb="¿De qué grupo?"
       active={:attendance}
     >

@@ -7,9 +7,9 @@ defmodule SgAdminWeb.AuthController do
 
     message =
       case activity do
-        {:confirm_new_user, :confirm} -> "Your email address has now been confirmed"
-        {:password, :reset} -> "Your password has successfully been reset"
-        _ -> "You are now signed in"
+        {:confirm_new_user, :confirm} -> "Tu correo quedó confirmado"
+        {:password, :reset} -> "Tu contraseña se restableció"
+        _ -> "Sesión iniciada"
       end
 
     conn
@@ -31,8 +31,8 @@ defmodule SgAdminWeb.AuthController do
            }
          }} ->
           """
-          You have already signed in another way, but have not confirmed your account.
-          You can confirm your account using the link we sent to you, or by resetting your password.
+          Ya entraste de otra forma, pero no has confirmado tu cuenta.
+          Puedes confirmarla con el enlace que te enviamos o restableciendo tu contraseña.
           """
 
         {_,
@@ -40,12 +40,12 @@ defmodule SgAdminWeb.AuthController do
            caused_by: %AshAuthentication.Errors.ConfirmationRequired{}
          }} ->
           """
-          An account with this email already exists. We've sent a link to that
-          address - confirm it to finish linking this provider to your account.
+          Ya existe una cuenta con este correo. Te enviamos un enlace a esa
+          dirección: confírmalo para terminar de vincular este acceso a tu cuenta.
           """
 
         _ ->
-          "Incorrect email or password"
+          "Correo o contraseña incorrectos"
       end
 
     conn
@@ -58,7 +58,7 @@ defmodule SgAdminWeb.AuthController do
 
     conn
     |> clear_session(:sg_admin)
-    |> put_flash(:info, "You are now signed out")
+    |> put_flash(:info, "Sesión cerrada")
     |> redirect(to: return_to)
   end
 end
