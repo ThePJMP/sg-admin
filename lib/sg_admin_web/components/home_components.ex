@@ -9,7 +9,7 @@ defmodule SgAdminWeb.HomeComponents do
   alias SgAdminWeb.Helpers.EsDate
   alias SgAdminWeb.HomeMetricsComponents
 
-  @doc "Event picker, period picker and the «Tomar asistencia» link of the panel header."
+  @doc "Event picker, period picker and the «Pasar lista» link of the panel header."
   attr :panel, :map, required: true
   attr :view, :atom, required: true
   attr :cta_path, :string, default: nil
@@ -64,7 +64,7 @@ defmodule SgAdminWeb.HomeComponents do
       </div>
     </div>
 
-    <%!-- redundant with the "Asistencia" bottom-nav tab on mobile --%>
+    <%!-- redundant with the "Pasar lista" bottom-nav tab on mobile --%>
     <span :if={@cta_path && @cta_done} class="hidden text-xs text-base-content/70 lg:inline">
       {done_summary(@cta_done)}
     </span>

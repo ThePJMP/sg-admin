@@ -253,7 +253,7 @@ defmodule SgAdminWeb.GroupDashboardLive do
                 Miembros
               </.link>
               <.link navigate={~p"/groups/#{@group.id}/attendance"} class="link text-sm">
-                Tomar asistencia
+                Pasar lista
               </.link>
             </div>
           </div>
@@ -403,7 +403,7 @@ defmodule SgAdminWeb.GroupDashboardLive do
                 <div class="flex gap-3 mt-3">
                   <.link navigate={summary.dashboard_path} class="link text-sm">Ver panel completo</.link>
                   <.link navigate={summary.attendance_path} class="link text-sm opacity-70">
-                    Tomar asistencia
+                    Pasar lista
                   </.link>
                 </div>
               </div>

@@ -6,7 +6,7 @@
 - **Pantallas:** `/attendance` → `/groups/:id/attendance?event_id=…` (`AttendanceLive`).
 
 ## Flujo principal
-1. El líder abre **Asistencia** (barra inferior) o **Tomar asistencia** (sidebar / botón en Hoy).
+1. El líder abre **Pasar lista** (barra inferior, menú lateral o botón en Hoy).
 2. Si el líder tiene un único grupo capturable (o dirige directamente solo uno), el sistema lo lleva a su captura. Si hay varios, muestra la lista **¿De qué grupo?** y el líder toca el que corresponde.
 3. Ya dentro, puede cambiar de grupo con el selector (en móvil, hoja inferior).
 4. Marca **Todos presentes** (solo afecta a quienes siguen sin marcar) y corrige las excepciones tocando el estado de cada persona.

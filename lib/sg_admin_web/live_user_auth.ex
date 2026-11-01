@@ -100,7 +100,7 @@ defmodule SgAdminWeb.LiveUserAuth do
 
   # Assigns `@can_take_attendance?` once per LiveView mount (via
   # `Layouts.dashboard`'s nav) so every `:authenticated_routes` screen can hide
-  # "Tomar asistencia" for non-leaders. Admins always see it. Requires
+  # "Pasar lista" for non-leaders. Admins always see it. Requires
   # `:ensure_profile` to have already run.
   def on_mount(
         :assign_can_take_attendance,

@@ -88,7 +88,7 @@ defmodule SgAdminWeb.Layouts do
   attr :can_take_attendance?, :boolean,
     default: true,
     doc:
-      "whether to show \"Tomar asistencia\" in the nav. Assigned by SgAdminWeb.LiveUserAuth's :assign_can_take_attendance on_mount."
+      "whether to show \"Pasar lista\" in the nav. Assigned by SgAdminWeb.LiveUserAuth's :assign_can_take_attendance on_mount."
 
   attr :crumb, :string,
     default: nil,
@@ -178,7 +178,7 @@ defmodule SgAdminWeb.Layouts do
             </.nav_item>
             <.nav_item
               :if={@can_take_attendance?}
-              label="Tomar asistencia"
+              label="Pasar lista"
               href={~p"/attendance"}
               active={@active == :attendance}
             />
@@ -244,7 +244,7 @@ defmodule SgAdminWeb.Layouts do
       </.bottom_nav_item>
       <.bottom_nav_item
         :if={@can_take_attendance?}
-        label="Asistencia"
+        label="Pasar lista"
         href={~p"/attendance"}
         icon="hero-clipboard-document-check"
         active={@active == :attendance}

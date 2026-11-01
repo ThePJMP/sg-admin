@@ -38,7 +38,7 @@ defmodule SgAdminWeb.AuthControllerTest do
 
       assert redirected_to(conn) == "/"
       assert conn.assigns.current_user.id == user.id
-      assert Phoenix.Flash.get(conn.assigns.flash, :info) == "You are now signed in"
+      assert Phoenix.Flash.get(conn.assigns.flash, :info) == "Sesión iniciada"
     end
 
     test "redirects to the session's return_to path and clears it", %{conn: conn} do
@@ -63,7 +63,7 @@ defmodule SgAdminWeb.AuthControllerTest do
         |> AuthController.success({:confirm_new_user, :confirm}, user, nil)
 
       assert Phoenix.Flash.get(conn.assigns.flash, :info) ==
-               "Your email address has now been confirmed"
+               "Tu correo quedó confirmado"
     end
 
     test "uses the password-reset-specific message for a reset activity", %{conn: conn} do
@@ -75,7 +75,7 @@ defmodule SgAdminWeb.AuthControllerTest do
         |> AuthController.success({:password, :reset}, user, nil)
 
       assert Phoenix.Flash.get(conn.assigns.flash, :info) ==
-               "Your password has successfully been reset"
+               "Tu contraseña se restableció"
     end
   end
 
@@ -87,7 +87,7 @@ defmodule SgAdminWeb.AuthControllerTest do
         |> AuthController.failure(:sign_in, :invalid_credentials)
 
       assert redirected_to(conn) == "/sign-in"
-      assert Phoenix.Flash.get(conn.assigns.flash, :error) == "Incorrect email or password"
+      assert Phoenix.Flash.get(conn.assigns.flash, :error) == "Correo o contraseña incorrectos"
     end
 
     test "explains an unconfirmed account signing in another way", %{conn: conn} do
@@ -105,7 +105,7 @@ defmodule SgAdminWeb.AuthControllerTest do
       assert redirected_to(conn) == "/sign-in"
 
       assert Phoenix.Flash.get(conn.assigns.flash, :error) =~
-               "have not confirmed your account"
+               "no has confirmado tu cuenta"
     end
 
     test "explains that confirmation is required to link a new provider", %{conn: conn} do
@@ -119,7 +119,9 @@ defmodule SgAdminWeb.AuthControllerTest do
         |> AuthController.failure(:sign_in, reason)
 
       assert redirected_to(conn) == "/sign-in"
-      assert Phoenix.Flash.get(conn.assigns.flash, :error) =~ "confirm it to finish linking"
+
+      assert Phoenix.Flash.get(conn.assigns.flash, :error) =~
+               "confírmalo para terminar de vincular"
     end
   end
 
