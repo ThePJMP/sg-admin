@@ -340,6 +340,61 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
              )
   end
 
+  describe "exit stages" do
+    setup %{conn: conn} do
+      admin = admin_actor()
+      group = create_group!(admin, "Los Olivos")
+
+      %{track: track, stages: [_pendiente, proceso, resuelto, perdido]} =
+        track!(admin, group.organization_id,
+          stages: ["Pendiente", "En proceso", "Resuelto", "Perdido"]
+        )
+
+      FollowUp.set_consolidation_stage_kind!(resuelto, %{kind: :done}, actor: admin)
+      FollowUp.set_consolidation_stage_kind!(perdido, %{kind: :lost}, actor: admin)
+
+      follow_up = open_case!(admin, track, person_in!(admin, group, "Ana Saliente"))
+      FollowUp.set_case_stage!(follow_up, %{stage_id: proceso.id}, actor: admin)
+
+      %{
+        conn: log_in_user(conn, admin),
+        admin: admin,
+        track: track,
+        follow_up: follow_up,
+        proceso: proceso,
+        resuelto: resuelto,
+        perdido: perdido
+      }
+    end
+
+    test "a working stage offers the next step and a separate «Perdido» action", ctx do
+      {:ok, view, _html} = live(ctx.conn, ~p"/consolidation?track=#{ctx.track.id}")
+      card = "#card-#{ctx.follow_up.id}"
+
+      assert has_element?(view, "#{card} button[phx-value-to='#{ctx.resuelto.id}']", "Avanzar")
+      assert has_element?(view, "#{card} button[phx-value-to='#{ctx.perdido.id}']", "Perdido")
+    end
+
+    test "a case in an exit stage can't advance and goes back to a working stage", ctx do
+      FollowUp.set_case_stage!(ctx.follow_up, %{stage_id: ctx.resuelto.id}, actor: ctx.admin)
+
+      {:ok, view, _html} = live(ctx.conn, ~p"/consolidation?track=#{ctx.track.id}")
+      card = "#card-#{ctx.follow_up.id}"
+
+      refute has_element?(view, "#{card} button", "Avanzar")
+      refute has_element?(view, "#{card} button[phx-value-to='#{ctx.perdido.id}']")
+      assert has_element?(view, "#{card} button[phx-value-to='#{ctx.proceso.id}']", "Retroceder")
+    end
+
+    test "the server refuses to jump from one exit stage to another", ctx do
+      done =
+        FollowUp.set_case_stage!(ctx.follow_up, %{stage_id: ctx.resuelto.id}, actor: ctx.admin)
+
+      assert {:error, %Ash.Error.Invalid{}} =
+               FollowUp.set_case_stage(done, %{stage_id: ctx.perdido.id}, actor: ctx.admin)
+    end
+  end
+
   test "a network coordinator gets the assign controls only on the cases they coordinate",
        %{conn: conn} do
     admin = admin_actor()

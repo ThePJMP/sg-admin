@@ -110,6 +110,7 @@ defmodule SgAdmin.FollowUp.FollowUpCase do
       require_atomic? false
       validate attribute_does_not_equal(:status, :closed), message: "el caso ya está cerrado"
       validate SgAdmin.FollowUp.Validations.StageInTrack
+      validate SgAdmin.FollowUp.Validations.NoExitToExit
       change SgAdmin.FollowUp.Changes.LogCaseStageChange
     end
 

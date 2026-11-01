@@ -345,11 +345,31 @@ defmodule SgAdminWeb.ConsolidationLive do
   defp filters(true), do: @filters ++ [@aging_filter]
   defp filters(false), do: @filters
 
-  defp neighbor(stages, stage_id, offset) do
-    index = Enum.find_index(stages, &(&1.id == stage_id))
-    target = index + offset
-    if target >= 0, do: Enum.at(stages, target)
+  # Board moves. Exit stages (`:done` / `:lost`) are where a case ends up, not
+  # steps to walk through: from them there is no «Avanzar» and going back lands
+  # on the previous working stage; «Perdido» is its own action, not a step past «Resuelto».
+  defp exit_stage?(stage), do: stage.kind in [:done, :lost]
+
+  defp prev_stage(stages, stage) do
+    stages
+    |> Enum.take_while(&(&1.id != stage.id))
+    |> Enum.reverse()
+    |> Enum.find(&(not exit_stage?(&1)))
   end
+
+  defp next_stage(stages, stage) do
+    if exit_stage?(stage) do
+      nil
+    else
+      stages
+      |> Enum.drop_while(&(&1.id != stage.id))
+      |> Enum.drop(1)
+      |> Enum.find(&(&1.kind != :lost))
+    end
+  end
+
+  defp lost_stage(stages, stage),
+    do: if(not exit_stage?(stage), do: Enum.find(stages, &(&1.kind == :lost)))
 
   defp initials(name) do
     name
@@ -646,8 +666,9 @@ defmodule SgAdminWeb.ConsolidationLive do
                 Cierre pendiente de aprobar
               </div>
               <div class="mt-2 flex justify-between gap-2">
-                <% prev = neighbor(@stages, stage.id, -1) %>
-                <% next = neighbor(@stages, stage.id, 1) %>
+                <% prev = prev_stage(@stages, stage) %>
+                <% next = next_stage(@stages, stage) %>
+                <% lost = lost_stage(@stages, stage) %>
                 <button
                   :if={prev}
                   type="button"
@@ -660,17 +681,30 @@ defmodule SgAdminWeb.ConsolidationLive do
                   <.icon name="hero-arrow-left" class="size-3.5" /> Retroceder
                 </button>
                 <span :if={!prev}></span>
-                <button
-                  :if={next}
-                  type="button"
-                  phx-click="move"
-                  phx-value-id={follow_up.id}
-                  phx-value-to={next.id}
-                  title={"Avanzar a «#{next.name}»"}
-                  class="btn btn-ghost btn-xs"
-                >
-                  Avanzar <.icon name="hero-arrow-right" class="size-3.5" />
-                </button>
+                <div class="flex gap-1">
+                  <button
+                    :if={lost}
+                    type="button"
+                    phx-click="move"
+                    phx-value-id={follow_up.id}
+                    phx-value-to={lost.id}
+                    title={"Pasar a «#{lost.name}»"}
+                    class="btn btn-ghost btn-xs text-base-content/70"
+                  >
+                    {lost.name}
+                  </button>
+                  <button
+                    :if={next}
+                    type="button"
+                    phx-click="move"
+                    phx-value-id={follow_up.id}
+                    phx-value-to={next.id}
+                    title={"Avanzar a «#{next.name}»"}
+                    class="btn btn-ghost btn-xs"
+                  >
+                    Avanzar <.icon name="hero-arrow-right" class="size-3.5" />
+                  </button>
+                </div>
               </div>
             </article>
             <p
