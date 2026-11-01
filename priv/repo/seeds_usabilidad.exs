@@ -1,7 +1,7 @@
 # Datos extra para las pruebas de usabilidad (docs/GUION_PRUEBA_USABILIDAD.md).
 # Se corre DESPUÉS de seeds.exs; no es idempotente:
 #
-#     mix usability.reset      # recrea la base y corre ambos seeds
+#     mix usability.reset      # recrea la base y corre los tres seeds (también seeds_taller.exs)
 #
 # Agrega lo que seeds.exs no cubre:
 #   - Laura Mendoza: líder de Zona Centro y coordinadora del proceso de seguimiento

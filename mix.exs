@@ -116,7 +116,8 @@ defmodule SgAdmin.MixProject do
       "usability.reset": [
         "ecto.drop",
         "ecto.setup",
-        "run priv/repo/seeds_usabilidad.exs"
+        "run priv/repo/seeds_usabilidad.exs",
+        "run priv/repo/seeds_taller.exs"
       ],
       test: ["ash.setup --quiet", "test"],
       "assets.setup": ["tailwind.install --if-missing", "esbuild.install --if-missing"],

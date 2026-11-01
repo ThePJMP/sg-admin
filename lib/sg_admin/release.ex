@@ -20,7 +20,7 @@ defmodule SgAdmin.Release do
   end
 
   @doc """
-  BORRA todos los datos y carga el demo (`seeds.exs` + `seeds_usabilidad.exs`).
+  BORRA todos los datos y carga el demo (`seeds.exs`, `seeds_usabilidad.exs` y `seeds_taller.exs`).
   Se niega si hay algún usuario que no sea `@example.com`: esa es la señal de que
   ya hay gente real. Corre con la app arriba:
 
@@ -55,7 +55,7 @@ defmodule SgAdmin.Release do
     tables = Enum.map_join(rows, ", ", &hd/1)
     SgAdmin.Repo.query!("TRUNCATE #{tables} RESTART IDENTITY CASCADE")
 
-    for file <- ~w(seeds.exs seeds_usabilidad.exs) do
+    for file <- ~w(seeds.exs seeds_usabilidad.exs seeds_taller.exs) do
       Code.eval_file(Application.app_dir(@app, "priv/repo/#{file}"))
     end
 

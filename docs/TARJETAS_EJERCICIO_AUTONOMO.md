@@ -30,6 +30,26 @@ Al terminar, tres preguntas:
 
 ---
 
+## Tarjeta A (taller) — cada líder en su propio grupo (cuentas de `seeds_taller.exs`)
+
+Igual que la tarjeta A, pero sin nombres: en tu grupo hay personas distintas a las de tu vecino. Quien reparte te da la hoja con **quién es quién** en tu grupo.
+
+| | Tarea | Lo logré | Me atoré | No supe |
+|---|---|---|---|---|
+| 1 | Acaba de terminar la reunión de tu grupo. Registra quién vino. **[persona enferma]** te avisó que estaba enferma; de **[persona con 3 faltas]** no sabes por qué faltó. | ☐ | ☐ | ☐ |
+| 2 | ¿Hay alguien de tu grupo a quien deberías llamar hoy? Averígualo. | ☐ | ☐ | ☐ |
+| 3 | Acabas de llamar a esa persona y platicaron un rato. Deja constancia. | ☐ | ☐ | ☐ |
+| 4 | Quieres acordarte de visitar a **[persona de las tareas]** el próximo sábado. Deja un recordatorio. | ☐ | ☐ | ☐ |
+| 5 | Tienes una tarea pendiente vencida. Márcala como hecha. | ☐ | ☐ | ☐ |
+| 6 | Llegó una persona nueva a tu grupo, **[persona nueva]**. Agrégala. | ☐ | ☐ | ☐ |
+| 7 | **[invitado]** viene al grupo pero todavía no es miembro. Haz que lo sea. | ☐ | ☐ | ☐ |
+
+**Quien reparte:** da a cada líder un nombre de «persona nueva» **distinto** (por ejemplo su propio nombre de pila + "Nuevo"). Si dos líderes agregan a la misma persona, el segundo la encuentra ya creada y la **mueve** del grupo del primero, y se arruina el ejercicio.
+
+Las preguntas finales son las de la tarjeta A. «Una tarea de "No hubo reunión"» (tarea 2 de la A) no va aquí porque estos líderes tienen un solo grupo.
+
+---
+
 ## Tarjeta B — Líder de red o coordinación (cuenta de Laura Mendoza)
 
 Igual que arriba: es ficticio y probamos el sistema, no a ti.
@@ -62,7 +82,7 @@ Anota **textualmente** las palabras que uses para referirte a lo que haces (deci
 |---|---|---|---|---|
 | 1 | Cambia a 3 las ausencias seguidas que se consideran riesgo y mira cuánta gente quedaría en alerta. | ☐ | ☐ | ☐ |
 | 2 | Elige a qué proceso van los seguimientos que se abren desde Alertas. | ☐ | ☐ | ☐ |
-| 3 | Agrega un motivo de ausencia nuevo: «Duelo». | ☐ | ☐ | ☐ |
+| 3 | Agrega un motivo de ausencia nuevo: «Transporte». | ☐ | ☐ | ☐ |
 | 4 | Dos fichas son la misma persona (Carlos Ramírez). Únelas sin perder sus notas. | ☐ | ☐ | ☐ |
 | 5 | Da de alta a un líder nuevo y ponlo a cargo de un grupo. | ☐ | ☐ | ☐ |
 
