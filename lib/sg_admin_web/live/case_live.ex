@@ -60,9 +60,14 @@ defmodule SgAdminWeb.CaseLive do
   end
 
   def handle_event("set_stage", %{"stage_id" => stage_id}, socket) do
-    transition(socket, &FollowUp.set_case_stage(&1, %{stage_id: stage_id}, opts(socket)),
-      ok: "Paso actualizado."
-    )
+    if Enum.any?(socket.assigns.stages, &(&1.id == stage_id and exit_stage?(&1))) do
+      {:noreply,
+       put_flash(socket, :error, "Para terminar el seguimiento usa el cierre de más abajo.")}
+    else
+      transition(socket, &FollowUp.set_case_stage(&1, %{stage_id: stage_id}, opts(socket)),
+        ok: "Paso actualizado."
+      )
+    end
   end
 
   def handle_event("propose_closure", _params, socket) do
@@ -154,7 +159,8 @@ defmodule SgAdminWeb.CaseLive do
   defp blank_to_nil(""), do: nil
   defp blank_to_nil(value), do: value
 
-  defp error_message(%Ash.Error.Forbidden{}), do: "No tienes permiso para hacer eso en este seguimiento."
+  defp error_message(%Ash.Error.Forbidden{}),
+    do: "No tienes permiso para hacer eso en este seguimiento."
 
   defp error_message(%{errors: [first | _]}), do: Exception.message(first)
   defp error_message(_), do: "No se pudo completar la acción."
@@ -179,7 +185,7 @@ defmodule SgAdminWeb.CaseLive do
       coordinator?: coordinator?(follow_up, socket.assigns.current_profile, actor),
       stages: FollowUp.list_track_stages!(follow_up.track_id, actor: actor),
       reasons: FollowUp.list_closure_reasons!(follow_up.track_id, actor: actor),
-      leaders: EligibleOwners.list(),
+      leaders: EligibleOwners.list(track_id: follow_up.track_id, person_id: follow_up.profile_id),
       criteria: CaseCriteria.evaluate(follow_up),
       checks:
         FollowUp.list_case_checks!(
@@ -190,10 +196,18 @@ defmodule SgAdminWeb.CaseLive do
     )
   end
 
+  defp exit_stage?(stage), do: SgAdmin.FollowUp.CaseExit.exit_kind?(stage.kind)
+
   defp coordinator?(_follow_up, _profile, %{admin: true}), do: true
 
+  # Coordinator for *this* case: the team scope must cover its person.
   defp coordinator?(follow_up, profile, _actor) do
-    FollowUp.track_coordinator?(follow_up.track_id, profile.id, authorize?: false)
+    SgAdmin.FollowUp.TeamScope.covers?(
+      profile.id,
+      follow_up.track_id,
+      follow_up.profile_id,
+      [:coordinator]
+    )
   end
 
   defp timeline(follow_up) do
@@ -284,8 +298,10 @@ defmodule SgAdminWeb.CaseLive do
                         :for={stage <- @stages}
                         value={stage.id}
                         selected={@follow_up.stage_id == stage.id}
+                        disabled={exit_stage?(stage) and @follow_up.stage_id != stage.id}
                       >
-                        {stage.name}
+                        {stage.name}{if exit_stage?(stage) and @follow_up.stage_id != stage.id,
+                          do: " (se cierra con el cierre de abajo)"}
                       </option>
                     </select>
                   </form>

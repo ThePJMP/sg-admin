@@ -38,6 +38,7 @@ defmodule SgAdminWeb.ConsolidationAdmin.TrackDetail do
   attr :task_templates, :list, required: true
   attr :team, :list, required: true
   attr :profiles, :list, required: true
+  attr :groups, :list, default: []
   attr :roles, :list, required: true
 
   def track_detail(assigns) do
@@ -90,6 +91,24 @@ defmodule SgAdminWeb.ConsolidationAdmin.TrackDetail do
         </button>
         <button
           type="button"
+          role="switch"
+          aria-checked={to_string(@track.absence_followup?)}
+          phx-click="toggle_absence_followup"
+          class="flex items-center gap-2.5 whitespace-nowrap rounded-full border border-base-300 bg-base-100 py-1.5 pl-2 pr-3.5 text-[13px] font-medium"
+        >
+          <span class={[
+            "relative inline-block h-5 w-[34px] rounded-full",
+            (@track.absence_followup? && "bg-primary") || "bg-[#bab6b6]"
+          ]}>
+            <span class={[
+              "absolute top-0.5 size-4 rounded-full bg-white",
+              (@track.absence_followup? && "left-4") || "left-0.5"
+            ]}></span>
+          </span>
+          Seguimiento de ausencias
+        </button>
+        <button
+          type="button"
           phx-click="archive_track"
           data-confirm="¿Archivar este proceso? Sale del tablero; sus seguimientos abiertos se conservan."
           class="btn btn-ghost btn-sm whitespace-nowrap text-base-content/70 hover:text-primary"
@@ -97,6 +116,13 @@ defmodule SgAdminWeb.ConsolidationAdmin.TrackDetail do
           Archivar proceso
         </button>
       </div>
+
+      <p
+        :if={@track.absence_followup?}
+        class="mb-3 rounded-[7px] bg-warning px-3 py-2 text-[13px] text-warning-content"
+      >
+        «Abrir seguimiento» en Alertas abrirá los casos en este proceso.
+      </p>
 
       <p
         :if={@track.public_signup_default?}
@@ -159,6 +185,7 @@ defmodule SgAdminWeb.ConsolidationAdmin.TrackDetail do
         :if={@tab == "team"}
         team={@team}
         profiles={@profiles}
+        groups={@groups}
         roles={@roles}
         form_key={@form_key}
       />

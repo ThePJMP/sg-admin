@@ -51,6 +51,8 @@ defmodule SgAdmin.FollowUp do
       define :list_all_consolidation_stages, action: :all_including_archived
       define :create_consolidation_stage, action: :create
       define :update_consolidation_stage, action: :update
+      define :set_consolidation_stage_kind, action: :set_kind
+      define :demote_initial_stage, action: :demote_initial
       define :destroy_consolidation_stage, action: :destroy
       define :unarchive_consolidation_stage, action: :unarchive
     end
@@ -65,6 +67,8 @@ defmodule SgAdmin.FollowUp do
       define :unarchive_follow_up_track, action: :unarchive
       define :set_public_signup_default, action: :set_public_signup_default
       define :clear_public_signup_default, action: :clear_public_signup_default
+      define :set_absence_followup, action: :set_absence_followup
+      define :clear_absence_followup, action: :clear_absence_followup
     end
 
     resource SgAdmin.FollowUp.ClosureReason do

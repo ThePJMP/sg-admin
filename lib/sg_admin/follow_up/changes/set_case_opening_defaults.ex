@@ -2,7 +2,7 @@ defmodule SgAdmin.FollowUp.Changes.SetCaseOpeningDefaults do
   @moduledoc """
   Backs `FollowUpCase.open_case`: `opened_at` defaults to now (the capture
   form may backdate it to the Sunday of the decision), `opened_by` is the
-  actor's profile, and the case starts in the first active stage of its
+  actor's profile, and the case starts in the `:initial` stage of its
   track — a track with no stages can't take cases.
   """
   use Ash.Resource.Change
@@ -14,7 +14,7 @@ defmodule SgAdmin.FollowUp.Changes.SetCaseOpeningDefaults do
     changeset
     |> default_opened_at()
     |> stamp_opened_by(context.actor)
-    |> Ash.Changeset.before_action(&put_first_stage/1)
+    |> Ash.Changeset.before_action(&put_initial_stage/1)
   end
 
   defp default_opened_at(changeset) do
@@ -31,18 +31,19 @@ defmodule SgAdmin.FollowUp.Changes.SetCaseOpeningDefaults do
     end
   end
 
-  defp put_first_stage(changeset) do
+  defp put_initial_stage(changeset) do
     track_id = Ash.Changeset.get_attribute(changeset, :track_id)
 
     case SgAdmin.FollowUp.list_track_stages!(track_id, authorize?: false) do
-      [first | _] ->
-        Ash.Changeset.force_change_attribute(changeset, :stage_id, first.id)
-
       [] ->
         Ash.Changeset.add_error(changeset,
           field: :track_id,
           message: "la ruta no tiene etapas activas"
         )
+
+      stages ->
+        initial = SgAdmin.FollowUp.ConsolidationStage.initial(stages)
+        Ash.Changeset.force_change_attribute(changeset, :stage_id, initial.id)
     end
   end
 end

@@ -197,7 +197,7 @@ defmodule SgAdminWeb.HomeLiveTest do
     assert has_element?(view, "details#my-activities-fold #my-activities")
     # Alertas must be reachable on mobile (bottom nav) and from the panel card
     assert has_element?(view, ~s(nav[aria-label="Navegación principal"] a[href="/alerts"]))
-    assert has_element?(view, ~s(main a[href="/alerts"]), "Ver todas")
+    assert has_element?(view, ~s(main a[href="/alerts"]), "Nadie necesita contacto")
   end
 
   test "once this week's attendance is recorded the CTA becomes a confirmation", %{conn: conn} do
@@ -328,6 +328,25 @@ defmodule SgAdminWeb.HomeLiveTest do
       view,
       ~p"/?event_id=#{event.id}&range=6w&week=#{Date.to_iso8601(Date.beginning_of_week(SgAdmin.LocalDate.today()))}"
     )
+  end
+
+  test "a route coordinator who leads no groups sees the cases waiting for them", %{conn: conn} do
+    admin = SgAdmin.FollowUpFixtures.admin_actor()
+    group = SgAdmin.FollowUpFixtures.create_group!(admin, "Los Olivos")
+    %{track: track} = SgAdmin.FollowUpFixtures.track!(admin, group.organization_id)
+    {coordinator, _} = SgAdmin.FollowUpFixtures.team_user!(admin, track, :coordinator, "Coordi")
+
+    {:ok, view, _html} = conn |> log_in_user(coordinator) |> live(~p"/")
+    refute has_element?(view, "#case-inbox")
+
+    person = Ash.Seed.seed!(Profile, %{name: "Ana Nueva"})
+    SgAdmin.FollowUpFixtures.add_member!(admin, group, person)
+    SgAdmin.FollowUpFixtures.open_case!(admin, track, person)
+
+    {:ok, view, _html} = conn |> log_in_user(coordinator) |> live(~p"/")
+
+    assert has_element?(view, "#case-inbox", track.name)
+    assert has_element?(view, "#case-inbox a", "1 sin responsable")
   end
 
   describe "Mis actividades (Etapa 9c, participantes múltiples)" do

@@ -10,6 +10,12 @@ defmodule SgAdmin.FollowUp.ConsolidationStage do
   una etapa la saca del tablero; los casos que estaban en ella conservan el
   vínculo y la siguen mostrando hasta que alguien los mueva.
 
+  `kind` dice qué significa la etapa sin mirar su nombre: `:initial` es donde
+  cae un caso nuevo (exactamente una por ruta, la primera que se crea),
+  `:active` es una etapa de trabajo y `:done` / `:lost` son etapas de salida,
+  que el envejecimiento ignora. Mover un caso a una de salida todavía no lo
+  cierra: el cierre sigue siendo `FollowUpCase.propose_closure` con su motivo.
+
   `position` no lleva identity única: reordenar intercambia posiciones de a
   dos filas y una restricción única obligaría a un valor temporal. El orden
   en lectura desempata por `inserted_at`.
@@ -25,7 +31,8 @@ defmodule SgAdmin.FollowUp.ConsolidationStage do
     table "consolidation_stages"
     repo SgAdmin.Repo
 
-    identity_wheres_to_sql unique_name_per_track: "archived_at IS NULL"
+    identity_wheres_to_sql unique_name_per_track: "archived_at IS NULL",
+                           one_initial_per_track: "kind = 'initial' AND archived_at IS NULL"
   end
 
   # Soft-archive instead of destroy (design_handoff_admin/PLAN.md Etapa 2).
@@ -44,7 +51,15 @@ defmodule SgAdmin.FollowUp.ConsolidationStage do
   end
 
   actions do
-    defaults [:read, :destroy, update: [:name, :position, :requires_report?, :sla_days]]
+    defaults [:read, update: [:name, :position, :requires_report?, :sla_days]]
+
+    destroy :destroy do
+      primary? true
+
+      description "Archiva la etapa. La inicial no se puede archivar: primero hay que elegir otra."
+
+      validate SgAdmin.FollowUp.Validations.StageNotInitial
+    end
 
     read :ordered do
       description "Active stages of every track in funnel order."
@@ -62,6 +77,21 @@ defmodule SgAdmin.FollowUp.ConsolidationStage do
       description "Agrega la etapa al final del embudo de su ruta (position = última + 1)."
       accept [:name, :track_id]
       change SgAdmin.FollowUp.Changes.AppendConsolidationStagePosition
+      change SgAdmin.FollowUp.Changes.InitialIfFirstStage
+    end
+
+    update :set_kind do
+      description "Cambia el tipo de la etapa. Marcar otra como inicial releva a la anterior; la inicial no puede dejar de serlo sin reemplazo."
+      accept [:kind]
+      require_atomic? false
+      validate SgAdmin.FollowUp.Validations.InitialStageStaysInitial
+      change SgAdmin.FollowUp.Changes.DemoteOtherInitialStages
+    end
+
+    update :demote_initial do
+      description "Interna: la deja como `:active` cuando otra pasa a ser la inicial."
+      accept []
+      change set_attribute(:kind, :active)
     end
 
     read :all_including_archived do
@@ -111,6 +141,14 @@ defmodule SgAdmin.FollowUp.ConsolidationStage do
       public? true
     end
 
+    attribute :kind, :atom do
+      description "Qué significa la etapa: inicial (entrada), activa, finalizada o perdida."
+      constraints one_of: [:initial, :active, :done, :lost]
+      allow_nil? false
+      default :active
+      public? true
+    end
+
     attribute :sla_days, :integer do
       description "Días que un caso puede estar en esta etapa; pasado el plazo se marca envejecido. Nulo = sin plazo."
       public? true
@@ -146,5 +184,15 @@ defmodule SgAdmin.FollowUp.ConsolidationStage do
 
   identities do
     identity :unique_name_per_track, [:track_id, :name], where: expr(is_nil(archived_at))
+
+    identity :one_initial_per_track, [:track_id],
+      where: expr(kind == :initial and is_nil(archived_at))
   end
+
+  @doc """
+  The stage a new case lands in: the one marked `:initial`; with none marked
+  (rows created before `kind` existed) the first by position.
+  """
+  def initial([_ | _] = stages), do: Enum.find(stages, &(&1.kind == :initial)) || hd(stages)
+  def initial([]), do: nil
 end

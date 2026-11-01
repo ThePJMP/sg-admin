@@ -8,6 +8,7 @@ defmodule SgAdminWeb.ConsolidationAdmin.TeamPanel do
 
   attr :team, :list, required: true
   attr :profiles, :list, required: true
+  attr :groups, :list, default: []
   attr :roles, :list, required: true
   attr :form_key, :integer, required: true
 
@@ -16,6 +17,8 @@ defmodule SgAdminWeb.ConsolidationAdmin.TeamPanel do
     <section id="track-team" class="flex flex-col gap-3">
       <p class="text-[13px] text-base-content/70">
         Coordinación administra el proceso. Registro anota las nuevas decisiones.
+        Cada persona puede cubrir toda la ruta o solo una red (un grupo y todo lo que
+        cuelga de él). Para que alguien cubra varias redes, agrégala una vez por red.
       </p>
       <div class="rounded-lg border border-base-300 bg-base-100">
         <div
@@ -27,6 +30,9 @@ defmodule SgAdminWeb.ConsolidationAdmin.TeamPanel do
             {initials(member.profile.name)}
           </span>
           <span class="flex-1 text-sm font-semibold">{member.profile.name}</span>
+          <span class="whitespace-nowrap rounded-full bg-base-200 px-2.5 py-0.5 text-xs font-semibold text-base-content/70">
+            {(member.scope_group && member.scope_group.name) || "Toda la ruta"}
+          </span>
           <form id={"role-#{member.id}"} phx-change="set_role">
             <input type="hidden" name="member_id" value={member.id} />
             <select aria-label="Rol" name="role" class="select select-sm rounded-[7px]">
@@ -69,6 +75,10 @@ defmodule SgAdminWeb.ConsolidationAdmin.TeamPanel do
           <option :for={{key, label} <- @roles} value={key} selected={key == :capture}>
             {label}
           </option>
+        </select>
+        <select aria-label="Alcance" name="scope" class="select select-sm rounded-[7px]">
+          <option value="">Toda la ruta</option>
+          <option :for={g <- @groups} value={g.id}>{g.name}</option>
         </select>
         <button type="submit" class="btn btn-primary btn-sm">Agregar</button>
       </form>

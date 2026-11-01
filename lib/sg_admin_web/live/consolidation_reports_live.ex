@@ -137,7 +137,8 @@ defmodule SgAdminWeb.ConsolidationReportsLive do
     actor = socket.assigns.current_user
     me = socket.assigns.current_profile.id
     track = socket.assigns.track
-    coordinator? = coordinator?(actor, me, track)
+    coordination = coordination(actor, me, track)
+    coordinator? = coordination != :none
 
     delivered = CaseReports.delivered(owner_id: me, track_id: track.id)
     delivered_ids = MapSet.new(delivered, & &1.follow_up_case_id)
@@ -152,20 +153,46 @@ defmodule SgAdminWeb.ConsolidationReportsLive do
       to_deliver: to_deliver,
       delivered: delivered,
       criteria: CaseCriteria.evaluate_many(to_deliver),
-      pending_by_owner: if(coordinator?, do: pending_by_owner(track), else: []),
+      pending_by_owner: if(coordinator?, do: pending_by_owner(track, coordination), else: []),
       delivered_count:
-        if(coordinator?, do: length(CaseReports.delivered(track_id: track.id)), else: 0)
+        if(coordinator?,
+          do:
+            [track_id: track.id]
+            |> CaseReports.delivered()
+            |> Enum.count(&covered?(coordination, &1.follow_up_case_id)),
+          else: 0
+        )
     )
   end
 
-  defp coordinator?(%{admin: true}, _profile_id, _track), do: true
+  # What the coordination of this route covers: `:all`, `:none`, or the ids of
+  # the cases of the networks the actor coordinates.
+  defp coordination(%{admin: true}, _profile_id, _track), do: :all
 
-  defp coordinator?(_actor, profile_id, track),
-    do: FollowUp.track_coordinator?(track.id, profile_id, authorize?: false)
+  defp coordination(actor, profile_id, track) do
+    case SgAdmin.FollowUp.TeamScope.coverage(profile_id, [:coordinator])[track.id] do
+      nil ->
+        :none
 
-  defp pending_by_owner(track) do
+      :all ->
+        :all
+
+      _networks ->
+        cases =
+          FollowUp.list_follow_up_cases!(actor: actor, query: [filter: [track_id: track.id]])
+
+        {:cases, SgAdmin.FollowUp.TeamScope.coordinated_case_ids(profile_id, cases)}
+    end
+  end
+
+  defp covered?(:all, _case_id), do: true
+  defp covered?({:cases, ids}, case_id), do: MapSet.member?(ids, case_id)
+  defp covered?(:none, _case_id), do: false
+
+  defp pending_by_owner(track, coordination) do
     [track_id: track.id]
     |> CaseReports.pending()
+    |> Enum.filter(&covered?(coordination, &1.id))
     |> Enum.group_by(&(&1.owner && &1.owner.name))
     |> Enum.sort_by(fn {name, _} -> name || "" end)
   end
@@ -206,7 +233,7 @@ defmodule SgAdminWeb.ConsolidationReportsLive do
         navigate={~p"/consolidation"}
         class="text-xs font-semibold text-base-content/70 hover:text-primary"
       >
-        ← Seguimiento de nuevos
+        ← Casos
       </.link>
 
       <p :if={!@track} id="no-report-tracks" class="py-10 text-center text-sm text-base-content/70">

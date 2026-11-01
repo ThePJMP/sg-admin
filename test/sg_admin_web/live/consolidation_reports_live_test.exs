@@ -99,6 +99,32 @@ defmodule SgAdminWeb.ConsolidationReportsLiveTest do
     assert has_element?(view, "#coordination", "1 reporte entregado")
   end
 
+  test "a coordinator of another network doesn't see who owes a report here", ctx do
+    other_network = create_group!(ctx.admin, "Otra red", ctx.track.organization_id)
+    own_network = create_group!(ctx.admin, "Red de Ana", ctx.track.organization_id)
+
+    # Ana's case belongs to "Los Olivos"; neither network covers it.
+    for {name, network} <- [{"Coord otra red", other_network}, {"Coord red de Ana", own_network}] do
+      user = Ash.Seed.seed!(SgAdmin.Accounts.User, %{email: "#{System.unique_integer()}@x.mx"})
+      profile = Ash.Seed.seed!(Profile, %{name: name, user_id: user.id})
+
+      FollowUp.create_track_team_member!(
+        %{
+          track_id: ctx.track.id,
+          profile_id: profile.id,
+          role: :coordinator,
+          scope_group_id: network.id
+        },
+        actor: ctx.admin
+      )
+
+      view = visit(user)
+      assert has_element?(view, "#coordination")
+      refute has_element?(view, "#coordination", "Ana Visita")
+      assert has_element?(view, "#nobody-missing")
+    end
+  end
+
   test "a plain leader doesn't get the coordination block", ctx do
     refute has_element?(visit(ctx.leader), "#coordination")
   end

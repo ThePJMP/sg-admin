@@ -179,6 +179,9 @@ defmodule SgAdminWeb.MetricsComponents do
 
   defp stage_time(%{count: 0}), do: "nadie en este paso"
 
+  # Exit stages have no "time in step" worth averaging.
+  defp stage_time(%{stage: %{kind: kind}}) when kind in [:done, :lost], do: "etapa de salida"
+
   defp stage_time(%{avg_days: avg, stage: %{sla_days: nil}}),
     do: "#{decimal(avg)} días en el paso"
 

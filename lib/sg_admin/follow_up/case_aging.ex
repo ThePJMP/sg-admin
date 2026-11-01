@@ -21,8 +21,10 @@ defmodule SgAdmin.FollowUp.CaseAging do
 
   alias SgAdmin.FollowUp.{Activity, FollowUpCase}
 
-  # System rows: they don't mean anyone spoke with the person.
-  @system_kinds [:handoff, :stage_change, :case_opened, :case_closed, :case_update]
+  # Rows that don't mean anyone spoke with the person: the ones the system
+  # writes itself, and tasks (a plan to reach out, which the stage templates
+  # also create on entry — counting them would restart the clock every move).
+  @system_kinds [:handoff, :stage_change, :case_opened, :case_closed, :case_update, :task]
 
   @doc """
   `%{case_id => result}` for `cases`. Options: `:today` (default today) and
@@ -52,7 +54,7 @@ defmodule SgAdmin.FollowUp.CaseAging do
     end)
   end
 
-  @doc "Activity kinds the system writes itself — they never count as contact with the person."
+  @doc "Activity kinds that never count as contact with the person (system rows and tasks)."
   def system_kinds, do: @system_kinds
 
   @doc "`%{profile_id => DateTime}` of each person's most recent human contact."
@@ -81,6 +83,16 @@ defmodule SgAdmin.FollowUp.CaseAging do
     |> Enum.group_by(& &1.follow_up_case_id, & &1.inserted_at)
     |> Map.new(fn {id, dates} -> {id, Enum.max(dates, DateTime)} end)
   end
+
+  # A case parked in a `:done` / `:lost` stage is finished business: never stale.
+  defp result(%{stage: %{kind: kind}}, idle_days, stage_days) when kind in [:done, :lost],
+    do: %{
+      idle_days: idle_days,
+      stage_days: stage_days,
+      aging?: false,
+      over_sla?: false,
+      aged?: false
+    }
 
   defp result(follow_up, idle_days, stage_days) do
     aging? = not is_nil(follow_up.track.aging_days) and idle_days >= follow_up.track.aging_days

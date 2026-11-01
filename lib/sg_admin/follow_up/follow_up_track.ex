@@ -60,6 +60,19 @@ defmodule SgAdmin.FollowUp.FollowUpTrack do
       change SgAdmin.FollowUp.Changes.ClearOtherPublicSignupDefaults
     end
 
+    update :set_absence_followup do
+      description "Hace de esta ruta la que recibe los casos abiertos desde Alertas y lo quita de las demás de la organización."
+      accept []
+      require_atomic? false
+      change set_attribute(:absence_followup?, true)
+      change SgAdmin.FollowUp.Changes.ClearOtherAbsenceFollowups
+    end
+
+    update :clear_absence_followup do
+      accept []
+      change set_attribute(:absence_followup?, false)
+    end
+
     update :clear_public_signup_default do
       accept []
       change set_attribute(:public_signup_default?, false)
@@ -124,6 +137,13 @@ defmodule SgAdmin.FollowUp.FollowUpTrack do
     end
 
     attribute :public_signup_default?, :boolean do
+      allow_nil? false
+      default false
+      public? true
+    end
+
+    attribute :absence_followup?, :boolean do
+      description "La ruta en que «Abrir seguimiento» (Alertas) abre el caso de una persona que dejó de asistir; a lo más una por organización."
       allow_nil? false
       default false
       public? true

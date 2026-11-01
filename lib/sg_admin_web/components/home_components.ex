@@ -17,7 +17,13 @@ defmodule SgAdminWeb.HomeComponents do
 
   def controls(assigns) do
     ~H"""
-    <div :if={@panel.events != []} class="flex flex-1 items-center gap-2 lg:flex-none">
+    <div
+      :if={@panel.events != []}
+      class={[
+        "flex flex-1 items-center gap-2 lg:flex-none",
+        match?([_], @panel.events) && "max-lg:hidden"
+      ]}
+    >
       <span class="text-[11px] font-semibold text-base-content/70">Evento</span>
       <form id="panel-event-form" class="min-w-0 flex-1 lg:flex-none" phx-change="pick-event">
         <select
@@ -81,6 +87,30 @@ defmodule SgAdminWeb.HomeComponents do
   """
   attr :path, :string, default: nil
   attr :done, :map, default: nil
+  attr :groups, :list, default: [], doc: "per-group status when there are only a few groups"
+
+  def attendance_cta(%{groups: [_, _ | _]} = assigns) do
+    ~H"""
+    <div
+      id="attendance-cta"
+      class="card flex flex-col gap-1 border border-base-300 bg-base-100 p-2 lg:hidden"
+    >
+      <.link
+        :for={group <- @groups}
+        navigate={group.path}
+        class="flex min-h-12 items-center justify-between gap-3 rounded-lg px-2 py-2 hover:bg-base-200/50"
+      >
+        <span class="text-sm font-semibold">{group.name}</span>
+        <span class={[
+          "rounded-full px-2.5 py-1 text-xs font-semibold",
+          (group.done? && "bg-success/15 text-success") || "bg-primary text-primary-content"
+        ]}>
+          {(group.done? && "✓ Lista pasada") || "Pasar lista"}
+        </span>
+      </.link>
+    </div>
+    """
+  end
 
   def attendance_cta(%{done: %{}} = assigns) do
     ~H"""
@@ -123,6 +153,7 @@ defmodule SgAdminWeb.HomeComponents do
   @doc "Home for someone with no groups: their pending tasks and activities, plus the admin setup checklist."
   attr :admin_summary, :any, default: nil
   attr :can_take_attendance?, :boolean, required: true
+  attr :case_inbox, :list, default: []
   attr :current_profile, :map, required: true
   attr :flash, :map, required: true
   attr :my_activities, :list, required: true
@@ -138,6 +169,7 @@ defmodule SgAdminWeb.HomeComponents do
       active={:panel}
     >
       <div class="flex flex-col gap-4">
+        <.case_inbox_card inbox={@case_inbox} />
         <.pending_tasks_card tasks={@pending_tasks} />
         <.my_activities_card activities={@my_activities} me={@current_profile.id} />
       </div>
@@ -213,6 +245,49 @@ defmodule SgAdminWeb.HomeComponents do
     """
   end
 
+  @doc """
+  «Casos que te esperan»: per route, what waits for me (`SgAdmin.FollowUp.CaseInbox`).
+  Each count opens that route's board already filtered. Hidden when nothing waits.
+  """
+  attr :inbox, :list, required: true
+
+  def case_inbox_card(assigns) do
+    ~H"""
+    <div :if={@inbox != []} id="case-inbox" class="rounded-lg border border-base-300 bg-base-100">
+      <div class="border-b border-base-200 px-4 py-3">
+        <div class="text-sm font-semibold">
+          Casos que te esperan · {Enum.sum(Enum.map(@inbox, & &1.total))}
+        </div>
+      </div>
+      <div :for={entry <- @inbox} class="border-b border-base-200 px-4 py-3 last:border-b-0">
+        <div class="text-[13px] font-semibold">{entry.track.name}</div>
+        <div class="mt-2 flex flex-wrap gap-1.5">
+          <.link
+            :for={
+              {key, filter} <- [
+                unassigned: "unassigned",
+                aged: "aging",
+                closure_requested: "closure_requested"
+              ]
+            }
+            :if={Map.fetch!(entry, key) > 0}
+            navigate={~p"/consolidation?#{[track: entry.track.id, filter: filter]}"}
+            class="rounded-full border border-base-300 bg-base-200 px-3 py-1.5 text-xs font-semibold"
+          >
+            {inbox_label(key, Map.fetch!(entry, key))}
+          </.link>
+        </div>
+      </div>
+    </div>
+    """
+  end
+
+  defp inbox_label(:unassigned, n), do: "#{n} sin responsable"
+  defp inbox_label(:aged, 1), do: "1 envejecido"
+  defp inbox_label(:aged, n), do: "#{n} envejecidos"
+  defp inbox_label(:closure_requested, 1), do: "1 cierre por aprobar"
+  defp inbox_label(:closure_requested, n), do: "#{n} cierres por aprobar"
+
   # "Pendientes" (design_handoff_asistencia/ETAPA_8.md §4b): my own pending
   # tasks, shared between both render clauses (an admin with no groups still
   # sees theirs).
@@ -226,7 +301,7 @@ defmodule SgAdminWeb.HomeComponents do
         <div class="text-sm font-semibold">Pendientes · {length(@tasks)}</div>
       </div>
       <p :if={@tasks == []} class="px-4 py-6 text-center text-sm text-base-content/70">
-        Sin pendientes. Estás al día.
+        Sin tareas pendientes.
       </p>
       <.task_row :for={task <- Enum.take(@tasks, @max_visible)} task={task} />
       <details :if={length(@tasks) > @max_visible} class="border-t border-base-200">
@@ -243,8 +318,15 @@ defmodule SgAdminWeb.HomeComponents do
 
   defp task_row(assigns) do
     ~H"""
-    <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 border-b border-base-200 px-4 py-3 last:border-b-0">
-      <div class="min-w-0 flex-1 basis-60">
+    <div class="flex items-center gap-3 border-b border-base-200 px-4 py-3 last:border-b-0">
+      <button
+        type="button"
+        phx-click="complete-task"
+        phx-value-activity={@task.id}
+        aria-label="Completar"
+        class="size-6 flex-none rounded-full border-2 border-base-content/40 hover:border-primary hover:bg-primary/20"
+      ></button>
+      <div class="min-w-0 flex-1">
         <div class="flex flex-wrap items-center gap-2">
           <span class="text-[13px] font-semibold">{@task.body}</span>
           <span
@@ -262,24 +344,14 @@ defmodule SgAdminWeb.HomeComponents do
           {task_target_line(@task)}
         </p>
       </div>
-      <div class="flex flex-none gap-1.5">
-        <button
-          type="button"
-          phx-click="complete-task"
-          phx-value-activity={@task.id}
-          class="whitespace-nowrap rounded-[7px] border border-primary bg-primary px-2.5 py-1.5 text-xs font-semibold text-primary-content hover:bg-primary/90"
-        >
-          Completar
-        </button>
-        <button
-          type="button"
-          phx-click="postpone-task"
-          phx-value-activity={@task.id}
-          class="whitespace-nowrap rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-1.5 text-xs font-semibold hover:bg-base-200"
-        >
-          Posponer
-        </button>
-      </div>
+      <button
+        type="button"
+        phx-click="postpone-task"
+        phx-value-activity={@task.id}
+        class="flex-none text-xs font-semibold text-base-content/70 hover:text-base-content"
+      >
+        Posponer
+      </button>
     </div>
     """
   end

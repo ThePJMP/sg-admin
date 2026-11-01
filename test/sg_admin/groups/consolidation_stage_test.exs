@@ -53,4 +53,66 @@ defmodule SgAdmin.Groups.ConsolidationStageTest do
                actor: leader
              )
   end
+
+  describe "kind" do
+    alias SgAdmin.Accounts.Profile
+
+    defp set_kind(stage, kind, admin),
+      do: FollowUp.set_consolidation_stage_kind(stage, %{kind: kind}, actor: admin)
+
+    test "the first stage of a track is its initial one, the rest are active" do
+      admin = admin_actor()
+      group = create_group!(admin, "Grupo")
+      %{stages: [first, second]} = track!(admin, group.organization_id)
+
+      assert {first.kind, second.kind} == {:initial, :active}
+    end
+
+    test "marking another stage as initial demotes the previous one" do
+      admin = admin_actor()
+      group = create_group!(admin, "Grupo")
+      %{track: track, stages: [first, second]} = track!(admin, group.organization_id)
+
+      assert {:ok, %{kind: :initial}} = set_kind(second, :initial, admin)
+
+      kinds = FollowUp.list_track_stages!(track.id, actor: admin) |> Map.new(&{&1.id, &1.kind})
+      assert %{first.id => :active, second.id => :initial} == kinds
+    end
+
+    test "the initial stage cannot be switched away or archived without a replacement" do
+      admin = admin_actor()
+      group = create_group!(admin, "Grupo")
+      %{stages: [first, _second]} = track!(admin, group.organization_id)
+
+      assert {:error, %Ash.Error.Invalid{}} = set_kind(first, :lost, admin)
+
+      assert {:error, %Ash.Error.Invalid{}} =
+               FollowUp.destroy_consolidation_stage(first, actor: admin)
+    end
+
+    test "exit stages can be marked done or lost" do
+      admin = admin_actor()
+      group = create_group!(admin, "Grupo")
+      %{stages: [_first, second]} = track!(admin, group.organization_id)
+
+      assert {:ok, %{kind: :done}} = set_kind(second, :done, admin)
+      assert {:ok, %{kind: :lost}} = set_kind(second, :lost, admin)
+    end
+
+    test "a new case lands in the initial stage even after the funnel is reordered" do
+      admin = admin_actor()
+      group = create_group!(admin, "Grupo")
+      %{track: track, stages: [first, second]} = track!(admin, group.organization_id)
+
+      # `second` becomes the entry point and moves to the top of the funnel.
+      {:ok, _} = set_kind(second, :initial, admin)
+      FollowUp.update_consolidation_stage!(second, %{position: -1}, actor: admin)
+
+      person = Ash.Seed.seed!(Profile, %{name: "Ana"})
+      follow_up = open_case!(admin, track, person)
+
+      assert follow_up.stage_id == second.id
+      refute follow_up.stage_id == first.id
+    end
+  end
 end

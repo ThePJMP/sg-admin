@@ -277,6 +277,58 @@ defmodule SgAdminWeb.AttendanceAlertsLiveTest do
     refute has_element?(view, "*", "Beto")
   end
 
+  describe "Abrir seguimiento" do
+    alias SgAdmin.FollowUp
+
+    defp away_with_reason_setup do
+      admin = admin_actor()
+      org = org!(admin)
+      type = type!(admin, org, "Grupo")
+      group = group!(admin, org, "Los Olivos", type)
+      leader = leader_of(group)
+      beto = member!(admin, group, "Beto")
+      service = event!(admin, group, type, "Culto", 7)
+
+      history!(admin, group, service, beto, [
+        :present,
+        :present,
+        {:justified, :illness},
+        {:justified, :illness}
+      ])
+
+      %{admin: admin, org: org, leader: leader, beto: beto}
+    end
+
+    test "without a flagged route there is no button", %{conn: conn} do
+      %{leader: leader} = away_with_reason_setup()
+
+      {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/alerts")
+
+      refute has_element?(view, "button", "Abrir seguimiento")
+    end
+
+    test "opens a case in the flagged route's initial stage and then shows its stage",
+         %{conn: conn} do
+      %{admin: admin, org: org, leader: leader, beto: beto} = away_with_reason_setup()
+
+      %{track: track, stages: [initial | _]} =
+        SgAdmin.FollowUpFixtures.track!(admin, org.id, stages: ["Pendiente", "En proceso"])
+
+      FollowUp.set_absence_followup!(track, actor: admin)
+
+      {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/alerts")
+
+      view |> element("button", "Abrir seguimiento") |> render_click()
+
+      assert [%{stage_id: stage_id}] =
+               FollowUp.list_follow_up_cases_for_profile!(beto.profile_id, actor: admin)
+
+      assert stage_id == initial.id
+      refute has_element?(view, "button", "Abrir seguimiento")
+      assert has_element?(view, "a", "En seguimiento · Pendiente")
+    end
+  end
+
   test "the rule is shown read-only, with an admin link to configure it", %{conn: conn} do
     %{leader: leader} = disconnecting_setup()
 

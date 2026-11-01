@@ -89,32 +89,57 @@ defmodule SgAdminWeb.AlertsComponents do
     """
   end
 
-  @doc "Count of people by alert signal."
-  attr :counts, :any, required: true
+  @doc "Tab pills: one list at a time instead of three stacked sections."
+  attr :tab, :atom, required: true
+  attr :counts, :map, required: true
 
-  def signal_summary(assigns) do
+  def tabs(assigns) do
     ~H"""
-    <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
-      <div
-        :for={
-          {level, hint} <- [
-            {:disconnecting, "Sin asistir a ninguno de sus eventos"},
-            {:dropped_event, "Sigue presente en otro evento suyo"},
-            {:no_data, "Su líder no ha reportado; no es señal de la persona"}
-          ]
-        }
-        class="rounded-lg border border-base-300 bg-base-100 px-4 pb-3.5 pt-3.5"
+    <div id="alerts-tabs" class="flex gap-2 overflow-x-auto">
+      <button
+        :for={{key, label} <- [contact: "Contactar", followup: "Seguimiento", no_data: "Sin datos"]}
+        type="button"
+        phx-click="tab"
+        phx-value-tab={key}
+        aria-current={(@tab == key && "page") || nil}
+        class={[
+          "whitespace-nowrap rounded-full border px-3 py-1.5 text-[13px] font-semibold",
+          (@tab == key && "border-primary bg-primary text-primary-content") ||
+            "border-base-300 bg-base-100 text-base-content/80"
+        ]}
       >
-        <div class="flex items-center gap-2">
-          <span class={["size-2.5 rounded-full", signal_dot(level)]}></span>
-          <div class="text-xs font-semibold">
-            {(level == :no_data && "Sin datos") || signal_label(level)}
-          </div>
-        </div>
-        <div class="mt-1 text-[26px] font-bold leading-tight -tracking-[0.02em]">
-          {Map.fetch!(@counts, level)}
-        </div>
-        <div class="mt-1 text-[11px] leading-snug text-base-content/70">{hint}</div>
+        {label} · {Map.fetch!(@counts, key)}
+      </button>
+    </div>
+    """
+  end
+
+  @doc "People whose leader never marked the last week; not a signal about the person."
+  attr :no_data, :list, required: true
+
+  def no_data_list(assigns) do
+    ~H"""
+    <div class="rounded-lg border border-base-300 bg-base-100">
+      <div
+        :for={entry <- Enum.uniq_by(@no_data, & &1.profile.id)}
+        class="flex items-center justify-between gap-3 border-b border-base-200 px-4 py-3"
+      >
+        <.link navigate={~p"/profiles/#{entry.profile.id}"} class="text-[13px] font-semibold">
+          {entry.profile.name}
+        </.link>
+        <span class="text-xs text-base-content/70">{entry.membership.group.name}</span>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <p class="min-w-0 flex-1 basis-72 text-xs leading-normal text-base-content/70">
+          {no_data_line(@no_data)}
+        </p>
+        <.link
+          :if={@no_data != []}
+          navigate={no_data_path(@no_data)}
+          class="whitespace-nowrap rounded-[7px] border border-[#bab6b6] bg-base-100 px-2.5 py-1.5 text-xs font-semibold hover:bg-base-200"
+        >
+          Completar registros
+        </.link>
       </div>
     </div>
     """
@@ -124,10 +149,13 @@ defmodule SgAdminWeb.AlertsComponents do
   attr :alerts, :any, required: true
   attr :assignable_leaders, :any, required: true
   attr :contact_form_for, :any, required: true
+  attr :participant_extras, :map, default: %{}
+  attr :absence_track, :map, default: nil
+  attr :absence_cases, :map, default: %{}
+  attr :participant_results, :list, default: []
   attr :contacted, :any, required: true
   attr :current_profile, :any, required: true
   attr :follow_up_owners, :any, required: true
-  attr :no_data, :any, required: true
   attr :undoable, :any, required: true
 
   def alert_list(assigns) do
@@ -184,6 +212,10 @@ defmodule SgAdminWeb.AlertsComponents do
           assignable_leaders={@assignable_leaders}
           contact={@contacted[alert.profile.id]}
           contact_form_for={@contact_form_for}
+          participant_extras={@participant_extras}
+          absence_track={@absence_track}
+          absence_case={@absence_cases[alert.profile.id]}
+          participant_results={@participant_results}
           undoable={@undoable}
         />
       </div>
@@ -191,19 +223,6 @@ defmodule SgAdminWeb.AlertsComponents do
       <p :if={@alerts == []} class="px-4 py-8 text-center text-sm text-base-content/70">
         Nadie en alerta con el umbral actual.
       </p>
-
-      <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <p class="min-w-0 flex-1 basis-72 text-xs leading-normal text-base-content/70">
-          {no_data_line(@no_data)}
-        </p>
-        <.link
-          :if={@no_data != []}
-          navigate={no_data_path(@no_data)}
-          class="whitespace-nowrap rounded-[7px] border border-[#bab6b6] bg-base-100 px-2.5 py-1.5 text-xs font-semibold hover:bg-base-200"
-        >
-          Completar registros
-        </.link>
-      </div>
     </div>
     """
   end
@@ -211,6 +230,10 @@ defmodule SgAdminWeb.AlertsComponents do
   @doc "People away for a while whose leader is already on it."
   attr :assignable_leaders, :any, required: true
   attr :contact_form_for, :any, required: true
+  attr :participant_extras, :map, default: %{}
+  attr :absence_track, :map, default: nil
+  attr :absence_cases, :map, default: %{}
+  attr :participant_results, :list, default: []
   attr :contacted, :any, required: true
   attr :current_profile, :any, required: true
   attr :follow_up_owners, :any, required: true
@@ -219,6 +242,9 @@ defmodule SgAdminWeb.AlertsComponents do
 
   def followups(assigns) do
     ~H"""
+    <p :if={@followups == []} class="px-4 py-8 text-center text-sm text-base-content/70">
+      Nadie en seguimiento.
+    </p>
     <div :if={@followups != []} class="rounded-lg border border-base-300 bg-base-100">
       <div class="flex flex-wrap items-baseline justify-between gap-2.5 border-b border-base-200 px-4 py-3">
         <div class="text-sm font-semibold">En seguimiento · {people(length(@followups))}</div>
@@ -262,6 +288,10 @@ defmodule SgAdminWeb.AlertsComponents do
           assignable_leaders={@assignable_leaders}
           contact={@contacted[f.profile.id]}
           contact_form_for={@contact_form_for}
+          participant_extras={@participant_extras}
+          absence_track={@absence_track}
+          absence_case={@absence_cases[f.profile.id]}
+          participant_results={@participant_results}
           undoable={@undoable}
         />
       </div>
@@ -397,6 +427,23 @@ defmodule SgAdminWeb.AlertsComponents do
         Registrar contacto
       </button>
       <.link
+        :if={@absence_case}
+        navigate={~p"/consolidation/cases/#{@absence_case.id}"}
+        class="whitespace-nowrap rounded-[7px] border border-primary/50 bg-primary/10 px-2.5 py-1.5 text-xs font-semibold text-primary"
+      >
+        En seguimiento · {@absence_case.stage.name}
+      </.link>
+      <button
+        :if={@absence_track && !@absence_case && @contact_form_for != @profile.id}
+        type="button"
+        phx-click="open-case"
+        phx-value-profile={@profile.id}
+        class="whitespace-nowrap rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-1.5 text-xs font-semibold text-base-content/70 hover:bg-base-200"
+      >
+        Abrir seguimiento
+      </button>
+      <.link
+        :if={@contact_form_for != @profile.id}
         navigate={~p"/profiles/#{@profile.id}"}
         class="whitespace-nowrap rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-1.5 text-xs font-semibold text-base-content/70 hover:bg-base-200"
       >
@@ -410,34 +457,101 @@ defmodule SgAdminWeb.AlertsComponents do
       class="mt-1 flex w-full flex-wrap items-center gap-1.5 pl-5.5"
     >
       <input type="hidden" name="profile" value={@profile.id} />
-      <select aria-label="Tipo de membresía" name="kind" class="select select-xs rounded-[7px]">
+      <%!-- phx-update="ignore": searching participants re-renders this form and must not wipe what was typed --%>
+      <select
+        id={"contact-kind-#{@profile.id}"}
+        phx-update="ignore"
+        aria-label="Tipo de contacto"
+        name="kind"
+        class="select select-xs rounded-[7px]"
+      >
         <option value="call">Llamada</option>
         <option value="visit">Visita</option>
         <option value="message">Mensaje</option>
       </select>
-      <input
-        type="text"
+      <textarea
+        id={"contact-body-#{@profile.id}"}
+        phx-update="ignore"
         name="body"
-        placeholder="Nota (opcional)"
-        class="min-w-40 flex-1 rounded-[7px] border border-base-300 bg-base-100 px-2 py-1 text-xs"
-      />
-      <select
-        name="participant_ids[]"
-        multiple
-        title="¿Quién participó?"
-        class="select select-xs min-w-32 rounded-[7px]"
-      >
-        <option value={@current_profile.id} selected>Yo mismo</option>
-        <option :for={p <- @assignable_leaders} :if={p.id != @current_profile.id} value={p.id}>
-          {p.name}
-        </option>
-      </select>
+        rows="2"
+        placeholder="¿Qué pasó? ¿Qué sigue? (opcional)"
+        class="field-sizing-content min-h-14 w-full rounded-[7px] border border-base-300 bg-base-100 px-2 py-1.5 text-sm"
+      ></textarea>
+      <fieldset class="flex w-full flex-wrap items-center gap-1.5">
+        <legend class="mb-1 text-xs text-base-content/70">¿Quién participó?</legend>
+        <%!-- «Yo mismo» and the picked extras travel as hidden inputs; the chips only toggle server state --%>
+        <input
+          id={"participant-me-#{@profile.id}"}
+          type="hidden"
+          name="participant_ids[]"
+          value={@current_profile.id}
+        />
+        <input
+          :for={{id, _} <- @participant_extras}
+          id={"participant-#{@profile.id}-#{id}"}
+          type="hidden"
+          name="participant_ids[]"
+          value={id}
+        />
+        <span class="rounded-full border border-primary bg-primary px-3 py-1.5 text-xs font-semibold text-primary-content">
+          ✓ Yo mismo
+        </span>
+        <.participant_chip
+          :for={p <- participant_chips(@current_profile, @assignable_leaders, @participant_extras)}
+          person={p}
+          on?={Map.has_key?(@participant_extras, p.id)}
+        />
+        <input
+          id={"participant-query-#{@profile.id}"}
+          type="search"
+          name="participant_query"
+          phx-change="search-participant"
+          phx-debounce="300"
+          autocomplete="off"
+          placeholder="+ Añadir a otra persona"
+          aria-label="Buscar persona para añadir como participante"
+          class="min-w-40 flex-1 rounded-full border border-base-300 bg-base-100 px-3 py-1.5 text-xs"
+        />
+        <div :if={@participant_results != []} class="flex w-full flex-wrap gap-1.5">
+          <.participant_chip :for={p <- @participant_results} person={p} on?={false} />
+        </div>
+      </fieldset>
       <button type="submit" class="btn btn-xs btn-primary rounded-[7px]">Guardar</button>
       <button type="button" phx-click="cancel-contact-form" class="btn btn-xs btn-ghost rounded-[7px]">
         Cancelar
       </button>
     </form>
     """
+  end
+
+  attr :person, :map, required: true
+  attr :on?, :boolean, required: true
+
+  defp participant_chip(assigns) do
+    ~H"""
+    <button
+      type="button"
+      phx-click="toggle-participant"
+      phx-value-id={@person.id}
+      phx-value-name={@person.name}
+      aria-pressed={to_string(@on?)}
+      class={[
+        "rounded-full border px-3 py-1.5 text-xs font-semibold",
+        (@on? && "border-primary bg-primary text-primary-content") ||
+          "border-base-300 text-base-content/70"
+      ]}
+    >
+      {(@on? && "✓ ") || ""}{@person.name}
+    </button>
+    """
+  end
+
+  # Leaders of the actor's tree first, then picked outsiders (found by search).
+  defp participant_chips(me, leaders, extras) do
+    leaders = Enum.reject(leaders, &(&1.id == me.id))
+    known = MapSet.new(leaders, & &1.id)
+    outsiders = for {id, name} <- extras, id not in known, do: %{id: id, name: name}
+    leaders ++ Enum.sort_by(outsiders, & &1.name)
   end
 
   def people(1), do: "1 persona"

@@ -37,11 +37,14 @@ defmodule SgAdmin.FollowUp.Validations.OwnerAssignable do
         owner_id = new_owner_id
 
         cond do
-          not EligibleOwners.eligible?(owner_id) ->
+          not EligibleOwners.eligible?(owner_id,
+            track_id: attribute(changeset, :track_id),
+            person_id: attribute(changeset, :profile_id)
+          ) ->
             {:error,
              field: :owner_id,
              message:
-               "solo puede ser responsable quien dirige un grupo de un tipo habilitado para seguimiento"}
+               "solo puede ser responsable quien dirige un grupo de un tipo habilitado para seguimiento o está en el equipo del proceso"}
 
           authority?(changeset, context.actor, owner_id) ->
             :ok
@@ -59,11 +62,15 @@ defmodule SgAdmin.FollowUp.Validations.OwnerAssignable do
       actor,
       Ash.Changeset.get_data(changeset, :owner_id),
       new_owner_id,
-      Ash.Changeset.get_data(changeset, :track_id)
+      Ash.Changeset.get_data(changeset, :track_id),
+      Ash.Changeset.get_data(changeset, :profile_id)
     )
   end
 
   defp owner_locked?(_changeset, _actor, _new_owner_id), do: false
+
+  defp attribute(changeset, name),
+    do: Ash.Changeset.get_attribute(changeset, name) || Ash.Changeset.get_data(changeset, name)
 
   defp authority?(_changeset, nil, _owner_id), do: true
   defp authority?(_changeset, %{admin: true}, _owner_id), do: true
@@ -78,15 +85,16 @@ defmodule SgAdmin.FollowUp.Validations.OwnerAssignable do
   defp coordinator?(_changeset, nil), do: false
 
   defp coordinator?(changeset, actor_profile_id) do
-    track_id =
-      Ash.Changeset.get_attribute(changeset, :track_id) ||
-        Ash.Changeset.get_data(changeset, :track_id)
+    attribute = fn name ->
+      Ash.Changeset.get_attribute(changeset, name) || Ash.Changeset.get_data(changeset, name)
+    end
 
-    SgAdmin.FollowUp.TrackTeamMember
-    |> Ash.Query.filter(
-      track_id == ^track_id and profile_id == ^actor_profile_id and role == :coordinator
+    SgAdmin.FollowUp.TeamScope.covers?(
+      actor_profile_id,
+      attribute.(:track_id),
+      attribute.(:profile_id),
+      [:coordinator]
     )
-    |> Ash.exists?(authorize?: false)
   end
 
   defp manages?(nil, _owner_id), do: false

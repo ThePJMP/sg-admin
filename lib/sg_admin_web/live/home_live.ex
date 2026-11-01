@@ -49,6 +49,7 @@ defmodule SgAdminWeb.HomeLive do
        page_title: "Panel"
      )
      |> assign_pending_tasks()
+     |> assign_case_inbox()
      |> assign_my_activities()}
   end
 
@@ -175,6 +176,18 @@ defmodule SgAdminWeb.HomeLive do
     ~p"/?#{params}"
   end
 
+  # What waits for me in the cases of every route (`CaseInbox`), so Hoy doesn't
+  # say "al día" while a board has unassigned or stale cases.
+  defp assign_case_inbox(socket) do
+    inbox =
+      SgAdmin.FollowUp.CaseInbox.for_actor(
+        socket.assigns.current_user,
+        socket.assigns.current_profile
+      )
+
+    assign(socket, case_inbox: inbox)
+  end
+
   # "Mis actividades" (Etapa 9c, participantes múltiples): contacts
   # I registered *or took part in* — a sub-leader sees the visit their leader
   # logged with them. Tasks stay in "Pendientes"; system rows (handoff,
@@ -242,6 +255,7 @@ defmodule SgAdminWeb.HomeLive do
     <HomeComponents.no_groups_home
       admin_summary={@admin_summary}
       can_take_attendance?={@can_take_attendance?}
+      case_inbox={@case_inbox}
       current_profile={@current_profile}
       flash={@flash}
       my_activities={@my_activities}
@@ -255,6 +269,7 @@ defmodule SgAdminWeb.HomeLive do
       assigns
       |> assign(:cta_path, cta_path(assigns.panel))
       |> assign(:cta_done, cta_done(assigns.panel))
+      |> assign(:group_statuses, group_statuses(assigns.panel))
 
     ~H"""
     <Layouts.dashboard
@@ -274,28 +289,6 @@ defmodule SgAdminWeb.HomeLive do
         />
       </:controls>
 
-      <div :if={@view != :metrics} class="mb-4 flex flex-col gap-4">
-        <HomeComponents.attendance_cta :if={@can_take_attendance?} path={@cta_path} done={@cta_done} />
-        <HomeMetricsComponents.alerts_card
-          panel={@panel}
-          contacted={@contacted}
-          leader_name={@current_profile.name}
-        />
-        <HomeComponents.pending_tasks_card tasks={@pending_tasks} />
-        <details id="my-activities-fold" class="group">
-          <summary class="cursor-pointer select-none px-1 py-2 text-sm font-semibold text-base-content/70">
-            Mi actividad reciente
-          </summary>
-          <HomeComponents.my_activities_card activities={@my_activities} me={@current_profile.id} />
-        </details>
-      </div>
-
-      <div :if={@panel.events == []} class="card border border-base-300 bg-base-100 p-8 text-center">
-        <p class="text-sm opacity-70">
-          Ningún grupo de tu red reporta un evento con seguimiento de asistencia todavía.
-        </p>
-      </div>
-
       <%!-- Mobile segment: the bottom nav lands on "Hoy"; this flips to "Métricas". --%>
       <div
         :if={@panel.selected_event}
@@ -314,6 +307,34 @@ defmodule SgAdminWeb.HomeLive do
         >
           {label}
         </.link>
+      </div>
+
+      <div :if={@view != :metrics} class="mb-4 flex flex-col gap-4">
+        <HomeComponents.attendance_cta
+          :if={@can_take_attendance?}
+          path={@cta_path}
+          done={@cta_done}
+          groups={@group_statuses}
+        />
+        <HomeMetricsComponents.alerts_card
+          panel={@panel}
+          contacted={@contacted}
+          leader_name={@current_profile.name}
+        />
+        <HomeComponents.case_inbox_card inbox={@case_inbox} />
+        <HomeComponents.pending_tasks_card tasks={@pending_tasks} />
+        <details id="my-activities-fold" class="group">
+          <summary class="cursor-pointer select-none px-1 py-2 text-sm font-semibold text-base-content/70">
+            Mi actividad reciente
+          </summary>
+          <HomeComponents.my_activities_card activities={@my_activities} me={@current_profile.id} />
+        </details>
+      </div>
+
+      <div :if={@panel.events == []} class="card border border-base-300 bg-base-100 p-8 text-center">
+        <p class="text-sm opacity-70">
+          Ningún grupo de tu red reporta un evento con seguimiento de asistencia todavía.
+        </p>
       </div>
 
       <details
@@ -355,6 +376,30 @@ defmodule SgAdminWeb.HomeLive do
   end
 
   defp cta_path(_), do: nil
+
+  # Per-group «Pendiente/Listo» for the mobile CTA. Only for a handful of groups
+  # (a network leader with dozens keeps the single button), and «listo» only
+  # when the meeting on record falls in the selected week (see `cta_done/1`).
+  @max_status_groups 4
+
+  defp group_statuses(%{selected_event: %{} = event, compliance: compliance} = panel)
+       when length(compliance) in 2..@max_status_groups do
+    date = panel[:compliance_meeting_date]
+    week = panel.compliance_week
+
+    in_week? =
+      date && Date.compare(date, week) != :lt && Date.compare(date, Date.add(week, 6)) != :gt
+
+    for entry <- compliance do
+      %{
+        name: entry.group.name,
+        done?: entry.reported? && in_week? == true,
+        path: ~p"/groups/#{entry.group.id}/attendance?event_id=#{event.id}"
+      }
+    end
+  end
+
+  defp group_statuses(_), do: []
 
   # «Done» only when the CTA's group has a record for the selected week itself:
   # `reported?` can come from an earlier meeting when the week had none.

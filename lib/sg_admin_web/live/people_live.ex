@@ -25,7 +25,7 @@ defmodule SgAdminWeb.PeopleLive do
   ]
   @more_segments [
     {"unassigned", "Sin responsable"},
-    {"consolidation", "En seguimiento de nuevos"}
+    {"consolidation", "Con caso abierto"}
   ]
   @segment_keys Enum.map(@segments ++ @more_segments, &elem(&1, 0))
 
@@ -93,14 +93,14 @@ defmodule SgAdminWeb.PeopleLive do
   defp format_percent(nil), do: "—"
   defp format_percent(p), do: "#{p}%"
 
-  defp last_seen_label(nil), do: {"—", "bg-[#eae7e7] text-base-content/70"}
+  defp last_seen_label(nil), do: {"—", "bg-base-300 text-base-content/70"}
 
   defp last_seen_label(date) do
     if Date.compare(
          Date.beginning_of_week(date),
          Date.beginning_of_week(SgAdmin.LocalDate.today())
        ) == :eq do
-      {EsDate.short(date), "bg-[#eae7e7] text-base-content/70"}
+      {EsDate.short(date), "bg-base-300 text-base-content/70"}
     else
       {EsDate.short(date), "bg-[#fff2ef] text-[#7c1405]"}
     end
@@ -120,16 +120,11 @@ defmodule SgAdminWeb.PeopleLive do
       crumb={"#{length(@people)} #{(length(@people) == 1 && "persona") || "personas"}"}
       active={:people}
     >
+      <Layouts.people_cases_segment active={:people} />
       <div class="rounded-lg border border-base-300 bg-base-100">
         <div class="flex flex-col gap-3 border-b border-base-200 px-4 py-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
           <div class="flex items-center gap-3 text-sm font-semibold">
             {length(@people)} {(length(@people) == 1 && "persona") || "personas"} a tu cargo
-            <.link
-              navigate={~p"/consolidation"}
-              class="btn btn-outline btn-xs"
-            >
-              Seguimiento de nuevos →
-            </.link>
           </div>
           <div class="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center">
             <form id="people-search" phx-change="search" phx-submit="search">
@@ -203,17 +198,10 @@ defmodule SgAdminWeb.PeopleLive do
                 </span>
               </div>
             </div>
-            <div class="flex flex-none items-center gap-2">
-              <div class="flex gap-[3px]">
-                <span
-                  :for={status <- person.strip}
-                  class={["h-4 w-[9px] rounded-[2px]", cell_class(status)]}
-                />
-              </div>
-              <div class="w-10 text-right text-sm font-bold tabular-nums">
-                {format_percent(person.percent)}
-              </div>
-            </div>
+            <% {label, chip} = last_seen_label(person.last_seen) %>
+            <span class={["flex-none rounded-full px-2 py-0.5 text-xs font-semibold", chip]}>
+              {(person.last_seen && "Vino #{label}") || "Sin datos"}
+            </span>
           </.link>
           <p :if={@people == []} class="px-4 py-8 text-center text-sm text-base-content/70">
             {(@scope_groups == [] && "No lideras ningún grupo todavía.") ||

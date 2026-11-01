@@ -42,6 +42,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
        form_key: 0,
        q: "",
        profiles: Accounts.list_profiles!(actor: actor, query: [sort: [name: :asc]]),
+       groups: [],
        outcomes: @outcomes,
        criterion_kinds: CriteriaPanel.criterion_kinds(),
        activity_kinds: CriteriaPanel.activity_kinds(),
@@ -120,6 +121,17 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
     if track.public_signup_default?,
       do: FollowUp.clear_public_signup_default!(track, actor: actor),
       else: FollowUp.set_public_signup_default!(track, actor: actor)
+
+    {:noreply, reload_tracks(socket)}
+  end
+
+  def handle_event("toggle_absence_followup", _params, socket) do
+    actor = socket.assigns.current_user
+    track = socket.assigns.track
+
+    if track.absence_followup?,
+      do: FollowUp.clear_absence_followup!(track, actor: actor),
+      else: FollowUp.set_absence_followup!(track, actor: actor)
 
     {:noreply, reload_tracks(socket)}
   end
@@ -222,11 +234,32 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
     actor = socket.assigns.current_user
     stage = find_stage(socket, id)
 
-    if stage.archived_at,
-      do: FollowUp.unarchive_consolidation_stage!(stage, actor: actor),
-      else: FollowUp.destroy_consolidation_stage!(stage, actor: actor)
+    result =
+      if stage.archived_at,
+        do: FollowUp.unarchive_consolidation_stage(stage, actor: actor),
+        else: FollowUp.destroy_consolidation_stage(stage, actor: actor)
 
-    {:noreply, reload_tracks(socket)}
+    case result do
+      {:ok, _} -> {:noreply, reload_tracks(socket)}
+      {:error, _} -> {:noreply, put_flash(socket, :error, stage_error(stage))}
+    end
+  end
+
+  def handle_event("set_kind", %{"stage_id" => id, "kind" => kind}, socket) do
+    stage = find_stage(socket, id)
+
+    case FollowUp.set_consolidation_stage_kind(stage, %{kind: kind},
+           actor: socket.assigns.current_user
+         ) do
+      {:ok, _} ->
+        {:noreply, reload_tracks(socket)}
+
+      {:error, _} ->
+        {:noreply,
+         socket
+         |> put_flash(:error, "Para cambiar la inicial, marca primero otra etapa como inicial.")
+         |> load_track()}
+    end
   end
 
   # ── Requisitos ─────────────────────────────────────────────────────────
@@ -344,7 +377,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
   # ── Equipo ─────────────────────────────────────────────────────────────
 
   # `person` llega del <input list>: se resuelve por nombre exacto.
-  def handle_event("add_member", %{"person" => person, "role" => role}, socket) do
+  def handle_event("add_member", %{"person" => person, "role" => role} = params, socket) do
     wanted = person |> String.trim() |> String.downcase()
     profile = Enum.find(socket.assigns.profiles, &(String.downcase(&1.name) == wanted))
 
@@ -352,7 +385,8 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
       attrs = %{
         track_id: socket.assigns.track.id,
         profile_id: profile.id,
-        role: String.to_existing_atom(role)
+        role: String.to_existing_atom(role),
+        scope_group_id: blank_to_nil(params["scope"])
       }
 
       case FollowUp.create_track_team_member(attrs, actor: socket.assigns.current_user) do
@@ -360,7 +394,8 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
           {:noreply, socket |> bump_form() |> load_track() |> reload_tracks()}
 
         {:error, _} ->
-          {:noreply, put_flash(socket, :error, "Esa persona ya está en el equipo.")}
+          {:noreply,
+           put_flash(socket, :error, "Esa persona ya está en el equipo con ese alcance.")}
       end
     else
       {:noreply, put_flash(socket, :error, "Elige a una persona de la lista.")}
@@ -419,6 +454,11 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
     end
   end
 
+  defp stage_error(%{kind: :initial}),
+    do: "Es la etapa inicial: marca otra como inicial antes de archivarla."
+
+  defp stage_error(_stage), do: "No se pudo archivar la etapa."
+
   defp find_stage(socket, id), do: Enum.find(socket.assigns.stages, &(&1.id == id))
 
   defp bump_form(socket), do: assign(socket, form_key: socket.assigns.form_key + 1)
@@ -474,10 +514,24 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
         FollowUp.list_track_team_members!(
           actor: actor,
           query: [filter: [track_id: track_id]],
-          load: [:profile]
-        )
+          load: [:profile, :scope_group]
+        ),
+      groups: organization_groups(socket.assigns.track, actor)
     )
   end
+
+  # Groups a team member can be scoped to: any group of the route's organization.
+  defp organization_groups(nil, _actor), do: []
+
+  defp organization_groups(track, actor) do
+    SgAdmin.Groups.list_groups!(
+      actor: actor,
+      query: [filter: [organization_id: track.organization_id], sort: [name: :asc]]
+    )
+  end
+
+  defp blank_to_nil(""), do: nil
+  defp blank_to_nil(value), do: value
 
   defp error_message(%{errors: [first | _]}), do: Exception.message(first)
   defp error_message(_), do: "No se pudo guardar."
@@ -522,6 +576,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
       task_templates={@task_templates}
       team={@team}
       profiles={@profiles}
+      groups={@groups}
       roles={@roles}
     />
     """

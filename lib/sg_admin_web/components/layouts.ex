@@ -184,7 +184,7 @@ defmodule SgAdminWeb.Layouts do
             />
             <.nav_item label="Gente" href={~p"/people"} active={@active == :people} />
             <.nav_item
-              label="Seguimiento de nuevos"
+              label="Casos"
               href={~p"/consolidation"}
               active={@active == :consolidation}
             />
@@ -256,6 +256,39 @@ defmodule SgAdminWeb.Layouts do
         active={@active in [:people, :consolidation]}
       />
     </nav>
+    """
+  end
+
+  @doc """
+  Mobile segment shared by the two halves of «Gente»: the people list and the
+  cases board (`/consolidation`). Desktop reaches the board from the sidebar.
+  """
+  attr :active, :atom, required: true, values: [:people, :cases]
+
+  def people_cases_segment(assigns) do
+    ~H"""
+    <div
+      id="people-cases-segment"
+      class="mb-4 flex gap-0.5 rounded-[7px] border border-base-300 bg-base-200 p-0.5 lg:hidden"
+    >
+      <.link
+        :for={
+          {key, label, href} <- [
+            {:people, "Personas", ~p"/people"},
+            {:cases, "Casos", ~p"/consolidation"}
+          ]
+        }
+        navigate={href}
+        aria-current={(@active == key && "page") || nil}
+        class={[
+          "flex-1 rounded-[5px] px-2.5 py-1.5 text-center text-[13px] transition-colors",
+          (@active == key && "bg-base-100 font-semibold shadow-sm") ||
+            "font-medium text-base-content/70"
+        ]}
+      >
+        {label}
+      </.link>
+    </div>
     """
   end
 

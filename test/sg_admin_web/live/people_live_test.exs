@@ -162,6 +162,6 @@ defmodule SgAdminWeb.PeopleLiveTest do
     {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/people?filter=unassigned")
 
     assert has_element?(view, "#people-more-filters summary", "Sin responsable")
-    assert has_element?(view, "#people-more-filters button", "En seguimiento de nuevos")
+    assert has_element?(view, "#people-more-filters button", "Con caso abierto")
   end
 end

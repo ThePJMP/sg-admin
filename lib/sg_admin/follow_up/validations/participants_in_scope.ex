@@ -2,8 +2,10 @@ defmodule SgAdmin.FollowUp.Validations.ParticipantsInScope do
   @moduledoc """
   Each profile id passed in the given argument (a `participant_ids` array
   on `Activity.log`/`add_task`, or a single `profile_id` on
-  `add_participant`) must be the actor's own profile or someone the actor
-  manages — same scope rule as `AssignedToInScope` for `assigned_to_id`
+  `add_participant`) must be the actor's own profile, someone the actor
+  manages, or anyone with a platform login (church staff who accompany a
+  visit without belonging to the group) — looser than `AssignedToInScope`,
+  because a participant only joins a visit that already happened
   (Etapa 9c, participantes múltiples (commit fee688b)). Takes the
   argument name as an option so it can back both a list-typed and a
   scalar-typed argument.
@@ -41,7 +43,7 @@ defmodule SgAdmin.FollowUp.Validations.ParticipantsInScope do
             {:error,
              field: field,
              message:
-               "solo puedes agregar como participantes a ti mismo o a alguien que gestionas"}
+               "solo puedes agregar como participantes a personas con acceso a la plataforma o a alguien que gestionas"}
         end
     end
   end
@@ -63,6 +65,13 @@ defmodule SgAdmin.FollowUp.Validations.ParticipantsInScope do
       |> Ash.read!(authorize?: false)
       |> Enum.map(& &1.profile_id)
 
-    Enum.uniq([actor_profile_id | managed_ids])
+    login_ids =
+      SgAdmin.Accounts.Profile
+      |> Ash.Query.filter(id in ^ids and not is_nil(user_id))
+      |> Ash.Query.select([:id])
+      |> Ash.read!(authorize?: false)
+      |> Enum.map(& &1.id)
+
+    Enum.uniq([actor_profile_id | managed_ids ++ login_ids])
   end
 end

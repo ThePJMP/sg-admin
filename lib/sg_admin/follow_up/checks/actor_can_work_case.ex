@@ -2,7 +2,7 @@ defmodule SgAdmin.FollowUp.Checks.ActorCanWorkCase do
   @moduledoc """
   SimpleCheck for writes that hang off a case but aren't the case itself
   (`CaseCheck.mark`/`clear`, `ETAPA_10.md` §5): true for the case's owner,
-  its track's coordinators and leaders who manage the person — the same
+  its track's coordinators (for that person's network) and leaders who manage the person — the same
   people who may move the case through stages. The case comes from the
   changeset's `follow_up_case_id`.
   """
@@ -33,11 +33,12 @@ defmodule SgAdmin.FollowUp.Checks.ActorCanWorkCase do
   end
 
   defp coordinator?(follow_up, profile_id) do
-    SgAdmin.FollowUp.TrackTeamMember
-    |> Ash.Query.filter(
-      track_id == ^follow_up.track_id and profile_id == ^profile_id and role == :coordinator
+    SgAdmin.FollowUp.TeamScope.covers?(
+      profile_id,
+      follow_up.track_id,
+      follow_up.profile_id,
+      [:coordinator]
     )
-    |> Ash.exists?(authorize?: false)
   end
 
   defp manages?(follow_up, profile_id) do

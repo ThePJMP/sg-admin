@@ -275,6 +275,208 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
     refute has_element?(view, "#progress-#{plain_case.id}")
   end
 
+  test "an admin sets the kind of a stage and cannot archive the initial one", %{conn: conn} do
+    admin = admin_actor()
+    group = create_group!(admin, "Los Olivos")
+    %{track: track, stages: [first, second]} = track!(admin, group.organization_id)
+
+    {:ok, view, _html} =
+      conn |> log_in_user(admin) |> live(~p"/admin/consolidation?track=#{track.id}")
+
+    admin_tab(view, track, "stages")
+
+    # The initial stage's archive button is disabled.
+    assert has_element?(view, "#stage-#{first.id} button[phx-click=toggle_archive][disabled]")
+
+    view
+    |> form("#stage-kind-#{second.id}", %{stage_id: second.id, kind: "lost"})
+    |> render_change()
+
+    assert FollowUp.get_consolidation_stage!(second.id, actor: admin).kind == :lost
+
+    # Switching the initial stage away is rejected and keeps it initial.
+    view
+    |> form("#stage-kind-#{first.id}", %{stage_id: first.id, kind: "active"})
+    |> render_change()
+
+    assert FollowUp.get_consolidation_stage!(first.id, actor: admin).kind == :initial
+  end
+
+  test "an admin adds the same person to the team once per network", %{conn: conn} do
+    admin = admin_actor()
+    neftali = create_group!(admin, "Red Neftalí")
+    efrain = create_group!(admin, "Red Efraín", neftali.organization_id)
+    %{track: track} = track!(admin, neftali.organization_id)
+    Ash.Seed.seed!(Profile, %{name: "Pastor Doble"})
+
+    {:ok, view, _html} =
+      conn |> log_in_user(admin) |> live(~p"/admin/consolidation?track=#{track.id}")
+
+    admin_tab(view, track, "team")
+
+    add = fn scope ->
+      view
+      |> form("form[id^=new-member-]", %{
+        person: "Pastor Doble",
+        role: "coordinator",
+        scope: scope
+      })
+      |> render_submit()
+    end
+
+    add.(neftali.id)
+    add.(efrain.id)
+
+    assert has_element?(view, "#track-team", "Red Neftalí")
+    assert has_element?(view, "#track-team", "Red Efraín")
+
+    # The same person at the same scope is rejected.
+    assert add.(neftali.id) =~ "ya está en el equipo con ese alcance"
+
+    assert [_, _] =
+             FollowUp.list_track_team_members!(
+               actor: admin,
+               query: [filter: [track_id: track.id]]
+             )
+  end
+
+  describe "exit stages" do
+    setup %{conn: conn} do
+      admin = admin_actor()
+      group = create_group!(admin, "Los Olivos")
+
+      %{track: track, stages: [_pendiente, proceso, resuelto, perdido], reasons: [success, gone]} =
+        track!(admin, group.organization_id,
+          stages: ["Pendiente", "En proceso", "Resuelto", "Perdido"]
+        )
+
+      FollowUp.set_consolidation_stage_kind!(resuelto, %{kind: :done}, actor: admin)
+      FollowUp.set_consolidation_stage_kind!(perdido, %{kind: :lost}, actor: admin)
+
+      follow_up = open_case!(admin, track, person_in!(admin, group, "Ana Saliente"))
+      FollowUp.set_case_stage!(follow_up, %{stage_id: proceso.id}, actor: admin)
+
+      %{
+        conn: log_in_user(conn, admin),
+        admin: admin,
+        track: track,
+        follow_up: follow_up,
+        proceso: proceso,
+        resuelto: resuelto,
+        perdido: perdido,
+        success: success,
+        gone: gone
+      }
+    end
+
+    test "a working stage offers the next step and a separate «Perdido» action", ctx do
+      {:ok, view, _html} = live(ctx.conn, ~p"/consolidation?track=#{ctx.track.id}")
+      card = "#card-#{ctx.follow_up.id}"
+
+      assert has_element?(view, "#{card} button[phx-value-to='#{ctx.resuelto.id}']", "Avanzar")
+      assert has_element?(view, "#{card} button[phx-value-to='#{ctx.perdido.id}']", "Perdido")
+    end
+
+    test "a case in an exit stage can't advance and goes back to a working stage", ctx do
+      FollowUp.set_case_stage!(ctx.follow_up, %{stage_id: ctx.resuelto.id}, actor: ctx.admin)
+
+      {:ok, view, _html} = live(ctx.conn, ~p"/consolidation?track=#{ctx.track.id}")
+      card = "#card-#{ctx.follow_up.id}"
+
+      refute has_element?(view, "#{card} button", "Avanzar")
+      refute has_element?(view, "#{card} button[phx-value-to='#{ctx.perdido.id}']")
+      assert has_element?(view, "#{card} button[phx-value-to='#{ctx.proceso.id}']", "Retroceder")
+    end
+
+    test "advancing to «Resuelto» asks for the reason and closes the case", ctx do
+      {:ok, view, _html} = live(ctx.conn, ~p"/consolidation?track=#{ctx.track.id}")
+      card = "#card-#{ctx.follow_up.id}"
+
+      view |> element("#{card} button[phx-value-to='#{ctx.resuelto.id}']") |> render_click()
+      assert has_element?(view, "#closing-#{ctx.follow_up.id}", "Pasar a «Resuelto»")
+
+      view
+      |> form("#closing-#{ctx.follow_up.id}", %{closure_reason_id: ctx.success.id})
+      |> render_submit()
+
+      assert %{status: :closed, closure_reason_id: reason_id} =
+               Ash.get!(FollowUp.FollowUpCase, ctx.follow_up.id, authorize?: false)
+
+      assert reason_id == ctx.success.id
+      assert has_element?(view, "#closed-#{ctx.follow_up.id}", "Integrado")
+    end
+
+    test "giving a case up as lost needs a note and keeps it open without one", ctx do
+      {:ok, view, _html} = live(ctx.conn, ~p"/consolidation?track=#{ctx.track.id}")
+      card = "#card-#{ctx.follow_up.id}"
+
+      view |> element("#{card} button[phx-value-to='#{ctx.perdido.id}']") |> render_click()
+
+      view
+      |> form("#closing-#{ctx.follow_up.id}", %{closure_reason_id: ctx.gone.id})
+      |> render_submit()
+
+      assert %{status: :open} =
+               Ash.get!(FollowUp.FollowUpCase, ctx.follow_up.id, authorize?: false)
+
+      view
+      |> form("#closing-#{ctx.follow_up.id}", %{
+        closure_reason_id: ctx.gone.id,
+        closure_note: "Se mudó"
+      })
+      |> render_submit()
+
+      assert %{status: :closed} =
+               Ash.get!(FollowUp.FollowUpCase, ctx.follow_up.id, authorize?: false)
+    end
+
+    test "the server refuses to jump from one exit stage to another", ctx do
+      done =
+        FollowUp.set_case_stage!(ctx.follow_up, %{stage_id: ctx.resuelto.id}, actor: ctx.admin)
+
+      assert {:error, %Ash.Error.Invalid{}} =
+               FollowUp.set_case_stage(done, %{stage_id: ctx.perdido.id}, actor: ctx.admin)
+    end
+  end
+
+  test "a network coordinator gets the assign controls only on the cases they coordinate",
+       %{conn: conn} do
+    admin = admin_actor()
+    org = create_organization!(admin)
+    neftali = create_group!(admin, "Red Neftalí", org.id)
+    efrain = create_group!(admin, "Red Efraín", org.id)
+    %{track: track} = track!(admin, org.id)
+
+    ana = person_in!(admin, neftali, "Ana de Neftalí")
+    eva = person_in!(admin, efrain, "Eva de Efraín")
+    open_case!(admin, track, ana)
+    open_case!(admin, track, eva)
+
+    # Coordinates Neftalí only, but also leads a group in Efraín, so sees Eva too.
+    {user, profile} = leader_of!(admin, efrain, "Coordi y Líder")
+
+    FollowUp.create_track_team_member!(
+      %{
+        track_id: track.id,
+        profile_id: profile.id,
+        role: :coordinator,
+        scope_group_id: neftali.id
+      },
+      actor: admin
+    )
+
+    {:ok, view, _html} = conn |> log_in_user(user) |> live(~p"/consolidation?track=#{track.id}")
+
+    assert has_element?(view, "#card-#{case_id(admin, ana)} select[aria-label^='Asignar a']")
+    assert has_element?(view, "#card-#{case_id(admin, eva)}")
+    refute has_element?(view, "#card-#{case_id(admin, eva)} select[aria-label^='Asignar a']")
+  end
+
+  defp case_id(admin, profile) do
+    [follow_up] = FollowUp.list_follow_up_cases_for_profile!(profile.id, actor: admin)
+    follow_up.id
+  end
+
   test "an admin configures sources and closure criteria of a track", %{conn: conn} do
     admin = admin_actor()
     group = create_group!(admin, "Los Olivos")
