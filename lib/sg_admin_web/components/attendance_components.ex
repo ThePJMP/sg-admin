@@ -27,11 +27,11 @@ defmodule SgAdminWeb.AttendanceComponents do
     <div class="flex flex-wrap items-center gap-2.5 border-b border-base-200 bg-base-200 px-4 py-2.5 lg:px-[22px]">
       <span class="hidden text-[11px] font-semibold text-base-content/70 lg:inline">Evento</span>
       <GroupSwitcher.mobile_trigger rows={@sidebar_groups} current_group_name={@group.name} />
-      <form :if={@events != []} id="pick_event_form" phx-change="pick_event">
+      <form :if={@events != []} id="pick_event_form" phx-change="pick_event" class="max-md:basis-full">
         <select
           aria-label="Evento"
           name="event_id"
-          class="h-11 rounded-[7px] border border-[#bab6b6] bg-base-100 px-2 text-[13px] font-semibold disabled:opacity-100 lg:h-8"
+          class="h-11 rounded-[7px] border border-[#bab6b6] bg-base-100 px-2 text-[13px] font-semibold disabled:opacity-100 max-md:w-full lg:h-8"
           disabled={length(@events) <= 1}
         >
           <option :for={e <- @events} value={e.id} selected={e.id == @event.id}>

@@ -93,7 +93,7 @@ defmodule SgAdminWeb.Components.GroupSwitcher do
       :if={@rows != []}
       type="button"
       phx-click="open_group_switcher"
-      class="order-first flex h-11 min-w-0 flex-1 items-center justify-between gap-1.5 rounded-[7px] border border-[#bab6b6] bg-base-100 px-2 text-[13px] font-semibold md:hidden"
+      class="order-first flex h-11 min-w-0 flex-1 items-center justify-between gap-1.5 rounded-[7px] border border-[#bab6b6] bg-base-100 px-2 text-[13px] font-semibold max-md:basis-full md:hidden"
     >
       {@current_group_name}
       <span class="text-xs text-base-content/70">▾</span>
