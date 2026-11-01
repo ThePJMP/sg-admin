@@ -224,7 +224,12 @@ defmodule SgAdminWeb.HomeLiveTest do
 
     {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/")
 
-    assert has_element?(view, "#attendance-cta", "Grupo Con Evento · Presentes: 1 · Ausentes: 0")
+    assert has_element?(
+             view,
+             "#attendance-cta",
+             "Grupo Con Evento · Presentes: 1 · Ausentes: 0 · Justificadas: 0"
+           )
+
     assert has_element?(view, "#attendance-cta a", "Editar")
     refute has_element?(view, "#attendance-cta", "Pasar lista de esta semana")
   end

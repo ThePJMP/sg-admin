@@ -362,6 +362,7 @@ defmodule SgAdminWeb.HomeLive do
         group: entry.group.name,
         present: entry.present,
         absent: entry.absent,
+        justified: entry.justified,
         skipped?: entry.skipped?
       }
   end

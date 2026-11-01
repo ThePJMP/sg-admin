@@ -89,7 +89,7 @@ defmodule SgAdminWeb.HomeComponents do
           <%= if @done.skipped? do %>
             {@done.group} · Sin reunión esta semana
           <% else %>
-            {@done.group} · Presentes: {@done.present} · Ausentes: {@done.absent}
+            {@done.group} · Presentes: {@done.present} · Ausentes: {@done.absent} · Justificadas: {@done.justified}
           <% end %>
         </p>
       </div>
