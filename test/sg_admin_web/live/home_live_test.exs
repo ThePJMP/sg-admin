@@ -349,6 +349,34 @@ defmodule SgAdminWeb.HomeLiveTest do
     assert has_element?(view, "#case-inbox a", "1 sin responsable")
   end
 
+  test "Pendientes lists the overdue task first even when its day of month is larger", %{
+    conn: conn
+  } do
+    admin = admin_actor()
+    group = create_group!(admin)
+    leader = leader_actor(group)
+
+    profile =
+      Ash.read_first!(Profile |> Ash.Query.filter(user_id == ^leader.id), authorize?: false)
+
+    today = SgAdmin.LocalDate.today()
+
+    # Un día de mes mayor en el pasado: comparado como mapa quedaría al final.
+    for {body, offset} <- [{"Tarea vencida", -40}, {"Tarea próxima", 1}] do
+      SgAdmin.FollowUp.add_activity_task!(
+        %{body: body, due_on: Date.add(today, offset), assigned_to_id: profile.id},
+        actor: leader
+      )
+    end
+
+    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/")
+    html = render(view)
+
+    {overdue, _} = :binary.match(html, "Tarea vencida")
+    {soon, _} = :binary.match(html, "Tarea próxima")
+    assert overdue < soon
+  end
+
   describe "Mis actividades (Etapa 9c, participantes múltiples)" do
     defp profile_of!(user),
       do: Ash.read_first!(Profile |> Ash.Query.filter(user_id == ^user.id), authorize?: false)
