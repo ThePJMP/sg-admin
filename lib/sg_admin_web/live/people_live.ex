@@ -192,7 +192,7 @@ defmodule SgAdminWeb.PeopleLive do
               <div class="truncate text-[15px] font-semibold">{person.profile.name}</div>
               <div class="truncate text-xs text-base-content/70">
                 {person.group_name}
-                <span :if={person.at_risk?} class="text-[#7c1405]">· en riesgo</span>
+                <span :if={person.at_risk?} class="text-error">· en riesgo</span>
                 <span :if={person.profile.open_follow_up_case}>
                   · {person.profile.open_follow_up_case.stage.name}
                 </span>
@@ -237,7 +237,7 @@ defmodule SgAdminWeb.PeopleLive do
                   </.link>
                   <div class="text-xs text-base-content/70">
                     {role_label(person.leader?)}
-                    <span :if={person.at_risk?} class="ml-1 text-[#7c1405]">· en riesgo</span>
+                    <span :if={person.at_risk?} class="ml-1 text-error">· en riesgo</span>
                   </div>
                 </td>
                 <td class="text-base-content/70">{person.group_name}</td>
