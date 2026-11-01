@@ -85,7 +85,7 @@ defmodule SgAdminWeb.GroupRosterComponents do
     ~H"""
     <div
       :if={@add_modal_open?}
-      class="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-6 sm:p-12"
+      class="fixed inset-0 z-[60] flex items-start justify-center bg-black/50 p-6 sm:p-12"
       phx-window-keydown="close_add_modal"
       phx-key="escape"
     >
