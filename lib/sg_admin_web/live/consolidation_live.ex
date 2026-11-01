@@ -41,7 +41,7 @@ defmodule SgAdminWeb.ConsolidationLive do
 
     {:ok,
      assign(socket,
-       page_title: "Seguimiento de nuevos",
+       page_title: "Casos",
        scope_groups: scope_groups,
        network_groups: scope_groups |> GroupSubtree.groups() |> Enum.sort_by(& &1.name),
        tracks: FollowUp.list_follow_up_tracks!(actor: actor),
@@ -64,12 +64,20 @@ defmodule SgAdminWeb.ConsolidationLive do
         do: FollowUp.list_track_stages!(track.id, actor: socket.assigns.current_user),
         else: []
 
-    {:noreply, socket |> assign(filter: filter, track: track, stages: stages) |> load_board()}
+    {:noreply,
+     socket
+     |> assign(filter: filter, track: track, stages: stages, mobile_stage: nil)
+     |> load_board()}
   end
 
   @impl true
   def handle_event("filter", %{"filter" => filter}, socket) do
     {:noreply, push_patch(socket, to: board_path(socket.assigns.track, filter))}
+  end
+
+  # Mobile shows one stage at a time (chips) instead of a sideways scroll.
+  def handle_event("pick_stage", %{"stage" => stage_id}, socket) do
+    {:noreply, assign(socket, mobile_stage: stage_id)}
   end
 
   def handle_event("select_track", %{"track" => track_id}, socket) do
@@ -337,17 +345,29 @@ defmodule SgAdminWeb.ConsolidationLive do
   defp last_activity_label(%DateTime{} = at),
     do: "Último contacto: #{EsDate.short(SgAdmin.LocalDate.from_utc(at))}"
 
+  # Stage shown on mobile: the picked one, else the first stage with someone.
+  defp shown_stage_id(%{stages: []}), do: nil
+
+  defp shown_stage_id(%{stages: stages, by_stage: by_stage, mobile_stage: picked}) do
+    cond do
+      Enum.any?(stages, &(&1.id == picked)) -> picked
+      stage = Enum.find(stages, &(Map.get(by_stage, &1.id, []) != [])) -> stage.id
+      true -> hd(stages).id
+    end
+  end
+
   @impl true
   def render(assigns) do
+    assigns = assign(assigns, :shown_stage_id, shown_stage_id(assigns))
+
     ~H"""
     <Layouts.dashboard
       flash={@flash}
       current_profile={@current_profile}
       can_take_attendance?={@can_take_attendance?}
-      page_title="Seguimiento de nuevos"
-      crumb={"#{length(@cases)} #{(length(@cases) == 1 && "seguimiento abierto") || "seguimientos abiertos"}"}
+      page_title="Casos"
+      crumb={"#{length(@cases)} #{(length(@cases) == 1 && "caso abierto") || "casos abiertos"}"}
       active={:consolidation}
-      back={~p"/people"}
     >
       <:controls>
         <form :if={length(@tracks) > 1} phx-change="select_track" id="track-form">
@@ -403,6 +423,8 @@ defmodule SgAdminWeb.ConsolidationLive do
         </button>
       </:controls>
 
+      <Layouts.people_cases_segment active={:cases} />
+
       <form
         :if={@adding?}
         id="add-consolidation-person"
@@ -432,7 +454,9 @@ defmodule SgAdminWeb.ConsolidationLive do
         <button type="submit" class="btn btn-primary btn-sm">Agregar</button>
         <button type="button" phx-click="toggle_add" class="btn btn-ghost btn-sm">Cancelar</button>
         <p class="basis-full text-xs text-base-content/70">
-          Entra como invitado del grupo, en el paso «{hd(@stages).name}».
+          Entra como invitado del grupo, en el paso «{SgAdmin.FollowUp.ConsolidationStage.initial(
+            @stages
+          ).name}».
         </p>
       </form>
 
@@ -469,12 +493,36 @@ defmodule SgAdminWeb.ConsolidationLive do
 
       <div
         :if={@stages != []}
-        class="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 lg:mx-0 lg:px-0"
+        id="stage-chips"
+        class="mb-3 flex gap-2 overflow-x-auto pb-1 lg:hidden"
+      >
+        <button
+          :for={stage <- @stages}
+          type="button"
+          phx-click="pick_stage"
+          phx-value-stage={stage.id}
+          aria-pressed={to_string(stage.id == @shown_stage_id)}
+          class={[
+            "whitespace-nowrap rounded-full border px-3 py-1.5 text-[13px] font-semibold",
+            (stage.id == @shown_stage_id && "border-primary bg-primary text-primary-content") ||
+              "border-base-300 bg-base-100 text-base-content/80"
+          ]}
+        >
+          {stage.name} · {length(Map.get(@by_stage, stage.id, []))}
+        </button>
+      </div>
+
+      <div
+        :if={@stages != []}
+        class="flex gap-3 pb-2 lg:-mx-0 lg:snap-x lg:overflow-x-auto"
       >
         <section
           :for={stage <- @stages}
           id={"stage-column-#{stage.id}"}
-          class="flex w-[78vw] max-w-[300px] flex-none snap-start flex-col rounded-lg border border-base-300 bg-base-100 lg:w-[260px]"
+          class={[
+            "w-full flex-none snap-start flex-col rounded-lg border border-base-300 bg-base-100 lg:flex lg:w-[260px]",
+            (stage.id == @shown_stage_id && "flex") || "hidden"
+          ]}
         >
           <header class="flex items-center justify-between border-b border-base-200 px-3 py-2.5">
             <h2 class="text-[13px] font-semibold">{stage.name}</h2>

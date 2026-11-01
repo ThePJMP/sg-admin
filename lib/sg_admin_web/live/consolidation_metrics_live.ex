@@ -147,7 +147,7 @@ defmodule SgAdminWeb.ConsolidationMetricsLive do
             navigate={~p"/consolidation?track=#{@track.id}"}
             class="text-xs font-semibold text-base-content/70 hover:text-primary"
           >
-            ← Seguimiento de nuevos
+            ← Casos
           </.link>
           <p class="mt-1.5 text-[13px] text-base-content/70">
             Cómo avanzan los seguimientos abiertos en el periodo, de dónde llegan y cómo terminan.

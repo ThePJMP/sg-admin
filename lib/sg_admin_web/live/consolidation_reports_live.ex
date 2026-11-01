@@ -206,7 +206,7 @@ defmodule SgAdminWeb.ConsolidationReportsLive do
         navigate={~p"/consolidation"}
         class="text-xs font-semibold text-base-content/70 hover:text-primary"
       >
-        ← Seguimiento de nuevos
+        ← Casos
       </.link>
 
       <p :if={!@track} id="no-report-tracks" class="py-10 text-center text-sm text-base-content/70">
