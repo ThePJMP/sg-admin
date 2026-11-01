@@ -191,4 +191,32 @@ defmodule SgAdmin.FollowUp.TeamScopeTest do
     assert [%{unassigned: 1}] = CaseInbox.for_actor(neftali_coord, neftali_profile)
     assert [%{unassigned: 2}] = CaseInbox.for_actor(pastor, pastor_profile)
   end
+
+  test "a team member who leads no group can own the cases of their network only" do
+    ctx = setup!()
+    {_, owner} = team!(ctx.admin, ctx.track, "Equipo Neftalí", :capture, ctx.neftali)
+
+    assert SgAdmin.FollowUp.EligibleOwners.eligible?(owner.id,
+             track_id: ctx.track.id,
+             person_id: ctx.ana.id
+           )
+
+    refute SgAdmin.FollowUp.EligibleOwners.eligible?(owner.id,
+             track_id: ctx.track.id,
+             person_id: ctx.eva.id
+           )
+
+    listed = SgAdmin.FollowUp.EligibleOwners.list(track_id: ctx.track.id, person_id: ctx.ana.id)
+
+    assert %{label: "Equipo Neftalí · Equipo del proceso"} =
+             Enum.find(listed, &(&1.id == owner.id))
+
+    assert {:ok, %{owner_id: owner_id}} =
+             FollowUp.assign_case_owner(ctx.ana_case, %{owner_id: owner.id}, actor: ctx.admin)
+
+    assert owner_id == owner.id
+
+    assert {:error, %Ash.Error.Invalid{}} =
+             FollowUp.assign_case_owner(ctx.eva_case, %{owner_id: owner.id}, actor: ctx.admin)
+  end
 end

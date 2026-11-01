@@ -37,11 +37,14 @@ defmodule SgAdmin.FollowUp.Validations.OwnerAssignable do
         owner_id = new_owner_id
 
         cond do
-          not EligibleOwners.eligible?(owner_id) ->
+          not EligibleOwners.eligible?(owner_id,
+            track_id: attribute(changeset, :track_id),
+            person_id: attribute(changeset, :profile_id)
+          ) ->
             {:error,
              field: :owner_id,
              message:
-               "solo puede ser responsable quien dirige un grupo de un tipo habilitado para seguimiento"}
+               "solo puede ser responsable quien dirige un grupo de un tipo habilitado para seguimiento o está en el equipo del proceso"}
 
           authority?(changeset, context.actor, owner_id) ->
             :ok
@@ -65,6 +68,9 @@ defmodule SgAdmin.FollowUp.Validations.OwnerAssignable do
   end
 
   defp owner_locked?(_changeset, _actor, _new_owner_id), do: false
+
+  defp attribute(changeset, name),
+    do: Ash.Changeset.get_attribute(changeset, name) || Ash.Changeset.get_data(changeset, name)
 
   defp authority?(_changeset, nil, _owner_id), do: true
   defp authority?(_changeset, %{admin: true}, _owner_id), do: true

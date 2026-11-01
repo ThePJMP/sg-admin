@@ -38,6 +38,7 @@ defmodule SgAdminWeb.ConsolidationAdmin.TrackDetail do
   attr :task_templates, :list, required: true
   attr :team, :list, required: true
   attr :profiles, :list, required: true
+  attr :groups, :list, default: []
   attr :roles, :list, required: true
 
   def track_detail(assigns) do
@@ -184,6 +185,7 @@ defmodule SgAdminWeb.ConsolidationAdmin.TrackDetail do
         :if={@tab == "team"}
         team={@team}
         profiles={@profiles}
+        groups={@groups}
         roles={@roles}
         form_key={@form_key}
       />

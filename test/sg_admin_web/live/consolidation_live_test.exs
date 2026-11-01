@@ -302,6 +302,44 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
     assert FollowUp.get_consolidation_stage!(first.id, actor: admin).kind == :initial
   end
 
+  test "an admin adds the same person to the team once per network", %{conn: conn} do
+    admin = admin_actor()
+    neftali = create_group!(admin, "Red Neftalí")
+    efrain = create_group!(admin, "Red Efraín", neftali.organization_id)
+    %{track: track} = track!(admin, neftali.organization_id)
+    Ash.Seed.seed!(Profile, %{name: "Pastor Doble"})
+
+    {:ok, view, _html} =
+      conn |> log_in_user(admin) |> live(~p"/admin/consolidation?track=#{track.id}")
+
+    admin_tab(view, track, "team")
+
+    add = fn scope ->
+      view
+      |> form("form[id^=new-member-]", %{
+        person: "Pastor Doble",
+        role: "coordinator",
+        scope: scope
+      })
+      |> render_submit()
+    end
+
+    add.(neftali.id)
+    add.(efrain.id)
+
+    assert has_element?(view, "#track-team", "Red Neftalí")
+    assert has_element?(view, "#track-team", "Red Efraín")
+
+    # The same person at the same scope is rejected.
+    assert add.(neftali.id) =~ "ya está en el equipo con ese alcance"
+
+    assert [_, _] =
+             FollowUp.list_track_team_members!(
+               actor: admin,
+               query: [filter: [track_id: track.id]]
+             )
+  end
+
   test "an admin configures sources and closure criteria of a track", %{conn: conn} do
     admin = admin_actor()
     group = create_group!(admin, "Los Olivos")

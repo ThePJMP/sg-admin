@@ -42,6 +42,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
        form_key: 0,
        q: "",
        profiles: Accounts.list_profiles!(actor: actor, query: [sort: [name: :asc]]),
+       groups: [],
        outcomes: @outcomes,
        criterion_kinds: CriteriaPanel.criterion_kinds(),
        activity_kinds: CriteriaPanel.activity_kinds(),
@@ -376,7 +377,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
   # ── Equipo ─────────────────────────────────────────────────────────────
 
   # `person` llega del <input list>: se resuelve por nombre exacto.
-  def handle_event("add_member", %{"person" => person, "role" => role}, socket) do
+  def handle_event("add_member", %{"person" => person, "role" => role} = params, socket) do
     wanted = person |> String.trim() |> String.downcase()
     profile = Enum.find(socket.assigns.profiles, &(String.downcase(&1.name) == wanted))
 
@@ -384,7 +385,8 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
       attrs = %{
         track_id: socket.assigns.track.id,
         profile_id: profile.id,
-        role: String.to_existing_atom(role)
+        role: String.to_existing_atom(role),
+        scope_group_id: blank_to_nil(params["scope"])
       }
 
       case FollowUp.create_track_team_member(attrs, actor: socket.assigns.current_user) do
@@ -392,7 +394,8 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
           {:noreply, socket |> bump_form() |> load_track() |> reload_tracks()}
 
         {:error, _} ->
-          {:noreply, put_flash(socket, :error, "Esa persona ya está en el equipo.")}
+          {:noreply,
+           put_flash(socket, :error, "Esa persona ya está en el equipo con ese alcance.")}
       end
     else
       {:noreply, put_flash(socket, :error, "Elige a una persona de la lista.")}
@@ -511,10 +514,24 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
         FollowUp.list_track_team_members!(
           actor: actor,
           query: [filter: [track_id: track_id]],
-          load: [:profile]
-        )
+          load: [:profile, :scope_group]
+        ),
+      groups: organization_groups(socket.assigns.track, actor)
     )
   end
+
+  # Groups a team member can be scoped to: any group of the route's organization.
+  defp organization_groups(nil, _actor), do: []
+
+  defp organization_groups(track, actor) do
+    SgAdmin.Groups.list_groups!(
+      actor: actor,
+      query: [filter: [organization_id: track.organization_id], sort: [name: :asc]]
+    )
+  end
+
+  defp blank_to_nil(""), do: nil
+  defp blank_to_nil(value), do: value
 
   defp error_message(%{errors: [first | _]}), do: Exception.message(first)
   defp error_message(_), do: "No se pudo guardar."
@@ -559,6 +576,7 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
       task_templates={@task_templates}
       team={@team}
       profiles={@profiles}
+      groups={@groups}
       roles={@roles}
     />
     """

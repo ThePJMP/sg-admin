@@ -180,7 +180,7 @@ defmodule SgAdminWeb.CaseLive do
       coordinator?: coordinator?(follow_up, socket.assigns.current_profile, actor),
       stages: FollowUp.list_track_stages!(follow_up.track_id, actor: actor),
       reasons: FollowUp.list_closure_reasons!(follow_up.track_id, actor: actor),
-      leaders: EligibleOwners.list(),
+      leaders: EligibleOwners.list(track_id: follow_up.track_id, person_id: follow_up.profile_id),
       criteria: CaseCriteria.evaluate(follow_up),
       checks:
         FollowUp.list_case_checks!(

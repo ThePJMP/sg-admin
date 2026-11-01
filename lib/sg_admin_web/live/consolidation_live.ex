@@ -256,7 +256,11 @@ defmodule SgAdminWeb.ConsolidationLive do
     assign(socket,
       cases: cases,
       coordinator?: coordinator?,
-      leaders: if(coordinator?, do: EligibleOwners.list(), else: []),
+      leaders:
+        if(coordinator?,
+          do: EligibleOwners.list(track_id: socket.assigns.track.id),
+          else: []
+        ),
       selected: MapSet.intersection(socket.assigns.selected, MapSet.new(cases, & &1.id)),
       by_stage: Enum.group_by(cases, & &1.stage_id),
       progress: requirements_progress(cases),
