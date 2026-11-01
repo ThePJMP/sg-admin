@@ -25,6 +25,15 @@ Con el demo cargado en prod (`bin/sg_admin rpc "SgAdmin.Release.reset_demo()"`):
 - **Las fechas son relativas al día de la carga.** Si el demo tiene más de 2–3 semanas, haz `reset_demo` otra vez: las faltas y tareas se verán viejas.
 - **Dile a los participantes que es un demo**: los nombres son ficticios y nada de lo que hagan afecta a gente real.
 
+### Probar el correo real en prod (antes de invitar a líderes)
+
+El demo entra por links generados a mano; el correo real nunca se ha probado. En este orden:
+
+1. **Carga el demo primero** (`reset_demo`). Después de crear cualquier usuario con correo real, `reset_demo` se negará a volver a correr.
+2. **Comprueba el envío sin crear usuarios:** `bin/sg_admin rpc 'SgAdmin.Release.test_email("tu@correo.com")'`. Devuelve `{:ok, %{id: ...}}` si Resend lo aceptó, o `{:error, motivo}` (llave inválida, dominio sin verificar, remitente que no coincide con el dominio). Revisa también la carpeta de spam y que el remitente sea tu dominio.
+3. **Prueba el correo del producto:** entra como `admin@example.com` (con `demo_link`), ve a `/admin/users` e invita **tu** correo real. Debe llegar el enlace de acceso, abrir `https://<PHX_HOST>/magic_link/…` y entrar con tu cuenta. Con eso quedas como usuario real, así que a partir de aquí no recargues el demo.
+4. Variables que deben estar en prod: `RESEND_API_KEY`, `MAIL_FROM_ADDRESS` (en el dominio verificado), `PHX_HOST` (solo el host, sin `https://`).
+
 ### Cuentas del demo
 
 | Correo | Rol | Qué tiene |

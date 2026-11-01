@@ -12,4 +12,12 @@ defmodule SgAdmin.ReleaseTest do
     assert Ash.read!(User, authorize?: false)
            |> Enum.any?(&(to_string(&1.email) == "lider-real@iglesia.org"))
   end
+
+  test "test_email sends a message from the configured sender" do
+    assert {:ok, _} = SgAdmin.Release.test_email("lider@iglesia.org")
+
+    assert_received {:email, email}
+    assert [{_, "lider@iglesia.org"}] = email.to
+    assert email.subject =~ "Prueba de correo"
+  end
 end
