@@ -4,6 +4,7 @@ defmodule SgAdmin.Release do
   installed.
   """
   @app :sg_admin
+  require Ash.Query
 
   def migrate do
     load_app()
@@ -16,6 +17,46 @@ defmodule SgAdmin.Release do
   def rollback(repo, version) do
     load_app()
     {:ok, _, _} = Ecto.Migrator.with_repo(repo, &Ecto.Migrator.run(&1, :down, to: version))
+  end
+
+  @doc """
+  BORRA todos los datos y carga el demo (`seeds.exs` + `seeds_usabilidad.exs`).
+  Solo para prod sin datos reales. Corre con la app arriba:
+
+      bin/sg_admin rpc "SgAdmin.Release.reset_demo()"
+  """
+  def reset_demo do
+    %{rows: rows} =
+      SgAdmin.Repo.query!(
+        "SELECT quote_ident(tablename) FROM pg_tables " <>
+          "WHERE schemaname = 'public' AND tablename <> 'schema_migrations' " <>
+          "AND tablename NOT LIKE 'oban_%'"
+      )
+
+    tables = Enum.map_join(rows, ", ", &hd/1)
+    SgAdmin.Repo.query!("TRUNCATE #{tables} RESTART IDENTITY CASCADE")
+
+    for file <- ~w(seeds.exs seeds_usabilidad.exs) do
+      Code.eval_file(Application.app_dir(@app, "priv/repo/#{file}"))
+    end
+
+    :ok
+  end
+
+  @doc """
+  Magic link de una cuenta demo (el correo @example.com no llega a nadie).
+  El token dura poco: genera el link justo antes de pasarlo.
+
+      bin/sg_admin rpc 'SgAdmin.Release.demo_link("juan.perez@example.com")'
+  """
+  def demo_link("" <> email)
+      when binary_part(email, byte_size(email) - 12, 12) == "@example.com" do
+    user =
+      Ash.read_one!(Ash.Query.filter(SgAdmin.Accounts.User, email == ^email), authorize?: false)
+
+    strategy = AshAuthentication.Info.strategy!(SgAdmin.Accounts.User, :magic_link)
+    {:ok, token} = AshAuthentication.Strategy.MagicLink.request_token_for(strategy, user)
+    "https://#{System.fetch_env!("PHX_HOST")}/magic_link/#{token}"
   end
 
   defp repos do

@@ -594,6 +594,50 @@ SgAdmin.FollowUp.log_activity!(
   authorize?: false
 )
 
+# --- Seguimiento de ausencias: la ruta que recibe «Abrir seguimiento» en Alertas
+# (la marca `absence_followup?` se elige en /admin/alerts). Pendiente es la
+# inicial; Resuelto y Perdido son etapas de salida. Carlos trae su caso abierto.
+absence_track =
+  SgAdmin.FollowUp.create_follow_up_track!(
+    %{name: "Seguimiento de ausencias", organization_id: org.id},
+    authorize?: false
+  )
+
+[_pending, absence_in_progress | _exits] =
+  for {name, kind} <- [
+        {"Pendiente", nil},
+        {"En proceso", nil},
+        {"Resuelto", :done},
+        {"Perdido", :lost}
+      ] do
+    stage =
+      SgAdmin.FollowUp.create_consolidation_stage!(
+        %{name: name, track_id: absence_track.id},
+        authorize?: false
+      )
+
+    if kind,
+      do: SgAdmin.FollowUp.set_consolidation_stage_kind!(stage, %{kind: kind}, authorize?: false),
+      else: stage
+  end
+
+SgAdmin.FollowUp.set_absence_followup!(absence_track, authorize?: false)
+
+absence_case =
+  SgAdmin.FollowUp.open_follow_up_case!(
+    %{
+      profile_id: carlos.id,
+      track_id: absence_track.id,
+      owner_id: juan_perez.id,
+      source_note: "Abierto desde Alertas"
+    },
+    authorize?: false
+  )
+
+SgAdmin.FollowUp.set_case_stage!(absence_case, %{stage_id: absence_in_progress.id},
+  authorize?: false
+)
+
 IO.puts("""
 Seeded:
   Organization: #{org.name}
@@ -627,8 +671,9 @@ Seeded:
     Requisitos: #{Enum.map_join(follow_up.criteria, "; ", & &1.label)}
     Casos: Ana Torres (Sin asignar, sugerido Juan Pérez), Carlos Ramírez (Juan
     Pérez) y Miguel Ortiz (Pedro Sánchez) en seguimiento, Isabel Reyes (Pedro
-    Sánchez) en clases. Ningún usuario es coordinación todavía: agrega a alguien
-    al equipo en /admin/consolidation (el admin ya puede asignar y cerrar).
+    Sánchez) en clases. Coordinación: Admin (agrega más en /admin/consolidation).
+    Ruta «#{absence_track.name}» (la de «Abrir seguimiento» en Alertas): caso de
+    Carlos Ramírez en «En proceso».
 
   Etapa 8a test data (log in as juan.perez@example.com, leads Grupo Los Olivos
   and Grupo Las Higueras, /alerts):
