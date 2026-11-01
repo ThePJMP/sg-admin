@@ -84,8 +84,8 @@ defmodule SgAdminWeb.MembersComponents do
       </div>
 
       <div class="overflow-x-auto rounded-lg border border-base-300 bg-base-100">
-        <table class="w-full min-w-[640px] text-[13px]">
-          <thead>
+        <table class="w-full min-w-[640px] text-[13px] max-md:block max-md:min-w-0">
+          <thead class="max-md:hidden">
             <tr class="text-[11px] font-semibold text-base-content/70 [&>th]:border-b [&>th]:border-base-200 [&>th]:px-3 [&>th]:py-2.5 [&>th:first-child]:pl-4">
               <th class="text-left">Nombre</th>
               <th class="text-left">Rol</th>
@@ -94,15 +94,19 @@ defmodule SgAdminWeb.MembersComponents do
               <th></th>
             </tr>
           </thead>
-          <tbody>
+          <tbody class="max-md:block">
             <tr
               :for={m <- @memberships}
-              class={[
-                "[&>td]:border-b [&>td]:border-base-200 [&>td]:px-3 [&>td]:py-2.5 [&>td:first-child]:pl-4 last:[&>td]:border-0",
-                row_state(m) == :inactive && "opacity-50"
-              ]}
+              class={
+                [
+                  "[&>td]:border-b [&>td]:border-base-200 [&>td]:px-3 [&>td]:py-2.5 [&>td:first-child]:pl-4 last:[&>td]:border-0",
+                  # móvil: cada fila es una tarjeta (nombre, rol y acciones), sin scroll horizontal
+                  "max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-x-3 max-md:gap-y-2 max-md:border-b max-md:border-base-200 max-md:px-4 max-md:py-3 max-md:[&>td]:border-0! max-md:[&>td]:p-0!",
+                  row_state(m) == :inactive && "opacity-50"
+                ]
+              }
             >
-              <td>
+              <td class="max-md:basis-full">
                 <div class="flex flex-wrap items-center gap-2">
                   <SgAdminWeb.AdminComponents.admin_name_link navigate={~p"/profiles/#{m.profile_id}"}>
                     <span class="font-semibold">{m.profile.name}</span>
@@ -148,14 +152,14 @@ defmodule SgAdminWeb.MembersComponents do
                   </select>
                 </form>
               </td>
-              <td>
+              <td class="max-md:hidden">
                 <SgAdminWeb.AdminComponents.admin_pill kind={
                   if access_label(m), do: :tag, else: :plain
                 }>
                   {access_label(m) || "Sin acceso"}
                 </SgAdminWeb.AdminComponents.admin_pill>
               </td>
-              <td>
+              <td class="max-md:hidden">
                 <% last = Map.get(@last_attendance, m.profile_id) %>
                 <SgAdminWeb.AdminComponents.admin_pill kind={
                   if last && !at_risk_date?(last), do: :plain, else: :alert
@@ -163,7 +167,7 @@ defmodule SgAdminWeb.MembersComponents do
                   {(last && EsDate.short(last)) || "Nunca"}
                 </SgAdminWeb.AdminComponents.admin_pill>
               </td>
-              <td class="whitespace-nowrap text-right">
+              <td class="whitespace-nowrap text-right max-md:ml-auto">
                 <div
                   :if={row_state(m) == :pending}
                   class="flex items-center justify-end gap-3"
