@@ -55,7 +55,7 @@ Para el taller (C) o el ejercicio autónomo con varias personas a la vez, `seeds
 
 Cada grupo tiene 5 personas más el líder: una con **3 faltas seguidas** sin contactar (sale en Alertas), una con **2 faltas justificadas** por enfermedad, **dos tareas** (una vencida) sobre una tercera persona, dos sin incidencias, y el invitado de la tabla. La reunión de esta semana está sin marcar. Al cargar el demo, el seed imprime la tabla completa (quién tiene las 3 faltas, quién está enferma y sobre quién son las tareas) para repartirla.
 
-Las tarjetas de [`TARJETAS_EJERCICIO_AUTONOMO.md`](TARJETAS_EJERCICIO_AUTONOMO.md) nombran a las personas de Juan Pérez. En el taller usa la **tarjeta A (taller)**, que las describe sin nombre. Verificado: el motor de alertas devuelve 1 alerta y 1 caso en seguimiento por grupo, y las tareas vencidas existen. **No se recorrió el taller completo como uno de estos líderes** en el navegador.
+Las tarjetas de [`TARJETAS_EJERCICIO_AUTONOMO.md`](TARJETAS_EJERCICIO_AUTONOMO.md) nombran a las personas de Juan Pérez. En el taller usa la **tarjeta A (taller)**, que las describe sin nombre. Verificado: el motor de alertas devuelve 1 alerta y 1 caso en seguimiento por grupo, y las tareas vencidas existen. En el navegador se recorrió solo Hoy y la lista de asistencia como Andrea Solís (alerta de Gloria Fuentes, 2 pendientes con la vencida primero, historial correcto); **no** el resto de las tareas ni las otras nueve cuentas.
 
 ### Casos ya sembrados
 
