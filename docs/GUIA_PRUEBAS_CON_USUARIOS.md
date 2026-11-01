@@ -19,6 +19,7 @@ Qué tipos de prueba podemos hacer con líderes y equipo, con qué datos del dem
 
 Con el demo cargado en prod (`bin/sg_admin rpc "SgAdmin.Release.reset_demo()"`):
 
+- **`reset_demo` se niega si hay usuarios reales** (cualquier correo que no sea `@example.com`) y devuelve un error sin borrar nada. Es a propósito: una vez que los líderes reales tengan cuenta, el demo ya no se puede recargar sobre esa base.
 - **Cada prueba modifica datos.** Si dos líderes comparten cuenta, se pisan. Para B y C, lo mejor es repetir `reset_demo` antes de cada ronda; si no, que cada grupo de participantes use una cuenta distinta.
 - **Los correos `@example.com` no llegan a nadie.** Antes de cada sesión genera un link por cuenta con `SgAdmin.Release.demo_link("correo")`. El link dura poco (el valor por defecto de AshAuthentication, unos 10 minutos): genéralo justo antes y pásalo por mensaje.
 - **Las fechas son relativas al día de la carga.** Si el demo tiene más de 2–3 semanas, haz `reset_demo` otra vez: las faltas y tareas se verán viejas.
