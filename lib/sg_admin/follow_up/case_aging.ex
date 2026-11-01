@@ -82,6 +82,10 @@ defmodule SgAdmin.FollowUp.CaseAging do
     |> Map.new(fn {id, dates} -> {id, Enum.max(dates, DateTime)} end)
   end
 
+  # A case parked in a `:done` / `:lost` stage is finished business: never stale.
+  defp result(%{stage: %{kind: kind}}, idle_days, stage_days) when kind in [:done, :lost],
+    do: %{idle_days: idle_days, stage_days: stage_days, aging?: false, over_sla?: false, aged?: false}
+
   defp result(follow_up, idle_days, stage_days) do
     aging? = not is_nil(follow_up.track.aging_days) and idle_days >= follow_up.track.aging_days
 

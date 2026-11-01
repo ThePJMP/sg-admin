@@ -222,11 +222,32 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
     actor = socket.assigns.current_user
     stage = find_stage(socket, id)
 
-    if stage.archived_at,
-      do: FollowUp.unarchive_consolidation_stage!(stage, actor: actor),
-      else: FollowUp.destroy_consolidation_stage!(stage, actor: actor)
+    result =
+      if stage.archived_at,
+        do: FollowUp.unarchive_consolidation_stage(stage, actor: actor),
+        else: FollowUp.destroy_consolidation_stage(stage, actor: actor)
 
-    {:noreply, reload_tracks(socket)}
+    case result do
+      {:ok, _} -> {:noreply, reload_tracks(socket)}
+      {:error, _} -> {:noreply, put_flash(socket, :error, stage_error(stage))}
+    end
+  end
+
+  def handle_event("set_kind", %{"stage_id" => id, "kind" => kind}, socket) do
+    stage = find_stage(socket, id)
+
+    case FollowUp.set_consolidation_stage_kind(stage, %{kind: kind},
+           actor: socket.assigns.current_user
+         ) do
+      {:ok, _} ->
+        {:noreply, reload_tracks(socket)}
+
+      {:error, _} ->
+        {:noreply,
+         socket
+         |> put_flash(:error, "Para cambiar la inicial, marca primero otra etapa como inicial.")
+         |> load_track()}
+    end
   end
 
   # ── Requisitos ─────────────────────────────────────────────────────────
@@ -418,6 +439,11 @@ defmodule SgAdminWeb.AdminConsolidationStagesLive do
       _ -> nil
     end
   end
+
+  defp stage_error(%{kind: :initial}),
+    do: "Es la etapa inicial: marca otra como inicial antes de archivarla."
+
+  defp stage_error(_stage), do: "No se pudo archivar la etapa."
 
   defp find_stage(socket, id), do: Enum.find(socket.assigns.stages, &(&1.id == id))
 

@@ -55,6 +55,23 @@ defmodule SgAdminWeb.ConsolidationAdmin.StagesPanel do
               class="h-8 w-full rounded-[7px] border border-transparent bg-transparent px-2 text-sm font-semibold hover:border-base-300 focus:border-[#bab6b6]"
             />
           </form>
+          <form id={"stage-kind-#{stage.id}"} phx-change="set_kind">
+            <input type="hidden" name="stage_id" value={stage.id} />
+            <select
+              name="kind"
+              aria-label="Tipo de paso"
+              disabled={!is_nil(stage.archived_at)}
+              class="select select-xs rounded-[7px]"
+            >
+              <option
+                :for={{value, label} <- kind_options()}
+                value={value}
+                selected={stage.kind == value}
+              >
+                {label}
+              </option>
+            </select>
+          </form>
           <span class="whitespace-nowrap text-xs text-base-content/70">
             {plural(stage.profiles_count, "seguimiento", "seguimientos")}
           </span>
@@ -85,6 +102,11 @@ defmodule SgAdminWeb.ConsolidationAdmin.StagesPanel do
             type="button"
             phx-click="toggle_archive"
             phx-value-id={stage.id}
+            disabled={stage.kind == :initial and is_nil(stage.archived_at)}
+            title={
+              (stage.kind == :initial and is_nil(stage.archived_at)) &&
+                "Es la etapa inicial: marca otra como inicial antes de archivarla."
+            }
             data-confirm={
               if stage.archived_at,
                 do: "¿Restaurar «#{stage.name}»?",
@@ -121,6 +143,10 @@ defmodule SgAdminWeb.ConsolidationAdmin.StagesPanel do
     </section>
     """
   end
+
+  # Value shown to the admin for each `ConsolidationStage.kind`.
+  defp kind_options,
+    do: [initial: "Inicial", active: "En proceso", done: "Finalizada", lost: "Perdida"]
 
   # ── Requisitos ──
 end

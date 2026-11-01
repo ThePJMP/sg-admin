@@ -40,6 +40,19 @@ defmodule SgAdmin.FollowUp.CaseAgingTest do
     assert %{aged?: false, aging?: false, over_sla?: false, idle_days: 90} = evaluate(follow_up)
   end
 
+  test "a case parked in a done or lost stage is never aged" do
+    ctx = setup!()
+    watch_idle!(ctx, 1)
+    FollowUp.update_consolidation_stage!(ctx.second, %{sla_days: 1}, actor: ctx.admin)
+    follow_up = open!(ctx, 30)
+    assert evaluate(follow_up).aged?
+
+    {:ok, _} = FollowUp.set_consolidation_stage_kind(ctx.second, %{kind: :lost}, actor: ctx.admin)
+    moved = FollowUp.set_case_stage!(follow_up, %{stage_id: ctx.second.id}, actor: ctx.admin)
+
+    assert %{aged?: false, aging?: false, over_sla?: false} = evaluate(moved)
+  end
+
   describe "aging_days (sin contacto)" do
     test "a case with no contact ages exactly at the threshold, counted from when it opened" do
       ctx = setup!()

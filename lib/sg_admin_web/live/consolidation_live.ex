@@ -149,13 +149,15 @@ defmodule SgAdminWeb.ConsolidationLive do
       {_, []} ->
         {:noreply, put_flash(socket, :error, "Todavía no hay pasos de seguimiento.")}
 
-      {trimmed, [first_stage | _]} ->
+      {trimmed, [_ | _] = stages} ->
+        initial_stage = SgAdmin.FollowUp.ConsolidationStage.initial(stages)
+
         case add_person(trimmed, group_id, socket.assigns.track, socket.assigns.current_user) do
           {:ok, _profile} ->
             {:noreply,
              socket
              |> assign(adding?: false)
-             |> put_flash(:info, "#{trimmed} agregado a «#{first_stage.name}».")
+             |> put_flash(:info, "#{trimmed} agregado a «#{initial_stage.name}».")
              |> load_board()}
 
           {:error, _} ->

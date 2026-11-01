@@ -275,6 +275,33 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
     refute has_element?(view, "#progress-#{plain_case.id}")
   end
 
+  test "an admin sets the kind of a stage and cannot archive the initial one", %{conn: conn} do
+    admin = admin_actor()
+    group = create_group!(admin, "Los Olivos")
+    %{track: track, stages: [first, second]} = track!(admin, group.organization_id)
+
+    {:ok, view, _html} =
+      conn |> log_in_user(admin) |> live(~p"/admin/consolidation?track=#{track.id}")
+
+    admin_tab(view, track, "stages")
+
+    # The initial stage's archive button is disabled.
+    assert has_element?(view, "#stage-#{first.id} button[phx-click=toggle_archive][disabled]")
+
+    view
+    |> form("#stage-kind-#{second.id}", %{stage_id: second.id, kind: "lost"})
+    |> render_change()
+
+    assert FollowUp.get_consolidation_stage!(second.id, actor: admin).kind == :lost
+
+    # Switching the initial stage away is rejected and keeps it initial.
+    view
+    |> form("#stage-kind-#{first.id}", %{stage_id: first.id, kind: "active"})
+    |> render_change()
+
+    assert FollowUp.get_consolidation_stage!(first.id, actor: admin).kind == :initial
+  end
+
   test "an admin configures sources and closure criteria of a track", %{conn: conn} do
     admin = admin_actor()
     group = create_group!(admin, "Los Olivos")
