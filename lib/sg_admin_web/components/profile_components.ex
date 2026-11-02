@@ -141,9 +141,9 @@ defmodule SgAdminWeb.ProfileComponents do
           >
             <option value="note" selected={@note_kind == :note}>Nota</option>
             <option value="call" selected={@note_kind == :call}>Llamada</option>
-            <option value="visit" selected={@note_kind == :visit}>Visita</option>
+            <option value="visit" selected={@note_kind == :visit}>Visita ya hecha</option>
             <option value="message" selected={@note_kind == :message}>Mensaje</option>
-            <option value="task" selected={@note_kind == :task}>Tarea</option>
+            <option value="task" selected={@note_kind == :task}>Recordatorio (con fecha)</option>
           </select>
           <textarea
             name="body"
@@ -156,6 +156,9 @@ defmodule SgAdminWeb.ProfileComponents do
             }
             class="w-full rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-2 text-[13px]"
           ></textarea>
+          <p :if={@note_kind == :visit} class="text-[11px] text-base-content/70">
+            Registra una visita que ya hiciste. Para acordarte de una futura, elige «Recordatorio».
+          </p>
           <div :if={@note_kind in [:call, :visit, :message]} class="flex flex-col gap-1">
             <label class="text-[11px] text-base-content/70">¿Quién participó?</label>
             <select
