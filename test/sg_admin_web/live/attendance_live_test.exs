@@ -1253,6 +1253,33 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     assert is_nil(reloaded.marked_at)
   end
 
+  test "the bottom dock holds «Todos presentes» and a menu with the less frequent actions",
+       %{conn: conn} do
+    admin = admin_actor()
+    group = create_group!(admin)
+    _member = create_member!(admin, group)
+    leader = leader_actor(group)
+    _event = create_tracked_event!(admin, group, title: "Culto")
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(leader)
+      |> live(~p"/groups/#{group.id}/attendance")
+
+    assert has_element?(view, "#attendance-dock button", "Todos presentes")
+    assert has_element?(view, "#attendance-menu a[href='/groups/#{group.id}/dashboard']")
+    assert has_element?(view, "#attendance-menu a[href='/groups/#{group.id}/members']")
+    assert has_element?(view, "#attendance-menu a[href='/groups/#{group.id}/members?add=1']")
+    assert has_element?(view, "#attendance-menu button[phx-click='skip_meeting']")
+
+    view |> element("button", "Todos presentes") |> render_click()
+
+    assert has_element?(view, "#attendance-menu button[phx-click='skip_meeting']")
+
+    refute has_element?(view, "#attendance-dock button", "Todos presentes")
+    assert has_element?(view, "#attendance-dock", "Todos marcados")
+  end
+
   test "a group with one tracked event renders that event's roster directly", %{conn: conn} do
     admin = admin_actor()
     group = create_group!(admin)

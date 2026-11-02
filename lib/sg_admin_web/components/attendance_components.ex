@@ -24,7 +24,10 @@ defmodule SgAdminWeb.AttendanceComponents do
 
   def event_bar(assigns) do
     ~H"""
-    <div class="flex flex-wrap items-center gap-2.5 border-b border-base-200 bg-base-200 px-4 py-2.5 lg:px-[22px]">
+    <div class={[
+      "flex flex-wrap items-center gap-2.5 border-b border-base-200 bg-base-200 px-4 py-2.5 lg:px-[22px]",
+      length(@events) <= 1 && length(@sidebar_groups) <= 1 && "max-lg:hidden"
+    ]}>
       <span class="hidden text-[11px] font-semibold text-base-content/70 lg:inline">Evento</span>
       <GroupSwitcher.mobile_trigger rows={@sidebar_groups} current_group_name={@group.name} />
       <form
@@ -65,7 +68,7 @@ defmodule SgAdminWeb.AttendanceComponents do
     """
   end
 
-  @doc "Group title, quick actions, week navigation and the capture progress bar."
+  @doc "Group title, week navigation and the capture progress bar."
   attr :event, :map, required: true
   attr :group, :map, required: true
   attr :meeting, :map, default: nil
@@ -89,45 +92,6 @@ defmodule SgAdminWeb.AttendanceComponents do
             </span>
             <span class="hidden lg:inline">{event_when(@week_date, @event)}</span>
           </p>
-        </div>
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <button
-            :if={
-              @meeting && @current_mag && not @current_mag.skipped? &&
-                count_by_status(@attendances, :unmarked) > 0
-            }
-            type="button"
-            phx-click="mark_all_present"
-            class="btn btn-sm btn-primary flex-1 whitespace-nowrap rounded-[7px] lg:flex-none"
-          >
-            Todos presentes
-          </button>
-          <button
-            :if={@meeting && @current_mag && not @current_mag.skipped?}
-            type="button"
-            phx-click="skip_meeting"
-            class="btn btn-ghost btn-sm whitespace-nowrap rounded-[7px]"
-          >
-            No hubo reunión
-          </button>
-          <.link
-            navigate={~p"/groups/#{@group.id}/members?add=1"}
-            class="btn btn-sm btn-outline whitespace-nowrap rounded-[7px]"
-          >
-            + Añadir persona
-          </.link>
-          <.link
-            navigate={~p"/groups/#{@group.id}/dashboard"}
-            class="link inline-flex min-h-9 items-center whitespace-nowrap text-xs text-base-content/70"
-          >
-            Ver panel
-          </.link>
-          <.link
-            navigate={~p"/groups/#{@group.id}/members"}
-            class="link inline-flex min-h-9 items-center whitespace-nowrap text-xs text-base-content/70"
-          >
-            Miembros
-          </.link>
         </div>
       </div>
       <div class="order-1 flex flex-none flex-wrap items-center justify-between gap-2 lg:order-none lg:justify-start">
@@ -163,6 +127,82 @@ defmodule SgAdminWeb.AttendanceComponents do
     >
       <div class="h-full bg-primary transition-all" style={"width:#{marked_pct(@attendances)}%"}>
       </div>
+    </div>
+    """
+  end
+
+  @doc """
+  Sticky bottom bar: «Todos presentes» plus a «⋯» menu with the actions used
+  less often (panel, manage the group, add a person, no meeting this week).
+  On phones it sits right above the bottom nav.
+  """
+  attr :group, :map, required: true
+  attr :meeting, :map, default: nil
+  attr :current_mag, :map, default: nil
+  attr :attendances, :list, required: true
+
+  def action_dock(assigns) do
+    ~H"""
+    <div
+      :if={@meeting && @current_mag && not @current_mag.skipped?}
+      id="attendance-dock"
+      class="sticky z-30 mt-auto flex items-center gap-2 border-t border-base-300 bg-base-200 px-4 py-2.5 max-lg:bottom-[calc(56px+env(safe-area-inset-bottom))] lg:bottom-0 lg:px-[22px]"
+    >
+      <button
+        :if={count_by_status(@attendances, :unmarked) > 0}
+        type="button"
+        phx-click="mark_all_present"
+        class="btn btn-primary min-h-11 flex-1 whitespace-nowrap rounded-[9px] text-[15px] lg:flex-none lg:px-8"
+      >
+        Todos presentes
+      </button>
+      <span :if={count_by_status(@attendances, :unmarked) == 0} class="flex-1 text-sm font-semibold">
+        Todos marcados ✓
+      </span>
+      <details
+        id="attendance-menu"
+        class="dropdown dropdown-top dropdown-end"
+        phx-click-away={JS.remove_attribute("open", to: "#attendance-menu")}
+      >
+        <summary
+          aria-label="Más opciones"
+          class="btn btn-ghost size-11 min-h-11 rounded-[9px] border border-base-300 p-0 text-xl"
+        >
+          ⋯
+        </summary>
+        <ul class="dropdown-content menu z-40 mb-2 w-72 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg">
+          <li>
+            <.link navigate={~p"/groups/#{@group.id}/dashboard"} class="min-h-12">
+              <span>
+                Panel del grupo
+                <span class="block text-xs font-normal text-base-content/70">
+                  Asistencia y personas en alerta
+                </span>
+              </span>
+            </.link>
+          </li>
+          <li>
+            <.link navigate={~p"/groups/#{@group.id}/members"} class="min-h-12">
+              <span>
+                Gestionar el grupo
+                <span class="block text-xs font-normal text-base-content/70">
+                  Agregar, sacar, cambiar líder
+                </span>
+              </span>
+            </.link>
+          </li>
+          <li>
+            <.link navigate={~p"/groups/#{@group.id}/members?add=1"} class="min-h-12">
+              + Añadir persona
+            </.link>
+          </li>
+          <li>
+            <button type="button" phx-click="skip_meeting" class="min-h-12">
+              No hubo reunión esta semana
+            </button>
+          </li>
+        </ul>
+      </details>
     </div>
     """
   end
