@@ -211,6 +211,7 @@ defmodule SgAdminWeb.AlertsComponents do
             group_name={alert.membership.group.name}
             contact={@contacted[alert.profile.id]}
             assignable_leaders={@assignable_leaders}
+            follow_up_case={@absence_cases[alert.profile.id]}
           />
           <.case_actions
             profile_id={alert.profile.id}
@@ -291,6 +292,7 @@ defmodule SgAdminWeb.AlertsComponents do
             group_name={f.membership.group.name}
             contact={@contacted[f.profile.id]}
             assignable_leaders={@assignable_leaders}
+            follow_up_case={@absence_cases[f.profile.id]}
           />
           <.case_actions
             profile_id={f.profile.id}

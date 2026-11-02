@@ -222,6 +222,55 @@ defmodule SgAdmin.Groups.ClosureCriteriaTest do
       assert %{met?: true, current: 1} = result_for(ctx, c)
     end
 
+    test "an attempt that did not reach the person is recorded but does not count", ctx do
+      c = criterion!(ctx, :activity_count, "Visitado", %{"count" => 1, "kinds" => ["visit"]})
+
+      attempt =
+        FollowUp.log_activity!(
+          %{kind: :visit, profile_id: ctx.person.id, outcome: :not_reached, body: "no estaba"},
+          actor: ctx.leader
+        )
+
+      assert attempt.outcome == :not_reached
+      assert %{met?: false, current: 0} = result_for(ctx, c)
+
+      FollowUp.log_activity!(%{kind: :visit, profile_id: ctx.person.id}, actor: ctx.leader)
+
+      assert %{met?: true, current: 1} = result_for(ctx, c)
+    end
+
+    test "a contact that happened before the case opened does not count", ctx do
+      c = criterion!(ctx, :activity_count, "Llamada", %{"count" => 1, "kinds" => ["call"]})
+      before_opening = Date.add(SgAdmin.LocalDate.today(), -3)
+
+      FollowUp.log_activity!(
+        %{kind: :call, profile_id: ctx.person.id, occurred_on: before_opening},
+        actor: ctx.leader
+      )
+
+      assert %{met?: false, current: 0} = result_for(ctx, c)
+    end
+
+    test "a contact can be linked to the person's open case, and only to theirs", ctx do
+      activity =
+        FollowUp.log_activity!(
+          %{kind: :call, profile_id: ctx.person.id, follow_up_case_id: ctx.follow_up.id},
+          actor: ctx.leader
+        )
+
+      assert activity.follow_up_case_id == ctx.follow_up.id
+
+      other = open_case!(ctx.admin, ctx.track, Ash.Seed.seed!(Profile, %{name: "Beto"}))
+
+      assert {:error, error} =
+               FollowUp.log_activity(
+                 %{kind: :call, profile_id: ctx.person.id, follow_up_case_id: other.id},
+                 actor: ctx.leader
+               )
+
+      assert Exception.message(error) =~ "caso abierto de esa persona"
+    end
+
     test "time_elapsed counts days since the case opened", ctx do
       c = criterion!(ctx, :time_elapsed, "Un mes", %{"days" => 30})
       assert %{met?: false} = result_for(ctx, c)

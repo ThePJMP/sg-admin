@@ -417,6 +417,20 @@ defmodule SgAdminWeb.ProfileLiveTest do
       refute has_element?(view, "#{panel_form(ana)} input[name='day']")
     end
 
+    test "an attempt that did not reach the person reads as such in the timeline", %{conn: conn} do
+      %{view: view, ana: ana} = leader_viewing_ana!(conn)
+
+      view |> element("button", "Registrar una llamada") |> render_click()
+
+      view
+      |> form(panel_form(ana), %{kind: "call", outcome: "not_reached", body: "Sonó y sonó"})
+      |> render_submit()
+
+      assert has_element?(view, "*", "Llamada · no contestó")
+      assert has_element?(view, "*", "Sonó y sonó")
+      assert [%{outcome: :not_reached}] = activities(:call)
+    end
+
     test "«Registrar una llamada» abre el formulario ya como llamada", %{conn: conn} do
       %{view: view, ana: ana} = leader_viewing_ana!(conn)
 

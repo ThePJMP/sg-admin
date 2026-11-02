@@ -17,7 +17,13 @@ defmodule SgAdminWeb.Components.ContactPanel do
   `actor`, `current_profile`, `group_name`, `contact` (the person's recent
   contact `Activity`, or `nil`), `variant` (`:triage` — Hoy/Alertas — or
   `:profile`, which shows the four explicit buttons), `assignable_leaders`,
-  `template` (the WhatsApp message, `:follow_up` by default).
+  `template` (the WhatsApp message, `:follow_up` by default), `follow_up_case`
+  (the person's open case, if the screen knows it: what is logged from here is
+  then linked to it, so the case timeline and its criteria see the same fact).
+
+  A call or visit can be marked as *not reaching* the person («No contestó» /
+  «No estaba»): it stays on the timeline as an attempt but is not a contact — it
+  does not silence the alert nor count toward a case's closure criteria.
   """
   use SgAdminWeb, :live_component
 
@@ -35,10 +41,17 @@ defmodule SgAdminWeb.Components.ContactPanel do
     task: "Recordar"
   ]
   @contact_kinds [:call, :visit, :message]
+  @attempt_text "Quedó anotado como intento. No cuenta como contacto: la persona sigue en la lista."
 
   @doc "Turns a `{:contact_panel, event}` message into the matching flash."
+  def handle_message({:contact_panel, {:logged, %{outcome: :not_reached}}}, socket),
+    do: Phoenix.LiveView.put_flash(socket, :info, @attempt_text)
+
   def handle_message({:contact_panel, {:logged, %{kind: kind}}}, socket),
     do: Phoenix.LiveView.put_flash(socket, :info, logged_text(kind))
+
+  def handle_message({:contact_panel, {:not_reached, _activity}}, socket),
+    do: Phoenix.LiveView.put_flash(socket, :info, @attempt_text)
 
   def handle_message({:contact_panel, :undone}, socket),
     do: Phoenix.LiveView.put_flash(socket, :info, "Contacto deshecho.")
@@ -56,6 +69,7 @@ defmodule SgAdminWeb.Components.ContactPanel do
      assign(socket,
        open?: false,
        kind: :call,
+       outcome: :reached,
        day: :today,
        due: :tomorrow,
        extras: %{},
@@ -73,7 +87,8 @@ defmodule SgAdminWeb.Components.ContactPanel do
      |> assign_new(:contact, fn -> nil end)
      |> assign_new(:assignable_leaders, fn -> [] end)
      |> assign_new(:template, fn -> :follow_up end)
-     |> assign_new(:group_name, fn -> nil end)}
+     |> assign_new(:group_name, fn -> nil end)
+     |> assign_new(:follow_up_case, fn -> nil end)}
   end
 
   @impl true
@@ -82,6 +97,7 @@ defmodule SgAdminWeb.Components.ContactPanel do
      assign(socket,
        open?: true,
        kind: String.to_existing_atom(kind),
+       outcome: :reached,
        day: :today,
        due: :tomorrow,
        extras: %{},
@@ -96,6 +112,7 @@ defmodule SgAdminWeb.Components.ContactPanel do
     {:noreply,
      assign(socket,
        kind: pick(params["kind"], @kinds, socket.assigns.kind),
+       outcome: pick(params["outcome"], ~w(reached not_reached), socket.assigns.outcome),
        day: pick(params["day"], ~w(today yesterday other), socket.assigns.day),
        due: pick(params["due"], ~w(tomorrow saturday week other), socket.assigns.due)
      )}
@@ -122,12 +139,32 @@ defmodule SgAdminWeb.Components.ContactPanel do
   def handle_event("quick", %{"kind" => kind, "body" => body}, socket)
       when kind in ~w(call message) do
     {:noreply,
-     log(socket, %{
-       kind: String.to_existing_atom(kind),
-       profile_id: socket.assigns.profile.id,
-       body: body
-     })}
+     log(
+       socket,
+       with_case(socket, %{
+         kind: String.to_existing_atom(kind),
+         profile_id: socket.assigns.profile.id,
+         body: body
+       })
+     )}
   end
+
+  # «No contestó» / «No estaba» right after the one-tap Llamar: it was an attempt.
+  def handle_event("not-reached", _params, %{assigns: %{contact: %{id: id}}} = socket) do
+    actor = socket.assigns.actor
+
+    with {:ok, activity} <- FollowUp.get_activity(id, actor: actor),
+         {:ok, activity} <-
+           FollowUp.set_activity_outcome(activity, %{outcome: :not_reached}, actor: actor) do
+      send(self(), {:contact_panel, {:not_reached, activity}})
+    else
+      _ -> send(self(), {:contact_panel, {:error, "No se pudo actualizar."}})
+    end
+
+    {:noreply, socket}
+  end
+
+  def handle_event("not-reached", _params, socket), do: {:noreply, socket}
 
   def handle_event("undo", _params, %{assigns: %{contact: %{id: id}}} = socket) do
     actor = socket.assigns.actor
@@ -166,6 +203,8 @@ defmodule SgAdminWeb.Components.ContactPanel do
       %{kind: kind, profile_id: socket.assigns.profile.id}
       |> put_unless_blank(:body, body)
       |> put_unless_blank(:occurred_on, occurred_on(params))
+      |> then(&if kind in [:call, :visit], do: Map.put(&1, :outcome, outcome(params)), else: &1)
+      |> then(&with_case(socket, &1))
       |> then(fn attrs ->
         if kind in @contact_kinds,
           do: Map.put(attrs, :participant_ids, participant_ids(socket)),
@@ -213,6 +252,14 @@ defmodule SgAdminWeb.Components.ContactPanel do
 
   defp put_unless_blank(map, _key, value) when value in [nil, ""], do: map
   defp put_unless_blank(map, key, value), do: Map.put(map, key, value)
+
+  defp outcome(%{"outcome" => "not_reached"}), do: :not_reached
+  defp outcome(_params), do: :reached
+
+  defp with_case(%{assigns: %{follow_up_case: %{id: id}}}, attrs),
+    do: Map.put(attrs, :follow_up_case_id, id)
+
+  defp with_case(_socket, attrs), do: attrs
 
   defp occurred_on(%{"day" => "yesterday"}), do: Date.add(LocalDate.today(), -1)
   defp occurred_on(%{"day" => "other", "occurred_on" => day}), do: day
@@ -274,6 +321,15 @@ defmodule SgAdminWeb.Components.ContactPanel do
       <span class="inline-flex min-h-9 items-center rounded-[8px] border border-base-300 bg-base-200 px-3 text-xs font-semibold text-base-content/70">
         ✓ {kind_label(@contact.kind)} · {EsDate.short(@contact.occurred_on)}
       </span>
+      <button
+        :if={@contact.kind in [:call, :visit]}
+        type="button"
+        phx-click="not-reached"
+        phx-target={@myself}
+        class="link inline-flex min-h-9 items-center text-xs text-base-content/70"
+      >
+        {not_reached_label(@contact.kind)}
+      </button>
       <button
         type="button"
         phx-click="undo"
@@ -440,6 +496,21 @@ defmodule SgAdminWeb.Components.ContactPanel do
         />
       </fieldset>
 
+      <fieldset :if={@kind in [:call, :visit]} class="flex flex-col gap-1.5">
+        <legend class="mb-1 text-[11px] font-semibold text-base-content/70">
+          {outcome_legend(@kind)}
+        </legend>
+        <div class="flex flex-wrap gap-1.5">
+          <.chip
+            :for={{value, label} <- outcome_chips(@kind)}
+            name="outcome"
+            value={value}
+            checked={@outcome == value}
+            label={label}
+          />
+        </div>
+      </fieldset>
+
       <fieldset :if={@kind == :task} class="flex flex-col gap-1.5">
         <legend class="mb-1 text-[11px] font-semibold text-base-content/70">¿Para cuándo?</legend>
         <div class="flex flex-wrap gap-1.5">
@@ -590,6 +661,15 @@ defmodule SgAdminWeb.Components.ContactPanel do
     outsiders = for {id, name} <- extras, id not in known, do: %{id: id, name: name}
     leaders ++ Enum.sort_by(outsiders, & &1.name)
   end
+
+  defp outcome_legend(:call), do: "¿Contestó?"
+  defp outcome_legend(:visit), do: "¿La encontraste?"
+
+  defp outcome_chips(:call), do: [reached: "Sí", not_reached: "No contestó"]
+  defp outcome_chips(:visit), do: [reached: "Sí", not_reached: "No estaba"]
+
+  defp not_reached_label(:call), do: "No contestó"
+  defp not_reached_label(:visit), do: "No estaba"
 
   defp kind_label(:call), do: "Llamada"
   defp kind_label(:visit), do: "Visita"

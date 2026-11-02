@@ -312,6 +312,58 @@ defmodule SgAdminWeb.AttendanceAlertsLiveTest do
     assert [%{body: "Llamada"}] = logged_contacts(ana.profile_id, :call)
   end
 
+  test "«No contestó» after Llamar keeps the attempt but the person stays in the list",
+       %{conn: conn} do
+    %{leader: leader, ana: ana} = disconnecting_setup()
+    give_phone!(ana.profile_id)
+    id = "#contact-alert-#{ana.profile_id}"
+
+    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/alerts")
+
+    view |> element("#{id}-call") |> render_click()
+    assert has_element?(view, id, "✓ Llamada")
+
+    view |> element("#{id} button", "No contestó") |> render_click()
+
+    assert render(view) =~ "Quedó anotado como intento"
+    assert has_element?(view, "#{id}-call")
+    assert has_element?(view, "p", "Llamar esta semana.")
+    refute has_element?(view, id, "✓ Llamada")
+
+    # still on the timeline, as an attempt
+    assert [%{outcome: :not_reached}] = logged_contacts(ana.profile_id, :call)
+  end
+
+  test "the form can record a call that was not answered without counting as contact",
+       %{conn: conn} do
+    %{leader: leader, ana: ana} = disconnecting_setup()
+    form = "#contact-alert-#{ana.profile_id}-form"
+
+    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/alerts")
+
+    view |> element("button", "Anotar contacto") |> render_click()
+    assert has_element?(view, "#{form} input[name='outcome'][value='not_reached']")
+
+    view |> form(form, %{kind: "call", outcome: "not_reached"}) |> render_submit()
+
+    assert render(view) =~ "Quedó anotado como intento"
+    assert has_element?(view, "button", "Anotar contacto")
+    assert has_element?(view, "p", "Llamar esta semana.")
+    assert [%{outcome: :not_reached}] = logged_contacts(ana.profile_id, :call)
+  end
+
+  test "a message has no «not reached» option", %{conn: conn} do
+    %{leader: leader, ana: ana} = disconnecting_setup()
+    form = "#contact-alert-#{ana.profile_id}-form"
+
+    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/alerts")
+
+    view |> element("button", "Anotar contacto") |> render_click()
+    view |> form(form, %{kind: "message"}) |> render_change()
+
+    refute has_element?(view, "#{form} input[name='outcome']")
+  end
+
   test "a contact logged from Alertas shows on Hoy too (same recent-contact lookup)",
        %{conn: conn} do
     %{leader: leader, ana: ana} = disconnecting_setup()
@@ -430,6 +482,31 @@ defmodule SgAdminWeb.AttendanceAlertsLiveTest do
       assert stage_id == initial.id
       refute has_element?(view, "button", "Abrir seguimiento")
       assert has_element?(view, "a", "En seguimiento · Pendiente")
+    end
+  end
+
+  describe "contacts while the person has an open case" do
+    test "a contact logged from Alertas is linked to the absence case", %{conn: conn} do
+      %{admin: admin, org: org, leader: leader, beto: beto} = away_with_reason_setup()
+      %{track: track} = SgAdmin.FollowUpFixtures.track!(admin, org.id, stages: ["Pendiente"])
+      SgAdmin.FollowUp.set_absence_followup!(track, actor: admin)
+
+      {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/alerts")
+      view |> element("button", "Abrir seguimiento") |> render_click()
+
+      [follow_up] =
+        SgAdmin.FollowUp.list_follow_up_cases_for_profile!(beto.profile_id, actor: admin)
+
+      view |> element("button", "Anotar contacto") |> render_click()
+
+      view
+      |> form("#contact-followup-#{beto.profile_id}-form", %{kind: "call", body: "Hablamos"})
+      |> render_submit()
+
+      assert [%{follow_up_case_id: case_id, body: "Hablamos"}] =
+               logged_contacts(beto.profile_id, :call)
+
+      assert case_id == follow_up.id
     end
   end
 

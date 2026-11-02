@@ -1,7 +1,8 @@
 defmodule SgAdmin.FollowUp.RecentContacts do
   @moduledoc """
-  The most recent contact (`:call`/`:visit`/`:message`) logged for each profile
-  within a window of weeks. One definition for every screen that shows
+  The most recent contact (`:call`/`:visit`/`:message`) that reached each profile
+  within a window of weeks. An attempt that did not (`outcome: :not_reached`)
+  stays on the timeline but is not a contact, so it is left out here. One definition for every screen that shows
   «Contactado» or silences an alert because someone was already contacted
   (Hoy, Alertas), so they cannot disagree.
   """
@@ -20,6 +21,7 @@ defmodule SgAdmin.FollowUp.RecentContacts do
         filter: [
           profile_id: [in: profile_ids],
           kind: [in: [:call, :visit, :message]],
+          outcome: :reached,
           occurred_on: [greater_than_or_equal: cutoff]
         ],
         sort: [occurred_on: :desc, inserted_at: :desc],

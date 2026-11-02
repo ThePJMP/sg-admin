@@ -213,9 +213,14 @@ defmodule SgAdminWeb.ProfileLive do
         load: [:track, :stage, :owner, :closure_reason]
       )
 
+    open = Enum.filter(cases, &(&1.status != :closed))
+
     assign(socket,
       follow_up_cases: cases,
-      open_case: Enum.find(cases, &(&1.status != :closed))
+      open_case: List.first(open),
+      # What is logged from the profile links to the person's case only when
+      # there is exactly one open: with two, which one is not ours to guess.
+      contact_case: with([one] <- open, do: one, else: (_ -> nil))
     )
   end
 
@@ -363,6 +368,7 @@ defmodule SgAdminWeb.ProfileLive do
             current_profile={@current_profile}
             notes={@notes}
             profile={@profile}
+            follow_up_case={@contact_case}
             memberships={@memberships}
           />
         </div>

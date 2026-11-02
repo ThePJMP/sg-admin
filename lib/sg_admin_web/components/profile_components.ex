@@ -85,6 +85,7 @@ defmodule SgAdminWeb.ProfileComponents do
   attr :notes, :list, required: true
   attr :profile, :map, required: true
   attr :memberships, :list, required: true
+  attr :follow_up_case, :map, default: nil
 
   def notes_card(assigns) do
     ~H"""
@@ -137,6 +138,7 @@ defmodule SgAdminWeb.ProfileComponents do
           current_profile={@current_profile}
           group_name={first_group_name(@memberships)}
           assignable_leaders={@assignable_leaders}
+          follow_up_case={@follow_up_case}
         />
       </div>
     </div>

@@ -26,7 +26,8 @@ defmodule SgAdmin.FollowUp.Activity do
   in the LiveView layer, not here.
 
   `occurred_on` is the day it happened (default today); `inserted_at` is only
-  when it was registered.
+  when it was registered. `outcome` says whether a call/visit reached the person
+  (`:not_reached` does not count as a contact).
 
   `created_by_id` (who *registered* the activity) is distinct from
   `participants` (who was actually there — a leader visiting with their
@@ -61,10 +62,22 @@ defmodule SgAdmin.FollowUp.Activity do
 
     create :log do
       description "note/call/visit/message — a record of something that already happened."
-      accept [:kind, :body, :occurred_on, :profile_id, :group_id, :event_id]
+
+      accept [
+        :kind,
+        :body,
+        :occurred_on,
+        :outcome,
+        :profile_id,
+        :group_id,
+        :event_id,
+        :follow_up_case_id
+      ]
+
       argument :participant_ids, {:array, :uuid}
       validate one_of(:kind, [:note, :call, :visit, :message])
       validate SgAdmin.FollowUp.Validations.NotInFuture
+      validate SgAdmin.FollowUp.Validations.CaseMatchesProfile
       validate {SgAdmin.FollowUp.Validations.ParticipantsInScope, argument: :participant_ids}
       change SgAdmin.FollowUp.Changes.StampActivityAuthor
       change SgAdmin.FollowUp.Changes.AttachActivityParticipants
@@ -136,6 +149,12 @@ defmodule SgAdmin.FollowUp.Activity do
                created_by_id == ^arg(:profile_id) or assigned_to_id == ^arg(:profile_id) or
                  exists(activity_participants, profile_id == ^arg(:profile_id))
              )
+    end
+
+    update :set_outcome do
+      description "«No contestó» / «No estaba» after the fact: a contact attempt that did not reach the person."
+      accept [:outcome]
+      require_atomic? false
     end
 
     update :complete do
@@ -235,6 +254,16 @@ defmodule SgAdmin.FollowUp.Activity do
                     :case_update
                   ]
 
+      allow_nil? false
+      public? true
+    end
+
+    # Did the call or visit reach the person? A `:not_reached` attempt stays on
+    # the timeline but does not count as a contact: it neither silences an
+    # alert nor counts toward a case's closure criteria.
+    attribute :outcome, :atom do
+      constraints one_of: [:reached, :not_reached]
+      default :reached
       allow_nil? false
       public? true
     end

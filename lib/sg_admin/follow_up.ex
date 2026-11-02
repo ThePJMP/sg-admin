@@ -31,6 +31,7 @@ defmodule SgAdmin.FollowUp do
       define :log_handoff, action: :log_handoff
       define :log_stage_change, action: :log_stage_change
       define :log_case_event, action: :log_case_event
+      define :set_activity_outcome, action: :set_outcome
       define :complete_activity, action: :complete
       define :reopen_activity, action: :reopen
       define :cancel_activity, action: :cancel
