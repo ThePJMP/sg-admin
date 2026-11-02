@@ -151,7 +151,7 @@ illness =
   |> Ash.read_one!(authorize?: false)
 
 weeks =
-  Date.beginning_of_week(Date.add(Date.utc_today(), -7))
+  Date.beginning_of_week(Date.add(SgAdmin.LocalDate.today(), -7))
   |> then(fn base -> for i <- 3..0//-1, do: Date.add(base, -7 * i) end)
 
 meeting_for_week = fn week ->
@@ -195,11 +195,11 @@ end)
 
 # La reunión de esta semana: generada, sin marcar (los grupos nuevos ya existen).
 small_groups_event
-|> Ash.Changeset.for_update(:generate_meeting, %{week_date: Date.utc_today()}, authorize?: false)
+|> Ash.Changeset.for_update(:generate_meeting, %{week_date: SgAdmin.LocalDate.today()}, authorize?: false)
 |> Ash.update!()
 
 # --- Tareas: una vencida y otra próxima sobre la persona 3 -------------------------
-today = Date.utc_today()
+today = SgAdmin.LocalDate.today()
 
 for %{leader: leader, target: target} <- cast do
   SgAdmin.FollowUp.add_activity_task!(

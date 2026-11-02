@@ -409,7 +409,7 @@ end
 
 # Last 4 Wednesdays (grupos_pequenos' weekday), oldest first.
 alert_weeks =
-  Date.beginning_of_week(Date.add(Date.utc_today(), -7))
+  Date.beginning_of_week(Date.add(SgAdmin.LocalDate.today(), -7))
   |> then(fn base -> for i <- 3..0//-1, do: Date.add(base, -7 * i) end)
 
 # Gets-or-creates the org-scoped Meeting for that week and attaches every

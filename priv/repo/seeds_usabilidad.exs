@@ -131,13 +131,13 @@ small_groups_event =
   |> Ash.read_one!(authorize?: false)
 
 small_groups_event
-|> Ash.Changeset.for_update(:generate_meeting, %{week_date: Date.utc_today()}, authorize?: false)
+|> Ash.Changeset.for_update(:generate_meeting, %{week_date: SgAdmin.LocalDate.today()}, authorize?: false)
 |> Ash.update!()
 
 # --- Tareas de Juan Pérez (T5) ----------------------------------------------------
 juan = user_named.("juan.perez@example.com")
 juan_profile = profile_named.("Juan Pérez")
-today = Date.utc_today()
+today = SgAdmin.LocalDate.today()
 
 SgAdmin.FollowUp.add_activity_task!(
   %{
