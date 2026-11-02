@@ -128,12 +128,18 @@ defmodule SgAdminWeb.ProfileLive do
         {:noreply, socket}
 
       trimmed ->
-        attrs = %{
-          kind: String.to_existing_atom(kind),
-          body: trimmed,
-          profile_id: socket.assigns.profile.id,
-          participant_ids: params["participant_ids"] || []
-        }
+        attrs =
+          %{
+            kind: String.to_existing_atom(kind),
+            body: trimmed,
+            profile_id: socket.assigns.profile.id,
+            participant_ids: params["participant_ids"] || []
+          }
+          |> then(
+            &if blank_to_nil(params["occurred_on"]),
+              do: Map.put(&1, :occurred_on, params["occurred_on"]),
+              else: &1
+          )
 
         FollowUp.log_activity!(attrs, actor: socket.assigns.current_user)
 
@@ -383,7 +389,7 @@ defmodule SgAdminWeb.ProfileLive do
         %{
           id: activity.id,
           pending_task?: activity.kind == :task and activity.status == :pending,
-          at: DateTime.to_date(activity.inserted_at),
+          at: activity.occurred_on,
           author: ActivityLabels.author(activity),
           body: activity.body,
           tag: ActivityLabels.tag(activity)

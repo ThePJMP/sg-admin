@@ -387,7 +387,7 @@ defmodule SgAdminWeb.HomeComponents do
             · {with_line(activity, @me)}
           </span>
           <span class="text-xs text-base-content/70">
-            · {SgAdminWeb.Helpers.EsDate.short(SgAdmin.LocalDate.from_utc(activity.inserted_at))}
+            · {SgAdminWeb.Helpers.EsDate.short(activity.occurred_on)}
           </span>
         </div>
         <p :if={activity.body} class="mt-0.5 truncate text-xs text-base-content/70">

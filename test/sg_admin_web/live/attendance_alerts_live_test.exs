@@ -182,6 +182,67 @@ defmodule SgAdminWeb.AttendanceAlertsLiveTest do
     assert length(contacts) == 1
   end
 
+  test "a contact can be logged for an earlier day and keeps that day", %{conn: conn} do
+    %{leader: leader, ana: ana} = disconnecting_setup()
+    two_days_ago = Date.add(SgAdmin.LocalDate.today(), -2)
+
+    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/alerts")
+
+    view |> element("button", "Registrar contacto") |> render_click()
+
+    view
+    |> form("form[phx-submit='log-contact']", %{kind: "call", occurred_on: two_days_ago})
+    |> render_submit()
+
+    [contact] =
+      SgAdmin.FollowUp.Activity
+      |> Ash.Query.filter(profile_id == ^ana.profile_id and kind == :call)
+      |> Ash.read!(authorize?: false)
+
+    assert contact.occurred_on == two_days_ago
+    assert has_element?(view, "p", "Contactado el")
+  end
+
+  test "a contact older than the alert window no longer silences the alert", %{conn: conn} do
+    %{leader: leader, ana: ana} = disconnecting_setup()
+    long_ago = Date.add(SgAdmin.LocalDate.today(), -120)
+
+    SgAdmin.FollowUp.log_activity!(
+      %{kind: :call, profile_id: ana.profile_id, occurred_on: long_ago},
+      actor: leader
+    )
+
+    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/alerts")
+
+    assert has_element?(view, "button", "Registrar contacto")
+    assert has_element?(view, "p", "Llamar esta semana.")
+  end
+
+  test "an activity cannot be logged for a future day" do
+    %{leader: leader, ana: ana} = disconnecting_setup()
+    tomorrow = Date.add(SgAdmin.LocalDate.today(), 1)
+
+    assert {:error, error} =
+             SgAdmin.FollowUp.log_activity(
+               %{kind: :visit, profile_id: ana.profile_id, occurred_on: tomorrow},
+               actor: leader
+             )
+
+    assert Exception.message(error) =~ "fecha futura"
+  end
+
+  test "occurred_on defaults to today when no day is given" do
+    %{leader: leader, ana: ana} = disconnecting_setup()
+
+    activity =
+      SgAdmin.FollowUp.log_activity!(
+        %{kind: :call, profile_id: ana.profile_id},
+        actor: leader
+      )
+
+    assert activity.occurred_on == SgAdmin.LocalDate.today()
+  end
+
   test "Hoy offers WhatsApp and Llamar on each alert, logs the contact and can undo it",
        %{conn: conn} do
     %{leader: leader, ana: ana} = disconnecting_setup()

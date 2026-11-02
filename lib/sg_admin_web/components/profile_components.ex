@@ -160,6 +160,17 @@ defmodule SgAdminWeb.ProfileComponents do
             Registra una visita que ya hiciste. Para acordarte de una futura, elige «Recordatorio».
           </p>
           <div :if={@note_kind in [:call, :visit, :message]} class="flex flex-col gap-1">
+            <label for="note-occurred-on" class="text-[11px] text-base-content/70">¿Cuándo fue?</label>
+            <input
+              id="note-occurred-on"
+              type="date"
+              name="occurred_on"
+              value={SgAdmin.LocalDate.today()}
+              max={SgAdmin.LocalDate.today()}
+              class="w-fit rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-1.5 text-[13px]"
+            />
+          </div>
+          <div :if={@note_kind in [:call, :visit, :message]} class="flex flex-col gap-1">
             <label class="text-[11px] text-base-content/70">¿Quién participó?</label>
             <select
               name="participant_ids[]"

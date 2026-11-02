@@ -387,6 +387,28 @@ defmodule SgAdminWeb.ProfileLiveTest do
       assert pid == ana.id
     end
 
+    test "a visit can be registered for an earlier day, and a note has no date field", %{
+      conn: conn
+    } do
+      %{view: view} = leader_viewing_ana!(conn)
+      three_days_ago = Date.add(SgAdmin.LocalDate.today(), -3)
+
+      view |> element("button", "Registrar una visita") |> render_click()
+      assert has_element?(view, "form[phx-submit='add_note'] input[name='occurred_on']")
+
+      view
+      |> form("form[phx-submit='add_note']", %{
+        body: "Fui a su casa el domingo.",
+        occurred_on: three_days_ago
+      })
+      |> render_submit()
+
+      assert [%{occurred_on: ^three_days_ago}] = activities(:visit)
+
+      view |> element("button", "Agregar una nota") |> render_click()
+      refute has_element?(view, "form[phx-submit='add_note'] input[name='occurred_on']")
+    end
+
     test "«Registrar una llamada» abre el formulario ya como llamada", %{conn: conn} do
       %{view: view} = leader_viewing_ana!(conn)
 

@@ -155,6 +155,11 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
     attrs =
       %{kind: kind, profile_id: profile_id, participant_ids: participant_ids}
       |> then(&if body == "", do: &1, else: Map.put(&1, :body, body))
+      |> then(
+        &if blank_to_nil(params["occurred_on"]),
+          do: Map.put(&1, :occurred_on, params["occurred_on"]),
+          else: &1
+      )
 
     case FollowUp.log_activity(attrs, actor: socket.assigns.current_user) do
       {:ok, activity} ->
@@ -296,7 +301,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
   defp recent_activities([], _window_weeks), do: %{}
 
   defp recent_activities(profile_ids, window_weeks) do
-    cutoff = DateTime.add(DateTime.utc_now(), -window_weeks * 7 * 24 * 3600, :second)
+    cutoff = Date.add(SgAdmin.LocalDate.today(), -window_weeks * 7)
 
     FollowUp.list_activities!(
       authorize?: false,
@@ -304,9 +309,9 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
         filter: [
           profile_id: [in: profile_ids],
           kind: [in: [:call, :visit, :message]],
-          inserted_at: [greater_than_or_equal: cutoff]
+          occurred_on: [greater_than_or_equal: cutoff]
         ],
-        sort: [inserted_at: :desc],
+        sort: [occurred_on: :desc, inserted_at: :desc],
         load: [:created_by]
       ]
     )

@@ -385,7 +385,7 @@ defmodule SgAdminWeb.AlertsComponents do
         class="whitespace-nowrap rounded-[7px] border border-base-300 bg-base-200 px-2.5 py-1.5 text-xs font-semibold text-base-content/70"
         title={@contact.created_by && "por #{@contact.created_by.name}"}
       >
-        {@contact.body || "Contacto"} · {EsDate.short(DateTime.to_date(@contact.inserted_at))}
+        {@contact.body || "Contacto"} · {EsDate.short(@contact.occurred_on)}
       </span>
       <button
         :if={@contact && MapSet.member?(@undoable, @contact.id)}
@@ -473,6 +473,17 @@ defmodule SgAdminWeb.AlertsComponents do
         <option value="visit">Visita</option>
         <option value="message">Mensaje</option>
       </select>
+      <%!-- phx-update="ignore" for the same reason as the select above --%>
+      <input
+        id={"contact-date-#{@profile.id}"}
+        phx-update="ignore"
+        type="date"
+        name="occurred_on"
+        value={SgAdmin.LocalDate.today()}
+        max={SgAdmin.LocalDate.today()}
+        aria-label="Fecha del contacto"
+        class="input input-xs w-auto rounded-[7px]"
+      />
       <textarea
         id={"contact-body-#{@profile.id}"}
         phx-update="ignore"
@@ -628,9 +639,9 @@ defmodule SgAdminWeb.AlertsComponents do
 
   # Once someone logged a contact the first-contact advice is stale: say it was
   # done and what is left to watch.
-  defp action_line(_level, %{inserted_at: contacted_at}),
+  defp action_line(_level, %{occurred_on: contacted_on}),
     do:
-      "Contactado el #{EsDate.short(DateTime.to_date(contacted_at))}. " <>
+      "Contactado el #{EsDate.short(contacted_on)}. " <>
         "Ver si asiste la próxima semana."
 
   defp action_line(:disconnecting, nil), do: "Llamar esta semana."

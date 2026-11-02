@@ -25,6 +25,9 @@ defmodule SgAdmin.FollowUp.Activity do
   alert the same way `AttendanceContact` used to — that suppression lives
   in the LiveView layer, not here.
 
+  `occurred_on` is the day it happened (default today); `inserted_at` is only
+  when it was registered.
+
   `created_by_id` (who *registered* the activity) is distinct from
   `participants` (who was actually there — a leader visiting with their
   sub-leader, say). `log`/`add_task` take an optional `participant_ids`
@@ -58,9 +61,10 @@ defmodule SgAdmin.FollowUp.Activity do
 
     create :log do
       description "note/call/visit/message — a record of something that already happened."
-      accept [:kind, :body, :profile_id, :group_id, :event_id]
+      accept [:kind, :body, :occurred_on, :profile_id, :group_id, :event_id]
       argument :participant_ids, {:array, :uuid}
       validate one_of(:kind, [:note, :call, :visit, :message])
+      validate SgAdmin.FollowUp.Validations.NotInFuture
       validate {SgAdmin.FollowUp.Validations.ParticipantsInScope, argument: :participant_ids}
       change SgAdmin.FollowUp.Changes.StampActivityAuthor
       change SgAdmin.FollowUp.Changes.AttachActivityParticipants
@@ -241,6 +245,15 @@ defmodule SgAdmin.FollowUp.Activity do
     end
 
     attribute :due_on, :date, public?: true
+
+    # The local day it happened. Defaults to today; `:log` accepts an earlier
+    # day for a call or visit registered afterwards. Everything that shows or
+    # filters "when" reads this, not `inserted_at` (when it was typed in).
+    attribute :occurred_on, :date do
+      allow_nil? false
+      default &SgAdmin.LocalDate.today/0
+      public? true
+    end
 
     attribute :status, :atom do
       constraints one_of: [:pending, :done, :cancelled]
