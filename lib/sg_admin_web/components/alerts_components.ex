@@ -7,7 +7,7 @@ defmodule SgAdminWeb.AlertsComponents do
   """
   use SgAdminWeb, :html
 
-  alias SgAdminWeb.ContactLinks
+  alias SgAdminWeb.Components.ContactPanel
   alias SgAdminWeb.Helpers.EsDate
 
   @doc "The active alert rule and the link to configure it."
@@ -151,15 +151,12 @@ defmodule SgAdminWeb.AlertsComponents do
   @doc "People who need a contact now, with reason, action and owner."
   attr :alerts, :any, required: true
   attr :assignable_leaders, :any, required: true
-  attr :contact_form_for, :any, required: true
-  attr :participant_extras, :map, default: %{}
   attr :absence_track, :map, default: nil
   attr :absence_cases, :map, default: %{}
-  attr :participant_results, :list, default: []
   attr :contacted, :any, required: true
   attr :current_profile, :any, required: true
+  attr :actor, :any, required: true
   attr :follow_up_owners, :any, required: true
-  attr :undoable, :any, required: true
   # The group name only says something when the scope spans several groups.
   attr :show_group?, :boolean, default: true
 
@@ -174,57 +171,60 @@ defmodule SgAdminWeb.AlertsComponents do
       <div
         :for={alert <- @alerts}
         class={[
-          "flex flex-wrap items-start gap-x-3 gap-y-2.5 border-b border-base-200 px-4 py-3 2xl:flex-nowrap",
+          "flex gap-x-3 border-b border-base-200 px-4 py-3",
           Map.has_key?(@contacted, alert.profile.id) && "bg-base-200"
         ]}
       >
         <span class={["mt-1.5 size-2.5 flex-none rounded-full", signal_dot(alert.level)]}></span>
 
-        <div class="min-w-0 flex-1 basis-[calc(100%-1.5rem)] 2xl:basis-auto">
-          <div class="flex flex-wrap items-center gap-2">
-            <.link
-              navigate={~p"/profiles/#{alert.profile.id}"}
-              class="text-[13px] font-semibold underline decoration-base-content/30 decoration-dotted underline-offset-4 hover:text-primary"
-            >
-              {alert.profile.name}
-            </.link>
-            <span class={[
-              "rounded-full px-2 py-0.5 text-[10px] font-semibold",
-              signal_tag_class(alert.level)
-            ]}>
-              {signal_label(alert.level)}
-            </span>
-            <span :if={@show_group?} class="text-xs text-base-content/70">
-              {alert.membership.group.name}
-            </span>
+        <div class="flex min-w-0 flex-1 flex-col gap-2.5">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <.link
+                navigate={~p"/profiles/#{alert.profile.id}"}
+                class="text-[13px] font-semibold underline decoration-base-content/30 decoration-dotted underline-offset-4 hover:text-primary"
+              >
+                {alert.profile.name}
+              </.link>
+              <span class={[
+                "rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                signal_tag_class(alert.level)
+              ]}>
+                {signal_label(alert.level)}
+              </span>
+              <span :if={@show_group?} class="text-xs text-base-content/70">
+                {alert.membership.group.name}
+              </span>
+            </div>
+            <p class="mt-0.5 text-[13px] leading-normal">{alert_reason(alert)}</p>
+            <p class="mt-0.5 text-xs text-base-content/70">
+              {action_line(alert.level, @contacted[alert.profile.id])}
+            </p>
           </div>
-          <p class="mt-0.5 text-[13px] leading-normal">{alert_reason(alert)}</p>
-          <p class="mt-0.5 text-xs text-base-content/70">
-            {action_line(alert.level, @contacted[alert.profile.id])}
-          </p>
-        </div>
 
-        <.contact_actions
-          profile={alert.profile}
-          group_name={alert.membership.group.name}
-          leader_name={@current_profile.name}
-          current_profile={@current_profile}
-          assignable_leaders={@assignable_leaders}
-          contact={@contacted[alert.profile.id]}
-          contact_form_for={@contact_form_for}
-          participant_extras={@participant_extras}
-          absence_track={@absence_track}
-          absence_case={@absence_cases[alert.profile.id]}
-          participant_results={@participant_results}
-          undoable={@undoable}
-        />
-        <.follow_up_owner_picker
-          form_id={"alert-owner-#{alert.profile.id}"}
-          profile_id={alert.profile.id}
-          owner={@follow_up_owners[alert.profile.id]}
-          assignable_leaders={@assignable_leaders}
-          current_profile={@current_profile}
-        />
+          <.live_component
+            module={ContactPanel}
+            id={"contact-alert-#{alert.profile.id}"}
+            profile={alert.profile}
+            actor={@actor}
+            current_profile={@current_profile}
+            group_name={alert.membership.group.name}
+            contact={@contacted[alert.profile.id]}
+            assignable_leaders={@assignable_leaders}
+          />
+          <.case_actions
+            profile_id={alert.profile.id}
+            absence_track={@absence_track}
+            absence_case={@absence_cases[alert.profile.id]}
+          />
+          <.follow_up_owner_picker
+            form_id={"alert-owner-#{alert.profile.id}"}
+            profile_id={alert.profile.id}
+            owner={@follow_up_owners[alert.profile.id]}
+            assignable_leaders={@assignable_leaders}
+            current_profile={@current_profile}
+          />
+        </div>
       </div>
 
       <p :if={@alerts == []} class="px-4 py-8 text-center text-sm text-base-content/70">
@@ -236,16 +236,13 @@ defmodule SgAdminWeb.AlertsComponents do
 
   @doc "People away for a while whose leader is already on it."
   attr :assignable_leaders, :any, required: true
-  attr :contact_form_for, :any, required: true
-  attr :participant_extras, :map, default: %{}
   attr :absence_track, :map, default: nil
   attr :absence_cases, :map, default: %{}
-  attr :participant_results, :list, default: []
   attr :contacted, :any, required: true
   attr :current_profile, :any, required: true
+  attr :actor, :any, required: true
   attr :follow_up_owners, :any, required: true
   attr :followups, :any, required: true
-  attr :undoable, :any, required: true
   # The group name only says something when the scope spans several groups.
   attr :show_group?, :boolean, default: true
 
@@ -264,47 +261,50 @@ defmodule SgAdminWeb.AlertsComponents do
 
       <div
         :for={f <- @followups}
-        class="flex flex-wrap items-start gap-x-3 gap-y-2.5 border-b border-base-200 px-4 py-3 last:border-b-0 2xl:flex-nowrap"
+        class="flex gap-x-3 border-b border-base-200 px-4 py-3 last:border-b-0"
       >
         <span class="mt-1.5 size-2.5 flex-none rounded-full bg-[#bab6b6]"></span>
 
-        <div class="min-w-0 flex-1 basis-[calc(100%-1.5rem)] 2xl:basis-auto">
-          <div class="flex flex-wrap items-center gap-2">
-            <.link
-              navigate={~p"/profiles/#{f.profile.id}"}
-              class="text-[13px] font-semibold underline decoration-base-content/30 decoration-dotted underline-offset-4 hover:text-primary"
-            >
-              {f.profile.name}
-            </.link>
-            <span :if={@show_group?} class="text-xs text-base-content/70">
-              {f.membership.group.name}
-            </span>
+        <div class="flex min-w-0 flex-1 flex-col gap-2.5">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <.link
+                navigate={~p"/profiles/#{f.profile.id}"}
+                class="text-[13px] font-semibold underline decoration-base-content/30 decoration-dotted underline-offset-4 hover:text-primary"
+              >
+                {f.profile.name}
+              </.link>
+              <span :if={@show_group?} class="text-xs text-base-content/70">
+                {f.membership.group.name}
+              </span>
+            </div>
+            <p class="mt-0.5 text-[13px] leading-normal">{followup_reason(f)}</p>
+            <p class="mt-0.5 text-xs text-base-content/70">{followup_action(f)}</p>
           </div>
-          <p class="mt-0.5 text-[13px] leading-normal">{followup_reason(f)}</p>
-          <p class="mt-0.5 text-xs text-base-content/70">{followup_action(f)}</p>
-        </div>
 
-        <.contact_actions
-          profile={f.profile}
-          group_name={f.membership.group.name}
-          leader_name={@current_profile.name}
-          current_profile={@current_profile}
-          assignable_leaders={@assignable_leaders}
-          contact={@contacted[f.profile.id]}
-          contact_form_for={@contact_form_for}
-          participant_extras={@participant_extras}
-          absence_track={@absence_track}
-          absence_case={@absence_cases[f.profile.id]}
-          participant_results={@participant_results}
-          undoable={@undoable}
-        />
-        <.follow_up_owner_picker
-          form_id={"followup-owner-#{f.profile.id}"}
-          profile_id={f.profile.id}
-          owner={@follow_up_owners[f.profile.id]}
-          assignable_leaders={@assignable_leaders}
-          current_profile={@current_profile}
-        />
+          <.live_component
+            module={ContactPanel}
+            id={"contact-followup-#{f.profile.id}"}
+            profile={f.profile}
+            actor={@actor}
+            current_profile={@current_profile}
+            group_name={f.membership.group.name}
+            contact={@contacted[f.profile.id]}
+            assignable_leaders={@assignable_leaders}
+          />
+          <.case_actions
+            profile_id={f.profile.id}
+            absence_track={@absence_track}
+            absence_case={@absence_cases[f.profile.id]}
+          />
+          <.follow_up_owner_picker
+            form_id={"followup-owner-#{f.profile.id}"}
+            profile_id={f.profile.id}
+            owner={@follow_up_owners[f.profile.id]}
+            assignable_leaders={@assignable_leaders}
+            current_profile={@current_profile}
+          />
+        </div>
       </div>
     </div>
     """
@@ -372,71 +372,15 @@ defmodule SgAdminWeb.AlertsComponents do
   defp owner_label(%{id: id}, %{id: id}), do: "Yo mismo"
   defp owner_label(owner, _current_profile), do: owner.name
 
-  # Shared between the alerts list and the followups lane: the "already
-  # contacted" chip (+ same-session "Deshacer"), the "Registrar contacto"
-  # button, and the inline mini-form it opens — keyed by `profile_id` so
-  # both lists can drive the same `open-contact-form`/`log-contact`/
-  # `undo-contact` handlers.
-  def contact_actions(assigns) do
+  # The follow-up case of an absence, next to the contact panel: the case it
+  # already has, or the link that opens one.
+  attr :profile_id, :string, required: true
+  attr :absence_track, :map, default: nil
+  attr :absence_case, :map, default: nil
+
+  def case_actions(assigns) do
     ~H"""
-    <div class="mt-1 flex w-full flex-wrap items-center gap-1.5 pl-5.5 lg:mt-0 lg:w-auto lg:flex-none lg:pl-0">
-      <span
-        :if={@contact}
-        class="whitespace-nowrap rounded-[7px] border border-base-300 bg-base-200 px-2.5 py-1.5 text-xs font-semibold text-base-content/70"
-        title={@contact.created_by && "por #{@contact.created_by.name}"}
-      >
-        {@contact.body || "Contacto"} · {EsDate.short(@contact.occurred_on)}
-      </span>
-      <button
-        :if={@contact && MapSet.member?(@undoable, @contact.id)}
-        type="button"
-        phx-click="undo-contact"
-        phx-value-activity={@contact.id}
-        class="whitespace-nowrap rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-1.5 text-xs font-semibold text-base-content/70 hover:bg-base-200"
-      >
-        Deshacer
-      </button>
-      <a
-        :if={!@contact && is_binary(@profile.phone)}
-        href={
-          ContactLinks.whatsapp(@profile.phone, :first_contact, %{
-            name: @profile.first_name || @profile.name,
-            leader: @leader_name,
-            group: @group_name
-          })
-        }
-        target="_blank"
-        rel="noopener noreferrer"
-        id={"wa-#{@profile.id}"}
-        data-profile={@profile.id}
-        data-body={"WhatsApp · #{ContactLinks.template(:first_contact)}"}
-        phx-hook=".LogWhatsappContact"
-        class="whitespace-nowrap rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-1.5 text-xs font-semibold text-base-content/70 hover:bg-base-200"
-      >
-        WhatsApp
-      </a>
-      <script :type={Phoenix.LiveView.ColocatedHook} name=".LogWhatsappContact">
-        export default {
-          mounted() {
-            this.el.addEventListener("click", () => {
-              this.pushEvent("log-contact", {
-                profile: this.el.dataset.profile,
-                kind: "message",
-                body: this.el.dataset.body
-              })
-            })
-          }
-        }
-      </script>
-      <button
-        :if={!@contact && @contact_form_for != @profile.id}
-        type="button"
-        phx-click="open-contact-form"
-        phx-value-profile={@profile.id}
-        class="whitespace-nowrap rounded-[7px] border border-primary bg-primary px-2.5 py-1.5 text-xs font-semibold text-primary-content hover:bg-primary/90"
-      >
-        Registrar contacto
-      </button>
+    <div :if={@absence_case || @absence_track} class="flex flex-wrap items-center gap-x-4">
       <.link
         :if={@absence_case}
         navigate={~p"/consolidation/cases/#{@absence_case.id}"}
@@ -445,128 +389,16 @@ defmodule SgAdminWeb.AlertsComponents do
         En seguimiento · {@absence_case.stage.name} ›
       </.link>
       <button
-        :if={@absence_track && !@absence_case && @contact_form_for != @profile.id}
+        :if={@absence_track && !@absence_case}
         type="button"
         phx-click="open-case"
-        phx-value-profile={@profile.id}
+        phx-value-profile={@profile_id}
         class="link inline-flex min-h-9 items-center whitespace-nowrap px-1 text-xs font-semibold text-base-content/70"
       >
         Abrir seguimiento
       </button>
     </div>
-
-    <form
-      :if={!@contact && @contact_form_for == @profile.id}
-      phx-submit="log-contact"
-      class="mt-1 flex w-full flex-wrap items-center gap-1.5 pl-5.5"
-    >
-      <input type="hidden" name="profile" value={@profile.id} />
-      <%!-- phx-update="ignore": searching participants re-renders this form and must not wipe what was typed --%>
-      <select
-        id={"contact-kind-#{@profile.id}"}
-        phx-update="ignore"
-        aria-label="Tipo de contacto"
-        name="kind"
-        class="select select-xs rounded-[7px]"
-      >
-        <option value="call">Llamada</option>
-        <option value="visit">Visita</option>
-        <option value="message">Mensaje</option>
-      </select>
-      <%!-- phx-update="ignore" for the same reason as the select above --%>
-      <input
-        id={"contact-date-#{@profile.id}"}
-        phx-update="ignore"
-        type="date"
-        name="occurred_on"
-        value={SgAdmin.LocalDate.today()}
-        max={SgAdmin.LocalDate.today()}
-        aria-label="Fecha del contacto"
-        class="input input-xs w-auto rounded-[7px]"
-      />
-      <textarea
-        id={"contact-body-#{@profile.id}"}
-        phx-update="ignore"
-        name="body"
-        rows="2"
-        placeholder="¿Qué pasó? ¿Qué sigue? (opcional)"
-        class="field-sizing-content min-h-14 w-full rounded-[7px] border border-base-300 bg-base-100 px-2 py-1.5 text-sm"
-      ></textarea>
-      <fieldset class="flex w-full flex-wrap items-center gap-1.5">
-        <legend class="mb-1 text-xs text-base-content/70">¿Quién participó?</legend>
-        <%!-- «Yo mismo» and the picked extras travel as hidden inputs; the chips only toggle server state --%>
-        <input
-          id={"participant-me-#{@profile.id}"}
-          type="hidden"
-          name="participant_ids[]"
-          value={@current_profile.id}
-        />
-        <input
-          :for={{id, _} <- @participant_extras}
-          id={"participant-#{@profile.id}-#{id}"}
-          type="hidden"
-          name="participant_ids[]"
-          value={id}
-        />
-        <span class="rounded-full border border-primary bg-primary px-3 py-1.5 text-xs font-semibold text-primary-content">
-          ✓ Yo mismo
-        </span>
-        <.participant_chip
-          :for={p <- participant_chips(@current_profile, @assignable_leaders, @participant_extras)}
-          person={p}
-          on?={Map.has_key?(@participant_extras, p.id)}
-        />
-        <input
-          id={"participant-query-#{@profile.id}"}
-          type="search"
-          name="participant_query"
-          phx-change="search-participant"
-          phx-debounce="300"
-          autocomplete="off"
-          placeholder="+ Añadir a otra persona"
-          aria-label="Buscar persona para añadir como participante"
-          class="min-w-40 flex-1 rounded-full border border-base-300 bg-base-100 px-3 py-1.5 text-xs"
-        />
-        <div :if={@participant_results != []} class="flex w-full flex-wrap gap-1.5">
-          <.participant_chip :for={p <- @participant_results} person={p} on?={false} />
-        </div>
-      </fieldset>
-      <button type="submit" class="btn btn-xs btn-primary rounded-[7px]">Guardar</button>
-      <button type="button" phx-click="cancel-contact-form" class="btn btn-xs btn-ghost rounded-[7px]">
-        Cancelar
-      </button>
-    </form>
     """
-  end
-
-  attr :person, :map, required: true
-  attr :on?, :boolean, required: true
-
-  defp participant_chip(assigns) do
-    ~H"""
-    <button
-      type="button"
-      phx-click="toggle-participant"
-      phx-value-id={@person.id}
-      phx-value-name={@person.name}
-      aria-pressed={to_string(@on?)}
-      class={[
-        "rounded-full border px-3 py-1.5 text-xs font-semibold",
-        (@on? && "border-primary bg-primary text-primary-content") ||
-          "border-base-300 text-base-content/70"
-      ]}
-    >
-      {(@on? && "✓ ") || ""}{@person.name}
-    </button>
-    """
-  end
-
-  # Leaders of the actor's tree first, then picked outsiders (found by search).
-  defp participant_chips(me, leaders, extras) do
-    leaders = Enum.reject(leaders, &(&1.id == me.id))
-    known = MapSet.new(leaders, & &1.id)
-    outsiders = for {id, name} <- extras, id not in known, do: %{id: id, name: name}
-    leaders ++ Enum.sort_by(outsiders, & &1.name)
   end
 
   def people(1), do: "1 persona"

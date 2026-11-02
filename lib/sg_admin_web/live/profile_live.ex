@@ -30,9 +30,7 @@ defmodule SgAdminWeb.ProfileLive do
      socket
      |> assign(
        editing: false,
-       adding_note?: false,
        adding_household?: false,
-       note_kind: :note,
        profile: profile,
        attendance: PersonAttendance.by_event(profile.id, actor),
        page_title: profile.name
@@ -45,17 +43,6 @@ defmodule SgAdminWeb.ProfileLive do
 
   def handle_event("edit", _params, socket), do: {:noreply, assign(socket, editing: true)}
   def handle_event("cancel_edit", _params, socket), do: {:noreply, assign(socket, editing: false)}
-
-  # `kind` abre el formulario ya con ese tipo: «Registrar una llamada», «Dejar un
-  # recordatorio», etc. Sin `kind` (o con uno desconocido) es una nota.
-  @note_kinds ~w(note call visit message task)
-
-  def handle_event("toggle_note_form", params, socket) do
-    kind =
-      if params["kind"] in @note_kinds, do: String.to_existing_atom(params["kind"]), else: :note
-
-    {:noreply, assign(socket, adding_note?: !socket.assigns.adding_note?, note_kind: kind)}
-  end
 
   def handle_event("complete-task", %{"activity" => activity_id}, socket) do
     actor = socket.assigns.current_user
@@ -87,67 +74,6 @@ defmodule SgAdminWeb.ProfileLive do
       {:noreply, socket |> put_flash(:info, "Convertido a miembro.") |> assign_memberships()}
     else
       _ -> {:noreply, put_flash(socket, :error, "No se pudo convertir a miembro.")}
-    end
-  end
-
-  def handle_event("note_kind_changed", %{"kind" => kind}, socket) do
-    {:noreply, assign(socket, note_kind: String.to_existing_atom(kind))}
-  end
-
-  def handle_event("add_note", %{"kind" => "task", "body" => body} = params, socket) do
-    case String.trim(body) do
-      "" ->
-        {:noreply, socket}
-
-      trimmed ->
-        attrs = %{
-          body: trimmed,
-          profile_id: socket.assigns.profile.id,
-          due_on: blank_to_nil(params["due_on"]),
-          assigned_to_id: blank_to_nil(params["assigned_to_id"]),
-          participant_ids: params["participant_ids"] || []
-        }
-
-        case FollowUp.add_activity_task(attrs, actor: socket.assigns.current_user) do
-          {:ok, _} ->
-            {:noreply,
-             socket
-             |> assign(adding_note?: false, note_kind: :note)
-             |> put_flash(:info, "Tarea creada.")
-             |> assign_notes()}
-
-          {:error, _} ->
-            {:noreply, put_flash(socket, :error, "No se pudo crear la tarea.")}
-        end
-    end
-  end
-
-  def handle_event("add_note", %{"kind" => kind, "body" => body} = params, socket) do
-    case String.trim(body) do
-      "" ->
-        {:noreply, socket}
-
-      trimmed ->
-        attrs =
-          %{
-            kind: String.to_existing_atom(kind),
-            body: trimmed,
-            profile_id: socket.assigns.profile.id,
-            participant_ids: params["participant_ids"] || []
-          }
-          |> then(
-            &if blank_to_nil(params["occurred_on"]),
-              do: Map.put(&1, :occurred_on, params["occurred_on"]),
-              else: &1
-          )
-
-        FollowUp.log_activity!(attrs, actor: socket.assigns.current_user)
-
-        {:noreply,
-         socket
-         |> assign(adding_note?: false, note_kind: :note)
-         |> put_flash(:info, "Actividad registrada.")
-         |> assign_notes()}
     end
   end
 
@@ -271,25 +197,11 @@ defmodule SgAdminWeb.ProfileLive do
     end
   end
 
-  # WhatsApp click-to-chat (ETAPA_9.md §5d): mismo `log-contact` que
-  # `AttendanceAlertsLive`, disparado por el hook `.LogWhatsappContact`.
-  def handle_event("log-contact", %{"profile" => profile_id} = params, socket) do
-    kind = String.to_existing_atom(params["kind"] || "message")
-    body = params["body"]
-
-    case FollowUp.log_activity(%{kind: kind, profile_id: profile_id, body: body},
-           actor: socket.assigns.current_user
-         ) do
-      {:ok, _activity} ->
-        {:noreply,
-         socket
-         |> put_flash(:info, "Contacto registrado.")
-         |> assign_notes()}
-
-      {:error, _} ->
-        {:noreply, put_flash(socket, :error, "No se pudo registrar el contacto.")}
-    end
-  end
+  # The contact panel (WhatsApp / Llamar / notes / reminders) reports here.
+  def handle_info({:contact_panel, _event} = message, socket),
+    do:
+      {:noreply,
+       message |> SgAdminWeb.Components.ContactPanel.handle_message(socket) |> assign_notes()}
 
   # Casos de seguimiento (ETAPA_10.md §6c): los que el actor puede ver
   # (`ActorCanSeeCase`), el no cerrado primero. El responsable se edita aquí
@@ -446,11 +358,12 @@ defmodule SgAdminWeb.ProfileLive do
 
           <%!-- leader notes --%>
           <ProfileComponents.notes_card
-            adding_note?={@adding_note?}
+            actor={@current_user}
             assignable_leaders={@assignable_leaders}
             current_profile={@current_profile}
-            note_kind={@note_kind}
             notes={@notes}
+            profile={@profile}
+            memberships={@memberships}
           />
         </div>
 

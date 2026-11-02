@@ -17,9 +17,11 @@ defmodule SgAdminWeb.HomeLive do
 
   alias SgAdmin.Accounts
   alias SgAdmin.FollowUp
+  alias SgAdmin.FollowUp.RecentContacts
   alias SgAdmin.Groups
   alias SgAdmin.Groups.NetworkAttendancePanel
   alias SgAdmin.Groups.Queries.GroupSubtree
+  alias SgAdminWeb.Components.ContactPanel
   alias SgAdminWeb.HomeComponents
   alias SgAdminWeb.HomeMetricsComponents
 
@@ -64,8 +66,26 @@ defmodule SgAdminWeb.HomeLive do
         compliance_week: parse_date(params["week"])
       )
 
-    {:noreply, assign(socket, panel: panel, view: parse_view(params["view"]))}
+    {:noreply,
+     socket
+     |> assign(panel: panel, view: parse_view(params["view"]))
+     |> assign_contacts()}
   end
+
+  # The contact panel on each alert reports changes here; the contact line
+  # («✓ Llamada · 1 nov · Deshacer») is rebuilt from the same recent-contacts
+  # query Alertas uses.
+  def handle_info({:contact_panel, _event} = message, socket),
+    do: {:noreply, message |> ContactPanel.handle_message(socket) |> assign_contacts()}
+
+  defp assign_contacts(
+         %{assigns: %{panel: %{alerts: %{alerts: alerts, settings: settings}}}} = socket
+       ) do
+    profile_ids = alerts |> Enum.take(3) |> Enum.map(& &1.profile.id)
+    assign(socket, contacted: RecentContacts.by_profile(profile_ids, settings.window_weeks))
+  end
+
+  defp assign_contacts(socket), do: socket
 
   # The mobile bottom nav splits the panel into two tabs ("Hoy" / "Métricas");
   # `?view=metrics` selects the analytics half. Desktop ignores it and shows
@@ -100,40 +120,6 @@ defmodule SgAdminWeb.HomeLive do
       {:noreply, socket}
     else
       {:noreply, push_patch(socket, to: panel_path(socket, week: Date.to_iso8601(week)))}
-    end
-  end
-
-  # WhatsApp / llamada desde una alerta de Hoy: el hook `.LogContact` avisa al
-  # tocar y aquí queda registrada como Activity; «Deshacer» solo en esta sesión.
-  def handle_event("log-contact", %{"profile" => profile_id, "kind" => kind} = params, socket)
-      when kind in ~w(call message) do
-    case FollowUp.log_activity(
-           %{kind: String.to_existing_atom(kind), profile_id: profile_id, body: params["body"]},
-           actor: socket.assigns.current_user
-         ) do
-      {:ok, activity} ->
-        {:noreply,
-         socket
-         |> update(:contacted, &Map.put(&1, profile_id, activity.id))
-         |> put_flash(:info, "Contacto registrado.")}
-
-      {:error, _} ->
-        {:noreply, put_flash(socket, :error, "No se pudo registrar el contacto.")}
-    end
-  end
-
-  def handle_event("undo-contact", %{"profile" => profile_id}, socket) do
-    actor = socket.assigns.current_user
-
-    with activity_id when is_binary(activity_id) <- socket.assigns.contacted[profile_id],
-         {:ok, activity} <- FollowUp.get_activity(activity_id, actor: actor),
-         :ok <- FollowUp.destroy_activity(activity, actor: actor) do
-      {:noreply,
-       socket
-       |> update(:contacted, &Map.delete(&1, profile_id))
-       |> put_flash(:info, "Contacto deshecho.")}
-    else
-      _ -> {:noreply, put_flash(socket, :error, "No se pudo deshacer.")}
     end
   end
 
@@ -320,7 +306,8 @@ defmodule SgAdminWeb.HomeLive do
         <HomeMetricsComponents.alerts_card
           panel={@panel}
           contacted={@contacted}
-          leader_name={@current_profile.name}
+          actor={@current_user}
+          current_profile={@current_profile}
         />
         <HomeComponents.case_inbox_card inbox={@case_inbox} />
         <HomeComponents.pending_tasks_card tasks={@pending_tasks} />

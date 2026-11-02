@@ -13,20 +13,22 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
   `watch_newcomers?` un carril aparte de recién llegados que ya faltaron dos
   veces (PLAN.md Etapa 7).
 
-  "Registrar contacto" logs an `Activity` (`kind: :call/:visit/:message`,
+  Contacting someone logs an `Activity` (`kind: :call/:visit/:message`,
   `design_handoff_asistencia/ETAPA_8.md` §4c), which flips the row to
   attended for the current window — that's what makes this a tool and not
-  just a board. Deletable in the same session only (`@undoable`) — once the
-  page reloads or the leader navigates away, it's a fact like any other.
+  just a board. The buttons and the form are `SgAdminWeb.Components.ContactPanel`,
+  the same ones Hoy and the profile use; this screen only reloads when the
+  panel reports a change.
   """
   use SgAdminWeb, :live_view
 
   alias SgAdmin.FollowUp
-
+  alias SgAdmin.FollowUp.RecentContacts
   alias SgAdmin.Groups
   alias SgAdmin.Groups.{AttendanceAlerts, AttendanceAlertSettings}
   alias SgAdmin.Groups.Queries.GroupSubtree
   alias SgAdminWeb.AlertsComponents
+  alias SgAdminWeb.Components.ContactPanel
 
   @impl true
   def mount(_params, _session, socket) do
@@ -41,11 +43,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
      |> assign(
        scope_groups: scope_groups,
        admin?: socket.assigns.current_user.admin,
-       page_title: "Alertas",
-       contact_form_for: nil,
-       participant_extras: %{},
-       participant_results: [],
-       undoable: MapSet.new()
+       page_title: "Alertas"
      )
      |> assign_assignable_leaders()
      |> load_alerts()
@@ -119,62 +117,6 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
     end
   end
 
-  def handle_event("open-contact-form", %{"profile" => profile_id}, socket) do
-    {:noreply,
-     assign(socket,
-       contact_form_for: profile_id,
-       participant_extras: %{},
-       participant_results: []
-     )}
-  end
-
-  # Chips are server-tracked (not checkboxes) so a re-render can't drop a pick.
-  def handle_event("toggle-participant", %{"id" => id, "name" => name}, socket) do
-    extras =
-      case socket.assigns.participant_extras do
-        %{^id => _} = extras -> Map.delete(extras, id)
-        extras -> Map.put(extras, id, name)
-      end
-
-    {:noreply, assign(socket, participant_extras: extras, participant_results: [])}
-  end
-
-  def handle_event("search-participant", %{"participant_query" => q}, socket) do
-    {:noreply, assign(socket, participant_results: search_participants(q, socket.assigns))}
-  end
-
-  def handle_event("cancel-contact-form", _params, socket) do
-    {:noreply, assign(socket, contact_form_for: nil)}
-  end
-
-  def handle_event("log-contact", %{"profile" => profile_id} = params, socket) do
-    kind = String.to_existing_atom(params["kind"] || "call")
-    body = params["body"] |> to_string() |> String.trim()
-    participant_ids = params["participant_ids"] || []
-
-    attrs =
-      %{kind: kind, profile_id: profile_id, participant_ids: participant_ids}
-      |> then(&if body == "", do: &1, else: Map.put(&1, :body, body))
-      |> then(
-        &if blank_to_nil(params["occurred_on"]),
-          do: Map.put(&1, :occurred_on, params["occurred_on"]),
-          else: &1
-      )
-
-    case FollowUp.log_activity(attrs, actor: socket.assigns.current_user) do
-      {:ok, activity} ->
-        {:noreply,
-         socket
-         |> update(:undoable, &MapSet.put(&1, activity.id))
-         |> assign(contact_form_for: nil)
-         |> put_flash(:info, "Contacto registrado.")
-         |> load_alerts()}
-
-      {:error, _} ->
-        {:noreply, put_flash(socket, :error, "No se pudo registrar el contacto.")}
-    end
-  end
-
   def handle_event(
         "assign-follow-up-owner",
         %{"profile" => profile_id, "owner_id" => owner_id},
@@ -194,21 +136,9 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
     end
   end
 
-  def handle_event("undo-contact", %{"activity" => activity_id}, socket) do
-    actor = socket.assigns.current_user
-
-    with true <- MapSet.member?(socket.assigns.undoable, activity_id),
-         {:ok, activity} <- FollowUp.get_activity(activity_id, actor: actor),
-         :ok <- FollowUp.destroy_activity(activity, actor: actor) do
-      {:noreply,
-       socket
-       |> update(:undoable, &MapSet.delete(&1, activity_id))
-       |> put_flash(:info, "Contacto deshecho.")
-       |> load_alerts()}
-    else
-      _ -> {:noreply, put_flash(socket, :error, "No se pudo deshacer.")}
-    end
-  end
+  @impl true
+  def handle_info({:contact_panel, _event} = message, socket),
+    do: {:noreply, message |> ContactPanel.handle_message(socket) |> load_alerts()}
 
   # --- data ------------------------------------------------------------
 
@@ -248,10 +178,10 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
     } = AttendanceAlerts.for_groups(group_ids)
 
     profile_ids = Enum.map(alerts, & &1.profile.id)
-    contacted = recent_activities(profile_ids, settings.window_weeks)
+    contacted = RecentContacts.by_profile(profile_ids, settings.window_weeks)
 
     followup_ids = Enum.map(all_followups, & &1.profile.id)
-    followup_contacted = recent_activities(followup_ids, @followup_postpone_weeks)
+    followup_contacted = RecentContacts.by_profile(followup_ids, @followup_postpone_weeks)
     followups = Enum.reject(all_followups, &Map.has_key?(followup_contacted, &1.profile.id))
 
     follow_up_owners = follow_up_owners(Enum.uniq(profile_ids ++ followup_ids))
@@ -297,29 +227,6 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
     assign(socket, absence_track: track, absence_cases: cases)
   end
 
-  # profile_id => most recent contact-kind activity within the alert window
-  defp recent_activities([], _window_weeks), do: %{}
-
-  defp recent_activities(profile_ids, window_weeks) do
-    cutoff = Date.add(SgAdmin.LocalDate.today(), -window_weeks * 7)
-
-    FollowUp.list_activities!(
-      authorize?: false,
-      query: [
-        filter: [
-          profile_id: [in: profile_ids],
-          kind: [in: [:call, :visit, :message]],
-          occurred_on: [greater_than_or_equal: cutoff]
-        ],
-        sort: [occurred_on: :desc, inserted_at: :desc],
-        load: [:created_by]
-      ]
-    )
-    |> Enum.reduce(%{}, fn activity, acc ->
-      Map.put_new(acc, activity.profile_id, activity)
-    end)
-  end
-
   # profile_id => current follow_up_owner Profile (or nil), for the
   # responsable picker on each alert/followup row (ETAPA_9.md §2).
   defp follow_up_owners([]), do: %{}
@@ -331,29 +238,6 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
       load: [:follow_up_owner]
     )
     |> Map.new(&{&1.id, &1.follow_up_owner})
-  end
-
-  # Anyone with a login (church staff can join a visit without belonging to
-  # the group); same pool `ParticipantsInScope` accepts.
-  defp search_participants(q, assigns) do
-    q = String.trim(q)
-
-    if String.length(q) < 2 do
-      []
-    else
-      require Ash.Query
-      pattern = "%" <> String.replace(q, ~w(% _ \\), &("\\" <> &1)) <> "%"
-      taken = [assigns.current_profile.id | Map.keys(assigns.participant_extras)]
-
-      SgAdmin.Accounts.Profile
-      |> Ash.Query.filter(
-        not is_nil(user_id) and id not in ^taken and fragment("? ILIKE ?", name, ^pattern)
-      )
-      |> Ash.Query.sort(:name)
-      |> Ash.Query.limit(5)
-      |> Ash.Query.select([:id, :name])
-      |> Ash.read!(actor: assigns.current_user)
-    end
   end
 
   defp blank_to_nil(""), do: nil
@@ -405,32 +289,26 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
           :if={@tab == :contact}
           alerts={@alerts}
           assignable_leaders={@assignable_leaders}
-          contact_form_for={@contact_form_for}
           contacted={@contacted}
-          participant_extras={@participant_extras}
           absence_track={@absence_track}
           absence_cases={@absence_cases}
-          participant_results={@participant_results}
           current_profile={@current_profile}
           follow_up_owners={@follow_up_owners}
           show_group?={@show_group?}
-          undoable={@undoable}
+          actor={@current_user}
         />
         <%!-- followups: away a while, but the leader is already on it --%>
         <AlertsComponents.followups
           :if={@tab == :followup}
           assignable_leaders={@assignable_leaders}
-          contact_form_for={@contact_form_for}
           contacted={@contacted}
-          participant_extras={@participant_extras}
           absence_track={@absence_track}
           absence_cases={@absence_cases}
-          participant_results={@participant_results}
           current_profile={@current_profile}
           follow_up_owners={@follow_up_owners}
           followups={@followups}
           show_group?={@show_group?}
-          undoable={@undoable}
+          actor={@current_user}
         />
         <AlertsComponents.no_data_list :if={@tab == :no_data} no_data={@no_data} />
       </div>

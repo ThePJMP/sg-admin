@@ -152,24 +152,20 @@ defmodule SgAdminWeb.AttendanceAlertsLiveTest do
 
   test "a leader sees the alerts for their group and can log a contact", %{conn: conn} do
     %{leader: leader, ana: ana} = disconnecting_setup()
+    form = "#contact-alert-#{ana.profile_id}-form"
 
     {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/alerts")
 
     assert has_element?(view, "*", "Ana")
     assert has_element?(view, "*", "Se está desconectando")
-    assert has_element?(view, "button", "Registrar contacto")
+    assert has_element?(view, "button", "Anotar contacto")
     assert has_element?(view, "p", "Llamar esta semana.")
 
-    view
-    |> element("button", "Registrar contacto")
-    |> render_click()
+    view |> element("button", "Anotar contacto") |> render_click()
+    view |> form(form, %{kind: "call"}) |> render_submit()
 
-    view
-    |> form("form[phx-submit='log-contact']", %{kind: "call"})
-    |> render_submit()
-
-    refute has_element?(view, "button", "Registrar contacto")
-    assert has_element?(view, "*", "Contacto ·")
+    refute has_element?(view, "button", "Anotar contacto")
+    assert has_element?(view, "*", "✓ Llamada ·")
     refute has_element?(view, "p", "Llamar esta semana.")
     assert has_element?(view, "p", "Ver si asiste la próxima semana.")
     assert has_element?(view, "button", "Deshacer")
@@ -185,13 +181,16 @@ defmodule SgAdminWeb.AttendanceAlertsLiveTest do
   test "a contact can be logged for an earlier day and keeps that day", %{conn: conn} do
     %{leader: leader, ana: ana} = disconnecting_setup()
     two_days_ago = Date.add(SgAdmin.LocalDate.today(), -2)
+    form = "#contact-alert-#{ana.profile_id}-form"
 
     {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/alerts")
 
-    view |> element("button", "Registrar contacto") |> render_click()
+    view |> element("button", "Anotar contacto") |> render_click()
+    # «Otra fecha» reveals the calendar
+    view |> form(form, %{day: "other"}) |> render_change()
 
     view
-    |> form("form[phx-submit='log-contact']", %{kind: "call", occurred_on: two_days_ago})
+    |> form(form, %{kind: "call", day: "other", occurred_on: two_days_ago})
     |> render_submit()
 
     [contact] =
@@ -201,6 +200,24 @@ defmodule SgAdminWeb.AttendanceAlertsLiveTest do
 
     assert contact.occurred_on == two_days_ago
     assert has_element?(view, "p", "Contactado el")
+  end
+
+  test "«Ayer» logs the contact for yesterday", %{conn: conn} do
+    %{leader: leader, ana: ana} = disconnecting_setup()
+    yesterday = Date.add(SgAdmin.LocalDate.today(), -1)
+
+    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/alerts")
+
+    view |> element("button", "Anotar contacto") |> render_click()
+
+    view
+    |> form("#contact-alert-#{ana.profile_id}-form", %{kind: "visit", day: "yesterday"})
+    |> render_submit()
+
+    assert [%{occurred_on: ^yesterday}] =
+             SgAdmin.FollowUp.Activity
+             |> Ash.Query.filter(profile_id == ^ana.profile_id and kind == :visit)
+             |> Ash.read!(authorize?: false)
   end
 
   test "a contact older than the alert window no longer silences the alert", %{conn: conn} do
@@ -214,7 +231,7 @@ defmodule SgAdminWeb.AttendanceAlertsLiveTest do
 
     {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/alerts")
 
-    assert has_element?(view, "button", "Registrar contacto")
+    assert has_element?(view, "button", "Anotar contacto")
     assert has_element?(view, "p", "Llamar esta semana.")
   end
 
@@ -243,41 +260,69 @@ defmodule SgAdminWeb.AttendanceAlertsLiveTest do
     assert activity.occurred_on == SgAdmin.LocalDate.today()
   end
 
-  test "Hoy offers WhatsApp and Llamar on each alert, logs the contact and can undo it",
-       %{conn: conn} do
-    %{leader: leader, ana: ana} = disconnecting_setup()
-
+  defp give_phone!(profile_id) do
     Profile
-    |> Ash.get!(ana.profile_id, authorize?: false)
+    |> Ash.get!(profile_id, authorize?: false)
     |> Ash.Seed.update!(%{phone: "+5215512345678"})
+  end
+
+  defp logged_contacts(profile_id, kind) do
+    SgAdmin.FollowUp.Activity
+    |> Ash.Query.filter(profile_id == ^profile_id and kind == ^kind)
+    |> Ash.read!(authorize?: false)
+  end
+
+  # Hoy and Alertas render the same contact panel, so the same tap does the
+  # same thing: it logs the contact, the row reads «✓ …» and can be undone.
+  for {screen, path, panel} <- [{"Hoy", "/", "home"}, {"Alertas", "/alerts", "alert"}] do
+    test "#{screen}: WhatsApp and Llamar log the contact in one tap and it can be undone",
+         %{conn: conn} do
+      %{leader: leader, ana: ana} = disconnecting_setup()
+      give_phone!(ana.profile_id)
+      id = "#contact-#{unquote(panel)}-#{ana.profile_id}"
+
+      {:ok, view, _html} = conn |> log_in_user(leader) |> live(unquote(path))
+
+      assert has_element?(view, "#{id}-wa[href^='https://wa.me/5215512345678']")
+      assert has_element?(view, "#{id}-call[href='tel:+5215512345678']")
+      refute has_element?(view, "button", "Anotar contacto")
+
+      view |> element("#{id}-wa") |> render_click()
+
+      assert has_element?(view, id, "✓ Mensaje")
+      refute has_element?(view, "#{id}-wa")
+      assert length(logged_contacts(ana.profile_id, :message)) == 1
+
+      view |> element("#{id} button", "Deshacer") |> render_click()
+
+      assert has_element?(view, "#{id}-wa")
+      assert logged_contacts(ana.profile_id, :message) == []
+    end
+  end
+
+  test "Llamar logs a call", %{conn: conn} do
+    %{leader: leader, ana: ana} = disconnecting_setup()
+    give_phone!(ana.profile_id)
 
     {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/")
 
-    assert has_element?(view, "#home-wa-#{ana.profile_id}[href^='https://wa.me/5215512345678']")
-    assert has_element?(view, "#home-call-#{ana.profile_id}[href='tel:+5215512345678']")
+    view |> element("#contact-home-#{ana.profile_id}-call") |> render_click()
 
-    # the colocated JS hook pushes this when the link is tapped
-    render_hook(view, "log-contact", %{
-      "profile" => ana.profile_id,
-      "kind" => "message",
-      "body" => "WhatsApp · prueba"
-    })
+    assert has_element?(view, "#contact-home-#{ana.profile_id}", "✓ Llamada")
+    assert [%{body: "Llamada"}] = logged_contacts(ana.profile_id, :call)
+  end
 
-    assert has_element?(view, "#home-alert-#{ana.profile_id}", "Contactado")
-    refute has_element?(view, "#home-wa-#{ana.profile_id}")
+  test "a contact logged from Alertas shows on Hoy too (same recent-contact lookup)",
+       %{conn: conn} do
+    %{leader: leader, ana: ana} = disconnecting_setup()
+    give_phone!(ana.profile_id)
+    conn = log_in_user(conn, leader)
 
-    logged = fn ->
-      SgAdmin.FollowUp.Activity
-      |> Ash.Query.filter(profile_id == ^ana.profile_id and kind == :message)
-      |> Ash.read!(authorize?: false)
-    end
+    {:ok, alerts, _html} = live(conn, ~p"/alerts")
+    alerts |> element("#contact-alert-#{ana.profile_id}-call") |> render_click()
 
-    assert length(logged.()) == 1
-
-    view |> element("#home-alert-#{ana.profile_id} button", "Deshacer") |> render_click()
-
-    assert has_element?(view, "#home-wa-#{ana.profile_id}")
-    assert logged.() == []
+    {:ok, home, _html} = live(conn, ~p"/")
+    assert has_element?(home, "#contact-home-#{ana.profile_id}", "✓ Llamada")
   end
 
   test "the owner picker is prominent without an owner and compact once assigned",
@@ -324,14 +369,12 @@ defmodule SgAdminWeb.AttendanceAlertsLiveTest do
     assert has_element?(view, "*", "En seguimiento")
     assert has_element?(view, "*", "Beto")
     assert has_element?(view, "*", "2 semanas sin Culto · enfermedad")
-    assert has_element?(view, "button", "Registrar contacto")
+    assert has_element?(view, "button", "Anotar contacto")
+
+    view |> element("button", "Anotar contacto") |> render_click()
 
     view
-    |> element("button", "Registrar contacto")
-    |> render_click()
-
-    view
-    |> form("form[phx-submit='log-contact']", %{kind: "call"})
+    |> form("#contact-followup-#{beto.profile_id}-form", %{kind: "call"})
     |> render_submit()
 
     refute has_element?(view, "*", "En seguimiento")
