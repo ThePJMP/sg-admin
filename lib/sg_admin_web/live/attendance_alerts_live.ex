@@ -217,6 +217,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
       silent_groups: [],
       contacted: %{},
       follow_up_owners: %{},
+      show_group?: false,
       absence_track: nil,
       absence_cases: %{},
       counts: %{disconnecting: 0, dropped_event: 0, no_data: 0}
@@ -260,6 +261,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
       silent_groups: silent_groups,
       contacted: contacted,
       follow_up_owners: follow_up_owners,
+      show_group?: length(group_ids) > 1,
       counts: %{
         disconnecting: Enum.count(alerts, &(&1.level == :disconnecting)),
         dropped_event: Enum.count(alerts, &(&1.level == :dropped_event)),
@@ -406,6 +408,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
           participant_results={@participant_results}
           current_profile={@current_profile}
           follow_up_owners={@follow_up_owners}
+          show_group?={@show_group?}
           undoable={@undoable}
         />
         <%!-- followups: away a while, but the leader is already on it --%>
@@ -421,6 +424,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
           current_profile={@current_profile}
           follow_up_owners={@follow_up_owners}
           followups={@followups}
+          show_group?={@show_group?}
           undoable={@undoable}
         />
         <AlertsComponents.no_data_list :if={@tab == :no_data} no_data={@no_data} />

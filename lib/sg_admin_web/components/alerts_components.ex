@@ -17,7 +17,10 @@ defmodule SgAdminWeb.AlertsComponents do
 
   def rule_readout(assigns) do
     ~H"""
-    <div class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-base-300 bg-base-100 px-4 py-3 text-xs text-base-content/70">
+    <div class={[
+      "flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-base-300 bg-base-100 px-4 py-3 text-xs text-base-content/70",
+      !@admin? && "max-lg:hidden"
+    ]}>
       <span class="font-semibold text-base-content">
         Alerta tras {@settings.consecutive_absences_threshold} ausencias seguidas
       </span>
@@ -157,6 +160,8 @@ defmodule SgAdminWeb.AlertsComponents do
   attr :current_profile, :any, required: true
   attr :follow_up_owners, :any, required: true
   attr :undoable, :any, required: true
+  # The group name only says something when the scope spans several groups.
+  attr :show_group?, :boolean, default: true
 
   def alert_list(assigns) do
     ~H"""
@@ -189,7 +194,9 @@ defmodule SgAdminWeb.AlertsComponents do
             ]}>
               {signal_label(alert.level)}
             </span>
-            <span class="text-xs text-base-content/70">{alert.membership.group.name}</span>
+            <span :if={@show_group?} class="text-xs text-base-content/70">
+              {alert.membership.group.name}
+            </span>
           </div>
           <p class="mt-0.5 text-[13px] leading-normal">{alert_reason(alert)}</p>
           <p class="mt-0.5 text-xs text-base-content/70">
@@ -239,6 +246,8 @@ defmodule SgAdminWeb.AlertsComponents do
   attr :follow_up_owners, :any, required: true
   attr :followups, :any, required: true
   attr :undoable, :any, required: true
+  # The group name only says something when the scope spans several groups.
+  attr :show_group?, :boolean, default: true
 
   def followups(assigns) do
     ~H"""
@@ -267,7 +276,9 @@ defmodule SgAdminWeb.AlertsComponents do
             >
               {f.profile.name}
             </.link>
-            <span class="text-xs text-base-content/70">{f.membership.group.name}</span>
+            <span :if={@show_group?} class="text-xs text-base-content/70">
+              {f.membership.group.name}
+            </span>
           </div>
           <p class="mt-0.5 text-[13px] leading-normal">{followup_reason(f)}</p>
           <p class="mt-0.5 text-xs text-base-content/70">{followup_action(f)}</p>
@@ -368,7 +379,7 @@ defmodule SgAdminWeb.AlertsComponents do
   # `undo-contact` handlers.
   def contact_actions(assigns) do
     ~H"""
-    <div class="flex w-full flex-wrap gap-1.5 pl-5.5 lg:w-auto lg:flex-none lg:pl-0">
+    <div class="mt-1 flex w-full flex-wrap items-center gap-1.5 pl-5.5 lg:mt-0 lg:w-auto lg:flex-none lg:pl-0">
       <span
         :if={@contact}
         class="whitespace-nowrap rounded-[7px] border border-base-300 bg-base-200 px-2.5 py-1.5 text-xs font-semibold text-base-content/70"
@@ -429,9 +440,9 @@ defmodule SgAdminWeb.AlertsComponents do
       <.link
         :if={@absence_case}
         navigate={~p"/consolidation/cases/#{@absence_case.id}"}
-        class="whitespace-nowrap rounded-[7px] border border-primary/50 bg-primary/10 px-2.5 py-1.5 text-xs font-semibold text-primary"
+        class="inline-flex min-h-9 items-center whitespace-nowrap px-1 text-xs font-semibold text-base-content/70 underline decoration-base-content/30 decoration-dotted underline-offset-4"
       >
-        En seguimiento · {@absence_case.stage.name}
+        En seguimiento · {@absence_case.stage.name} ›
       </.link>
       <button
         :if={@absence_track && !@absence_case && @contact_form_for != @profile.id}
