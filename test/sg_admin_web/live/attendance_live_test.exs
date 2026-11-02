@@ -1225,6 +1225,34 @@ defmodule SgAdminWeb.AttendanceLiveTest do
            )
   end
 
+  test "tapping the selected status again unmarks the row", %{conn: conn} do
+    admin = admin_actor()
+    group = create_group!(admin)
+    member = create_member!(admin, group)
+    leader = leader_actor(group)
+    _event = create_tracked_event!(admin, group, title: "Culto")
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(leader)
+      |> live(~p"/groups/#{group.id}/attendance")
+
+    [attendance] =
+      SgAdmin.Groups.Attendance
+      |> Ash.Query.filter(profile_id == ^member.profile_id)
+      |> Ash.read!(actor: admin)
+
+    present = "#roster button[phx-value-id='#{attendance.id}'][phx-value-status='present']"
+
+    view |> element(present) |> render_click()
+    assert Ash.get!(SgAdmin.Groups.Attendance, attendance.id, actor: admin).status == :present
+
+    view |> element(present) |> render_click()
+    reloaded = Ash.get!(SgAdmin.Groups.Attendance, attendance.id, actor: admin)
+    assert reloaded.status == :unmarked
+    assert is_nil(reloaded.marked_at)
+  end
+
   test "a group with one tracked event renders that event's roster directly", %{conn: conn} do
     admin = admin_actor()
     group = create_group!(admin)
@@ -1239,8 +1267,8 @@ defmodule SgAdminWeb.AttendanceLiveTest do
 
     assert has_element?(view, "h1", event.title)
     assert has_element?(view, "a[href^=\'/profiles/\']", member.profile.name)
-    # one event: the selector shows it but is disabled (nothing to switch to)
-    assert has_element?(view, "#pick_event_form select[disabled]")
+    # one event: nothing to switch to, so no selector at all
+    refute has_element?(view, "#pick_event_form")
   end
 
   test "a group with two tracked events shows an event select in the header", %{conn: conn} do

@@ -90,7 +90,7 @@ defmodule SgAdminWeb.Components.GroupSwitcher do
   def mobile_trigger(assigns) do
     ~H"""
     <button
-      :if={@rows != []}
+      :if={length(@rows) > 1}
       type="button"
       phx-click="open_group_switcher"
       class="order-first flex h-11 min-w-0 flex-1 items-center justify-between gap-1.5 rounded-[7px] border border-[#bab6b6] bg-base-100 px-2 text-[13px] font-semibold max-md:basis-full md:hidden"

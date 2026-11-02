@@ -117,7 +117,7 @@ defmodule SgAdminWeb.PeopleLive do
       flash={@flash}
       current_profile={@current_profile}
       can_take_attendance?={@can_take_attendance?}
-      page_title="Personas"
+      page_title="Gente"
       crumb={"#{length(@people)} #{(length(@people) == 1 && "persona") || "personas"}"}
       active={:people}
     >
@@ -191,12 +191,13 @@ defmodule SgAdminWeb.PeopleLive do
           >
             <div class="min-w-0 flex-1">
               <div class="truncate text-[15px] font-semibold">{person.profile.name}</div>
-              <div class="truncate text-xs text-base-content/70">
-                {person.group_name}
-                <span :if={person.guest?}>· invitado</span>
-                <span :if={person.at_risk?} class="text-error">· en riesgo</span>
+              <%!-- The group name only says something when the leader has several. --%>
+              <div class="truncate text-xs text-base-content/70 [&>span+span]:before:content-['·_']">
+                <span :if={length(@scope_groups) > 1}>{person.group_name}</span>
+                <span :if={person.guest?}>invitado</span>
+                <span :if={person.at_risk?} class="text-error">en riesgo</span>
                 <span :if={person.profile.open_follow_up_case}>
-                  · {person.profile.open_follow_up_case.stage.name}
+                  {person.profile.open_follow_up_case.stage.name}
                 </span>
               </div>
             </div>

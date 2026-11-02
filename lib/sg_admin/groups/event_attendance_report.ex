@@ -108,9 +108,10 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
 
   `current_week_visitor_count` is the same headcount summed across every
   contributing group the actor can see (same visibility scope as `rows`),
-  for the most recent meeting in the window. Visitors aren't tied to a
-  `Membership`, so they're never counted toward `average_percent` or any
-  per-member figure — callers that care whether an event tracks visitors at
+  for the most recent meeting in the window. It adds the anonymous counter
+  to the named guests (`Membership.kind: :guest`) marked present that week.
+  The anonymous part isn't tied to a `Membership`, so it's never counted
+  toward `average_percent` or any per-member figure — callers that care whether an event tracks visitors at
   all should check `event.allow_visitors?`.
   """
   def by_member(event, actor, opts \\ []) do
@@ -152,7 +153,9 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
 
     rows = Enum.map(memberships, &member_row(&1, meetings, cross_by_profile))
     unique_rows = Enum.uniq_by(rows, & &1.membership.profile_id)
-    visitor_counts_by_group = current_week_visitor_counts(meetings)
+
+    visitor_counts_by_group =
+      meetings |> current_week_visitor_counts() |> add_present_guests(memberships, meetings)
 
     %{
       weeks: Enum.map(meetings, &week_summary(&1, memberships)),
@@ -179,6 +182,24 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
     |> List.last()
     |> Map.fetch!(:meeting_attendance_groups)
     |> Map.new(&{&1.group_id, &1.visitor_count})
+  end
+
+  # Named guests (`Membership.kind: :guest`) marked present in the latest
+  # meeting count as visitors too, so registering a guest and bumping the
+  # anonymous counter both end up in the same headcount.
+  defp add_present_guests(counts, _memberships, []), do: counts
+
+  defp add_present_guests(counts, memberships, meetings) do
+    present_ids =
+      meetings
+      |> List.last()
+      |> Map.fetch!(:attendances)
+      |> MapSet.new(&(&1.status == :present && &1.profile_id))
+
+    memberships
+    |> Enum.filter(&(&1.kind == :guest and &1.profile_id in present_ids))
+    |> Enum.frequencies_by(& &1.group_id)
+    |> Map.merge(counts, fn _group_id, guests, anonymous -> guests + anonymous end)
   end
 
   # Batch-loads all attendance records for the given profile_ids across every

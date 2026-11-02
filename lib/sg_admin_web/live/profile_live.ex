@@ -422,7 +422,7 @@ defmodule SgAdminWeb.ProfileLive do
       current_profile={@current_profile}
       can_take_attendance?={@can_take_attendance?}
       page_title={@profile.name}
-      crumb="Personas"
+      crumb="Gente"
       active={:people}
       back={~p"/people"}
     >
