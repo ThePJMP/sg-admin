@@ -51,7 +51,7 @@ defmodule SgAdminWeb.AlertsComponents do
       >
         <.link
           navigate={~p"/profiles/#{n.profile.id}"}
-          class="text-[13px] font-semibold hover:text-primary"
+          class="text-[13px] font-semibold underline decoration-base-content/30 decoration-dotted underline-offset-4 hover:text-primary"
         >
           {n.profile.name}
         </.link>
@@ -179,7 +179,7 @@ defmodule SgAdminWeb.AlertsComponents do
           <div class="flex flex-wrap items-center gap-2">
             <.link
               navigate={~p"/profiles/#{alert.profile.id}"}
-              class="text-[13px] font-semibold hover:text-primary"
+              class="text-[13px] font-semibold underline decoration-base-content/30 decoration-dotted underline-offset-4 hover:text-primary"
             >
               {alert.profile.name}
             </.link>
@@ -197,13 +197,6 @@ defmodule SgAdminWeb.AlertsComponents do
           </p>
         </div>
 
-        <.follow_up_owner_picker
-          form_id={"alert-owner-#{alert.profile.id}"}
-          profile_id={alert.profile.id}
-          owner={@follow_up_owners[alert.profile.id]}
-          assignable_leaders={@assignable_leaders}
-          current_profile={@current_profile}
-        />
         <.contact_actions
           profile={alert.profile}
           group_name={alert.membership.group.name}
@@ -217,6 +210,13 @@ defmodule SgAdminWeb.AlertsComponents do
           absence_case={@absence_cases[alert.profile.id]}
           participant_results={@participant_results}
           undoable={@undoable}
+        />
+        <.follow_up_owner_picker
+          form_id={"alert-owner-#{alert.profile.id}"}
+          profile_id={alert.profile.id}
+          owner={@follow_up_owners[alert.profile.id]}
+          assignable_leaders={@assignable_leaders}
+          current_profile={@current_profile}
         />
       </div>
 
@@ -263,7 +263,7 @@ defmodule SgAdminWeb.AlertsComponents do
           <div class="flex flex-wrap items-center gap-2">
             <.link
               navigate={~p"/profiles/#{f.profile.id}"}
-              class="text-[13px] font-semibold hover:text-primary"
+              class="text-[13px] font-semibold underline decoration-base-content/30 decoration-dotted underline-offset-4 hover:text-primary"
             >
               {f.profile.name}
             </.link>
@@ -273,13 +273,6 @@ defmodule SgAdminWeb.AlertsComponents do
           <p class="mt-0.5 text-xs text-base-content/70">{followup_action(f)}</p>
         </div>
 
-        <.follow_up_owner_picker
-          form_id={"followup-owner-#{f.profile.id}"}
-          profile_id={f.profile.id}
-          owner={@follow_up_owners[f.profile.id]}
-          assignable_leaders={@assignable_leaders}
-          current_profile={@current_profile}
-        />
         <.contact_actions
           profile={f.profile}
           group_name={f.membership.group.name}
@@ -293,6 +286,13 @@ defmodule SgAdminWeb.AlertsComponents do
           absence_case={@absence_cases[f.profile.id]}
           participant_results={@participant_results}
           undoable={@undoable}
+        />
+        <.follow_up_owner_picker
+          form_id={"followup-owner-#{f.profile.id}"}
+          profile_id={f.profile.id}
+          owner={@follow_up_owners[f.profile.id]}
+          assignable_leaders={@assignable_leaders}
+          current_profile={@current_profile}
         />
       </div>
     </div>
@@ -438,17 +438,10 @@ defmodule SgAdminWeb.AlertsComponents do
         type="button"
         phx-click="open-case"
         phx-value-profile={@profile.id}
-        class="whitespace-nowrap rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-1.5 text-xs font-semibold text-base-content/70 hover:bg-base-200"
+        class="link inline-flex min-h-9 items-center whitespace-nowrap px-1 text-xs font-semibold text-base-content/70"
       >
         Abrir seguimiento
       </button>
-      <.link
-        :if={@contact_form_for != @profile.id}
-        navigate={~p"/profiles/#{@profile.id}"}
-        class="whitespace-nowrap rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-1.5 text-xs font-semibold text-base-content/70 hover:bg-base-200"
-      >
-        Ver perfil
-      </.link>
     </div>
 
     <form

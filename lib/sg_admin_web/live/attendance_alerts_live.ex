@@ -376,7 +376,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
       current_profile={@current_profile}
       can_take_attendance?={@can_take_attendance?}
       page_title="Alertas"
-      crumb={"umbral #{@settings.consecutive_absences_threshold} ausencias · #{AlertsComponents.people(length(@alerts))} en alerta"}
+      crumb={"#{@settings.consecutive_absences_threshold} faltas seguidas · #{AlertsComponents.people(length(@alerts))} en alerta"}
       active={:alerts}
     >
       <div class="flex flex-col gap-4">

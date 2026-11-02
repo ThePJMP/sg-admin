@@ -278,7 +278,7 @@ defmodule SgAdminWeb.Layouts do
       <.link
         :for={
           {key, label, href} <- [
-            {:people, "Personas", ~p"/people"},
+            {:people, "Gente", ~p"/people"},
             {:cases, "Casos", ~p"/consolidation"}
           ]
         }
