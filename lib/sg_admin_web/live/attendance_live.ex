@@ -648,6 +648,13 @@ defmodule SgAdminWeb.AttendanceLive do
             current_mag={@current_mag}
           />
 
+          <AttendanceComponents.action_dock
+            group={@group}
+            meeting={@meeting}
+            current_mag={@current_mag}
+            attendances={@attendances}
+          />
+
           <AttendanceComponents.meeting_footer
             :if={@meeting}
             event={@event}

@@ -6,6 +6,8 @@ defmodule SgAdminWeb.Helpers.ActivityLabels do
   alias SgAdminWeb.Helpers.EsDate
 
   def tag(%{kind: :note}), do: nil
+  def tag(%{kind: :call, outcome: :not_reached}), do: "Llamada · no contestó"
+  def tag(%{kind: :visit, outcome: :not_reached}), do: "Visita · no estaba"
   def tag(%{kind: :call}), do: "Llamada"
   def tag(%{kind: :visit}), do: "Visita"
   def tag(%{kind: :message}), do: "Mensaje"

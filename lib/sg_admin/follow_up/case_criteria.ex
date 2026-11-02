@@ -148,8 +148,11 @@ defmodule SgAdmin.FollowUp.CaseCriteria do
     kinds = Enum.map(criterion.params["kinds"] || [], &String.to_existing_atom/1)
 
     Activity
-    |> Ash.Query.filter(profile_id in ^profile_ids(cases) and kind in ^kinds and status == :done)
-    |> Ash.Query.select([:profile_id, :inserted_at])
+    |> Ash.Query.filter(
+      profile_id in ^profile_ids(cases) and kind in ^kinds and status == :done and
+        outcome == :reached
+    )
+    |> Ash.Query.select([:profile_id, :occurred_on])
     |> Ash.read!(authorize?: false)
   end
 
@@ -178,10 +181,11 @@ defmodule SgAdmin.FollowUp.CaseCriteria do
   end
 
   defp result(%{kind: :activity_count} = c, follow_up, rows, _check, _ctx) do
+    opened_on = SgAdmin.LocalDate.from_utc(follow_up.opened_at)
+
     count =
       Enum.count(rows, fn a ->
-        a.profile_id == follow_up.profile_id and
-          DateTime.compare(a.inserted_at, follow_up.opened_at) != :lt
+        a.profile_id == follow_up.profile_id and Date.compare(a.occurred_on, opened_on) != :lt
       end)
 
     counting(c, count, c.params["count"])

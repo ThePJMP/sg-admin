@@ -25,6 +25,10 @@ defmodule SgAdmin.FollowUp.Activity do
   alert the same way `AttendanceContact` used to — that suppression lives
   in the LiveView layer, not here.
 
+  `occurred_on` is the day it happened (default today); `inserted_at` is only
+  when it was registered. `outcome` says whether a call/visit reached the person
+  (`:not_reached` does not count as a contact).
+
   `created_by_id` (who *registered* the activity) is distinct from
   `participants` (who was actually there — a leader visiting with their
   sub-leader, say). `log`/`add_task` take an optional `participant_ids`
@@ -58,9 +62,22 @@ defmodule SgAdmin.FollowUp.Activity do
 
     create :log do
       description "note/call/visit/message — a record of something that already happened."
-      accept [:kind, :body, :profile_id, :group_id, :event_id]
+
+      accept [
+        :kind,
+        :body,
+        :occurred_on,
+        :outcome,
+        :profile_id,
+        :group_id,
+        :event_id,
+        :follow_up_case_id
+      ]
+
       argument :participant_ids, {:array, :uuid}
       validate one_of(:kind, [:note, :call, :visit, :message])
+      validate SgAdmin.FollowUp.Validations.NotInFuture
+      validate SgAdmin.FollowUp.Validations.CaseMatchesProfile
       validate {SgAdmin.FollowUp.Validations.ParticipantsInScope, argument: :participant_ids}
       change SgAdmin.FollowUp.Changes.StampActivityAuthor
       change SgAdmin.FollowUp.Changes.AttachActivityParticipants
@@ -132,6 +149,12 @@ defmodule SgAdmin.FollowUp.Activity do
                created_by_id == ^arg(:profile_id) or assigned_to_id == ^arg(:profile_id) or
                  exists(activity_participants, profile_id == ^arg(:profile_id))
              )
+    end
+
+    update :set_outcome do
+      description "«No contestó» / «No estaba» after the fact: a contact attempt that did not reach the person."
+      accept [:outcome]
+      require_atomic? false
     end
 
     update :complete do
@@ -235,12 +258,31 @@ defmodule SgAdmin.FollowUp.Activity do
       public? true
     end
 
+    # Did the call or visit reach the person? A `:not_reached` attempt stays on
+    # the timeline but does not count as a contact: it neither silences an
+    # alert nor counts toward a case's closure criteria.
+    attribute :outcome, :atom do
+      constraints one_of: [:reached, :not_reached]
+      default :reached
+      allow_nil? false
+      public? true
+    end
+
     attribute :body, :string do
       public? true
       constraints max_length: 2000
     end
 
     attribute :due_on, :date, public?: true
+
+    # The local day it happened. Defaults to today; `:log` accepts an earlier
+    # day for a call or visit registered afterwards. Everything that shows or
+    # filters "when" reads this, not `inserted_at` (when it was typed in).
+    attribute :occurred_on, :date do
+      allow_nil? false
+      default &SgAdmin.LocalDate.today/0
+      public? true
+    end
 
     attribute :status, :atom do
       constraints one_of: [:pending, :done, :cancelled]

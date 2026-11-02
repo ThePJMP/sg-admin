@@ -6,7 +6,6 @@ defmodule SgAdminWeb.ProfileComponents do
   """
   use SgAdminWeb, :html
 
-  alias SgAdminWeb.ContactLinks
   alias SgAdminWeb.Helpers.EsDate
 
   @doc "Headline attendance for the reference event plus the per-event breakdown."
@@ -79,12 +78,14 @@ defmodule SgAdminWeb.ProfileComponents do
     """
   end
 
-  @doc "Leader notes and tasks: the form and the timeline."
-  attr :adding_note?, :boolean, required: true
+  @doc "Leader notes and tasks: the timeline, and the shared contact panel to add to it."
+  attr :actor, :any, required: true
   attr :assignable_leaders, :list, required: true
   attr :current_profile, :map, required: true
-  attr :note_kind, :any, required: true
   attr :notes, :list, required: true
+  attr :profile, :map, required: true
+  attr :memberships, :list, required: true
+  attr :follow_up_case, :map, default: nil
 
   def notes_card(assigns) do
     ~H"""
@@ -127,99 +128,18 @@ defmodule SgAdminWeb.ProfileComponents do
           Todavía no hay notas.
         </p>
 
-        <form
-          :if={@adding_note?}
-          id="add-note-form"
-          phx-change="note_kind_changed"
-          phx-submit="add_note"
-          class="flex flex-col gap-2"
-        >
-          <select
-            aria-label="Tipo de actividad"
-            name="kind"
-            class="select select-sm w-fit rounded-[7px]"
-          >
-            <option value="note" selected={@note_kind == :note}>Nota</option>
-            <option value="call" selected={@note_kind == :call}>Llamada</option>
-            <option value="visit" selected={@note_kind == :visit}>Visita ya hecha</option>
-            <option value="message" selected={@note_kind == :message}>Mensaje</option>
-            <option value="task" selected={@note_kind == :task}>Recordatorio (con fecha)</option>
-          </select>
-          <textarea
-            name="body"
-            rows="3"
-            required
-            autofocus
-            placeholder={
-              (@note_kind == :task && "Ej: visitar, preguntar cómo sigue…") ||
-                "Ej: cambió de turno, seguir la próxima semana…"
-            }
-            class="w-full rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-2 text-[13px]"
-          ></textarea>
-          <p :if={@note_kind == :visit} class="text-[11px] text-base-content/70">
-            Registra una visita que ya hiciste. Para acordarte de una futura, elige «Recordatorio».
-          </p>
-          <div :if={@note_kind in [:call, :visit, :message]} class="flex flex-col gap-1">
-            <label class="text-[11px] text-base-content/70">¿Quién participó?</label>
-            <select
-              name="participant_ids[]"
-              multiple
-              class="select select-sm min-h-16 w-fit min-w-40 rounded-[7px]"
-            >
-              <option value={@current_profile.id} selected>Yo mismo</option>
-              <option
-                :for={p <- @assignable_leaders}
-                :if={p.id != @current_profile.id}
-                value={p.id}
-              >
-                {p.name}
-              </option>
-            </select>
-          </div>
-          <div :if={@note_kind == :task} class="flex flex-wrap gap-2">
-            <input
-              type="date"
-              name="due_on"
-              class="rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-1.5 text-[13px]"
-            />
-            <select
-              name="assigned_to_id"
-              class="min-w-0 flex-1 rounded-[7px] border border-base-300 bg-base-100 px-2.5 py-1.5 text-[13px]"
-            >
-              <option value="">Yo mismo</option>
-              <option :for={p <- @assignable_leaders} value={p.id}>{p.name}</option>
-            </select>
-          </div>
-          <div class="flex gap-2">
-            <button type="submit" class="btn btn-sm btn-primary rounded-[7px]">Guardar</button>
-            <button
-              type="button"
-              phx-click="toggle_note_form"
-              class="btn btn-sm btn-ghost rounded-[7px]"
-            >
-              Cancelar
-            </button>
-          </div>
-        </form>
-
-        <div :if={!@adding_note?} class="flex flex-wrap gap-2">
-          <button
-            :for={
-              {kind, label} <- [
-                {"note", "Agregar una nota"},
-                {"call", "Registrar una llamada"},
-                {"visit", "Registrar una visita"},
-                {"task", "Dejar un recordatorio"}
-              ]
-            }
-            type="button"
-            phx-click="toggle_note_form"
-            phx-value-kind={kind}
-            class="rounded-[7px] border border-[#bab6b6] bg-base-100 px-3 py-2 text-[13px] font-semibold hover:bg-base-200"
-          >
-            {label}
-          </button>
-        </div>
+        <.live_component
+          module={SgAdminWeb.Components.ContactPanel}
+          id={"contact-profile-#{@profile.id}"}
+          variant={:profile}
+          template={:first_contact}
+          profile={@profile}
+          actor={@actor}
+          current_profile={@current_profile}
+          group_name={first_group_name(@memberships)}
+          assignable_leaders={@assignable_leaders}
+          follow_up_case={@follow_up_case}
+        />
       </div>
     </div>
     """
@@ -248,38 +168,6 @@ defmodule SgAdminWeb.ProfileComponents do
           <a :if={@profile.phone} href={"tel:#{@profile.phone}"} class="link link-hover">
             {@profile.phone}
           </a>
-          <a
-            :if={@profile.phone}
-            href={
-              ContactLinks.whatsapp(@profile.phone, :first_contact, %{
-                name: @profile.first_name || @profile.name,
-                leader: @current_profile.name,
-                group: first_group_name(@memberships) || "tu grupo"
-              })
-            }
-            target="_blank"
-            rel="noopener noreferrer"
-            id={"wa-#{@profile.id}"}
-            data-profile={@profile.id}
-            data-body={"WhatsApp · #{ContactLinks.template(:first_contact)}"}
-            phx-hook=".LogWhatsappContact"
-            class="link link-hover ml-2 text-primary"
-          >
-            WhatsApp
-          </a>
-          <script :type={Phoenix.LiveView.ColocatedHook} name=".LogWhatsappContact">
-            export default {
-              mounted() {
-                this.el.addEventListener("click", () => {
-                  this.pushEvent("log-contact", {
-                    profile: this.el.dataset.profile,
-                    kind: "message",
-                    body: this.el.dataset.body
-                  })
-                })
-              }
-            }
-          </script>
           <span :if={!@profile.phone} class="text-base-content/70">—</span>
         </.fact>
         <.fact label="Cumpleaños">

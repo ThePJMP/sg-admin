@@ -169,7 +169,10 @@ defmodule SgAdminWeb.ProfileLiveTest do
     view |> element("button", "Agregar una nota") |> render_click()
 
     view
-    |> form("form[phx-submit='add_note']", %{body: "Cambió de turno en el trabajo."})
+    |> form("#contact-profile-#{profile.id}-form", %{
+      kind: "note",
+      body: "Cambió de turno en el trabajo."
+    })
     |> render_submit()
 
     assert has_element?(view, "*", "Cambió de turno en el trabajo.")
@@ -306,6 +309,8 @@ defmodule SgAdminWeb.ProfileLiveTest do
     %{admin: admin, group: group, leader: leader, ana: ana, view: view}
   end
 
+  defp panel_form(profile), do: "#contact-profile-#{profile.id}-form"
+
   defp activities(kind) do
     SgAdmin.FollowUp.Activity |> Ash.Query.filter(kind == ^kind) |> Ash.read!(authorize?: false)
   end
@@ -331,77 +336,116 @@ defmodule SgAdminWeb.ProfileLiveTest do
   end
 
   describe "notes and tasks" do
-    test "a blank note is ignored", %{conn: conn} do
-      %{view: view} = leader_viewing_ana!(conn)
-
-      view |> element("button", "Agregar una nota") |> render_click()
-      view |> form("form[phx-submit='add_note']", %{body: "   "}) |> render_submit()
-
-      assert activities(:note) == []
-    end
-
-    test "a call can be logged and a task created with a due date", %{conn: conn} do
+    test "a blank note is refused with a hint", %{conn: conn} do
       %{view: view, ana: ana} = leader_viewing_ana!(conn)
 
       view |> element("button", "Agregar una nota") |> render_click()
+      view |> form(panel_form(ana), %{kind: "note", body: "   "}) |> render_submit()
+
+      assert render(view) =~ "Escribe algo antes de guardar."
+      assert activities(:note) == []
+    end
+
+    test "a call can be logged and a reminder created with a due date", %{conn: conn} do
+      %{view: view, ana: ana} = leader_viewing_ana!(conn)
+
+      view |> element("button", "Registrar una llamada") |> render_click()
 
       view
-      |> form("form[phx-submit='add_note']", %{kind: "call", body: "Llamé, contestó su esposo."})
+      |> form(panel_form(ana), %{kind: "call", body: "Llamé, contestó su esposo."})
       |> render_submit()
 
       assert [%{body: "Llamé, contestó su esposo."}] = activities(:call)
 
-      view |> element("button", "Agregar una nota") |> render_click()
-      view |> form("form[phx-change='note_kind_changed']", %{kind: "task"}) |> render_change()
+      view |> element("button", "Dejar un recordatorio") |> render_click()
+      view |> form(panel_form(ana), %{due: "other"}) |> render_change()
 
       view
-      |> form("form[phx-submit='add_note']", %{
+      |> form(panel_form(ana), %{
         kind: "task",
         body: "Visitar el sábado",
-        due_on: "2026-10-10"
+        due: "other",
+        due_on: "2026-12-10"
       })
       |> render_submit()
 
-      assert [%{body: "Visitar el sábado", due_on: ~D[2026-10-10], profile_id: pid}] =
+      assert [%{body: "Visitar el sábado", due_on: ~D[2026-12-10], profile_id: pid}] =
                activities(:task)
 
       assert pid == ana.id
     end
 
-    test "«Dejar un recordatorio» abre el formulario ya como tarea, con fecha", %{conn: conn} do
+    test "«Dejar un recordatorio» abre el formulario ya como recordatorio, con atajos de fecha",
+         %{conn: conn} do
       %{view: view, ana: ana} = leader_viewing_ana!(conn)
 
       view |> element("button", "Dejar un recordatorio") |> render_click()
 
-      assert has_element?(view, "form[phx-submit='add_note'] input[name='due_on']")
+      assert has_element?(view, "#{panel_form(ana)} input[name='kind'][value='task'][checked]")
+      assert has_element?(view, "#{panel_form(ana)} input[name='due'][value='saturday']")
 
       view
-      |> form("form[phx-submit='add_note']", %{
-        kind: "task",
-        body: "Visitar el sábado",
-        due_on: "2026-10-10"
+      |> form(panel_form(ana), %{kind: "task", body: "Visitar", due: "week"})
+      |> render_submit()
+
+      in_a_week = Date.add(SgAdmin.LocalDate.today(), 7)
+      assert [%{due_on: ^in_a_week}] = activities(:task)
+    end
+
+    test "a visit can be registered for an earlier day, and a note has no day chips", %{
+      conn: conn
+    } do
+      %{view: view, ana: ana} = leader_viewing_ana!(conn)
+      three_days_ago = Date.add(SgAdmin.LocalDate.today(), -3)
+
+      view |> element("button", "Registrar una visita") |> render_click()
+      assert has_element?(view, "#{panel_form(ana)} input[name='day']")
+      view |> form(panel_form(ana), %{day: "other"}) |> render_change()
+
+      view
+      |> form(panel_form(ana), %{
+        kind: "visit",
+        body: "Fui a su casa el domingo.",
+        day: "other",
+        occurred_on: three_days_ago
       })
       |> render_submit()
 
-      assert [%{body: "Visitar el sábado", profile_id: pid}] = activities(:task)
-      assert pid == ana.id
+      assert [%{occurred_on: ^three_days_ago}] = activities(:visit)
+
+      view |> element("button", "Agregar una nota") |> render_click()
+      refute has_element?(view, "#{panel_form(ana)} input[name='day']")
     end
 
-    test "«Registrar una llamada» abre el formulario ya como llamada", %{conn: conn} do
-      %{view: view} = leader_viewing_ana!(conn)
+    test "an attempt that did not reach the person reads as such in the timeline", %{conn: conn} do
+      %{view: view, ana: ana} = leader_viewing_ana!(conn)
 
       view |> element("button", "Registrar una llamada") |> render_click()
 
-      assert has_element?(view, "select[name='kind'] option[value='call'][selected]")
+      view
+      |> form(panel_form(ana), %{kind: "call", outcome: "not_reached", body: "Sonó y sonó"})
+      |> render_submit()
+
+      assert has_element?(view, "*", "Llamada · no contestó")
+      assert has_element?(view, "*", "Sonó y sonó")
+      assert [%{outcome: :not_reached}] = activities(:call)
     end
 
-    test "a pending task can be completed from the profile", %{conn: conn} do
-      %{view: view} = leader_viewing_ana!(conn)
+    test "«Registrar una llamada» abre el formulario ya como llamada", %{conn: conn} do
+      %{view: view, ana: ana} = leader_viewing_ana!(conn)
+
+      view |> element("button", "Registrar una llamada") |> render_click()
+
+      assert has_element?(view, "#{panel_form(ana)} input[name='kind'][value='call'][checked]")
+    end
+
+    test "a pending reminder can be completed from the profile", %{conn: conn} do
+      %{view: view, ana: ana} = leader_viewing_ana!(conn)
 
       view |> element("button", "Dejar un recordatorio") |> render_click()
 
       view
-      |> form("form[phx-submit='add_note']", %{kind: "task", body: "Visitar el sábado"})
+      |> form(panel_form(ana), %{kind: "task", body: "Visitar el sábado"})
       |> render_submit()
 
       view |> element("button", "Completar") |> render_click()
@@ -437,50 +481,48 @@ defmodule SgAdminWeb.ProfileLiveTest do
       refute has_element?(view, "button", "Convertir a miembro")
     end
 
-    test "a task assigned to someone outside the leader's scope is refused with a flash", %{
-      conn: conn
-    } do
-      %{view: view} = leader_viewing_ana!(conn)
+    test "a reminder assigned to someone outside the leader's scope is refused with a flash",
+         %{conn: conn} do
+      %{view: view, ana: ana} = leader_viewing_ana!(conn)
       {_user, outsider} = create_person!("Ajeno")
 
-      render_hook(view, "add_note", %{
+      view |> element("button", "Dejar un recordatorio") |> render_click()
+
+      view
+      |> element(panel_form(ana))
+      |> render_submit(%{
         "kind" => "task",
         "body" => "Tarea ajena",
         "assigned_to_id" => outsider.id
       })
 
-      assert render(view) =~ "No se pudo crear la tarea."
+      assert render(view) =~ "No se pudo crear el recordatorio."
       assert activities(:task) == []
     end
   end
 
-  describe "log-contact (WhatsApp hook)" do
-    test "logs a contact for the profile being viewed", %{conn: conn} do
-      %{view: view, ana: ana} = leader_viewing_ana!(conn)
+  describe "WhatsApp and Llamar (shared contact panel)" do
+    test "tapping them logs a contact for the profile being viewed", %{conn: conn} do
+      %{leader: leader, ana: ana} = leader_viewing_ana!(conn)
 
-      render_hook(view, "log-contact", %{
-        "profile" => ana.id,
-        "kind" => "message",
-        "body" => "Le escribí por WhatsApp"
-      })
+      Profile
+      |> Ash.get!(ana.id, authorize?: false)
+      |> Ash.Seed.update!(%{phone: "+5215512345678"})
+
+      {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/profiles/#{ana.id}")
+
+      assert has_element?(
+               view,
+               "#contact-profile-#{ana.id}-wa[href^='https://wa.me/5215512345678']"
+             )
+
+      assert has_element?(view, "#contact-profile-#{ana.id}-call[href='tel:+5215512345678']")
+
+      view |> element("#contact-profile-#{ana.id}-wa") |> render_click()
 
       assert render(view) =~ "Contacto registrado."
       assert [%{profile_id: pid}] = activities(:message)
       assert pid == ana.id
-    end
-
-    test "a client-supplied profile id outside the leader's scope is refused", %{conn: conn} do
-      %{view: view} = leader_viewing_ana!(conn)
-      {_user, outsider} = create_person!("Ajeno")
-
-      render_hook(view, "log-contact", %{
-        "profile" => outsider.id,
-        "kind" => "message",
-        "body" => "intento"
-      })
-
-      assert render(view) =~ "No se pudo registrar el contacto."
-      assert activities(:message) == []
     end
   end
 

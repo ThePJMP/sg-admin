@@ -229,7 +229,7 @@ defmodule SgAdminWeb.CaseLive do
   defp tag(%{kind: :case_update}), do: "Seguimiento"
   defp tag(%{kind: :handoff}), do: "Responsable"
   defp tag(%{kind: :stage_change}), do: "Paso"
-  defp tag(_), do: "Actividad"
+  defp tag(activity), do: SgAdminWeb.Helpers.ActivityLabels.tag(activity) || "Actividad"
 
   defp age_days(follow_up) do
     Date.diff(SgAdmin.LocalDate.today(), SgAdmin.LocalDate.from_utc(follow_up.opened_at))

@@ -27,9 +27,7 @@ defmodule SgAdminWeb.ActivityFeedComponents do
               <span :if={ActivityLabels.tag(activity)} class="font-semibold text-error">
                 {ActivityLabels.tag(activity)} ·
               </span>
-              {ActivityLabels.author(activity) || "—"} · {EsDate.short(
-                DateTime.to_date(activity.inserted_at)
-              )}
+              {ActivityLabels.author(activity) || "—"} · {EsDate.short(activity.occurred_on)}
             </p>
           </li>
         </ul>

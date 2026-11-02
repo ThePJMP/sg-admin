@@ -34,7 +34,7 @@ defmodule SgAdmin.FollowUp.TargetFeed do
         actor: actor,
         query: [
           filter: filter,
-          sort: [inserted_at: :desc],
+          sort: [occurred_on: :desc, inserted_at: :desc],
           limit: @limit,
           load: [:created_by, :assigned_to, :participants]
         ]
