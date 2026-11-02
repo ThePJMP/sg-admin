@@ -213,6 +213,10 @@ defmodule SgAdminWeb.AttendanceLive do
     {:noreply, socket}
   end
 
+  # A disabled <select> (single event) submits no value, but phx-change can still fire.
+  def handle_event("pick_event", params, socket) when not is_map_key(params, "event_id"),
+    do: {:noreply, socket}
+
   def handle_event("pick_event", %{"event_id" => event_id}, socket) do
     cond do
       event_id == socket.assigns.event.id ->
@@ -316,6 +320,8 @@ defmodule SgAdminWeb.AttendanceLive do
   # `set_absence_reason` below). `status` arrives as a string from
   # phx-value-*; `Ash.Type.Atom` casts it on update.
   def handle_event("set_status", %{"id" => attendance_id, "status" => status}, socket) do
+    status = if already_marked_as?(socket, attendance_id, status), do: "unmarked", else: status
+
     # On mobile, marking someone absent opens the reason bottom sheet (§4);
     # it's `lg:hidden`, so this assign is inert on desktop.
     sheet = if status == "absent", do: attendance_id, else: nil
@@ -491,6 +497,14 @@ defmodule SgAdminWeb.AttendanceLive do
           actor
         )
     )
+  end
+
+  # Tapping the button that is already selected undoes the mark.
+  defp already_marked_as?(socket, attendance_id, status) do
+    current = Enum.find_value(socket.assigns.attendances, &(&1.id == attendance_id && &1.status))
+
+    (status == "present" and current == :present) or
+      (status == "absent" and current in [:absent, :justified])
   end
 
   defp update_attendance(socket, attendance_id, attrs, action \\ &Groups.update_attendance!/3) do

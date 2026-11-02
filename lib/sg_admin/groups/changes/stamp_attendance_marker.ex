@@ -14,11 +14,18 @@ defmodule SgAdmin.Groups.Changes.StampAttendanceMarker do
 
   @impl true
   def change(changeset, _opts, context) do
-    case ActorProfile.id(context.actor) do
-      nil ->
+    profile_id = ActorProfile.id(context.actor)
+
+    cond do
+      Ash.Changeset.get_attribute(changeset, :status) == :unmarked ->
+        changeset
+        |> Ash.Changeset.force_change_attribute(:marked_by_profile_id, nil)
+        |> Ash.Changeset.force_change_attribute(:marked_at, nil)
+
+      is_nil(profile_id) ->
         changeset
 
-      profile_id ->
+      true ->
         changeset
         |> Ash.Changeset.force_change_attribute(:marked_by_profile_id, profile_id)
         |> Ash.Changeset.force_change_attribute(:marked_at, DateTime.utc_now())

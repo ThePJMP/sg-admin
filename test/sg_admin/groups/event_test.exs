@@ -1197,4 +1197,46 @@ defmodule SgAdmin.Groups.EventTest do
                |> Ash.create!()
     end
   end
+
+  test "named guests marked present count toward the event's visitor headcount" do
+    admin = admin_actor()
+    org = create_organization!(admin)
+    type = create_group_type!(admin, org.id, "Grupo pequeño")
+
+    root = create_group!(admin, name: "Red Norte", organization_id: org.id)
+
+    group =
+      create_group!(admin,
+        name: "Los Olivos",
+        organization_id: org.id,
+        parent_id: root.id,
+        group_type_id: type.id
+      )
+
+    {_user, guest_profile} = actor_with_profile!("Invitada")
+    {_user, absent_profile} = actor_with_profile!("Invitado ausente")
+
+    for profile <- [guest_profile, absent_profile] do
+      Membership
+      |> Ash.Changeset.for_create(
+        :create,
+        %{group_id: group.id, profile_id: profile.id, kind: :guest},
+        actor: admin
+      )
+      |> Ash.create!()
+    end
+
+    event =
+      create_recurring_event!(admin, group_id: group.id, reporting_group_type_id: type.id)
+      |> generate!(admin)
+
+    SgAdmin.Groups.Attendance
+    |> Ash.Query.filter(profile_id == ^guest_profile.id)
+    |> Ash.read_one!(actor: admin)
+    |> Ash.Changeset.for_update(:set_status, %{status: :present}, actor: admin)
+    |> Ash.update!()
+
+    assert SgAdmin.Groups.EventAttendanceReport.by_member(event, admin).current_week_visitor_count ==
+             1
+  end
 end

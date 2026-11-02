@@ -27,19 +27,23 @@ defmodule SgAdminWeb.AttendanceComponents do
     <div class="flex flex-wrap items-center gap-2.5 border-b border-base-200 bg-base-200 px-4 py-2.5 lg:px-[22px]">
       <span class="hidden text-[11px] font-semibold text-base-content/70 lg:inline">Evento</span>
       <GroupSwitcher.mobile_trigger rows={@sidebar_groups} current_group_name={@group.name} />
-      <form :if={@events != []} id="pick_event_form" phx-change="pick_event" class="max-md:basis-full">
+      <form
+        :if={length(@events) > 1}
+        id="pick_event_form"
+        phx-change="pick_event"
+        class="max-md:basis-full"
+      >
         <select
           aria-label="Evento"
           name="event_id"
           class="h-11 rounded-[7px] border border-[#bab6b6] bg-base-100 px-2 text-[13px] font-semibold disabled:opacity-100 max-md:w-full lg:h-8"
-          disabled={length(@events) <= 1}
         >
           <option :for={e <- @events} value={e.id} selected={e.id == @event.id}>
             {e.title || @group.name}
           </option>
         </select>
       </form>
-      <span :if={@events == []} class="text-[13px] font-semibold">
+      <span :if={length(@events) <= 1} class="hidden text-[13px] font-semibold lg:inline">
         {@event.title || @group.name}
       </span>
       <span class="hidden text-xs text-base-content/70 lg:inline">
@@ -47,7 +51,7 @@ defmodule SgAdminWeb.AttendanceComponents do
       </span>
       <span
         :if={group_type_name(@group)}
-        class="rounded-full bg-base-300 px-2 py-0.5 text-[10px] font-semibold text-base-content/70"
+        class="hidden rounded-full lg:inline bg-base-300 px-2 py-0.5 text-[10px] font-semibold text-base-content/70"
       >
         {group_type_name(@group)}
       </span>
@@ -94,7 +98,7 @@ defmodule SgAdminWeb.AttendanceComponents do
             }
             type="button"
             phx-click="mark_all_present"
-            class="btn btn-sm btn-neutral flex-1 whitespace-nowrap rounded-[7px] lg:flex-none"
+            class="btn btn-sm btn-primary flex-1 whitespace-nowrap rounded-[7px] lg:flex-none"
           >
             Todos presentes
           </button>
@@ -102,7 +106,7 @@ defmodule SgAdminWeb.AttendanceComponents do
             :if={@meeting && @current_mag && not @current_mag.skipped?}
             type="button"
             phx-click="skip_meeting"
-            class="btn btn-sm flex-1 whitespace-nowrap rounded-[7px] lg:btn-ghost lg:flex-none"
+            class="btn btn-ghost btn-sm whitespace-nowrap rounded-[7px]"
           >
             No hubo reunión
           </button>
@@ -114,13 +118,13 @@ defmodule SgAdminWeb.AttendanceComponents do
           </.link>
           <.link
             navigate={~p"/groups/#{@group.id}/dashboard"}
-            class="link whitespace-nowrap text-xs text-base-content/70"
+            class="link inline-flex min-h-9 items-center whitespace-nowrap text-xs text-base-content/70"
           >
             Ver panel
           </.link>
           <.link
             navigate={~p"/groups/#{@group.id}/members"}
-            class="link whitespace-nowrap text-xs text-base-content/70"
+            class="link inline-flex min-h-9 items-center whitespace-nowrap text-xs text-base-content/70"
           >
             Miembros
           </.link>
@@ -270,7 +274,7 @@ defmodule SgAdminWeb.AttendanceComponents do
                   "min-h-11 min-w-[80px] text-center"
                 ]}
               >
-                Presente
+                {if attendance.status == :present, do: "✓ "}Presente
               </button>
               <button
                 type="button"
@@ -282,7 +286,7 @@ defmodule SgAdminWeb.AttendanceComponents do
                   "min-h-11 min-w-[80px] text-center"
                 ]}
               >
-                Ausente
+                {if attendance.status in [:absent, :justified], do: "✗ "}Ausente
               </button>
             </div>
           </div>
@@ -369,7 +373,7 @@ defmodule SgAdminWeb.AttendanceComponents do
                     phx-value-status="present"
                     class={roster_btn_class(attendance.status, :present)}
                   >
-                    Presente
+                    {if attendance.status == :present, do: "✓ "}Presente
                   </button>
                   <button
                     type="button"
@@ -378,7 +382,7 @@ defmodule SgAdminWeb.AttendanceComponents do
                     phx-value-status="absent"
                     class={roster_btn_class(attendance.status, :absent)}
                   >
-                    Ausente
+                    {if attendance.status in [:absent, :justified], do: "✗ "}Ausente
                   </button>
                 </div>
               </td>
@@ -448,8 +452,10 @@ defmodule SgAdminWeb.AttendanceComponents do
     >
       <div :if={@current_mag && @event.allow_visitors?} class="flex items-center gap-3.5">
         <div>
-          <div class="text-[13px] font-semibold">Visitas</div>
-          <div class="text-xs text-base-content/70">No están en la lista</div>
+          <div class="text-[13px] font-semibold">Visitas sin registrar</div>
+          <div class="text-xs text-base-content/70">
+            Solo si no las vas a agregar a la lista
+          </div>
         </div>
         <div class="flex items-center overflow-hidden rounded-[7px] border border-[#bab6b6] bg-base-100">
           <button
@@ -625,17 +631,18 @@ defmodule SgAdminWeb.AttendanceComponents do
     Enum.chunk_by(attendances, &AttendanceNetwork.source_label/1)
   end
 
+  # Same status tokens as the history dots: success / error / warning.
   defp roster_btn_class(:present, :present),
-    do: @roster_btn <> " border border-[#444141] bg-[#444141] text-[#f8f4f4]"
+    do: @roster_btn <> " border border-success bg-success text-success-content"
 
   defp roster_btn_class(_status, :present),
     do: @roster_btn <> " border border-base-300 bg-base-100 text-base-content/70"
 
   defp roster_btn_class(:absent, :absent),
-    do: @roster_btn <> " border border-primary bg-primary text-primary-content"
+    do: @roster_btn <> " border border-error bg-error text-error-content"
 
   defp roster_btn_class(:justified, :absent),
-    do: @roster_btn <> " border border-[#ffc4b8] bg-[#fff2ef] text-[#7c1405]"
+    do: @roster_btn <> " border border-warning bg-warning text-warning-content"
 
   defp roster_btn_class(_status, :absent),
     do: @roster_btn <> " border border-base-300 bg-base-100 text-base-content/70"
