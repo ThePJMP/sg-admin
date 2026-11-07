@@ -94,6 +94,18 @@ defmodule SgAdminWeb.AlertCountBadgeTest do
     assert AlertCountBadge.count(nil) == 0
   end
 
+  test "count/1 stops counting someone once an absence case is open for them" do
+    %{leader: leader, admin: admin} = disconnecting_setup()
+    org = SgAdmin.Groups.list_organizations!(authorize?: false) |> List.first()
+    %{track: track} = track!(admin, org.id)
+    SgAdmin.FollowUp.set_absence_followup!(track, actor: admin)
+
+    ana = Ash.read!(SgAdmin.Accounts.Profile, authorize?: false) |> Enum.find(&(&1.name == "Ana"))
+    open_case!(admin, track, ana, %{})
+
+    assert AlertCountBadge.count(ActorProfile.id(leader)) == 0
+  end
+
   test "both navs show the pill for the leader and none for someone with no alerts", %{
     conn: conn
   } do

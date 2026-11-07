@@ -1,9 +1,9 @@
 defmodule SgAdminWeb.AlertCountBadge do
   @moduledoc """
-  The red "Alertas · N" pill in the navigation: how many people the alert
-  engine flags (`:alerts` — disconnecting or dropped an event) inside the
-  subtree the current profile leads, the same scope `AttendanceAlertsLive`
-  shows.
+  The red "Alertas · N" pill in the navigation: how many people still need a
+  contact (`AbsenceBoard` `needs_contact` — flagged, no open case, not yet
+  reached) inside the subtree the current profile leads, the same number the
+  Alertas header shows.
 
   A `LiveComponent` so no LiveView has to carry the count: it loads with
   `assign_async` (the engine reads a few weeks of attendance, which must not
@@ -13,7 +13,7 @@ defmodule SgAdminWeb.AlertCountBadge do
   """
   use SgAdminWeb, :live_component
 
-  alias SgAdmin.Groups.AttendanceAlerts
+  alias SgAdmin.FollowUp.AbsenceBoard
   alias SgAdmin.Groups.Checks.ActorManagesMembershipGroup
 
   @impl true
@@ -42,9 +42,8 @@ defmodule SgAdminWeb.AlertCountBadge do
     profile_id
     |> ActorManagesMembershipGroup.managed_group_ids()
     |> Enum.uniq()
-    |> AttendanceAlerts.for_groups()
-    |> Map.fetch!(:alerts)
-    |> length()
+    |> AbsenceBoard.build(nil)
+    |> then(& &1.counts.needs_contact)
   end
 
   @impl true

@@ -20,7 +20,11 @@ defmodule SgAdmin.FollowUp.AbsenceBoard do
   alias SgAdmin.FollowUp.RecentContacts
   alias SgAdmin.Groups.AttendanceAlerts
 
-  @doc "Builds the board for the already-authorized `group_ids`."
+  @doc """
+  Builds the board for the already-authorized `group_ids`. With a `nil` actor
+  (the nav badge, which only has a profile id) cases are read unauthorized —
+  still scoped by `group_ids`, and only counted.
+  """
   def build(group_ids, actor) do
     engine = AttendanceAlerts.for_groups(group_ids)
     ids = Enum.uniq(Enum.map(engine.alerts ++ engine.followups, & &1.profile.id))
@@ -94,14 +98,14 @@ defmodule SgAdmin.FollowUp.AbsenceBoard do
 
   # {track «Abrir seguimiento» opens cases in, profile_id => open case there}
   defp open_cases(ids, actor) do
-    track = Enum.find(FollowUp.list_follow_up_tracks!(actor: actor), & &1.absence_followup?)
+    opts = if actor, do: [actor: actor], else: [authorize?: false]
+    track = Enum.find(FollowUp.list_follow_up_tracks!(opts), & &1.absence_followup?)
 
     cases =
       if track && ids != [] do
         FollowUp.list_open_follow_up_cases!(
-          actor: actor,
-          query: [filter: [track_id: track.id, profile_id: [in: ids]]],
-          load: [:stage, :owner]
+          opts ++
+            [query: [filter: [track_id: track.id, profile_id: [in: ids]]], load: [:stage, :owner]]
         )
         |> Map.new(&{&1.profile_id, &1})
       else
