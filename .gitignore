@@ -38,3 +38,6 @@ npm-debug.log
 
 # Local env overrides (per-developer; e.g. PHX_HOST for dev tunnels).
 .env
+
+# graphify
+graphify-out/

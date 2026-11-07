@@ -287,14 +287,14 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
   defp newcomer_joined?(nil, _anchor), do: false
 
   defp newcomer_joined?(%DateTime{} = joined_at, anchor) do
-    Date.diff(anchor, DateTime.to_date(joined_at)) <= @newcomer_weeks * 7
+    Date.diff(anchor, SgAdmin.LocalDate.from_utc(joined_at)) <= @newcomer_weeks * 7
   end
 
   defp newcomer_row(evaluation) do
     %{
       profile: evaluation.profile,
       membership: evaluation.membership,
-      joined_at: DateTime.to_date(evaluation.joined_at),
+      joined_at: SgAdmin.LocalDate.from_utc(evaluation.joined_at),
       absences: evaluation.newcomer_absences
     }
   end

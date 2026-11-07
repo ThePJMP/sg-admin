@@ -254,7 +254,7 @@ defmodule SgAdminWeb.ProfileComponents do
             {(@profile.photo_consent && "Sí") || "No"}
           </button>
           <span :if={@profile.photo_consent_at} class="ml-2 text-[11px] text-base-content/70">
-            desde {EsDate.short(DateTime.to_date(@profile.photo_consent_at))}
+            desde {EsDate.short(SgAdmin.LocalDate.from_utc(@profile.photo_consent_at))}
           </span>
         </.fact>
         <.fact label="Hogar">

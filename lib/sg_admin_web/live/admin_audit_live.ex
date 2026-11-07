@@ -19,6 +19,7 @@ defmodule SgAdminWeb.AdminAuditLive do
   end
 
   defp when_label(%DateTime{} = at) do
+    at = SgAdmin.LocalDate.to_local(at)
     date = DateTime.to_date(at)
     time = Calendar.strftime(at, "%H:%M")
     today = SgAdmin.LocalDate.today()

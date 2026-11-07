@@ -42,7 +42,7 @@ defmodule SgAdminWeb.Helpers.GroupRoster do
   def catalog_meta([_ | _] = groups, _p), do: Enum.map_join(groups, " / ", &group_label/1)
 
   def catalog_meta(_none, %{inserted_at: inserted_at}),
-    do: "Sin grupo · alta #{EsDate.short(DateTime.to_date(inserted_at))}"
+    do: "Sin grupo · alta #{EsDate.short(SgAdmin.LocalDate.from_utc(inserted_at))}"
 
   defp group_label(%{name: name, parent: %{name: parent_name}}), do: "#{name} · #{parent_name}"
   defp group_label(%{name: name}), do: name
@@ -188,7 +188,7 @@ defmodule SgAdminWeb.Helpers.GroupRoster do
   defp exclusive?(_group), do: false
 
   def since_label(%DateTime{} = inserted_at) do
-    date = DateTime.to_date(inserted_at)
+    date = SgAdmin.LocalDate.from_utc(inserted_at)
     if date == SgAdmin.LocalDate.today(), do: "hoy", else: EsDate.short(date)
   end
 end

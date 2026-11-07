@@ -17,11 +17,15 @@ defmodule SgAdmin.LocalDate do
   @doc "The local calendar day a UTC timestamp falls on."
   @spec from_utc(DateTime.t()) :: Date.t()
   def from_utc(%DateTime{} = datetime) do
-    datetime |> DateTime.add(@utc_offset_hours, :hour) |> DateTime.to_date()
+    datetime |> to_local() |> DateTime.to_date()
   end
+
+  @doc "A UTC timestamp shifted to local wall-clock time (still tagged UTC; for display)."
+  @spec to_local(DateTime.t()) :: DateTime.t()
+  def to_local(%DateTime{} = datetime), do: DateTime.add(datetime, @utc_offset_hours, :hour)
 
   @spec now() :: DateTime.t()
   def now do
-    DateTime.utc_now() |> DateTime.add(@utc_offset_hours, :hour)
+    to_local(DateTime.utc_now())
   end
 end

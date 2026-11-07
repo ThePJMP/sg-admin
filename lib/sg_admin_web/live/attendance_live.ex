@@ -180,7 +180,11 @@ defmodule SgAdminWeb.AttendanceLive do
           {week_date, meeting}
 
         date_string ->
-          week_date = date_string |> Date.from_iso8601!() |> Date.beginning_of_week()
+          week_date =
+            case Date.from_iso8601(date_string) do
+              {:ok, date} -> Date.beginning_of_week(date)
+              {:error, _} -> Date.beginning_of_week(SgAdmin.LocalDate.today())
+            end
 
           meeting = WeekMeeting.for_week(event, group, week_date, actor)
 

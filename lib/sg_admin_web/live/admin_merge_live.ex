@@ -89,8 +89,7 @@ defmodule SgAdminWeb.AdminMergeLive do
       has_user?: not is_nil(profile.user_id),
       group: primary_group_name(profile.id),
       phone: profile.phone || "—",
-      since:
-        EsDate.short(DateTime.to_date(profile.inserted_at)) <> " #{profile.inserted_at.year}",
+      since: since_label(profile.inserted_at),
       records: length(attended),
       last_attendance: last_attendance(attended),
       access: access_label(profile)
@@ -117,6 +116,11 @@ defmodule SgAdminWeb.AdminMergeLive do
       query: [filter: [profile_id: profile_id, status: [in: [:present, :justified]]]],
       load: [:meeting]
     )
+  end
+
+  defp since_label(inserted_at) do
+    date = SgAdmin.LocalDate.from_utc(inserted_at)
+    EsDate.short(date) <> " #{date.year}"
   end
 
   defp last_attendance(attended) do

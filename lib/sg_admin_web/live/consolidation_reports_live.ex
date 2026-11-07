@@ -305,7 +305,7 @@ defmodule SgAdminWeb.ConsolidationReportsLive do
           >
             <span class="font-semibold">{report.follow_up_case.profile.name}</span>
             <span class="text-base-content/70">
-              · {EsDate.short(DateTime.to_date(report.submitted_at))}
+              · {EsDate.short(SgAdmin.LocalDate.from_utc(report.submitted_at))}
             </span>
             <p :if={report.comment} class="mt-1 text-base-content/80">{report.comment}</p>
           </div>

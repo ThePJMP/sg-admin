@@ -184,6 +184,30 @@ defmodule SgAdmin.Groups.AttendanceAlertsTest do
     assert run(group, settings: %AttendanceAlertSettings{watch_newcomers?: true}).newcomers == []
   end
 
+  test "watch_newcomers?: joined_at is the local day, not the UTC day, for an evening join" do
+    actor = admin_actor()
+    org = org!(actor)
+    type = type!(actor, org, "Grupo pequeño")
+    group = group!(actor, org, "Los Olivos", type)
+    service = event!(actor, group, type, "Culto")
+    nuevo = member!(actor, group, "Nuevo")
+
+    # 21:00 local today (UTC-5) is already tomorrow in UTC.
+    evening_utc =
+      SgAdmin.LocalDate.today() |> Date.add(1) |> DateTime.new!(~T[02:00:00], "Etc/UTC")
+
+    nuevo
+    |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
+    |> Ash.Changeset.force_change_attribute(:inserted_at, evening_utc)
+    |> Ash.update!()
+
+    history!(actor, group, service, nuevo, [:present, :absent, :absent, :present])
+
+    on = run(group, settings: %AttendanceAlertSettings{watch_newcomers?: true})
+    assert [%{joined_at: joined_at}] = on.newcomers
+    assert joined_at == SgAdmin.LocalDate.today()
+  end
+
   test "notify_network_leader_on_silence?: a group with a tracked event and no marks is silent" do
     actor = admin_actor()
     org = org!(actor)
