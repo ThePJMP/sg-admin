@@ -20,6 +20,7 @@ defmodule SgAdminWeb.CaseLive do
 
   alias SgAdmin.FollowUp.{CaseCriteria, EligibleOwners}
   alias SgAdminWeb.CaseComponents
+  alias SgAdminWeb.Components.ContactPanel
   alias SgAdminWeb.Helpers.EsDate
 
   @case_load [
@@ -177,6 +178,10 @@ defmodule SgAdminWeb.CaseLive do
 
   # Todo lo que depende del caso y del actor: coordinación, etapas, motivos,
   # líderes elegibles y la línea de tiempo.
+  @impl true
+  def handle_info({:contact_panel, _event} = message, socket),
+    do: {:noreply, message |> ContactPanel.handle_message(socket) |> assign_context()}
+
   defp assign_context(socket) do
     follow_up = socket.assigns.follow_up
     actor = socket.assigns.current_user
@@ -414,6 +419,17 @@ defmodule SgAdminWeb.CaseLive do
               Reabrir
             </button>
           </div>
+
+          <.live_component
+            :if={@follow_up.status != :closed}
+            module={ContactPanel}
+            id="case-contact"
+            profile={@follow_up.profile}
+            actor={@current_user}
+            current_profile={@current_profile}
+            follow_up_case={@follow_up}
+            assignable_leaders={@leaders}
+          />
 
           <div class="rounded-lg border border-base-300 bg-base-100 p-4">
             <h2 class="mb-3 text-sm font-semibold">Línea de tiempo</h2>

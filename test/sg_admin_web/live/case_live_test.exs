@@ -67,6 +67,21 @@ defmodule SgAdminWeb.CaseLiveTest do
     assert has_element?(view, "#case-timeline", "Nota suelta sobre Ana")
   end
 
+  test "a contact logged from the case is linked to it and shows in the timeline", ctx do
+    {:ok, view, _html} =
+      build_conn()
+      |> log_in_user(ctx.leader)
+      |> live(~p"/consolidation/cases/#{ctx.follow_up.id}")
+
+    view |> element("#case-contact button", "Anotar contacto") |> render_click()
+
+    view
+    |> form("#case-contact-form", %{kind: "call", body: "Hablamos del curso"})
+    |> render_submit()
+
+    assert has_element?(view, "#case-timeline", "Hablamos del curso")
+  end
+
   test "the coordinator approves with a reason and can reopen", ctx do
     FollowUp.propose_case_closure!(ctx.follow_up, actor: ctx.leader)
 
