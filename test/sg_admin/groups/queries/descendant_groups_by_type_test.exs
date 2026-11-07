@@ -30,7 +30,9 @@ defmodule SgAdmin.Groups.Queries.DescendantGroupsByTypeTest do
     GroupType
     |> Ash.Changeset.for_create(
       :create,
-      %{name: name, organization_id: org_id, allow_root?: true}, actor: actor)
+      %{name: name, organization_id: org_id, allow_root?: true},
+      actor: actor
+    )
     |> Ash.create!()
   end
 

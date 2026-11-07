@@ -36,7 +36,9 @@ defmodule SgAdmin.Groups.LeadershipTest do
     Group
     |> Ash.Changeset.for_create(
       :create,
-      %{name: name, parent_id: parent_id, organization_id: org_id}, actor: actor)
+      %{name: name, parent_id: parent_id, organization_id: org_id},
+      actor: actor
+    )
     |> Ash.create!()
   end
 

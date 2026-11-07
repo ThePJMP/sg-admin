@@ -28,7 +28,8 @@ defmodule SgAdmin.Repo.Migrations.AddAttendanceContacts do
             type: :uuid,
             prefix: "public",
             on_delete: :delete_all
-          ), null: false
+          ),
+          null: false
 
       add :by_profile_id,
           references(:profiles,

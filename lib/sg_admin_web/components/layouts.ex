@@ -144,7 +144,7 @@ defmodule SgAdminWeb.Layouts do
           </div>
         </div>
 
-        <main class="flex-1 overflow-y-auto bg-base-200 px-4 py-[18px] pb-[76px] lg:px-[22px] lg:pb-[18px]">
+        <main class="flex-1 overflow-y-clip bg-base-200 px-4 py-[18px] pb-[76px] lg:px-[22px] lg:pb-[18px]">
           {render_slot(@inner_block)}
         </main>
 

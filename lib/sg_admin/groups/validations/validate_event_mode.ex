@@ -34,7 +34,8 @@ defmodule SgAdmin.Groups.Validations.ValidateEventMode do
         {:error, field: :date, message: "un evento recurrente no debe tener fecha"}
 
       {true, nil, _date} ->
-        {:error, field: :weekday, message: "un evento recurrente debe declarar un día de la semana"}
+        {:error,
+         field: :weekday, message: "un evento recurrente debe declarar un día de la semana"}
 
       {false, nil, date} when not is_nil(date) ->
         :ok

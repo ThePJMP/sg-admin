@@ -59,8 +59,7 @@ defmodule SgAdmin.Groups.Validations.GroupTypeAllowedUnderParent do
 
       false ->
         {:error,
-         field: :group_type_id,
-         message: "no está permitido como hijo de este tipo de grupo padre"}
+         field: :group_type_id, message: "no está permitido como hijo de este tipo de grupo padre"}
     end
   end
 end

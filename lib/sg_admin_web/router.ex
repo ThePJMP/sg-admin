@@ -4,7 +4,6 @@ defmodule SgAdminWeb.Router do
   import Oban.Web.Router
   use AshAuthentication.Phoenix.Router
 
-
   pipeline :browser do
     plug :accepts, ["html"]
     plug :fetch_session

@@ -87,8 +87,7 @@ defmodule SgAdmin.Repo.Migrations.UnifyMembership do
             name: "group_leaders_profile_id_fkey",
             type: :uuid,
             prefix: "public"
-          ),
-          null: false, primary_key: true
+          ), null: false, primary_key: true
 
       add :activity_id,
           references(:activities,
@@ -96,8 +95,7 @@ defmodule SgAdmin.Repo.Migrations.UnifyMembership do
             name: "group_leaders_activity_id_fkey",
             type: :uuid,
             prefix: "public"
-          ),
-          null: false, primary_key: true
+          ), null: false, primary_key: true
     end
 
     create unique_index(:group_leaders, [:profile_id, :activity_id],

@@ -49,18 +49,20 @@ El demo entra por links generados a mano; el correo real nunca se ha probado. En
 
 Para el taller (C) o el ejercicio autónomo con varias personas a la vez, `seeds_taller.exs` crea 10 líderes con su propio grupo en «Zona Taller» (Red Norte). Nadie pisa los datos de otro, y cada grupo trae el mismo reparto de escenarios con **nombres distintos**:
 
-| # | Correo | Grupo | Invitado |
-|---|---|---|---|
-| 1 | `andrea.solis@example.com` | Grupo Taller 1 | Leonel Acosta |
-| 2 | `bernardo.cruz@example.com` | Grupo Taller 2 | Saúl Campos |
-| 3 | `camila.ortega@example.com` | Grupo Taller 3 | Yolanda Escobar |
-| 4 | `damian.herrera@example.com` | Grupo Taller 4 | Fabián Galindo |
-| 5 | `esther.molina@example.com` | Grupo Taller 5 | Leonel Ibarra |
-| 6 | `fernando.gil@example.com` | Grupo Taller 6 | Saúl Lugo |
-| 7 | `gabriela.rivas@example.com` | Grupo Taller 7 | Yolanda Nieto |
-| 8 | `hugo.salinas@example.com` | Grupo Taller 8 | Fabián Paredes |
-| 9 | `ingrid.lara@example.com` | Grupo Taller 9 | Leonel Rangel |
-| 10 | `joel.navarro@example.com` | Grupo Taller 10 | Saúl Trejo |
+| # | Cuenta | Grupo | T1: 3 faltas (llamar) | T1: enferma | T4–T5: tareas sobre | T6: persona nueva | T7: invitado → miembro |
+|---|---|---|---|---|---|---|---|
+| 1 | `andrea.solis@example.com` | Grupo Taller 1 | Gloria Fuentes | Horacio Nieto | Irene Uribe | Andrea Nuevo | Leonel Acosta |
+| 2 | `bernardo.cruz@example.com` | Grupo Taller 2 | Marta Hidalgo | Nelson Paredes | Olga Barrios | Bernardo Nuevo | Saúl Campos |
+| 3 | `camila.ortega@example.com` | Grupo Taller 3 | Tania Jiménez | Ulises Rangel | Vera Duarte | Camila Nuevo | Yolanda Escobar |
+| 4 | `damian.herrera@example.com` | Grupo Taller 4 | Alma Mejía | Bruno Trejo | Cecilia Fuentes | Damián Nuevo | Fabián Galindo |
+| 5 | `esther.molina@example.com` | Grupo Taller 5 | Gloria Osorio | Horacio Acosta | Irene Hidalgo | Esther Nuevo | Leonel Ibarra |
+| 6 | `fernando.gil@example.com` | Grupo Taller 6 | Marta Quintero | Nelson Campos | Olga Jiménez | Fernando Nuevo | Saúl Lugo |
+| 7 | `gabriela.rivas@example.com` | Grupo Taller 7 | Tania Soto | Ulises Escobar | Vera Mejía | Gabriela Nuevo | Yolanda Nieto |
+| 8 | `hugo.salinas@example.com` | Grupo Taller 8 | Alma Uribe | Bruno Galindo | Cecilia Osorio | Hugo Nuevo | Fabián Paredes |
+| 9 | `ingrid.lara@example.com` | Grupo Taller 9 | Gloria Barrios | Horacio Ibarra | Irene Quintero | Ingrid Nuevo | Leonel Rangel |
+| 10 | `joel.navarro@example.com` | Grupo Taller 10 | Marta Duarte | Nelson Lugo | Olga Soto | Joel Nuevo | Saúl Trejo |
+
+**Qué hace cada líder:** todos hacen las mismas 7 tareas de la tarjeta A (taller), pero sobre las personas de **su fila** de la tabla. Ejemplo, Andrea (fila 1): pasa lista marcando enferma a Horacio Nieto y dejando a Gloria Fuentes sin motivo; llama a Gloria (T2–T3); deja recordatorio y cierra la tarea vencida sobre Irene Uribe (T4–T5); agrega a «Andrea Nuevo» (T6); y convierte a Leonel Acosta en miembro (T7). Las dos personas restantes de cada grupo no tienen incidencias. La persona nueva lleva el nombre de pila del líder + «Nuevo» para que dos líderes no creen a la misma persona.
 
 Cada grupo tiene 5 personas más el líder: una con **3 faltas seguidas** sin contactar (sale en Alertas), una con **2 faltas justificadas** por enfermedad, **dos tareas** (una vencida) sobre una tercera persona, dos sin incidencias, y el invitado de la tabla. La reunión de esta semana está sin marcar. Al cargar el demo, el seed imprime la tabla completa (quién tiene las 3 faltas, quién está enferma y sobre quién son las tareas) para repartirla.
 

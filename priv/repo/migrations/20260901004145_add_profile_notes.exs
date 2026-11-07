@@ -27,7 +27,8 @@ defmodule SgAdmin.Repo.Migrations.AddProfileNotes do
             type: :uuid,
             prefix: "public",
             on_delete: :delete_all
-          ), null: false
+          ),
+          null: false
 
       add :author_profile_id,
           references(:profiles,

@@ -640,6 +640,14 @@ defmodule SgAdminWeb.AttendanceLive do
             current_profile={@current_profile}
           />
 
+          <AttendanceComponents.meeting_footer
+            :if={@meeting}
+            event={@event}
+            meeting={@meeting}
+            current_mag={@current_mag}
+            attendances={@attendances}
+          />
+
           <AttendanceComponents.roster
             attendances={@attendances}
             member_history={@member_history}
@@ -650,14 +658,6 @@ defmodule SgAdminWeb.AttendanceLive do
 
           <AttendanceComponents.action_dock
             group={@group}
-            meeting={@meeting}
-            current_mag={@current_mag}
-            attendances={@attendances}
-          />
-
-          <AttendanceComponents.meeting_footer
-            :if={@meeting}
-            event={@event}
             meeting={@meeting}
             current_mag={@current_mag}
             attendances={@attendances}

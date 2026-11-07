@@ -26,7 +26,8 @@ defmodule SgAdmin.Repo.Migrations.AddActivityParticipants do
             type: :uuid,
             prefix: "public",
             on_delete: :delete_all
-          ), null: false
+          ),
+          null: false
 
       add :profile_id,
           references(:profiles,
@@ -35,7 +36,8 @@ defmodule SgAdmin.Repo.Migrations.AddActivityParticipants do
             type: :uuid,
             prefix: "public",
             on_delete: :delete_all
-          ), null: false
+          ),
+          null: false
     end
 
     create unique_index(:activity_participants, [:activity_id, :profile_id],

@@ -73,7 +73,8 @@ defmodule SgAdmin.Repo.Migrations.AddConsolidationStages do
             name: "consolidation_stages_organization_id_fkey",
             type: :uuid,
             prefix: "public"
-          ), null: false
+          ),
+          null: false
     end
 
     create unique_index(:consolidation_stages, [:organization_id, :name],

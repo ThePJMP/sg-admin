@@ -1269,7 +1269,7 @@ defmodule SgAdminWeb.AttendanceLiveTest do
     assert has_element?(view, "#attendance-dock button", "Todos presentes")
     assert has_element?(view, "#attendance-menu a[href='/groups/#{group.id}/dashboard']")
     assert has_element?(view, "#attendance-menu a[href='/groups/#{group.id}/members']")
-    assert has_element?(view, "#attendance-menu a[href='/groups/#{group.id}/members?add=1']")
+    assert has_element?(view, "#attendance-dock a[href='/groups/#{group.id}/members?add=1']")
     assert has_element?(view, "#attendance-menu button[phx-click='skip_meeting']")
 
     view |> element("button", "Todos presentes") |> render_click()

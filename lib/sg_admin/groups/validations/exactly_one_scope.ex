@@ -29,8 +29,7 @@ defmodule SgAdmin.Groups.Validations.ExactlyOneScope do
 
       {group_id, organization_id} when not is_nil(group_id) and not is_nil(organization_id) ->
         {:error,
-         field: :group_id,
-         message: "no puede pertenecer a un grupo y a la organización a la vez"}
+         field: :group_id, message: "no puede pertenecer a un grupo y a la organización a la vez"}
 
       _ ->
         :ok

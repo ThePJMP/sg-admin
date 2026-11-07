@@ -17,9 +17,18 @@ defmodule SgAdmin.Repo.Migrations.DropEventSchedules do
       add :weekday, :bigint, null: false
       add :active?, :boolean, null: false, default: true
       add :allow_visitors?, :boolean, null: false, default: true
-      add :inserted_at, :utc_datetime_usec, null: false, default: fragment("(now() AT TIME ZONE 'utc')")
-      add :updated_at, :utc_datetime_usec, null: false, default: fragment("(now() AT TIME ZONE 'utc')")
-      add :group_id, references(:groups, column: :id, type: :uuid, on_delete: :delete_all), null: false
+
+      add :inserted_at, :utc_datetime_usec,
+        null: false,
+        default: fragment("(now() AT TIME ZONE 'utc')")
+
+      add :updated_at, :utc_datetime_usec,
+        null: false,
+        default: fragment("(now() AT TIME ZONE 'utc')")
+
+      add :group_id, references(:groups, column: :id, type: :uuid, on_delete: :delete_all),
+        null: false
+
       add :reporting_group_type_id, references(:group_types, column: :id, type: :uuid)
       add :reporting_title_id, references(:titles, column: :id, type: :uuid)
 

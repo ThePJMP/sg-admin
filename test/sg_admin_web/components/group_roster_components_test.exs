@@ -61,7 +61,9 @@ defmodule SgAdminWeb.GroupRosterComponentsTest do
     end
 
     test "flags a leader without an account in red" do
-      leadership = [{:leader, [%{role: :leader, label: nil, profile: %{name: "Sin Cuenta", user_id: nil}}]}]
+      leadership = [
+        {:leader, [%{role: :leader, label: nil, profile: %{name: "Sin Cuenta", user_id: nil}}]}
+      ]
 
       html =
         render_component(

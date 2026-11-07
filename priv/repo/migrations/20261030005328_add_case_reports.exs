@@ -30,7 +30,8 @@ defmodule SgAdmin.Repo.Migrations.AddCaseReports do
             type: :uuid,
             prefix: "public",
             on_delete: :delete_all
-          ), null: false
+          ),
+          null: false
 
       add :submitted_by_id,
           references(:profiles,

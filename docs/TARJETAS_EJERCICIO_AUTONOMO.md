@@ -32,7 +32,7 @@ Al terminar, tres preguntas:
 
 ## Tarjeta A (taller) — cada líder en su propio grupo (cuentas de `seeds_taller.exs`)
 
-Igual que la tarjeta A, pero sin nombres: en tu grupo hay personas distintas a las de tu vecino. Quien reparte te da la hoja con **quién es quién** en tu grupo.
+Igual que la tarjeta A, pero sin nombres: en tu grupo hay personas distintas a las de tu vecino. Tu fila de la tabla «Cuentas del taller» en [`GUIA_PRUEBAS_CON_USUARIOS.md`](GUIA_PRUEBAS_CON_USUARIOS.md) dice quién es quién en tu grupo (los nombres en **[corchetes]**); quien reparte te la entrega impresa.
 
 | | Tarea | Lo logré | Me atoré | No supe |
 |---|---|---|---|---|

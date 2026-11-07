@@ -25,7 +25,9 @@ defmodule SgAdmin.Groups.Changes.GenerateAttendancesForGroup do
       meeting_id = Ash.Changeset.get_attribute(changeset, :meeting_id)
 
       SgAdmin.Groups.Membership
-      |> Ash.Query.filter(group_id == ^group_id and active == true and approval_status == :approved)
+      |> Ash.Query.filter(
+        group_id == ^group_id and active == true and approval_status == :approved
+      )
       |> Ash.read!(authorize?: false)
       |> Enum.each(fn membership ->
         SgAdmin.Groups.Attendance

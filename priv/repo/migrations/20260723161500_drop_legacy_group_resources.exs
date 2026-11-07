@@ -42,7 +42,12 @@ defmodule SgAdmin.Repo.Migrations.DropLegacyGroupResources do
         default: fragment("(now() AT TIME ZONE 'utc')")
 
       add :network_id,
-          references(:networks, column: :id, name: "zones_network_id_fkey", type: :uuid, prefix: "public"),
+          references(:networks,
+            column: :id,
+            name: "zones_network_id_fkey",
+            type: :uuid,
+            prefix: "public"
+          ),
           null: false
     end
 
@@ -60,7 +65,12 @@ defmodule SgAdmin.Repo.Migrations.DropLegacyGroupResources do
         default: fragment("(now() AT TIME ZONE 'utc')")
 
       add :zone_id,
-          references(:zones, column: :id, name: "activities_zone_id_fkey", type: :uuid, prefix: "public"),
+          references(:zones,
+            column: :id,
+            name: "activities_zone_id_fkey",
+            type: :uuid,
+            prefix: "public"
+          ),
           null: false
     end
 
@@ -76,11 +86,21 @@ defmodule SgAdmin.Repo.Migrations.DropLegacyGroupResources do
         default: fragment("(now() AT TIME ZONE 'utc')")
 
       add :network_id,
-          references(:networks, column: :id, name: "network_leaders_network_id_fkey", type: :uuid, prefix: "public"),
+          references(:networks,
+            column: :id,
+            name: "network_leaders_network_id_fkey",
+            type: :uuid,
+            prefix: "public"
+          ),
           null: false
 
       add :profile_id,
-          references(:profiles, column: :id, name: "network_leaders_profile_id_fkey", type: :uuid, prefix: "public"),
+          references(:profiles,
+            column: :id,
+            name: "network_leaders_profile_id_fkey",
+            type: :uuid,
+            prefix: "public"
+          ),
           null: false
     end
 
@@ -96,11 +116,21 @@ defmodule SgAdmin.Repo.Migrations.DropLegacyGroupResources do
         default: fragment("(now() AT TIME ZONE 'utc')")
 
       add :zone_id,
-          references(:zones, column: :id, name: "zone_leaders_zone_id_fkey", type: :uuid, prefix: "public"),
+          references(:zones,
+            column: :id,
+            name: "zone_leaders_zone_id_fkey",
+            type: :uuid,
+            prefix: "public"
+          ),
           null: false
 
       add :profile_id,
-          references(:profiles, column: :id, name: "zone_leaders_profile_id_fkey", type: :uuid, prefix: "public"),
+          references(:profiles,
+            column: :id,
+            name: "zone_leaders_profile_id_fkey",
+            type: :uuid,
+            prefix: "public"
+          ),
           null: false
     end
   end

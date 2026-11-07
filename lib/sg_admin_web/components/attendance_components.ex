@@ -133,7 +133,7 @@ defmodule SgAdminWeb.AttendanceComponents do
 
   @doc """
   Sticky bottom bar: «Todos presentes» plus a «⋯» menu with the actions used
-  less often (panel, manage the group, add a person, no meeting this week).
+  less often (panel, manage the group, no meeting this week), plus a visible «+ persona» link.
   On phones it sits right above the bottom nav.
   """
   attr :group, :map, required: true
@@ -159,6 +159,12 @@ defmodule SgAdminWeb.AttendanceComponents do
       <span :if={count_by_status(@attendances, :unmarked) == 0} class="flex-1 text-sm font-semibold">
         Todos marcados ✓
       </span>
+      <.link
+        navigate={~p"/groups/#{@group.id}/members?add=1"}
+        class="btn btn-outline min-h-11 shrink-0 whitespace-nowrap rounded-[9px] px-3 text-[15px]"
+      >
+        + <span class="max-sm:hidden">Añadir </span>persona
+      </.link>
       <details
         id="attendance-menu"
         class="dropdown dropdown-top dropdown-end"
@@ -189,11 +195,6 @@ defmodule SgAdminWeb.AttendanceComponents do
                   Agregar, sacar, cambiar líder
                 </span>
               </span>
-            </.link>
-          </li>
-          <li>
-            <.link navigate={~p"/groups/#{@group.id}/members?add=1"} class="min-h-12">
-              + Añadir persona
             </.link>
           </li>
           <li>
@@ -478,7 +479,7 @@ defmodule SgAdminWeb.AttendanceComponents do
     """
   end
 
-  @doc "Visitor counter, meeting notes and save hint."
+  @doc "«Visitas» stepper always visible plus a «Notas» toggle for the notes field and save hint. Sits above the roster so it never scrolls away."
   attr :event, :map, required: true
   attr :meeting, :map, default: nil
   attr :current_mag, :map, default: nil
@@ -486,62 +487,68 @@ defmodule SgAdminWeb.AttendanceComponents do
 
   def meeting_footer(assigns) do
     ~H"""
-    <div
-      :if={@meeting}
-      class="mt-auto flex flex-wrap items-center justify-between gap-x-5 gap-y-3 border-t border-base-300 bg-base-200 px-4 py-3.5 lg:px-[22px]"
-    >
-      <div :if={@current_mag && @event.allow_visitors?} class="flex items-center gap-3.5">
-        <div>
-          <div class="text-[13px] font-semibold">Visitas sin registrar</div>
-          <div class="text-xs text-base-content/70">
-            Solo si no las vas a agregar a la lista
+    <div :if={@meeting} id="meeting-extras" class="border-b border-base-300 bg-base-200">
+      <div class="flex min-h-12 items-center justify-between gap-3 px-4 py-1.5 lg:px-[22px]">
+        <div :if={@current_mag && @event.allow_visitors?} class="flex items-center gap-2.5">
+          <span class="text-[13px] font-semibold">Visitas</span>
+          <div class="flex items-center overflow-hidden rounded-[7px] border border-[#bab6b6] bg-base-100">
+            <button
+              type="button"
+              phx-click="adjust_visitor_count"
+              phx-value-delta="-1"
+              aria-label="Menos visitas"
+              class="h-9 w-9 border-r border-base-300 text-base"
+            >
+              −
+            </button>
+            <span class="w-10 text-center text-[15px] font-semibold tabular-nums">
+              {@current_mag.visitor_count}
+            </span>
+            <button
+              type="button"
+              phx-click="adjust_visitor_count"
+              phx-value-delta="1"
+              aria-label="Más visitas"
+              class="h-9 w-9 border-l border-base-300 text-base"
+            >
+              +
+            </button>
           </div>
+          <input
+            type="number"
+            id="visitor_count"
+            name="value"
+            min="0"
+            value={@current_mag.visitor_count}
+            phx-blur="update_visitor_count"
+            class="hidden"
+          />
         </div>
-        <div class="flex items-center overflow-hidden rounded-[7px] border border-[#bab6b6] bg-base-100">
-          <button
-            type="button"
-            phx-click="adjust_visitor_count"
-            phx-value-delta="-1"
-            class="h-8 w-8 border-r border-base-300 text-base"
-          >
-            −
-          </button>
-          <span class="w-10 text-center text-[15px] font-semibold tabular-nums">
-            {@current_mag.visitor_count}
-          </span>
-          <button
-            type="button"
-            phx-click="adjust_visitor_count"
-            phx-value-delta="1"
-            class="h-8 w-8 border-l border-base-300 text-base"
-          >
-            +
-          </button>
-        </div>
-        <input
-          type="number"
-          id="visitor_count"
-          name="value"
-          min="0"
-          value={@current_mag.visitor_count}
-          phx-blur="update_visitor_count"
-          class="hidden"
-        />
+        <button
+          type="button"
+          phx-click={JS.toggle(to: "#notes-row")}
+          class="btn btn-sm btn-ghost ml-auto min-h-9 rounded-[7px] border border-base-300"
+        >
+          📝 Notas<span :if={@meeting.notes not in [nil, ""]}> ·</span>
+        </button>
       </div>
-
-      <input
-        type="text"
-        id="notes"
-        name="value"
-        value={@meeting.notes}
-        phx-blur="update_notes"
-        placeholder="Notas de la reunión (opcional)"
-        class="h-8 min-w-0 flex-1 basis-64 rounded-[7px] border border-base-300 bg-base-100 px-2 text-[13px]"
-      />
-
-      <p class="basis-full text-xs leading-normal text-base-content/70 md:max-w-md md:basis-auto md:text-right">
-        {save_hint(@attendances)}
-      </p>
+      <div
+        id="notes-row"
+        class={[
+          "flex-col gap-1.5 px-4 pb-3 lg:px-[22px]",
+          if(@meeting.notes in [nil, ""], do: "hidden", else: "flex")
+        ]}
+      >
+        <textarea
+          id="notes"
+          name="value"
+          rows="4"
+          phx-blur="update_notes"
+          placeholder="Notas de la reunión: temas, peticiones de oración, acuerdos… (opcional)"
+          class="min-h-24 w-full resize-y rounded-[7px] border border-base-300 bg-base-100 p-2.5 text-[14px] leading-snug"
+        >{@meeting.notes}</textarea>
+        <p class="text-xs leading-normal text-base-content/70">{save_hint(@attendances)}</p>
+      </div>
     </div>
     """
   end

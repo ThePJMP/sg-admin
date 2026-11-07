@@ -55,7 +55,8 @@ defmodule SgAdmin.Repo.Migrations.AddClosureCriteriaChecksSources do
             name: "case_sources_track_id_fkey",
             type: :uuid,
             prefix: "public"
-          ), null: false
+          ),
+          null: false
     end
 
     create unique_index(:case_sources, [:track_id, :name],
@@ -113,7 +114,8 @@ defmodule SgAdmin.Repo.Migrations.AddClosureCriteriaChecksSources do
             name: "closure_criteria_track_id_fkey",
             type: :uuid,
             prefix: "public"
-          ), null: false
+          ),
+          null: false
     end
 
     create table(:case_checks, primary_key: false) do
@@ -137,7 +139,8 @@ defmodule SgAdmin.Repo.Migrations.AddClosureCriteriaChecksSources do
             type: :uuid,
             prefix: "public",
             on_delete: :delete_all
-          ), null: false
+          ),
+          null: false
 
       add :criterion_id,
           references(:closure_criteria,
@@ -146,7 +149,8 @@ defmodule SgAdmin.Repo.Migrations.AddClosureCriteriaChecksSources do
             type: :uuid,
             prefix: "public",
             on_delete: :delete_all
-          ), null: false
+          ),
+          null: false
 
       add :checked_by_id,
           references(:profiles,
