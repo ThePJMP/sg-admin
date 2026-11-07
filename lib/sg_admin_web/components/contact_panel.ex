@@ -219,6 +219,7 @@ defmodule SgAdminWeb.Components.ContactPanel do
       %{body: body, profile_id: socket.assigns.profile.id}
       |> put_unless_blank(:due_on, due_on(params))
       |> put_unless_blank(:assigned_to_id, params["assigned_to_id"])
+      |> then(&with_case(socket, &1))
 
     case FollowUp.add_activity_task(attrs, actor: socket.assigns.actor) do
       {:ok, activity} -> done(socket, activity)

@@ -53,6 +53,20 @@ defmodule SgAdminWeb.CaseLiveTest do
              :closure_requested
   end
 
+  test "the timeline includes notes about the person made after the case opened", ctx do
+    FollowUp.log_activity!(
+      %{kind: :note, body: "Nota suelta sobre Ana", profile_id: ctx.person.id},
+      actor: ctx.leader
+    )
+
+    {:ok, view, _html} =
+      build_conn()
+      |> log_in_user(ctx.leader)
+      |> live(~p"/consolidation/cases/#{ctx.follow_up.id}")
+
+    assert has_element?(view, "#case-timeline", "Nota suelta sobre Ana")
+  end
+
   test "the coordinator approves with a reason and can reopen", ctx do
     FollowUp.propose_case_closure!(ctx.follow_up, actor: ctx.leader)
 

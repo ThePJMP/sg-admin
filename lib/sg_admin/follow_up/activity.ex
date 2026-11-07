@@ -91,7 +91,8 @@ defmodule SgAdmin.FollowUp.Activity do
         :profile_id,
         :group_id,
         :event_id,
-        :assigned_to_id
+        :assigned_to_id,
+        :follow_up_case_id
       ]
 
       argument :participant_ids, {:array, :uuid}

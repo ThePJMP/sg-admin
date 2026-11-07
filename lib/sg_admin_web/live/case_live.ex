@@ -192,7 +192,7 @@ defmodule SgAdminWeb.CaseLive do
           query: [filter: [follow_up_case_id: follow_up.id]],
           authorize?: false
         ),
-      timeline: timeline(follow_up)
+      timeline: timeline(follow_up, actor)
     )
   end
 
@@ -210,11 +210,30 @@ defmodule SgAdminWeb.CaseLive do
     )
   end
 
-  defp timeline(follow_up) do
+  # Lo ligado al caso (siempre visible aquí) más lo que se anotó sobre la
+  # persona desde que se abrió el caso, filtrado por lo que el actor puede leer.
+  defp timeline(follow_up, actor) do
+    linked = list_activities([follow_up_case_id: follow_up.id], authorize?: false)
+
+    about_person =
+      list_activities(
+        [
+          profile_id: follow_up.profile_id,
+          follow_up_case_id: [is_nil: true],
+          inserted_at: [greater_than_or_equal: follow_up.opened_at]
+        ],
+        actor: actor
+      )
+
+    Enum.sort_by(linked ++ about_person, & &1.inserted_at, {:desc, DateTime})
+  end
+
+  defp list_activities(filter, opts) do
     FollowUp.list_activities!(
-      authorize?: false,
-      query: [filter: [follow_up_case_id: follow_up.id], sort: [inserted_at: :desc]],
-      load: [:created_by]
+      Keyword.merge(opts,
+        query: [filter: filter, sort: [inserted_at: :desc]],
+        load: [:created_by]
+      )
     )
   end
 
