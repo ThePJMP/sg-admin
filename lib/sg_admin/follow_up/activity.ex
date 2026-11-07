@@ -216,7 +216,7 @@ defmodule SgAdmin.FollowUp.Activity do
     end
 
     policy action_type(:read) do
-      authorize_if always()
+      authorize_if SgAdmin.FollowUp.Checks.ActorCanReadActivity
     end
 
     policy action_type(:create) do
