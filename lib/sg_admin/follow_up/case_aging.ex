@@ -4,8 +4,8 @@ defmodule SgAdmin.FollowUp.CaseAging do
   signals, both optional and configured per route/stage:
 
     * **sin contacto** — `FollowUpTrack.aging_days`: the person has had no
-      human contact (anything but the system rows `Activity` autogenerates)
-      for that many days, counted from the last contact or, if there is none,
+      human contact (anything but the system rows `Activity` autogenerates and
+      calls/visits that did not reach them) for that many days, counted from the last contact or, if there is none,
       from when the case opened. Aging at *exactly* `aging_days` days.
     * **plazo de la etapa** — `ConsolidationStage.sla_days`: the case has been
       in its stage for *more than* that many days, counted from the last
@@ -62,7 +62,9 @@ defmodule SgAdmin.FollowUp.CaseAging do
 
   def last_activity_by_profile(profile_ids) do
     Activity
-    |> Ash.Query.filter(profile_id in ^profile_ids and kind not in ^@system_kinds)
+    |> Ash.Query.filter(
+      profile_id in ^profile_ids and kind not in ^@system_kinds and outcome == :reached
+    )
     |> Ash.Query.select([:profile_id, :inserted_at])
     |> Ash.read!(authorize?: false)
     |> Enum.group_by(& &1.profile_id, & &1.inserted_at)

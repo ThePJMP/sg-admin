@@ -105,6 +105,22 @@ defmodule SgAdmin.FollowUp.CaseAgingTest do
 
       assert %{aging?: true, idle_days: 30} = evaluate(follow_up)
     end
+
+    test "a call that did not reach the person is not contact" do
+      ctx = setup!()
+      watch_idle!(ctx, 5)
+      follow_up = open!(ctx, 30)
+
+      Ash.Seed.seed!(Activity, %{
+        kind: :call,
+        outcome: :not_reached,
+        body: "No contestó",
+        profile_id: ctx.person.id,
+        inserted_at: days_ago(1)
+      })
+
+      assert %{aging?: true, idle_days: 30} = evaluate(follow_up)
+    end
   end
 
   describe "sla_days (plazo de la etapa)" do

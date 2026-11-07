@@ -1,5 +1,7 @@
 defmodule SgAdmin.FollowUp.AbsenceBoardTest do
-  use ExUnit.Case, async: true
+  use SgAdmin.DataCase, async: true
+
+  import SgAdmin.FollowUpFixtures
 
   alias SgAdmin.FollowUp.AbsenceBoard
 
@@ -30,5 +32,19 @@ defmodule SgAdmin.FollowUp.AbsenceBoardTest do
     assert counts == %{needs_contact: 1, in_case: 2, contacted: 1, leader_logging: 1, no_data: 1}
     assert Enum.find(rows, &(&1.profile.id == "a")).owner == %{id: "p"}
     assert Enum.find(rows, &(&1.profile.id == "b")).owner == %{id: "o"}
+  end
+
+  test "without_open_cases drops people who already have an absence case" do
+    admin = admin_actor()
+    group = create_group!(admin, "Los Olivos")
+    %{track: track} = track!(admin, group.organization_id)
+    SgAdmin.FollowUp.set_absence_followup!(track, actor: admin)
+    ana = Ash.Seed.seed!(SgAdmin.Accounts.Profile, %{name: "Ana"})
+    beto = Ash.Seed.seed!(SgAdmin.Accounts.Profile, %{name: "Beto"})
+    open_case!(admin, track, ana, %{})
+
+    rows = [%{profile: ana}, %{profile: beto}]
+
+    assert [%{profile: %{name: "Beto"}}] = AbsenceBoard.without_open_cases(rows, admin)
   end
 end
