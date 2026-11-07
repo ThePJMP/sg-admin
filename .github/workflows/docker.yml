@@ -1,5 +1,4 @@
 name: Build image
-run-name: ${{ github.event.head_commit.message }}
 
 on:
   push:
