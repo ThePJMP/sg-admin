@@ -41,3 +41,4 @@ npm-debug.log
 
 # graphify
 graphify-out/
+.claude/settings.local.json
