@@ -1,0 +1,119 @@
+defmodule SgAdmin.FollowUp.AbsenceBoard do
+  @moduledoc """
+  One read-model for «who is absent and who is looking after them»: joins the
+  attendance engine (`AttendanceAlerts`) with open absence cases, recent
+  contacts and owners, so Alertas, the nav badge and Hoy classify and count
+  the same way instead of each re-deriving it.
+
+  Every person in `alerts` or `followups` gets exactly one `state`:
+
+    * `:in_case` — an open absence case exists; the case is the place to act.
+    * `:contacted` — an alert row already reached inside the alert window.
+    * `:needs_contact` — an alert row nobody has reached nor opened a case for.
+    * `:leader_logging` — long absence the leader already records with a reason.
+
+  `no_data` is not a state (it is the leader's chore, not the person's); it is
+  only counted. "Contacted" has one definition (`RecentContacts`, the alert
+  window) for both lists.
+  """
+  alias SgAdmin.FollowUp
+  alias SgAdmin.FollowUp.RecentContacts
+  alias SgAdmin.Groups.AttendanceAlerts
+
+  @doc "Builds the board for the already-authorized `group_ids`."
+  def build(group_ids, actor) do
+    engine = AttendanceAlerts.for_groups(group_ids)
+    ids = Enum.uniq(Enum.map(engine.alerts ++ engine.followups, & &1.profile.id))
+
+    classify(
+      engine,
+      open_cases(ids, actor),
+      RecentContacts.by_profile(ids, engine.settings.window_weeks),
+      profile_owners(ids)
+    )
+  end
+
+  @doc """
+  Pure classification. `cases`, `contacted` and `owners` are maps keyed by
+  profile id; `owner` on each row is the case owner, else the profile's.
+  """
+  def classify(engine, cases, contacted, owners) do
+    alerts =
+      Enum.map(engine.alerts, fn row ->
+        row
+        |> decorate(cases, contacted, owners)
+        |> Map.put(:state, alert_state(row, cases, contacted))
+      end)
+
+    followups =
+      engine.followups
+      |> Enum.reject(
+        &(Map.has_key?(contacted, &1.profile.id) and not Map.has_key?(cases, &1.profile.id))
+      )
+      |> Enum.map(fn row ->
+        state = if Map.has_key?(cases, row.profile.id), do: :in_case, else: :leader_logging
+        row |> decorate(cases, contacted, owners) |> Map.put(:state, state)
+      end)
+
+    rows = alerts ++ followups
+    count = fn state -> Enum.count(rows, &(&1.state == state)) end
+
+    %{
+      rows: rows,
+      engine: engine,
+      counts: %{
+        needs_contact: count.(:needs_contact),
+        in_case: count.(:in_case),
+        contacted: count.(:contacted),
+        leader_logging: count.(:leader_logging),
+        no_data: engine.no_data |> Enum.map(& &1.profile.id) |> Enum.uniq() |> length()
+      }
+    }
+  end
+
+  defp alert_state(row, cases, contacted) do
+    cond do
+      Map.has_key?(cases, row.profile.id) -> :in_case
+      Map.has_key?(contacted, row.profile.id) -> :contacted
+      true -> :needs_contact
+    end
+  end
+
+  defp decorate(row, cases, contacted, owners) do
+    case_ = Map.get(cases, row.profile.id)
+
+    Map.merge(row, %{
+      case: case_,
+      last_contact: Map.get(contacted, row.profile.id),
+      owner: (case_ && case_.owner) || Map.get(owners, row.profile.id)
+    })
+  end
+
+  defp open_cases([], _actor), do: %{}
+
+  defp open_cases(ids, actor) do
+    case Enum.find(FollowUp.list_follow_up_tracks!(actor: actor), & &1.absence_followup?) do
+      nil ->
+        %{}
+
+      track ->
+        FollowUp.list_open_follow_up_cases!(
+          actor: actor,
+          query: [filter: [track_id: track.id, profile_id: [in: ids]]],
+          load: [:stage, :owner]
+        )
+        |> Map.new(&{&1.profile_id, &1})
+    end
+  end
+
+  defp profile_owners([]), do: %{}
+
+  defp profile_owners(ids) do
+    SgAdmin.Accounts.list_profiles!(
+      authorize?: false,
+      query: [filter: [id: [in: ids]]],
+      load: [:follow_up_owner]
+    )
+    |> Map.new(&{&1.id, &1.follow_up_owner})
+  end
+end
