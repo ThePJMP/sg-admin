@@ -25,12 +25,15 @@ defmodule SgAdmin.FollowUp.AbsenceBoard do
     engine = AttendanceAlerts.for_groups(group_ids)
     ids = Enum.uniq(Enum.map(engine.alerts ++ engine.followups, & &1.profile.id))
 
-    classify(
-      engine,
-      open_cases(ids, actor),
+    {track, cases} = open_cases(ids, actor)
+
+    engine
+    |> classify(
+      cases,
       RecentContacts.by_profile(ids, engine.settings.window_weeks),
       profile_owners(ids)
     )
+    |> Map.put(:track, track)
   end
 
   @doc """
@@ -89,21 +92,23 @@ defmodule SgAdmin.FollowUp.AbsenceBoard do
     })
   end
 
-  defp open_cases([], _actor), do: %{}
-
+  # {track «Abrir seguimiento» opens cases in, profile_id => open case there}
   defp open_cases(ids, actor) do
-    case Enum.find(FollowUp.list_follow_up_tracks!(actor: actor), & &1.absence_followup?) do
-      nil ->
-        %{}
+    track = Enum.find(FollowUp.list_follow_up_tracks!(actor: actor), & &1.absence_followup?)
 
-      track ->
+    cases =
+      if track && ids != [] do
         FollowUp.list_open_follow_up_cases!(
           actor: actor,
           query: [filter: [track_id: track.id, profile_id: [in: ids]]],
           load: [:stage, :owner]
         )
         |> Map.new(&{&1.profile_id, &1})
-    end
+      else
+        %{}
+      end
+
+    {track, cases}
   end
 
   defp profile_owners([]), do: %{}

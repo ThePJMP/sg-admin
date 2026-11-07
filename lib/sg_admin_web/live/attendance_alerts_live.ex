@@ -23,9 +23,9 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
   use SgAdminWeb, :live_view
 
   alias SgAdmin.FollowUp
-  alias SgAdmin.FollowUp.RecentContacts
+  alias SgAdmin.FollowUp.AbsenceBoard
   alias SgAdmin.Groups
-  alias SgAdmin.Groups.{AttendanceAlerts, AttendanceAlertSettings}
+  alias SgAdmin.Groups.AttendanceAlertSettings
   alias SgAdmin.Groups.Queries.GroupSubtree
   alias SgAdminWeb.AlertsComponents
   alias SgAdminWeb.Components.ContactPanel
@@ -155,89 +155,33 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
       show_group?: false,
       absence_track: nil,
       absence_cases: %{},
-      counts: %{disconnecting: 0, dropped_event: 0, no_data: 0}
+      counts: %{needs_contact: 0, in_case: 0, contacted: 0, leader_logging: 0, no_data: 0}
     )
   end
-
-  # How long a contact-kind activity postpones a followup row before it
-  # would resurface (`design_handoff_asistencia/ETAPA_8.md` §3/§7, decided
-  # 8b: 3 weeks — the followup lane is already "the leader is on it", so a
-  # fresh contact just extends that, it doesn't need alert-window scrutiny).
-  @followup_postpone_weeks 3
 
   defp load_alerts(socket) do
     group_ids = GroupSubtree.ids(socket.assigns.scope_groups)
+    board = AbsenceBoard.build(group_ids, socket.assigns.current_user)
+    engine = board.engine
 
-    %{
-      alerts: alerts,
-      no_data: no_data,
-      followups: all_followups,
-      newcomers: newcomers,
-      silent_groups: silent_groups,
-      settings: settings
-    } = AttendanceAlerts.for_groups(group_ids)
+    {contact, attended} =
+      Enum.split_with(board.rows, &(&1.state in [:needs_contact, :contacted]))
 
-    profile_ids = Enum.map(alerts, & &1.profile.id)
-    contacted = RecentContacts.by_profile(profile_ids, settings.window_weeks)
-
-    followup_ids = Enum.map(all_followups, & &1.profile.id)
-    followup_contacted = RecentContacts.by_profile(followup_ids, @followup_postpone_weeks)
-    followups = Enum.reject(all_followups, &Map.has_key?(followup_contacted, &1.profile.id))
-
-    follow_up_owners = follow_up_owners(Enum.uniq(profile_ids ++ followup_ids))
-
-    socket
-    |> assign(
-      settings: settings,
-      alerts: alerts,
-      no_data: no_data,
-      followups: followups,
-      newcomers: newcomers,
-      silent_groups: silent_groups,
-      contacted: contacted,
-      follow_up_owners: follow_up_owners,
+    assign(socket,
+      settings: engine.settings,
+      alerts: contact,
+      no_data: engine.no_data,
+      followups: attended,
+      newcomers: engine.newcomers,
+      silent_groups: engine.silent_groups,
+      contacted:
+        for(r <- contact, r.state == :contacted, into: %{}, do: {r.profile.id, r.last_contact}),
+      follow_up_owners: Map.new(board.rows, &{&1.profile.id, &1.owner}),
       show_group?: length(group_ids) > 1,
-      counts: %{
-        disconnecting: Enum.count(alerts, &(&1.level == :disconnecting)),
-        dropped_event: Enum.count(alerts, &(&1.level == :dropped_event)),
-        no_data: no_data |> Enum.map(& &1.profile.id) |> Enum.uniq() |> length()
-      }
+      absence_track: board.track,
+      absence_cases: for(r <- board.rows, r.case, into: %{}, do: {r.profile.id, r.case}),
+      counts: board.counts
     )
-    |> assign_absence_cases(Enum.uniq(profile_ids ++ followup_ids))
-  end
-
-  # The route that «Abrir seguimiento» opens cases in (flagged in
-  # /admin/consolidation) and, for the people on screen, the case already open there.
-  defp assign_absence_cases(socket, profile_ids) do
-    actor = socket.assigns.current_user
-    track = Enum.find(FollowUp.list_follow_up_tracks!(actor: actor), & &1.absence_followup?)
-
-    cases =
-      if track && profile_ids != [] do
-        FollowUp.list_open_follow_up_cases!(
-          actor: actor,
-          query: [filter: [track_id: track.id, profile_id: [in: profile_ids]]],
-          load: [:stage]
-        )
-        |> Map.new(&{&1.profile_id, &1})
-      else
-        %{}
-      end
-
-    assign(socket, absence_track: track, absence_cases: cases)
-  end
-
-  # profile_id => current follow_up_owner Profile (or nil), for the
-  # responsable picker on each alert/followup row (ETAPA_9.md §2).
-  defp follow_up_owners([]), do: %{}
-
-  defp follow_up_owners(profile_ids) do
-    SgAdmin.Accounts.list_profiles!(
-      authorize?: false,
-      query: [filter: [id: [in: profile_ids]]],
-      load: [:follow_up_owner]
-    )
-    |> Map.new(&{&1.id, &1.follow_up_owner})
   end
 
   defp blank_to_nil(""), do: nil
@@ -267,14 +211,14 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
       current_profile={@current_profile}
       can_take_attendance?={@can_take_attendance?}
       page_title="Alertas"
-      crumb={"#{@settings.consecutive_absences_threshold} faltas seguidas · #{AlertsComponents.people(length(@alerts))} en alerta"}
+      crumb={"#{@settings.consecutive_absences_threshold} faltas seguidas · #{AlertsComponents.people(@counts.needs_contact)} por contactar"}
       active={:alerts}
     >
       <div class="flex flex-col gap-4">
         <%!-- rule read-out; configured in /admin/alerts --%>
         <AlertsComponents.rule_readout
           admin?={@admin?}
-          alerts={@alerts}
+          alerts={@alerts ++ Enum.filter(@followups, & &1[:level])}
           settings={@settings}
         />
         <%!-- newcomers: joined recently, already missed twice --%>
@@ -300,15 +244,10 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
         <%!-- followups: away a while, but the leader is already on it --%>
         <AlertsComponents.followups
           :if={@tab == :followup}
-          assignable_leaders={@assignable_leaders}
-          contacted={@contacted}
           absence_track={@absence_track}
-          absence_cases={@absence_cases}
           current_profile={@current_profile}
-          follow_up_owners={@follow_up_owners}
           followups={@followups}
           show_group?={@show_group?}
-          actor={@current_user}
         />
         <AlertsComponents.no_data_list :if={@tab == :no_data} no_data={@no_data} />
       </div>

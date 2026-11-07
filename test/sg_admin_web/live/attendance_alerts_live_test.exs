@@ -418,18 +418,18 @@ defmodule SgAdminWeb.AttendanceAlertsLiveTest do
 
     {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/alerts")
 
-    assert has_element?(view, "*", "En seguimiento")
+    assert has_element?(view, "*", "Ya atendidas")
     assert has_element?(view, "*", "Beto")
     assert has_element?(view, "*", "2 semanas sin Culto · enfermedad")
-    assert has_element?(view, "button", "Anotar contacto")
+    refute has_element?(view, "button", "Anotar contacto")
 
-    view |> element("button", "Anotar contacto") |> render_click()
+    SgAdmin.FollowUp.log_activity!(
+      %{kind: :call, profile_id: beto.profile_id, body: "Hablamos"},
+      actor: leader
+    )
 
-    view
-    |> form("#contact-followup-#{beto.profile_id}-form", %{kind: "call"})
-    |> render_submit()
+    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/alerts")
 
-    refute has_element?(view, "*", "En seguimiento")
     refute has_element?(view, "*", "Beto")
   end
 
@@ -481,32 +481,7 @@ defmodule SgAdminWeb.AttendanceAlertsLiveTest do
 
       assert stage_id == initial.id
       refute has_element?(view, "button", "Abrir seguimiento")
-      assert has_element?(view, "a", "En seguimiento · Pendiente")
-    end
-  end
-
-  describe "contacts while the person has an open case" do
-    test "a contact logged from Alertas is linked to the absence case", %{conn: conn} do
-      %{admin: admin, org: org, leader: leader, beto: beto} = away_with_reason_setup()
-      %{track: track} = SgAdmin.FollowUpFixtures.track!(admin, org.id, stages: ["Pendiente"])
-      SgAdmin.FollowUp.set_absence_followup!(track, actor: admin)
-
-      {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/alerts")
-      view |> element("button", "Abrir seguimiento") |> render_click()
-
-      [follow_up] =
-        SgAdmin.FollowUp.list_follow_up_cases_for_profile!(beto.profile_id, actor: admin)
-
-      view |> element("button", "Anotar contacto") |> render_click()
-
-      view
-      |> form("#contact-followup-#{beto.profile_id}-form", %{kind: "call", body: "Hablamos"})
-      |> render_submit()
-
-      assert [%{follow_up_case_id: case_id, body: "Hablamos"}] =
-               logged_contacts(beto.profile_id, :call)
-
-      assert case_id == follow_up.id
+      assert has_element?(view, "a", "Ver seguimiento")
     end
   end
 

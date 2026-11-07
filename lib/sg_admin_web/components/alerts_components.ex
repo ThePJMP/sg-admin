@@ -100,7 +100,7 @@ defmodule SgAdminWeb.AlertsComponents do
     ~H"""
     <div id="alerts-tabs" class="flex gap-2 overflow-x-auto">
       <button
-        :for={{key, label} <- [contact: "Contactar", followup: "Seguimiento", no_data: "Sin datos"]}
+        :for={{key, label} <- [contact: "Contactar", followup: "Ya atendidas", no_data: "Sin datos"]}
         type="button"
         phx-click="tab"
         phx-value-tab={key}
@@ -235,28 +235,23 @@ defmodule SgAdminWeb.AlertsComponents do
     """
   end
 
-  @doc "People away for a while whose leader is already on it."
-  attr :assignable_leaders, :any, required: true
+  @doc "People already looked after: an open case, or a leader who records the absence every week."
   attr :absence_track, :map, default: nil
-  attr :absence_cases, :map, default: %{}
-  attr :contacted, :any, required: true
-  attr :current_profile, :any, required: true
-  attr :actor, :any, required: true
-  attr :follow_up_owners, :any, required: true
   attr :followups, :any, required: true
   # The group name only says something when the scope spans several groups.
   attr :show_group?, :boolean, default: true
+  attr :current_profile, :any, required: true
 
   def followups(assigns) do
     ~H"""
     <p :if={@followups == []} class="px-4 py-8 text-center text-sm text-base-content/70">
-      Nadie en seguimiento.
+      Nadie atendido todavía.
     </p>
     <div :if={@followups != []} class="rounded-lg border border-base-300 bg-base-100">
       <div class="flex flex-wrap items-baseline justify-between gap-2.5 border-b border-base-200 px-4 py-3">
-        <div class="text-sm font-semibold">En seguimiento · {people(length(@followups))}</div>
+        <div class="text-sm font-semibold">Ya atendidas · {people(length(@followups))}</div>
         <div class="text-xs text-base-content/70">
-          Ausencias largas que el líder ya está registrando
+          Con un caso abierto o con un líder que ya registra el motivo
         </div>
       </div>
 
@@ -266,51 +261,43 @@ defmodule SgAdminWeb.AlertsComponents do
       >
         <span class="mt-1.5 size-2.5 flex-none rounded-full bg-[#bab6b6]"></span>
 
-        <div class="flex min-w-0 flex-1 flex-col gap-2.5">
-          <div>
-            <div class="flex flex-wrap items-center gap-2">
-              <.link
-                navigate={~p"/profiles/#{f.profile.id}"}
-                class="text-[13px] font-semibold underline decoration-base-content/30 decoration-dotted underline-offset-4 hover:text-primary"
-              >
-                {f.profile.name}
-              </.link>
-              <span :if={@show_group?} class="text-xs text-base-content/70">
-                {f.membership.group.name}
-              </span>
-            </div>
-            <p class="mt-0.5 text-[13px] leading-normal">{followup_reason(f)}</p>
-            <p class="mt-0.5 text-xs text-base-content/70">{followup_action(f)}</p>
+        <div class="flex min-w-0 flex-1 flex-col gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <.link
+              navigate={~p"/profiles/#{f.profile.id}"}
+              class="text-[13px] font-semibold underline decoration-base-content/30 decoration-dotted underline-offset-4 hover:text-primary"
+            >
+              {f.profile.name}
+            </.link>
+            <span :if={@show_group?} class="text-xs text-base-content/70">
+              {f.membership.group.name}
+            </span>
           </div>
+          <p class="text-[13px] leading-normal">{attended_reason(f)}</p>
 
-          <.live_component
-            module={ContactPanel}
-            id={"contact-followup-#{f.profile.id}"}
-            profile={f.profile}
-            actor={@actor}
-            current_profile={@current_profile}
-            group_name={f.membership.group.name}
-            contact={@contacted[f.profile.id]}
-            assignable_leaders={@assignable_leaders}
-            follow_up_case={@absence_cases[f.profile.id]}
-          />
+          <.link
+            :if={f.case}
+            id={"case-link-#{f.profile.id}"}
+            navigate={~p"/consolidation/cases/#{f.case.id}"}
+            class="inline-flex min-h-9 flex-wrap items-center gap-x-1 text-xs font-semibold text-primary"
+          >
+            Ver seguimiento · Encargado: {(f.owner && owner_label(f.owner, @current_profile)) ||
+              "sin asignar"} ›
+          </.link>
+          <p :if={!f.case} class="text-xs text-base-content/70">{followup_action(f)}</p>
           <.case_actions
+            :if={!f.case}
             profile_id={f.profile.id}
             absence_track={@absence_track}
-            absence_case={@absence_cases[f.profile.id]}
-          />
-          <.follow_up_owner_picker
-            form_id={"followup-owner-#{f.profile.id}"}
-            profile_id={f.profile.id}
-            owner={@follow_up_owners[f.profile.id]}
-            assignable_leaders={@assignable_leaders}
-            current_profile={@current_profile}
           />
         </div>
       </div>
     </div>
     """
   end
+
+  defp attended_reason(%{level: _} = row), do: alert_reason(row)
+  defp attended_reason(row), do: followup_reason(row)
 
   # Responsable de seguimiento (ETAPA_9.md §2): un <select> de auto-submit
   # por fila, para asignar sin salir de la pantalla de triage — la misma
