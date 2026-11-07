@@ -12,6 +12,7 @@ defmodule SgAdminWeb.PeopleLive do
   """
   use SgAdminWeb, :live_view
 
+  alias SgAdmin.FollowUp.NetworkActivity
   alias SgAdmin.Groups
   alias SgAdmin.Groups.NetworkPeople
   alias SgAdminWeb.Helpers.EsDate
@@ -51,7 +52,19 @@ defmodule SgAdminWeb.PeopleLive do
         filter: filter
       )
 
-    {:noreply, assign(socket, people: people, query: query, filter: filter)}
+    # Solo en «Líderes»: cuándo registró cada uno su última actividad.
+    last_activity =
+      if filter == "leaders",
+        do:
+          NetworkActivity.last_activity(
+            socket.assigns.current_user,
+            Enum.map(people, & &1.profile.id),
+            SgAdmin.LocalDate.today()
+          ),
+        else: %{}
+
+    {:noreply,
+     assign(socket, people: people, query: query, filter: filter, last_activity: last_activity)}
   end
 
   @impl true
@@ -103,6 +116,13 @@ defmodule SgAdminWeb.PeopleLive do
       {EsDate.short(date), "bg-base-300 text-base-content/70"}
     else
       {EsDate.short(date), "bg-[#fff2ef] text-[#7c1405]"}
+    end
+  end
+
+  defp activity_label(last_activity, person) do
+    case last_activity[person.profile.id] do
+      nil -> "sin actividad en 60 días"
+      on -> "última actividad #{EsDate.short(on)}"
     end
   end
 
@@ -194,6 +214,7 @@ defmodule SgAdminWeb.PeopleLive do
               <%!-- The group name only says something when the leader has several. --%>
               <div class="truncate text-xs text-base-content/70 [&>span+span]:before:content-['·_']">
                 <span :if={length(@scope_groups) > 1}>{person.group_name}</span>
+                <span :if={@filter == "leaders"}>{activity_label(@last_activity, person)}</span>
                 <span :if={person.guest?}>invitado</span>
                 <span :if={person.at_risk?} class="text-error">en riesgo</span>
                 <span :if={person.profile.open_follow_up_case}>
@@ -241,6 +262,9 @@ defmodule SgAdminWeb.PeopleLive do
                   <div class="text-xs text-base-content/70">
                     {role_label(person)}
                     <span :if={person.at_risk?} class="ml-1 text-error">· en riesgo</span>
+                    <span :if={@filter == "leaders"} class="ml-1">
+                      · {activity_label(@last_activity, person)}
+                    </span>
                   </div>
                 </td>
                 <td class="text-base-content/70">{person.group_name}</td>

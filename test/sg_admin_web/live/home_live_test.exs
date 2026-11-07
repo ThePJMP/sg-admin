@@ -187,14 +187,14 @@ defmodule SgAdminWeb.HomeLiveTest do
 
     # Event <select> in the breadcrumb bar
     assert has_element?(view, "select[name='event_id'] option", "Retiro")
-    # Weekly compliance table lists the contributing group
-    assert has_element?(view, "td", "Grupo Con Evento")
-    # KPI reflects the event-scoped average
-    assert has_element?(view, "*", "100.0%")
+    # Métricas (own view, not on the inicio): compliance table + KPI
+    {:ok, metrics, _html} = conn |> log_in_user(leader) |> live(~p"/?view=metrics")
+    assert has_element?(metrics, "td", "Grupo Con Evento")
+    assert has_element?(metrics, "*", "100.0%")
     assert has_element?(view, "a", "Pasar lista")
     assert has_element?(view, "#attendance-cta", "Pasar lista de esta semana")
-    # recent activity stays reachable but folded away from the first screen
-    assert has_element?(view, "details#my-activities-fold #my-activities")
+    # metrics no longer hide behind a disclosure on the inicio
+    refute has_element?(view, "summary", "Ver métricas de la red")
     # Alertas must be reachable on mobile (bottom nav) and from the panel card
     assert has_element?(view, ~s(nav[aria-label="Navegación principal"] a[href="/alerts"]))
     assert has_element?(view, ~s(main a[href="/alerts"]), "Nadie necesita contacto")
@@ -235,6 +235,58 @@ defmodule SgAdminWeb.HomeLiveTest do
     assert has_element?(view, "a.btn-outline", "Editar lista")
     refute has_element?(view, "a.btn-primary", "Pasar lista")
     refute has_element?(view, "#attendance-cta", "Pasar lista de esta semana")
+  end
+
+  test "inicio shows the four shortcuts with counts and no metrics disclosure", %{conn: conn} do
+    admin = admin_actor()
+    group = create_group!(admin, "Grupo Con Evento")
+    leader = leader_actor(group)
+    create_tracked_event!(admin, group)
+
+    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/")
+
+    assert has_element?(view, "h2", "¿Qué quieres hacer?")
+
+    for title <- [
+          "Personas a quienes escribir",
+          "Mis tareas",
+          "Nuevos en el grupo",
+          "Cómo va el grupo"
+        ] do
+      assert has_element?(view, "#home-shortcuts", title)
+    end
+
+    refute has_element?(view, "summary", "Ver métricas de la red")
+    # no activity yet: the section is hidden rather than showing an empty state
+    refute has_element?(view, "#recent-activity")
+    # the metrics shortcut leads to the metrics view, which links back
+    assert has_element?(view, ~s(#home-shortcuts a[href*="view=metrics"]))
+    {:ok, metrics, _html} = conn |> log_in_user(leader) |> live(~p"/?view=metrics")
+    assert has_element?(metrics, "a", "Volver al inicio")
+    refute has_element?(metrics, "#home-shortcuts")
+  end
+
+  test "a task shows in the Mis tareas counter", %{conn: conn} do
+    admin = admin_actor()
+    group = create_group!(admin, "Grupo Con Evento")
+    leader = leader_actor(group)
+    create_tracked_event!(admin, group)
+
+    profile =
+      Ash.read_first!(Profile |> Ash.Query.filter(user_id == ^leader.id), authorize?: false)
+
+    SgAdmin.FollowUp.add_activity_task!(
+      %{
+        body: "Tarea vencida",
+        due_on: Date.add(SgAdmin.LocalDate.today(), -2),
+        assigned_to_id: profile.id
+      },
+      actor: leader
+    )
+
+    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/")
+
+    assert has_element?(view, "#home-shortcuts", "1 vencidas")
   end
 
   test "a skipped meeting shows «Sin reunión» in the CTA confirmation", %{conn: conn} do
@@ -286,7 +338,7 @@ defmodule SgAdminWeb.HomeLiveTest do
     {:ok, view, _html} =
       conn
       |> log_in_user(leader)
-      |> live(~p"/")
+      |> live(~p"/?view=metrics")
 
     view
     |> element("button", "3 meses")
@@ -294,7 +346,7 @@ defmodule SgAdminWeb.HomeLiveTest do
 
     assert_patched(
       view,
-      ~p"/?event_id=#{event.id}&range=3m&week=#{Date.to_iso8601(Date.beginning_of_week(SgAdmin.LocalDate.today()))}"
+      ~p"/?event_id=#{event.id}&range=3m&view=metrics&week=#{Date.to_iso8601(Date.beginning_of_week(SgAdmin.LocalDate.today()))}"
     )
   end
 
@@ -405,9 +457,8 @@ defmodule SgAdminWeb.HomeLiveTest do
 
       {:ok, view, _html} = conn |> log_in_user(sub_leader) |> live(~p"/")
 
-      assert has_element?(view, "#my-activities", "Visitada Juntos")
-      assert has_element?(view, "#my-activities", "con Lider")
-      refute has_element?(view, "#my-activities", "Visitada Sola")
+      assert has_element?(view, "#recent-activity", "Visitada Juntos")
+      refute has_element?(view, "#recent-activity", "Visitada Sola")
     end
   end
 

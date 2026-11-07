@@ -5,6 +5,7 @@ defmodule SgAdminWeb.HomeComponents do
   recent activities. Events (`phx-click`, `phx-change`) go to the parent.
   """
   use SgAdminWeb, :html
+  alias Phoenix.LiveView.JS
 
   alias SgAdminWeb.Helpers.EsDate
   alias SgAdminWeb.HomeMetricsComponents
@@ -43,8 +44,8 @@ defmodule SgAdminWeb.HomeComponents do
     </div>
 
     <div
-      :if={@panel.selected_event}
-      class={["flex items-center gap-2", @view != :metrics && "max-lg:hidden"]}
+      :if={@panel.selected_event && @view == :metrics}
+      class="flex items-center gap-2"
     >
       <span class="text-[11px] font-semibold text-base-content/70">Periodo</span>
       <div class="flex gap-0.5 rounded-[7px] border border-base-300 bg-base-200 p-0.5">
@@ -65,7 +66,10 @@ defmodule SgAdminWeb.HomeComponents do
     </div>
 
     <%!-- redundant with the "Pasar lista" bottom-nav tab on mobile --%>
-    <span :if={@cta_path && @cta_done} class="hidden text-xs text-base-content/70 lg:inline">
+    <span
+      :if={@cta_path && @cta_done}
+      class="hidden text-xs text-base-content/70 lg:inline"
+    >
       {done_summary(@cta_done)}
     </span>
     <.link
@@ -93,7 +97,7 @@ defmodule SgAdminWeb.HomeComponents do
     ~H"""
     <div
       id="attendance-cta"
-      class="card flex flex-col gap-1 border border-base-300 bg-base-100 p-2 lg:hidden"
+      class="card flex flex-col gap-1 border border-base-300 bg-base-100 p-2"
     >
       <.link
         :for={group <- @groups}
@@ -117,7 +121,7 @@ defmodule SgAdminWeb.HomeComponents do
     <div
       :if={@path}
       id="attendance-cta"
-      class="card flex flex-row items-center gap-3 border border-base-300 bg-base-100 p-4 lg:hidden"
+      class="card flex flex-row items-center gap-3 border border-base-300 bg-base-100 p-4"
     >
       <span class="text-success text-xl" aria-hidden="true">✓</span>
       <div class="min-w-0 flex-1">
@@ -137,9 +141,85 @@ defmodule SgAdminWeb.HomeComponents do
       :if={@path}
       id="attendance-cta"
       navigate={@path}
-      class="btn btn-primary btn-lg h-14 w-full text-base lg:hidden"
+      class="btn btn-primary btn-lg h-14 w-full text-base"
     >
       Pasar lista de esta semana
+    </.link>
+    """
+  end
+
+  @doc """
+  «¿Qué quieres hacer?» shortcuts for the top of Hoy: one tile per intent with a
+  red count when something waits, so a new user can act without reading the cards below.
+  """
+  attr :alerts, :integer, required: true
+  attr :tasks, :integer, required: true
+  attr :overdue_tasks, :integer, required: true
+  attr :cases, :integer, required: true
+  attr :metrics_path, :string, required: true
+
+  def shortcuts(assigns) do
+    ~H"""
+    <nav
+      id="home-shortcuts"
+      aria-label="¿Qué quieres hacer?"
+      class="grid grid-cols-2 gap-3 lg:grid-cols-4"
+    >
+      <.shortcut_tile
+        href="#alerts-panel"
+        phx-click={JS.toggle(to: "#alerts-panel")}
+        icon="hero-bell"
+        title="Personas a quienes escribir"
+        hint={(@alerts > 0 && "Dejaron de venir") || "Nadie necesita contacto"}
+        count={@alerts}
+      />
+      <.shortcut_tile
+        href="#pending-tasks"
+        phx-click={JS.toggle(to: "#pending-tasks-panel")}
+        icon="hero-clipboard-document-check"
+        title="Mis tareas"
+        hint={(@overdue_tasks > 0 && "#{@overdue_tasks} vencidas") || "Al día"}
+        count={@tasks}
+      />
+      <.shortcut_tile
+        navigate={~p"/consolidation"}
+        icon="hero-user-plus"
+        title="Nuevos en el grupo"
+        hint="Su seguimiento"
+        count={@cases}
+      />
+      <.shortcut_tile
+        patch={@metrics_path}
+        icon="hero-chart-bar"
+        title="Cómo va el grupo"
+        hint="Asistencia y tendencias"
+        count={0}
+      />
+    </nav>
+    """
+  end
+
+  attr :icon, :string, required: true
+  attr :title, :string, required: true
+  attr :hint, :string, required: true
+  attr :count, :integer, required: true
+  attr :rest, :global, include: ~w(navigate patch href)
+
+  defp shortcut_tile(assigns) do
+    ~H"""
+    <.link
+      {@rest}
+      class="relative flex min-h-28 flex-col lg:min-h-32 gap-1 rounded-2xl border border-base-300 bg-base-100 p-4 hover:bg-base-200/50"
+    >
+      <span
+        :if={@count > 0}
+        class="absolute right-3 top-3 rounded-full bg-error px-2 text-xs font-bold text-error-content"
+      >
+        {@count}
+      </span>
+      <.icon name={@icon} class="size-8 text-primary" />
+      <span class="text-sm font-semibold leading-tight">{@title}</span>
+      <span class="text-xs text-base-content/70">{@hint}</span>
     </.link>
     """
   end
@@ -296,7 +376,7 @@ defmodule SgAdminWeb.HomeComponents do
 
   def pending_tasks_card(assigns) do
     ~H"""
-    <div class="rounded-lg border border-base-300 bg-base-100">
+    <div id="pending-tasks" class="scroll-mt-4 rounded-lg border border-base-300 bg-base-100">
       <div class="border-b border-base-200 px-4 py-3">
         <div class="text-sm font-semibold">Pendientes · {length(@tasks)}</div>
       </div>
@@ -397,6 +477,45 @@ defmodule SgAdminWeb.HomeComponents do
     </div>
     """
   end
+
+  @doc "Last few contacts, as plain lines (reassurance that what I logged was saved). Hidden when empty."
+  attr :activities, :list, required: true
+  attr :me, :string, required: true
+  attr :max_visible, :integer, default: 3
+
+  def recent_activity(assigns) do
+    ~H"""
+    <section :if={@activities != []} id="recent-activity" aria-labelledby="recent-activity-title">
+      <h3 id="recent-activity-title" class="px-1 pb-1 text-sm font-semibold text-base-content/70">
+        Tu actividad reciente
+      </h3>
+      <ul class="flex flex-col gap-1 text-sm text-base-content/70">
+        <li
+          :for={activity <- Enum.take(@activities, @max_visible)}
+          class="flex items-center gap-2 px-1"
+        >
+          <.icon name={activity_icon(activity.kind)} class="size-4 shrink-0" />
+          <span class="truncate">
+            {activity_kind_label(activity.kind)}
+            <.link
+              :if={activity.profile}
+              navigate={~p"/profiles/#{activity.profile.id}"}
+              class="font-semibold text-base-content hover:text-primary"
+            >
+              {activity.profile.name}
+            </.link>
+            · {SgAdminWeb.Helpers.EsDate.short(activity.occurred_on)}
+          </span>
+        </li>
+      </ul>
+    </section>
+    """
+  end
+
+  defp activity_icon(:call), do: "hero-phone"
+  defp activity_icon(:visit), do: "hero-home"
+  defp activity_icon(:message), do: "hero-chat-bubble-left"
+  defp activity_icon(_), do: "hero-pencil-square"
 
   defp event_option_label(%{label: label, group_count: 0}), do: label
 

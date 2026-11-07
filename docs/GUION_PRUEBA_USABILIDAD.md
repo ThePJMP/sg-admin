@@ -86,7 +86,7 @@ Cada tarea tiene un escenario (lo que lees), el camino esperado, cómo se mide e
 
 - **Éxito:** llega a la lista de Alertas y nombra a quién contactar.
 - **Para el que conduce:** Alertas también muestra una línea de "sin registro" por los grupos que no han marcado esta semana. No es un error; observa si el participante la confunde con las alertas de personas.
-- **Observa:** **es la prueba clave de la hipótesis principal.** ¿Lo ve desde Hoy? ¿Usa la barra inferior "Alertas" o el enlace "Ver todas →"? ¿Entiende el motivo de cada persona?
+- **Observa:** **es la prueba clave de la hipótesis principal.** ¿Lo ve desde Hoy? ¿Usa el atajo "Personas a quienes escribir" (que despliega la lista en la misma pantalla), la barra inferior "Alertas" o el enlace "Ver todas →" del panel desplegado? ¿Se desorienta porque el atajo no cambia de pantalla? ¿Entiende el motivo de cada persona?
 
 ### T4 — Dejar constancia de una llamada (F2)
 > "Acabas de llamar a una de esas personas y platicaron un rato. Deja constancia."
@@ -98,7 +98,7 @@ Cada tarea tiene un escenario (lo que lees), el camino esperado, cómo se mide e
 > "Quieres acordarte de visitar a María el próximo sábado. Deja un recordatorio para eso. Luego, marca como hecha una tarea que ya tenías pendiente."
 
 - **Éxito:** crea la tarea con fecha y completa una pendiente desde Hoy.
-- **Observa:** si encuentra a María López (Gente o la búsqueda); si encuentra el tipo "Tarea"; si ubica "Pendientes" y "Completar".
+- **Observa:** si encuentra a María López (Gente o la búsqueda); si encuentra el tipo "Tarea"; si ubica el atajo "Mis tareas" (despliega "Pendientes" en la misma pantalla) y "Completar".
 
 ### T6 — Encontrar a alguien (Gente)
 > "Necesitas ver cuántas veces ha faltado Carlos últimamente."
@@ -122,7 +122,7 @@ Cada tarea tiene un escenario (lo que lees), el camino esperado, cómo se mide e
 > "Quieres saber si todos los grupos que lideras registraron la semana pasada."
 
 - **Éxito:** localiza el cumplimiento por grupo.
-- **Observa:** si abre las métricas colapsadas; si encuentra la semana correcta.
+- **Observa:** si encuentra el atajo "Cómo va el grupo" (ya no hay métricas colapsadas en Hoy); si encuentra la semana correcta y el camino de vuelta ("← Volver al inicio").
 
 ## 4. Preguntas finales (5 minutos)
 

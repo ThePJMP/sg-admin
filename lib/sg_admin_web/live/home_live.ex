@@ -47,6 +47,7 @@ defmodule SgAdminWeb.HomeLive do
        admin_summary: admin_summary,
        leads_network?: leads_network?,
        panel: nil,
+       birthdays: birthdays(actor, scope_groups),
        contacted: %{},
        page_title: "Panel"
      )
@@ -54,6 +55,11 @@ defmodule SgAdminWeb.HomeLive do
      |> assign_case_inbox()
      |> assign_my_activities()}
   end
+
+  defp birthdays(_actor, []), do: []
+
+  defp birthdays(actor, _scope_groups),
+    do: SgAdmin.FollowUp.NetworkActivity.birthdays(actor, SgAdmin.LocalDate.today(), 30)
 
   def handle_params(params, _uri, %{assigns: %{scope_groups: []}} = socket),
     do: {:noreply, assign(socket, view: parse_view(params["view"]))}
@@ -145,6 +151,9 @@ defmodule SgAdminWeb.HomeLive do
       _ -> {:noreply, put_flash(socket, :error, "No se pudo posponer la tarea.")}
     end
   end
+
+  defp task_overdue?(%{due_on: nil}), do: false
+  defp task_overdue?(%{due_on: due}), do: Date.compare(due, SgAdmin.LocalDate.today()) == :lt
 
   defp panel_path(%{assigns: assigns}, overrides), do: panel_path(assigns, overrides)
 
@@ -296,28 +305,59 @@ defmodule SgAdminWeb.HomeLive do
         </.link>
       </div>
 
-      <div :if={@view != :metrics} class="mb-4 flex flex-col gap-4">
+      <div :if={@view != :metrics} class="mx-auto mb-4 flex max-w-4xl flex-col gap-4">
+        <div>
+          <h2 class="text-2xl font-bold">¿Qué quieres hacer?</h2>
+          <p class="text-sm text-base-content/70">
+            <span class="first-letter:uppercase inline-block">{HomeMetricsComponents.week_label(
+              @panel.compliance_week
+            )}</span>
+          </p>
+        </div>
         <HomeComponents.attendance_cta
           :if={@can_take_attendance?}
           path={@cta_path}
           done={@cta_done}
           groups={@group_statuses}
         />
-        <HomeMetricsComponents.alerts_card
-          panel={@panel}
-          contacted={@contacted}
-          actor={@current_user}
-          current_profile={@current_profile}
+        <HomeComponents.shortcuts
+          alerts={length(@panel.alerts.alerts)}
+          tasks={length(@pending_tasks)}
+          overdue_tasks={Enum.count(@pending_tasks, &task_overdue?/1)}
+          cases={@case_inbox |> Enum.map(& &1.total) |> Enum.sum()}
+          metrics_path={panel_path(assigns, view: "metrics")}
         />
-        <HomeComponents.case_inbox_card inbox={@case_inbox} />
-        <HomeComponents.pending_tasks_card tasks={@pending_tasks} />
-        <details id="my-activities-fold" class="group">
-          <summary class="cursor-pointer select-none px-1 py-2 text-sm font-semibold text-base-content/70">
-            Mi actividad reciente
-          </summary>
-          <HomeComponents.my_activities_card activities={@my_activities} me={@current_profile.id} />
-        </details>
+        <p :if={@birthdays != []} id="home-birthdays" class="text-sm">
+          🎂 <span class="font-semibold">Próximos cumpleaños:</span>
+          <.link
+            :for={{{p, on}, i} <- Enum.with_index(Enum.take(@birthdays, 6))}
+            navigate={~p"/profiles/#{p.id}"}
+            class="link"
+          >{if i > 0, do: ", "}{p.name} ({(on == SgAdmin.LocalDate.today() && "hoy") ||
+            SgAdminWeb.Helpers.EsDate.short(on)})</.link>
+          <span :if={length(@birthdays) > 6} class="opacity-70">y {length(@birthdays) - 6} más</span>
+        </p>
+        <div id="alerts-panel" class="hidden">
+          <HomeMetricsComponents.alerts_card
+            panel={@panel}
+            contacted={@contacted}
+            actor={@current_user}
+            current_profile={@current_profile}
+          />
+        </div>
+        <div id="pending-tasks-panel" class="hidden">
+          <HomeComponents.pending_tasks_card tasks={@pending_tasks} />
+        </div>
+        <HomeComponents.recent_activity activities={@my_activities} me={@current_profile.id} />
       </div>
+
+      <.link
+        :if={@view == :metrics}
+        patch={panel_path(assigns, view: "today")}
+        class="mb-4 inline-block text-sm font-semibold text-primary"
+      >
+        ← Volver al inicio
+      </.link>
 
       <div :if={@panel.events == []} class="card border border-base-300 bg-base-100 p-8 text-center">
         <p class="text-sm opacity-70">
@@ -325,15 +365,7 @@ defmodule SgAdminWeb.HomeLive do
         </p>
       </div>
 
-      <details
-        :if={@panel.selected_event}
-        open={@leads_network? or @view == :metrics}
-        class="flex flex-col gap-4.5"
-      >
-        <summary class="hidden cursor-pointer select-none list-none items-center gap-1.5 text-[13px] font-semibold text-base-content/70 lg:flex [&::-webkit-details-marker]:hidden">
-          Ver métricas de la red <span class="text-xs">▾</span>
-        </summary>
-
+      <div :if={@panel.selected_event && @view == :metrics} class="flex flex-col gap-4.5">
         <%!-- KPIs --%>
         <HomeMetricsComponents.kpis panel={@panel} view={@view} />
 
@@ -349,7 +381,7 @@ defmodule SgAdminWeb.HomeLive do
             <HomeMetricsComponents.absence_reasons_card panel={@panel} view={@view} />
           </div>
         </div>
-      </details>
+      </div>
     </Layouts.dashboard>
     """
   end

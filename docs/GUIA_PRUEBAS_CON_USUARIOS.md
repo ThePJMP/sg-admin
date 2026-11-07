@@ -78,7 +78,7 @@ Las tarjetas de [`TARJETAS_EJERCICIO_AUTONOMO.md`](TARJETAS_EJERCICIO_AUTONOMO.m
 | Isabel Reyes | En clases, 5 de 8 lecciones (a propósito, no está lista) | Cierre: el botón «Pedir cierre» está bloqueado y dice qué falta |
 | Tomás Herrera | Invitado (no miembro) en Los Olivos; el grupo tiene enlace de alta pública | Invitados y «Convertir a miembro» (F4); enlace de alta (F13) |
 | Carlos Ramirez (ficha duplicada) | Mismo teléfono que Carlos Ramírez | Fusión de duplicados (admin) |
-| Héctor Mena | Tarea vencida de Juan | Pendientes en Hoy |
+| Héctor Mena | Tarea vencida de Juan | Pendientes en Hoy (atajo «Mis tareas») |
 
 ## 3. Cobertura: qué flujos cubre el demo y la guía
 
