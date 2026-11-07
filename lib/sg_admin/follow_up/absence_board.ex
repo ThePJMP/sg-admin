@@ -40,6 +40,12 @@ defmodule SgAdmin.FollowUp.AbsenceBoard do
     |> Map.put(:track, track)
   end
 
+  @doc "Alert `rows` minus the people who already have an open absence case."
+  def without_open_cases(rows, actor) do
+    {_track, cases} = open_cases(Enum.map(rows, & &1.profile.id), actor)
+    Enum.reject(rows, &Map.has_key?(cases, &1.profile.id))
+  end
+
   @doc """
   Pure classification. `cases`, `contacted` and `owners` are maps keyed by
   profile id; `owner` on each row is the case owner, else the profile's.

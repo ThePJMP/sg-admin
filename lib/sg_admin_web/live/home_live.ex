@@ -17,7 +17,7 @@ defmodule SgAdminWeb.HomeLive do
 
   alias SgAdmin.Accounts
   alias SgAdmin.FollowUp
-  alias SgAdmin.FollowUp.RecentContacts
+  alias SgAdmin.FollowUp.{AbsenceBoard, RecentContacts}
   alias SgAdmin.Groups
   alias SgAdmin.Groups.NetworkAttendancePanel
   alias SgAdmin.Groups.Queries.GroupSubtree
@@ -71,6 +71,7 @@ defmodule SgAdminWeb.HomeLive do
         period: params["range"],
         compliance_week: parse_date(params["week"])
       )
+      |> without_cased_alerts(socket.assigns.current_user)
 
     {:noreply,
      socket
@@ -84,10 +85,14 @@ defmodule SgAdminWeb.HomeLive do
   def handle_info({:contact_panel, _event} = message, socket),
     do: {:noreply, message |> ContactPanel.handle_message(socket) |> assign_contacts()}
 
+  # Quien ya tiene un caso abierto se atiende allí (Alertas → Ya atendidas).
+  defp without_cased_alerts(panel, actor),
+    do: update_in(panel.alerts.alerts, &AbsenceBoard.without_open_cases(&1, actor))
+
   defp assign_contacts(
          %{assigns: %{panel: %{alerts: %{alerts: alerts, settings: settings}}}} = socket
        ) do
-    profile_ids = alerts |> Enum.take(3) |> Enum.map(& &1.profile.id)
+    profile_ids = Enum.map(alerts, & &1.profile.id)
     assign(socket, contacted: RecentContacts.by_profile(profile_ids, settings.window_weeks))
   end
 
@@ -321,7 +326,7 @@ defmodule SgAdminWeb.HomeLive do
           groups={@group_statuses}
         />
         <HomeComponents.shortcuts
-          alerts={length(@panel.alerts.alerts)}
+          alerts={Enum.count(@panel.alerts.alerts, &(!Map.has_key?(@contacted, &1.profile.id)))}
           tasks={length(@pending_tasks)}
           overdue_tasks={Enum.count(@pending_tasks, &task_overdue?/1)}
           cases={@case_inbox |> Enum.map(& &1.total) |> Enum.sum()}
