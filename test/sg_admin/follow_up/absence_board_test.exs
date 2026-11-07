@@ -34,7 +34,7 @@ defmodule SgAdmin.FollowUp.AbsenceBoardTest do
     assert Enum.find(rows, &(&1.profile.id == "b")).owner == %{id: "o"}
   end
 
-  test "without_open_cases drops people who already have an absence case" do
+  test "from_engine marks people with an open absence case as :in_case" do
     admin = admin_actor()
     group = create_group!(admin, "Los Olivos")
     %{track: track} = track!(admin, group.organization_id)
@@ -43,8 +43,16 @@ defmodule SgAdmin.FollowUp.AbsenceBoardTest do
     beto = Ash.Seed.seed!(SgAdmin.Accounts.Profile, %{name: "Beto"})
     open_case!(admin, track, ana, %{})
 
-    rows = [%{profile: ana}, %{profile: beto}]
+    engine = %{
+      alerts: [%{profile: ana}, %{profile: beto}],
+      followups: [],
+      no_data: [],
+      settings: %{window_weeks: 4}
+    }
 
-    assert [%{profile: %{name: "Beto"}}] = AbsenceBoard.without_open_cases(rows, admin)
+    assert %{rows: rows} = AbsenceBoard.from_engine(engine, admin)
+
+    assert Map.new(rows, &{&1.profile.name, &1.state}) ==
+             %{"Ana" => :in_case, "Beto" => :needs_contact}
   end
 end

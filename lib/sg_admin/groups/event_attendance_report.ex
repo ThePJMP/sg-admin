@@ -164,6 +164,7 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
       period_delta: period_delta(unique_rows, length(meetings)),
       alerts: alerts(unique_rows),
       absence_reasons: absence_reasons(unique_rows),
+      absence_people: absence_people(unique_rows),
       group_tree: group_tree(rows, visitor_counts_by_group),
       current_week_visitor_count:
         visitor_counts_by_group |> Map.take(visible_group_ids) |> Map.values() |> Enum.sum()
@@ -311,6 +312,19 @@ defmodule SgAdmin.Groups.EventAttendanceReport do
     |> Enum.map(fn {_date, atts} -> Enum.any?(atts, &(&1.status in [:absent, :justified])) end)
     |> Enum.take_while(& &1)
     |> length()
+  end
+
+  # reason => sorted names of the people who had it at least once.
+  defp absence_people(rows) do
+    rows
+    |> Enum.flat_map(fn row ->
+      row.absence_reasons
+      |> Enum.reject(&is_nil/1)
+      |> Enum.uniq()
+      |> Enum.map(&{&1, row.membership.profile.name})
+    end)
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+    |> Map.new(fn {reason, names} -> {reason, Enum.sort(names)} end)
   end
 
   defp absence_reasons(rows) do

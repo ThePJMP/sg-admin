@@ -49,7 +49,10 @@ defmodule SgAdminWeb.HomeMetricsComponents do
         </div>
       </div>
 
-      <div class="rounded-lg border border-base-300 bg-base-100 px-3.5 pb-3.5 pt-3.5">
+      <.link
+        navigate={~p"/alerts"}
+        class="block rounded-lg border border-base-300 bg-base-100 px-3.5 pb-3.5 pt-3.5"
+      >
         <div class="min-h-[26px] text-[11px] leading-tight text-base-content/70">
           Personas en alerta
         </div>
@@ -61,7 +64,14 @@ defmodule SgAdminWeb.HomeMetricsComponents do
                                                                                    "dejó") ||
             "dejaron"} un evento
         </div>
-      </div>
+        <div
+          :if={Map.get(@panel.kpis, :people_attended, 0) > 0}
+          class="mt-0.5 text-[11px] font-semibold text-primary"
+        >
+          + {@panel.kpis.people_attended} ya {(@panel.kpis.people_attended == 1 && "atendida") ||
+            "atendidas"} ›
+        </div>
+      </.link>
     </div>
     """
   end
@@ -361,17 +371,23 @@ defmodule SgAdminWeb.HomeMetricsComponents do
       <% max_count = reasons |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> 1 end) %>
       <% total_absences = with_reason + @panel.absences_without_reason %>
       <div class="flex flex-col gap-2">
-        <div :for={{reason, count} <- reasons} class="flex items-center gap-2.5 text-[13px]">
-          <div class="w-[118px] flex-none text-base-content/80">{reason}</div>
-          <div class="h-2 flex-1 overflow-hidden rounded-full bg-[#eae7e7]">
-            <div
-              class="h-full rounded-full bg-secondary"
-              style={"width:#{round(count / max_count * 100)}%"}
-            >
+        <details :for={{reason, count} <- reasons} class="group text-[13px]">
+          <summary class="flex cursor-pointer list-none items-center gap-2.5">
+            <div class="w-[118px] flex-none text-base-content/80">{reason}</div>
+            <div class="h-2 flex-1 overflow-hidden rounded-full bg-[#eae7e7]">
+              <div
+                class="h-full rounded-full bg-secondary"
+                style={"width:#{round(count / max_count * 100)}%"}
+              >
+              </div>
             </div>
-          </div>
-          <div class="w-5 flex-none text-right font-semibold tabular-nums">{count}</div>
-        </div>
+            <div class="w-5 flex-none text-right font-semibold tabular-nums">{count}</div>
+            <span aria-hidden="true" class="flex-none text-base-content/50 group-open:rotate-90">›</span>
+          </summary>
+          <p class="mt-1 pl-1 text-xs text-base-content/70">
+            {Enum.join(Map.get(@panel.absence_people, reason, []), ", ")}
+          </p>
+        </details>
         <p :if={reasons == []} class="text-xs text-base-content/70">
           Ninguna ausencia con motivo registrado en el periodo.
         </p>

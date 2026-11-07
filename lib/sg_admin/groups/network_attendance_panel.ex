@@ -209,6 +209,7 @@ defmodule SgAdmin.Groups.NetworkAttendancePanel do
       compliance_meeting_date: week_meeting_date,
       ranking: ranking,
       absence_reasons: report.absence_reasons,
+      absence_people: report.absence_people,
       absences_without_reason: absences_without_reason(report.rows)
     }
   end
@@ -266,6 +267,7 @@ defmodule SgAdmin.Groups.NetworkAttendancePanel do
       compliance_meeting_date: nil,
       ranking: [],
       absence_reasons: %{},
+      absence_people: %{},
       absences_without_reason: 0
     }
   end

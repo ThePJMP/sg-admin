@@ -377,6 +377,46 @@ defmodule SgAdminWeb.AttendanceAlertsLiveTest do
     assert has_element?(home, "#contact-home-#{ana.profile_id}", "✓ Llamada")
   end
 
+  test "the Hoy KPI counts only who still needs contact and tallies the attended ones",
+       %{conn: conn} do
+    %{leader: leader, ana: ana} = disconnecting_setup()
+    give_phone!(ana.profile_id)
+    conn = log_in_user(conn, leader)
+
+    {:ok, home, _html} = live(conn, ~p"/?view=metrics")
+    assert has_element?(home, "*", "Personas en alerta")
+    refute has_element?(home, "a", "ya atendida")
+
+    {:ok, alerts, _html} = live(conn, ~p"/alerts")
+    alerts |> element("#contact-alert-#{ana.profile_id}-call") |> render_click()
+
+    {:ok, home, _html} = live(conn, ~p"/?view=metrics")
+    assert has_element?(home, "a", "1 ya atendida")
+  end
+
+  test "the absence-reason card lists who had each reason", %{conn: conn} do
+    admin = admin_actor()
+    org = org!(admin)
+    type = type!(admin, org, "Grupo")
+    group = group!(admin, org, "Los Olivos", type)
+    leader = leader_of(group)
+    beto = member!(admin, group, "Beto")
+    service = event!(admin, group, type, "Culto", 7)
+
+    history!(admin, group, service, beto, [
+      :present,
+      :present,
+      {:justified, :illness},
+      {:justified, :illness}
+    ])
+
+    {:ok, home, _html} = conn |> log_in_user(leader) |> live(~p"/?view=metrics")
+
+    # one name per reason even when the person repeats it
+    assert has_element?(home, "details p", "Beto")
+    refute has_element?(home, "details p", "Beto, Beto")
+  end
+
   test "the owner picker is prominent without an owner and compact once assigned",
        %{conn: conn} do
     %{leader: leader, ana: ana} = disconnecting_setup()

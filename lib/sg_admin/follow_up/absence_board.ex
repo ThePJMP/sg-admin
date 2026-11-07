@@ -25,8 +25,11 @@ defmodule SgAdmin.FollowUp.AbsenceBoard do
   (the nav badge, which only has a profile id) cases are read unauthorized —
   still scoped by `group_ids`, and only counted.
   """
-  def build(group_ids, actor) do
-    engine = AttendanceAlerts.for_groups(group_ids)
+  def build(group_ids, actor),
+    do: group_ids |> AttendanceAlerts.for_groups() |> from_engine(actor)
+
+  @doc "Like `build/2`, for a caller that already ran `AttendanceAlerts.for_groups/1`."
+  def from_engine(engine, actor) do
     ids = Enum.uniq(Enum.map(engine.alerts ++ engine.followups, & &1.profile.id))
 
     {track, cases} = open_cases(ids, actor)
@@ -38,12 +41,6 @@ defmodule SgAdmin.FollowUp.AbsenceBoard do
       profile_owners(ids)
     )
     |> Map.put(:track, track)
-  end
-
-  @doc "Alert `rows` minus the people who already have an open absence case."
-  def without_open_cases(rows, actor) do
-    {_track, cases} = open_cases(Enum.map(rows, & &1.profile.id), actor)
-    Enum.reject(rows, &Map.has_key?(cases, &1.profile.id))
   end
 
   @doc """

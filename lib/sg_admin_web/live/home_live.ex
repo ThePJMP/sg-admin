@@ -85,9 +85,20 @@ defmodule SgAdminWeb.HomeLive do
   def handle_info({:contact_panel, _event} = message, socket),
     do: {:noreply, message |> ContactPanel.handle_message(socket) |> assign_contacts()}
 
-  # Quien ya tiene un caso abierto se atiende allí (Alertas → Ya atendidas).
-  defp without_cased_alerts(panel, actor),
-    do: update_in(panel.alerts.alerts, &AbsenceBoard.without_open_cases(&1, actor))
+  # Same classification as Alertas (AbsenceBoard): only «Contactar» people stay
+  # in the KPI. The card also keeps «contacted» rows so the contact can be undone.
+  defp without_cased_alerts(panel, actor) do
+    rows = AbsenceBoard.from_engine(panel.alerts, actor).rows
+    {pending, attended} = Enum.split_with(rows, &(&1.state == :needs_contact))
+
+    panel
+    |> put_in(
+      [:alerts, :alerts],
+      Enum.filter(rows, &(&1.state in [:needs_contact, :contacted] and Map.has_key?(&1, :level)))
+    )
+    |> put_in([:kpis, :people_in_alert], length(pending))
+    |> put_in([:kpis, :people_attended], length(attended))
+  end
 
   defp assign_contacts(
          %{assigns: %{panel: %{alerts: %{alerts: alerts, settings: settings}}}} = socket
