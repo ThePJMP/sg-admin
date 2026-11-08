@@ -16,6 +16,7 @@ defmodule SgAdminWeb.PeopleLive do
   alias SgAdmin.Groups
   alias SgAdmin.Groups.NetworkPeople
   alias SgAdminWeb.Helpers.EsDate
+  alias SgAdminWeb.TeamComponents
 
   # Three tabs are enough for the everyday question ("who needs me?"); the
   # follow-up filters stay one tap away under "Más" so no URL or query is lost.
@@ -64,8 +65,29 @@ defmodule SgAdminWeb.PeopleLive do
         else: %{}
 
     {:noreply,
-     assign(socket, people: people, query: query, filter: filter, last_activity: last_activity)}
+     socket
+     |> assign(people: people, query: query, filter: filter, last_activity: last_activity)
+     |> assign_health(filter)}
   end
+
+  # The leader states run the alert engine, so they load after the list is
+  # already on screen (the date-only label stands in until they arrive).
+  defp assign_health(socket, "leaders") do
+    scope = socket.assigns.scope_groups
+    actor = socket.assigns.current_user
+
+    assign_async(socket, :health, fn ->
+      health =
+        scope
+        |> SgAdmin.FollowUp.LeaderHealth.for_scope(actor, SgAdmin.LocalDate.today())
+        |> Map.new(&{&1.profile.id, &1})
+
+      {:ok, %{health: health}}
+    end)
+  end
+
+  defp assign_health(socket, _filter),
+    do: assign(socket, :health, Phoenix.LiveView.AsyncResult.ok(%{}))
 
   @impl true
   def handle_event("search", %{"q" => q}, socket) do
@@ -117,6 +139,26 @@ defmodule SgAdminWeb.PeopleLive do
     else
       {EsDate.short(date), "bg-[#fff2ef] text-[#7c1405]"}
     end
+  end
+
+  defp activity_label(last_activity, %{ok?: true, result: health}, person) do
+    case health[person.profile.id] do
+      nil -> activity_label(last_activity, person)
+      h -> health_label(h)
+    end
+  end
+
+  defp activity_label(last_activity, _loading_or_failed, person),
+    do: activity_label(last_activity, person)
+
+  defp health_label(h) do
+    [
+      TeamComponents.state_label(h.state),
+      TeamComponents.load_line(h),
+      TeamComponents.activity_line(h)
+    ]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.join(" · ")
   end
 
   defp activity_label(last_activity, person) do
@@ -214,7 +256,7 @@ defmodule SgAdminWeb.PeopleLive do
               <%!-- The group name only says something when the leader has several. --%>
               <div class="truncate text-xs text-base-content/70 [&>span+span]:before:content-['·_']">
                 <span :if={length(@scope_groups) > 1}>{person.group_name}</span>
-                <span :if={@filter == "leaders"}>{activity_label(@last_activity, person)}</span>
+                <span :if={@filter == "leaders"}>{activity_label(@last_activity, @health, person)}</span>
                 <span :if={person.guest?}>invitado</span>
                 <span :if={person.at_risk?} class="text-error">en riesgo</span>
                 <span :if={person.profile.open_follow_up_case}>
@@ -263,7 +305,7 @@ defmodule SgAdminWeb.PeopleLive do
                     {role_label(person)}
                     <span :if={person.at_risk?} class="ml-1 text-error">· en riesgo</span>
                     <span :if={@filter == "leaders"} class="ml-1">
-                      · {activity_label(@last_activity, person)}
+                      · {activity_label(@last_activity, @health, person)}
                     </span>
                   </div>
                 </td>

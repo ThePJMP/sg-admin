@@ -200,6 +200,19 @@ defmodule SgAdminWeb.HomeLiveTest do
     assert has_element?(view, ~s(main a[href="/alerts"]), "Nadie necesita contacto")
   end
 
+  test "a network leader sees the groups that never registered attendance on Hoy", %{conn: conn} do
+    admin = admin_actor()
+    group = create_group!(admin, "Grupo Callado")
+    leader = leader_actor(group)
+    create_member!(admin, group, "Ana")
+    create_tracked_event!(admin, group)
+
+    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/")
+
+    assert has_element?(view, "*", "Sin registrar · 1")
+    assert has_element?(view, "span", "Grupo Callado")
+  end
+
   test "once this week's attendance is recorded the CTA becomes a confirmation", %{conn: conn} do
     admin = admin_actor()
     group = create_group!(admin, "Grupo Con Evento")

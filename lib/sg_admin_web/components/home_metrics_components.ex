@@ -41,11 +41,17 @@ defmodule SgAdminWeb.HomeMetricsComponents do
         <div class="min-h-[26px] text-[11px] leading-tight text-base-content/70">
           Grupos que reportaron
         </div>
-        <div class="text-[27px] font-bold leading-none -tracking-[0.02em] text-[#ae1800]">
+        <div class={[
+          "text-[27px] font-bold leading-none -tracking-[0.02em]",
+          reported < total_groups && "text-[#ae1800]"
+        ]}>
           {reported}<span class="text-base-content/70">/{total_groups}</span>
         </div>
         <div class="mt-1 text-[11px] text-base-content/70">
           {week_label(@panel.compliance_week)}
+        </div>
+        <div :if={coverage_line(@panel.kpis)} class="mt-0.5 text-[11px] font-semibold text-[#7c1405]">
+          {coverage_line(@panel.kpis)}
         </div>
       </div>
 
@@ -54,7 +60,7 @@ defmodule SgAdminWeb.HomeMetricsComponents do
         class="block rounded-lg border border-base-300 bg-base-100 px-3.5 pb-3.5 pt-3.5"
       >
         <div class="min-h-[26px] text-[11px] leading-tight text-base-content/70">
-          Personas en alerta
+          Por contactar
         </div>
         <div class="text-[27px] font-bold leading-none -tracking-[0.02em] text-[#ae1800]">
           {@panel.kpis.people_in_alert}
@@ -435,6 +441,20 @@ defmodule SgAdminWeb.HomeMetricsComponents do
   defp format_percent(percent), do: "#{percent}%"
 
   @period_labels %{"6w" => "6 semanas", "3m" => "3 meses", "12m" => "12 meses"}
+
+  @doc "«Marcadas 62 de 80 · 3 grupos incompletos», or nil when every listed person was marked."
+  def coverage_line(%{coverage: {marked, listed}} = kpis) when listed > marked do
+    incomplete = Map.get(kpis, :incomplete_groups, 0)
+
+    "Marcadas #{marked} de #{listed}" <>
+      if(incomplete > 0,
+        do:
+          " · #{incomplete} #{if incomplete == 1, do: "grupo incompleto", else: "grupos incompletos"}",
+        else: ""
+      )
+  end
+
+  def coverage_line(_kpis), do: nil
 
   @doc "Spanish label of a period key (`\"6w\"`, `\"3m\"`, `\"12m\"`)."
   def period_label(key), do: Map.fetch!(@period_labels, key)

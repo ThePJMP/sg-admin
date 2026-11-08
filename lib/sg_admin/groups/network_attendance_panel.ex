@@ -197,12 +197,17 @@ defmodule SgAdmin.Groups.NetworkAttendancePanel do
       |> Enum.sort_by(&{is_nil(&1.percent), -(&1.percent || 0)})
 
     reported_count = Enum.count(compliance, & &1.reported?)
+    marked = compliance |> Enum.map(&(&1.present + &1.absent + &1.justified)) |> Enum.sum()
+    listed = marked + (compliance |> Enum.map(& &1.unmarked) |> Enum.sum())
 
     %{
       kpis: %{
         event_attendance: report.average_percent,
         event_attendance_delta: report.period_delta,
         groups_reported: {reported_count, length(compliance)},
+        # Marks taken vs people listed this week, so a partial capture isn't read as a full one.
+        coverage: {marked, listed},
+        incomplete_groups: Enum.count(compliance, &(&1.reported? and &1.unmarked > 0)),
         people_in_alert: length(alerts.alerts)
       },
       compliance: compliance,

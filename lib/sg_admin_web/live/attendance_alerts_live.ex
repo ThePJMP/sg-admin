@@ -151,6 +151,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
       newcomers: [],
       silent_groups: [],
       contacted: %{},
+      relapsed: %{},
       follow_up_owners: %{},
       show_group?: false,
       absence_track: nil,
@@ -176,6 +177,10 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
       silent_groups: engine.silent_groups,
       contacted:
         for(r <- contact, r.state == :contacted, into: %{}, do: {r.profile.id, r.last_contact}),
+      relapsed:
+        for(r <- contact, r.state == :needs_contact, r.last_contact, into: %{}) do
+          {r.profile.id, r.last_contact}
+        end,
       follow_up_owners: Map.new(board.rows, &{&1.profile.id, &1.owner}),
       show_group?: length(group_ids) > 1,
       absence_track: board.track,
@@ -234,6 +239,7 @@ defmodule SgAdminWeb.AttendanceAlertsLive do
           alerts={@alerts}
           assignable_leaders={@assignable_leaders}
           contacted={@contacted}
+          relapsed={@relapsed}
           absence_track={@absence_track}
           absence_cases={@absence_cases}
           current_profile={@current_profile}

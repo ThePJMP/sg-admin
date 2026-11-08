@@ -75,7 +75,7 @@ defmodule SgAdminWeb.AlertsComponents do
     <div :if={@silent_groups != []} class="rounded-lg border border-error/40 bg-error/5">
       <div class="border-b border-base-200 px-4 py-3">
         <div class="text-sm font-semibold">
-          Grupos sin registrar · {length(@silent_groups)}
+          Sin registrar · {length(@silent_groups)}
         </div>
         <div class="text-xs text-base-content/70">
           Nadie ha marcado asistencia en estos grupos en toda la ventana
@@ -154,6 +154,7 @@ defmodule SgAdminWeb.AlertsComponents do
   attr :absence_track, :map, default: nil
   attr :absence_cases, :map, default: %{}
   attr :contacted, :any, required: true
+  attr :relapsed, :any, default: %{}, doc: "profile_id => contact made before they missed again"
   attr :current_profile, :any, required: true
   attr :actor, :any, required: true
   attr :follow_up_owners, :any, required: true
@@ -198,7 +199,7 @@ defmodule SgAdminWeb.AlertsComponents do
             </div>
             <p class="mt-0.5 text-[13px] leading-normal">{alert_reason(alert)}</p>
             <p class="mt-0.5 text-xs text-base-content/70">
-              {action_line(alert.level, @contacted[alert.profile.id])}
+              {action_line(alert.level, @contacted[alert.profile.id], @relapsed[alert.profile.id])}
             </p>
           </div>
 
@@ -460,6 +461,13 @@ defmodule SgAdminWeb.AlertsComponents do
 
   # Once someone logged a contact the first-contact advice is stale: say it was
   # done and what is left to watch.
+  defp action_line(_level, nil, %{occurred_on: contacted_on}),
+    do:
+      "Contactado el #{EsDate.short(contacted_on)}, pero volvió a faltar. " <>
+        "Llamar de nuevo."
+
+  defp action_line(level, contact, nil), do: action_line(level, contact)
+
   defp action_line(_level, %{occurred_on: contacted_on}),
     do:
       "Contactado el #{EsDate.short(contacted_on)}. " <>

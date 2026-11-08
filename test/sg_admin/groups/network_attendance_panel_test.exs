@@ -195,4 +195,27 @@ defmodule SgAdmin.Groups.NetworkAttendancePanelTest do
     assert row.unmarked == 0
     assert row.reported?
   end
+
+  test "coverage counts marked vs listed people so a partial capture isn't read as complete" do
+    actor = admin_actor()
+    org = org!(actor)
+    type = type!(actor, org, "Grupo")
+    cell = group!(actor, org, "Grupo Los Olivos", type)
+    service = event!(actor, cell, type, "Culto dominical", defines_presence?: true)
+    ana = member!(actor, cell, "Ana")
+    _beto = member!(actor, cell, "Beto")
+
+    week = ~D[2026-08-24]
+    m = meeting!(actor, cell, service, week)
+    mark!(actor, m, ana, :present)
+
+    panel =
+      NetworkAttendancePanel.build([cell], actor, event_id: service.id, compliance_week: week)
+
+    assert panel.kpis.coverage == {1, 2}
+    assert panel.kpis.incomplete_groups == 1
+
+    assert SgAdminWeb.HomeMetricsComponents.coverage_line(panel.kpis) ==
+             "Marcadas 1 de 2 · 1 grupo incompleto"
+  end
 end

@@ -51,10 +51,35 @@ defmodule SgAdminWeb.HomeLive do
        contacted: %{},
        page_title: "Panel"
      )
+     |> assign_team(leads_network?, scope_groups, actor)
      |> assign_pending_tasks()
      |> assign_case_inbox()
      |> assign_my_activities()}
   end
+
+  # The leader states run the alert engine once more, so they load off the
+  # critical path; the card shows a skeleton meanwhile. Only on the connected
+  # mount (the static render has no one to push the result to).
+  defp assign_team(socket, true, scope_groups, actor) do
+    if connected?(socket) do
+      assign_async(socket, :team, fn ->
+        {:ok,
+         %{
+           team:
+             SgAdmin.FollowUp.LeaderHealth.for_scope(
+               scope_groups,
+               actor,
+               SgAdmin.LocalDate.today()
+             )
+         }}
+      end)
+    else
+      assign(socket, :team, Phoenix.LiveView.AsyncResult.loading())
+    end
+  end
+
+  defp assign_team(socket, false, _scope_groups, _actor),
+    do: assign(socket, :team, Phoenix.LiveView.AsyncResult.ok([]))
 
   defp birthdays(_actor, []), do: []
 
@@ -353,6 +378,11 @@ defmodule SgAdminWeb.HomeLive do
             SgAdminWeb.Helpers.EsDate.short(on)})</.link>
           <span :if={length(@birthdays) > 6} class="opacity-70">y {length(@birthdays) - 6} más</span>
         </p>
+        <.async_result :let={team} assign={@team}>
+          <:loading><SgAdminWeb.TeamComponents.team_loading /></:loading>
+          <:failed><SgAdminWeb.TeamComponents.team_failed /></:failed>
+          <SgAdminWeb.TeamComponents.team_card team={team} />
+        </.async_result>
         <div id="alerts-panel" class="hidden">
           <HomeMetricsComponents.alerts_card
             panel={@panel}
@@ -380,6 +410,10 @@ defmodule SgAdminWeb.HomeLive do
           Ningún grupo de tu red reporta un evento con seguimiento de asistencia todavía.
         </p>
       </div>
+
+      <SgAdminWeb.AlertsComponents.silent_groups silent_groups={
+        Map.get(@panel.alerts, :silent_groups, [])
+      } />
 
       <div :if={@panel.selected_event && @view == :metrics} class="flex flex-col gap-4.5">
         <%!-- KPIs --%>

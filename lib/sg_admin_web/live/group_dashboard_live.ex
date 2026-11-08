@@ -308,7 +308,7 @@ defmodule SgAdminWeb.GroupDashboardLive do
 
             <div class="card bg-base-100 shadow-sm border border-base-300">
               <div class="card-body p-4">
-                <p class="text-xs uppercase opacity-70">Miembros en alerta</p>
+                <p class="text-xs uppercase opacity-70">Asistencia baja</p>
                 <p class="text-2xl font-bold">{length(@all_alerts)}</p>
                 <p class="text-xs opacity-70">atención requerida</p>
               </div>

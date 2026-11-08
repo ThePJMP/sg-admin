@@ -178,6 +178,24 @@ defmodule SgAdminWeb.AttendanceAlertsLiveTest do
     assert length(contacts) == 1
   end
 
+  test "a contact made before the person missed again says so and asks to call again",
+       %{conn: conn} do
+    %{leader: leader, ana: ana} = disconnecting_setup()
+
+    Ash.Seed.seed!(SgAdmin.FollowUp.Activity, %{
+      kind: :call,
+      outcome: :reached,
+      body: "Habló con ella",
+      profile_id: ana.profile_id,
+      occurred_on: Date.add(SgAdmin.LocalDate.today(), -14)
+    })
+
+    {:ok, view, _html} = conn |> log_in_user(leader) |> live(~p"/alerts")
+
+    assert has_element?(view, "p", "volvió a faltar. Llamar de nuevo.")
+    refute has_element?(view, "p", "Ver si asiste la próxima semana.")
+  end
+
   test "a contact can be logged for an earlier day and keeps that day", %{conn: conn} do
     %{leader: leader, ana: ana} = disconnecting_setup()
     two_days_ago = Date.add(SgAdmin.LocalDate.today(), -2)
@@ -384,7 +402,7 @@ defmodule SgAdminWeb.AttendanceAlertsLiveTest do
     conn = log_in_user(conn, leader)
 
     {:ok, home, _html} = live(conn, ~p"/?view=metrics")
-    assert has_element?(home, "*", "Personas en alerta")
+    assert has_element?(home, "*", "Por contactar")
     refute has_element?(home, "a", "ya atendida")
 
     {:ok, alerts, _html} = live(conn, ~p"/alerts")
