@@ -12,6 +12,11 @@
    - **Aprobar cierre** (con motivo de cierre), o
    - **Devolver al responsable** (con nota).
 
+## Reglas
+- Un cierre con motivo de **éxito** exige un contacto efectivo con la persona desde que se abrió el seguimiento, o una nota que explique por qué.
+- Un cierre propuesto desde un paso de salida («Resuelto») cuenta en el aviso de «cierres por aprobar» de la coordinación.
+- **Reabrir** un seguimiento cerrado desde un paso de salida lo devuelve al paso inicial de la ruta.
+
 ## Alternativas
 - **Cerrar sin completar** (coordinación): cierra aunque falten requisitos.
 - **Reabrir** un seguimiento cerrado.

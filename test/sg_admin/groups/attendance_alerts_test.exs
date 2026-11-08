@@ -339,6 +339,36 @@ defmodule SgAdmin.Groups.AttendanceAlertsTest do
     assert [%{profile: %{name: "Ana"}, events: [%{title: "Culto"}]}] = no_data
   end
 
+  test "each alert carries last_absence_on, the newest missed week" do
+    actor = admin_actor()
+    org = org!(actor)
+    type = type!(actor, org, "Grupo pequeño")
+    group = group!(actor, org, "Los Olivos", type)
+    service = event!(actor, group, type, "Culto")
+    ana = member!(actor, group, "Ana")
+
+    history!(actor, group, service, ana, [:present, :absent, :absent, :absent])
+
+    assert [%{last_absence_on: last}] = run(group).alerts
+    assert last == List.last(weeks())
+  end
+
+  test "the pre-generated current-week meeting only counts as «sin datos» from Wednesday" do
+    actor = admin_actor()
+    org = org!(actor)
+    type = type!(actor, org, "Grupo pequeño")
+    group = group!(actor, org, "Los Olivos", type)
+    service = event!(actor, group, type, "Culto")
+    ana = member!(actor, group, "Ana")
+
+    history!(actor, group, service, ana, [:present, :present, :present, :present])
+    monday = Date.beginning_of_week(SgAdmin.LocalDate.today())
+    meeting!(actor, group, service, monday)
+
+    assert run(group, anchor: Date.add(monday, 1)).no_data == []
+    assert [%{profile: %{name: "Ana"}}] = run(group, anchor: Date.add(monday, 2)).no_data
+  end
+
   test "a reason with breaks_streak?: false makes a run of justified absences fire" do
     actor = admin_actor()
     org = org!(actor)

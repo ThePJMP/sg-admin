@@ -11,6 +11,9 @@
 4. Cambiar de semana con las flechas de cumplimiento (no se puede pasar de la semana actual).
 5. Revisar la tarjeta de **motivos de ausencia**.
 
+6. **Supervisión de líderes:** en Hoy, la tarjeta **Tu equipo** (carga asíncrona) lista a los líderes bajo su cargo que necesitan algo, con su estado (Sin movimiento, Con pendientes), lo que les espera y sus acciones de los últimos 14 días. **Gente › Líderes** muestra lo mismo para todos. Solo la ve quien lidera un grupo con subgrupos.
+7. La tarjeta «Grupos que reportaron» añade la cobertura («Marcadas 62 de 80 · 3 grupos incompletos») cuando falta gente por marcar.
+
 ## Alternativas
 - Evento sin datos: "Ningún grupo de tu red reporta un evento con seguimiento de asistencia todavía."
 - Sin grupos pero admin: resumen del catálogo; si no hay grupos, checklist **Primeros pasos**.

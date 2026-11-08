@@ -213,4 +213,45 @@ defmodule SgAdmin.Groups.SystemHealthTest do
     labels = SystemHealth.report(actor).stats |> Enum.map(& &1.label)
     assert labels == ["Personas", "Grupos", "Eventos", "Registro esta semana"]
   end
+
+  test "«Registro esta semana» counts groups with marks this week, even for a shared event" do
+    actor = admin_actor()
+    org = org!(actor)
+    type = type!(actor, org, "Célula")
+    marked = group!(actor, org, "Célula A", type)
+    group!(actor, org, "Célula B", type)
+    ana = roster_member!(actor, marked, "Ana")
+
+    event =
+      Event
+      |> Ash.Changeset.for_create(
+        :create,
+        %{
+          group_id: marked.id,
+          title: "Culto",
+          is_recurring?: true,
+          weekday: 7,
+          tracks_attendance?: true,
+          reporting_group_type_id: type.id
+        },
+        actor: actor
+      )
+      |> Ash.create!()
+
+    # The shared-event meeting is organization-scoped: group_id is nil.
+    monday = Date.beginning_of_week(SgAdmin.LocalDate.today())
+
+    event
+    |> Ash.Changeset.for_update(:generate_meeting, %{week_date: monday}, authorize?: false)
+    |> Ash.update!()
+
+    SgAdmin.Groups.Attendance
+    |> Ash.Query.filter(profile_id == ^ana.id)
+    |> Ash.read_one!(authorize?: false)
+    |> Ash.Changeset.for_update(:set_status, %{status: :present}, authorize?: false)
+    |> Ash.update!()
+
+    stat = Enum.find(SystemHealth.report(actor).stats, &(&1.label == "Registro esta semana"))
+    assert stat.value == "1/2"
+  end
 end

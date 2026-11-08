@@ -11,6 +11,10 @@
 3. Toca **Registrar contacto**, elige el tipo (llamada, visita o mensaje), opcionalmente escribe una nota y marca participantes.
 4. Guarda. La persona pasa a "atendida" para la ventana actual y sale de la lista pendiente.
 
+## Reglas de la alerta
+- Un contacto solo silencia la alerta mientras la persona no vuelva a faltar. Si falta otra vez después, la alerta reaparece en «Contactar» y dice «Contactado el …, pero volvió a faltar. Llamar de nuevo.»
+- Lunes y martes la reunión de la semana en curso (ya generada, sin marcar) no cuenta como «sin datos»; desde el miércoles sí.
+
 ## Alternativas
 - **Deshacer:** solo dentro de la misma sesión de pantalla.
 - **Asignar responsable de seguimiento** desde la propia fila, si otra persona debe llevar el caso.
