@@ -174,6 +174,7 @@ defmodule SgAdmin.FollowUp.FollowUpCase do
 
       validate present(:closure_reason_id), message: "elige un motivo de cierre"
       validate SgAdmin.FollowUp.Validations.ReasonInTrack
+      validate SgAdmin.FollowUp.Validations.SuccessNeedsContactOrNote
       change {SgAdmin.FollowUp.Changes.StampCaseClosure, exception?: false}
     end
 
@@ -204,6 +205,7 @@ defmodule SgAdmin.FollowUp.FollowUpCase do
       change set_attribute(:closure_snapshot, nil)
       change set_attribute(:closure_requested_at, nil)
       change set_attribute(:closure_requested_by_id, nil)
+      change SgAdmin.FollowUp.Changes.ReturnToWorkingStage
       change {SgAdmin.FollowUp.Changes.LogCaseUpdate, message: "Caso reabierto"}
     end
   end

@@ -237,7 +237,7 @@ defmodule SgAdminWeb.CaseLive do
     FollowUp.list_activities!(
       Keyword.merge(opts,
         query: [filter: filter, sort: [inserted_at: :desc]],
-        load: [:created_by]
+        load: [:created_by, :assigned_to]
       )
     )
   end

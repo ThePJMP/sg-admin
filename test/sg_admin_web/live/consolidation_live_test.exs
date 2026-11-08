@@ -396,7 +396,10 @@ defmodule SgAdminWeb.ConsolidationLiveTest do
       assert has_element?(view, "#closing-#{ctx.follow_up.id}", "Pasar a «Resuelto»")
 
       view
-      |> form("#closing-#{ctx.follow_up.id}", %{closure_reason_id: ctx.success.id})
+      |> form("#closing-#{ctx.follow_up.id}", %{
+        closure_reason_id: ctx.success.id,
+        closure_note: "Ya asiste"
+      })
       |> render_submit()
 
       assert %{status: :closed, closure_reason_id: reason_id} =

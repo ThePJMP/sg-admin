@@ -12,7 +12,8 @@ defmodule SgAdmin.FollowUp.CaseInbox do
     * `unassigned` / `closure_requested` — coordinators and admins only.
 
   Cases parked in a `:done` / `:lost` stage are finished business and count
-  for nothing. Visibility comes from the `FollowUpCase` read policy, so the
+  for nothing — except a closure proposed from there, which still waits for
+  the coordinator. Visibility comes from the `FollowUpCase` read policy, so the
   actor never sees a number about a case they can't open.
   """
   alias SgAdmin.FollowUp
@@ -29,10 +30,7 @@ defmodule SgAdmin.FollowUp.CaseInbox do
   @doc "Routes with something waiting for `profile`, most urgent first."
   @spec for_actor(struct(), struct()) :: [entry()]
   def for_actor(actor, profile) do
-    cases =
-      actor
-      |> open_cases()
-      |> Enum.reject(&(&1.stage && &1.stage.kind in [:done, :lost]))
+    cases = open_cases(actor)
 
     aging = CaseAging.evaluate(cases)
     by_track = Enum.group_by(cases, & &1.track_id)
@@ -47,6 +45,9 @@ defmodule SgAdmin.FollowUp.CaseInbox do
 
   defp open_cases(actor), do: FollowUp.list_open_follow_up_cases!(actor: actor, load: [:stage])
 
+  defp parked?(%{stage: %{kind: kind}}), do: kind in [:done, :lost]
+  defp parked?(_), do: false
+
   defp entry(_track, [], _aging, _actor, _profile), do: nil
 
   defp entry(track, cases, aging, actor, profile) do
@@ -57,11 +58,12 @@ defmodule SgAdmin.FollowUp.CaseInbox do
         else: TeamScope.coordinated_case_ids(profile.id, cases)
 
     coordinated? = &MapSet.member?(coordinated, &1.id)
-    aged = Enum.filter(cases, &aging[&1.id].aged?)
+    working = Enum.reject(cases, &parked?/1)
+    aged = Enum.filter(working, &aging[&1.id].aged?)
 
     counts = %{
       aged: Enum.count(aged, &(coordinated?.(&1) or &1.owner_id == profile.id)),
-      unassigned: Enum.count(cases, &(coordinated?.(&1) and is_nil(&1.owner_id))),
+      unassigned: Enum.count(working, &(coordinated?.(&1) and is_nil(&1.owner_id))),
       closure_requested:
         Enum.count(cases, &(coordinated?.(&1) and &1.status == :closure_requested))
     }

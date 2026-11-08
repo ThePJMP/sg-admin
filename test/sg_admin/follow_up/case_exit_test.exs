@@ -53,7 +53,7 @@ defmodule SgAdmin.FollowUp.CaseExitTest do
              CaseExit.move(
                ctx.follow_up,
                ctx.done,
-               %{closure_reason_id: ctx.success.id},
+               %{closure_reason_id: ctx.success.id, closure_note: "Ya asiste"},
                ctx.coordinator
              )
 

@@ -70,6 +70,19 @@ defmodule SgAdmin.FollowUp.CaseInboxTest do
     assert [] = CaseInbox.for_actor(ctx.coordinator, ctx.coordinator_profile)
   end
 
+  test "a closure proposed from a done stage still waits for the coordinator" do
+    ctx = setup!()
+    parked = ctx.new_case.("Gabi Propuesta", 0, %{owner_id: ctx.leader_profile.id})
+    FollowUp.set_case_stage!(parked, %{stage_id: ctx.exit_stage.id}, actor: ctx.admin)
+    {:ok, _} = FollowUp.propose_case_closure(parked, actor: ctx.leader)
+
+    assert [%{closure_requested: 1, aged: 0, unassigned: 0, total: 1}] =
+             CaseInbox.for_actor(ctx.coordinator, ctx.coordinator_profile)
+
+    # …and once the coordinator closes it, it counts for nobody.
+    assert [] = CaseInbox.for_actor(ctx.leader, ctx.leader_profile)
+  end
+
   test "someone with nothing waiting gets an empty list" do
     ctx = setup!()
     ctx.new_case.("Fer Reciente", 0, %{owner_id: ctx.leader_profile.id})

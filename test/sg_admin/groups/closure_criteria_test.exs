@@ -432,7 +432,9 @@ defmodule SgAdmin.Groups.ClosureCriteriaTest do
       proposed = FollowUp.propose_case_closure!(ctx.follow_up, actor: ctx.leader)
 
       closed =
-        FollowUp.approve_case_closure!(proposed, %{closure_reason_id: ctx.integrated.id},
+        FollowUp.approve_case_closure!(
+          proposed,
+          %{closure_reason_id: ctx.integrated.id, closure_note: "Ya asiste"},
           actor: coordinator
         )
 

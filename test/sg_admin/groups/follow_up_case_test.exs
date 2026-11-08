@@ -281,7 +281,9 @@ defmodule SgAdmin.Groups.FollowUpCaseTest do
       assert proposed.closure_requested_by_id == ctx.leader_profile.id
 
       assert {:error, %Ash.Error.Forbidden{}} =
-               FollowUp.approve_case_closure(proposed, %{closure_reason_id: ctx.integrated.id},
+               FollowUp.approve_case_closure(
+                 proposed,
+                 %{closure_reason_id: ctx.integrated.id, closure_note: "Ya asiste"},
                  actor: ctx.leader
                )
     end
@@ -374,6 +376,76 @@ defmodule SgAdmin.Groups.FollowUpCaseTest do
                  %{closure_reason_id: ctx.moved.id, closure_note: "x"},
                  actor: ctx.leader
                )
+    end
+
+    test "a success closure needs a reached contact since opening, or a note", ctx do
+      proposed = FollowUp.propose_case_closure!(ctx.case, actor: ctx.leader)
+
+      assert {:error, %Ash.Error.Invalid{}} =
+               FollowUp.approve_case_closure(proposed, %{closure_reason_id: ctx.integrated.id},
+                 actor: ctx.coordinator
+               )
+
+      # An attempt that did not reach them doesn't count.
+      Ash.Seed.seed!(Activity, %{
+        kind: :call,
+        outcome: :not_reached,
+        body: "No contestó",
+        profile_id: ctx.person.id
+      })
+
+      assert {:error, %Ash.Error.Invalid{}} =
+               FollowUp.approve_case_closure(proposed, %{closure_reason_id: ctx.integrated.id},
+                 actor: ctx.coordinator
+               )
+
+      Ash.Seed.seed!(Activity, %{
+        kind: :call,
+        outcome: :reached,
+        body: "Habló con él",
+        profile_id: ctx.person.id
+      })
+
+      assert {:ok, %{status: :closed}} =
+               FollowUp.approve_case_closure(proposed, %{closure_reason_id: ctx.integrated.id},
+                 actor: ctx.coordinator
+               )
+    end
+
+    test "a lost reason needs neither contact nor note", ctx do
+      proposed = FollowUp.propose_case_closure!(ctx.case, actor: ctx.leader)
+
+      assert {:ok, %{status: :closed}} =
+               FollowUp.approve_case_closure(proposed, %{closure_reason_id: ctx.moved.id},
+                 actor: ctx.coordinator
+               )
+    end
+
+    test "reopening a case closed from an exit stage puts it back in the initial stage", ctx do
+      FollowUp.set_consolidation_stage_kind!(ctx.second, %{kind: :done}, actor: ctx.admin)
+      parked = FollowUp.set_case_stage!(ctx.case, %{stage_id: ctx.second.id}, actor: ctx.admin)
+
+      closed =
+        FollowUp.close_case_by_exception!(
+          parked,
+          %{closure_reason_id: ctx.moved.id, closure_note: "Prueba"},
+          actor: ctx.coordinator
+        )
+
+      assert closed.stage_id == ctx.second.id
+      reopened = FollowUp.reopen_case!(closed, actor: ctx.coordinator)
+      assert reopened.stage_id == ctx.first.id
+    end
+
+    test "reopening keeps a case closed from a working stage where it was", ctx do
+      closed =
+        FollowUp.close_case_by_exception!(
+          ctx.case,
+          %{closure_reason_id: ctx.moved.id, closure_note: "Prueba"},
+          actor: ctx.coordinator
+        )
+
+      assert FollowUp.reopen_case!(closed, actor: ctx.coordinator).stage_id == ctx.case.stage_id
     end
 
     test "reopening is the coordinator's and fails if another case is already open", ctx do

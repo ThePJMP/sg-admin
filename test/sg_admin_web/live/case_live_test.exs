@@ -53,6 +53,24 @@ defmodule SgAdminWeb.CaseLiveTest do
              :closure_requested
   end
 
+  test "the timeline renders a pending task with its assignee", ctx do
+    Ash.Seed.seed!(SgAdmin.FollowUp.Activity, %{
+      kind: :task,
+      status: :pending,
+      body: "Llamar a Ana",
+      profile_id: ctx.person.id,
+      follow_up_case_id: ctx.follow_up.id,
+      assigned_to_id: ctx.person.id
+    })
+
+    {:ok, _view, html} =
+      build_conn()
+      |> log_in_user(ctx.leader)
+      |> live(~p"/consolidation/cases/#{ctx.follow_up.id}")
+
+    assert html =~ "Tarea · Ana Visita"
+  end
+
   test "the timeline includes notes about the person made after the case opened", ctx do
     FollowUp.log_activity!(
       %{kind: :note, body: "Nota suelta sobre Ana", profile_id: ctx.person.id},
