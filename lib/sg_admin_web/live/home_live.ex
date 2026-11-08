@@ -54,6 +54,7 @@ defmodule SgAdminWeb.HomeLive do
      |> assign_team(leads_network?, scope_groups, actor)
      |> assign_pending_tasks()
      |> assign_case_inbox()
+     |> assign_approvals()
      |> assign_my_activities()}
   end
 
@@ -170,6 +171,12 @@ defmodule SgAdminWeb.HomeLive do
     end
   end
 
+  def handle_event("approve_membership", %{"id" => id}, socket),
+    do: answer_membership(socket, id, &Groups.approve_membership!/2, "Miembro aprobado")
+
+  def handle_event("reject_membership", %{"id" => id}, socket),
+    do: answer_membership(socket, id, &Groups.reject_membership!/2, "Sugerencia rechazada")
+
   def handle_event("complete-task", %{"activity" => activity_id}, socket) do
     actor = socket.assigns.current_user
 
@@ -214,6 +221,28 @@ defmodule SgAdminWeb.HomeLive do
 
   # What waits for me in the cases of every route (`CaseInbox`), so Hoy doesn't
   # say "al día" while a board has unassigned or stale cases.
+  defp assign_approvals(socket) do
+    assign(socket,
+      approvals:
+        SgAdmin.Groups.PendingApprovals.for_actor(
+          socket.assigns.current_user,
+          SgAdmin.LocalDate.today()
+        )
+    )
+  end
+
+  # Only answers what is still on the actor's list (the policy re-checks anyway).
+  defp answer_membership(socket, id, action, message) do
+    case Enum.find(socket.assigns.approvals, &(&1.membership.id == id)) do
+      nil ->
+        {:noreply, assign_approvals(socket)}
+
+      %{membership: membership} ->
+        action.(membership, actor: socket.assigns.current_user)
+        {:noreply, socket |> put_flash(:info, message) |> assign_approvals()}
+    end
+  end
+
   defp assign_case_inbox(socket) do
     inbox =
       SgAdmin.FollowUp.CaseInbox.for_actor(
@@ -292,6 +321,7 @@ defmodule SgAdminWeb.HomeLive do
     <HomeComponents.no_groups_home
       admin_summary={@admin_summary}
       can_take_attendance?={@can_take_attendance?}
+      approvals={@approvals}
       case_inbox={@case_inbox}
       current_profile={@current_profile}
       flash={@flash}
@@ -378,6 +408,7 @@ defmodule SgAdminWeb.HomeLive do
             SgAdminWeb.Helpers.EsDate.short(on)})</.link>
           <span :if={length(@birthdays) > 6} class="opacity-70">y {length(@birthdays) - 6} más</span>
         </p>
+        <HomeComponents.approvals_card approvals={@approvals} />
         <.async_result :let={team} assign={@team}>
           <:loading><SgAdminWeb.TeamComponents.team_loading /></:loading>
           <:failed><SgAdminWeb.TeamComponents.team_failed /></:failed>

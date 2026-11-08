@@ -233,6 +233,7 @@ defmodule SgAdminWeb.HomeComponents do
   @doc "Home for someone with no groups: their pending tasks and activities, plus the admin setup checklist."
   attr :admin_summary, :any, default: nil
   attr :can_take_attendance?, :boolean, required: true
+  attr :approvals, :list, default: []
   attr :case_inbox, :list, default: []
   attr :current_profile, :map, required: true
   attr :flash, :map, required: true
@@ -249,6 +250,7 @@ defmodule SgAdminWeb.HomeComponents do
       active={:panel}
     >
       <div class="flex flex-col gap-4">
+        <.approvals_card approvals={@approvals} />
         <.case_inbox_card inbox={@case_inbox} />
         <.pending_tasks_card tasks={@pending_tasks} />
         <.my_activities_card activities={@my_activities} me={@current_profile.id} />
@@ -361,6 +363,66 @@ defmodule SgAdminWeb.HomeComponents do
     </div>
     """
   end
+
+  @doc """
+  «Por aprobar»: member suggestions waiting for me (`SgAdmin.Groups.PendingApprovals`),
+  oldest first, answerable in place. Hidden when nothing waits.
+  """
+  attr :approvals, :list, required: true
+
+  def approvals_card(assigns) do
+    ~H"""
+    <div
+      :if={@approvals != []}
+      id="pending-approvals"
+      class="rounded-lg border border-base-300 bg-base-100"
+    >
+      <div class="border-b border-base-200 px-4 py-3">
+        <div class="text-sm font-semibold">Por aprobar · {length(@approvals)}</div>
+        <div class="text-xs text-base-content/70">
+          Personas que un líder sugirió y esperan tu respuesta
+        </div>
+      </div>
+      <div
+        :for={a <- @approvals}
+        id={"approval-#{a.membership.id}"}
+        class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-base-200 px-4 py-3 last:border-b-0"
+      >
+        <div class="min-w-0 flex-1">
+          <div class="text-[13px] font-semibold">{a.membership.profile.name}</div>
+          <div class="text-xs text-base-content/70">
+            <.link navigate={~p"/groups/#{a.membership.group_id}/members"} class="underline">
+              {a.membership.group.name}
+            </.link>
+            · {waiting_label(a.days)}
+          </div>
+        </div>
+        <div class="flex gap-1.5">
+          <button
+            type="button"
+            phx-click="approve_membership"
+            phx-value-id={a.membership.id}
+            class="rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-content"
+          >
+            Aprobar
+          </button>
+          <button
+            type="button"
+            phx-click="reject_membership"
+            phx-value-id={a.membership.id}
+            class="rounded-full border border-base-300 bg-base-200 px-3 py-1.5 text-xs font-semibold"
+          >
+            Rechazar
+          </button>
+        </div>
+      </div>
+    </div>
+    """
+  end
+
+  defp waiting_label(0), do: "sugerida hoy"
+  defp waiting_label(1), do: "esperando desde ayer"
+  defp waiting_label(n), do: "esperando hace #{n} días"
 
   defp inbox_label(:unassigned, n), do: "#{n} sin responsable"
   defp inbox_label(:aged, 1), do: "1 envejecido"
