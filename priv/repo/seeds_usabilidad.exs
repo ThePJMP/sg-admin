@@ -176,12 +176,34 @@ SgAdmin.FollowUp.create_track_team_member!(
   authorize?: false
 )
 
+# --- Sugerencias de miembros por aprobar (Hoy > «Por aprobar» de Laura) -------------
+# Pendientes a propósito (Ash.Seed se salta member_creation_mode): Laura lidera
+# Zona Centro, ancestro de ambos grupos, así que ella puede aprobar y los líderes
+# de los grupos no.
+for {name, group, days_ago} <- [
+      {"Beatriz Montalvo", amanecer, 6},
+      {"Óscar Peralta", olivos, 1}
+    ] do
+  profile =
+    Profile
+    |> Ash.Changeset.for_create(:create, split_name.(name), authorize?: false)
+    |> Ash.create!()
+
+  Ash.Seed.seed!(Membership, %{
+    profile_id: profile.id,
+    group_id: group.id,
+    role: :member,
+    approval_status: :pending,
+    inserted_at: DateTime.add(DateTime.utc_now(), -days_ago * 86_400, :second)
+  })
+end
+
 IO.puts("""
 
 Datos de usabilidad listos. Entra por magic link (en dev: /dev/mailbox):
 
   Líder de célula ............ juan.perez@example.com      T1–T7  (Los Olivos y Nuevo Amanecer)
-  Líder de red/coordinación .. laura.mendoza@example.com   T1 (lista de grupos), T9, aprobar cierres
+  Líder de red/coordinación .. laura.mendoza@example.com   T1 (lista de grupos), T9, T10 (Tu equipo), T11 (Por aprobar), aprobar cierres
   Equipo de seguimiento ...... rosa.medina@example.com     T8 (rol Registro)
   Admin ...................... admin@example.com
 

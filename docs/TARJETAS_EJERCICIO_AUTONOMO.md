@@ -60,6 +60,8 @@ Igual que arriba: es ficticio y probamos el sistema, no a ti.
 | 2 | **Pedro** pidió cerrar el seguimiento de **Miguel Ortiz**. Revísalo y decide. | ☐ | ☐ | ☐ |
 | 3 | **Ana Torres** llegó de una tarjeta de visita y nadie la atiende. Deja a alguien a cargo. | ☐ | ☐ | ☐ |
 | 4 | Quieres ver quién está en riesgo de desconectarse en tu red. | ☐ | ☐ | ☐ |
+| 5 | Eres responsable de varios líderes. ¿Cuál podría necesitar tu apoyo esta semana? | ☐ | ☐ | ☐ |
+| 6 | Algunos líderes sugirieron sumar gente a sus grupos. Atiende lo que esté esperando tu respuesta. | ☐ | ☐ | ☐ |
 
 Preguntas finales: ¿qué fue lo más confuso?, ¿qué te falta para dar seguimiento a tu red?
 

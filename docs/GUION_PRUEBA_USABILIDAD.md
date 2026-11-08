@@ -11,7 +11,7 @@ Para quien conduce las sesiones (no para el líder que prueba). Cada sesión dur
 | Tipo de participante | Cuenta | Tareas | Duración aprox. |
 |---|---|---|---|
 | Líder de célula | Juan Pérez | T1–T7 | 40–45 min |
-| Líder de red o coordinador | Laura Mendoza | T1 (variante), T3, T9 | 25–30 min |
+| Líder de red o coordinador | Laura Mendoza | T1 (variante), T3, T9, T10, T11 | 35–40 min |
 | Equipo de seguimiento | Rosa Medina | T8 | 15 min |
 
 Una misma persona puede hacer T8 con Rosa y T9 con Laura si es líder de red, pero cambiar de cuenta a media sesión estorba: ábrelas antes en perfiles de navegador distintos.
@@ -32,10 +32,11 @@ Una misma persona puede hacer T8 con Rosa y T9 con Laura si es líder de red, pe
 | Rol | Correo | Tareas |
 |---|---|---|
 | Líder de célula (Los Olivos con 10 personas y Nuevo Amanecer con 5) | `juan.perez@example.com` | T1–T7 |
-| Líder de red y coordinadora del proceso | `laura.mendoza@example.com` | T1 (variante), T3, T9, aprobar cierres |
+| Líder de red y coordinadora del proceso | `laura.mendoza@example.com` | T1 (variante), T3, T9, T10, T11, aprobar cierres |
 | Equipo de seguimiento (rol Registro) | `rosa.medina@example.com` | T8 |
 | Admin | `admin@example.com` | Solo para preparar |
 
+- Para la supervisión (T10, T11) la base trae: a Rosa Medina y Diego Castro con una alerta (Valentina Rojas) cuyo último contacto fue **antes** de sus últimas faltas y sin acciones en 14 días, para que Laura los vea «Sin movimiento» en «Tu equipo»; y dos sugerencias de miembros pendientes (Beatriz Montalvo, hace 6 días, y Óscar Peralta, ayer). Un test automático (`test/sg_admin/demo_seeds_test.exs`) falla si esos datos dejan de existir.
 - Lo que ya trae la base: la reunión de esta semana generada y sin marcar; Carlos Ramírez con 3 faltas seguidas sin contactar (la alerta de T3/T4); Ana Torres con faltas justificadas; una tarea vencida y otra próxima de Juan (T5); seguimientos en el tablero.
 - El líder usa **su propio teléfono**, o uno prestado con la pantalla a tamaño normal. Es lo que usará de verdad.
 - **El teléfono tiene que poder abrir la app.** `localhost:4000` solo existe en tu computadora. Usa un túnel (por ejemplo Cloudflare o los dev tunnels de VS Code) apuntando a `localhost:4000`. Para que los enlaces de los correos también apunten al túnel (`config/dev.exs`):
@@ -86,6 +87,7 @@ Cada tarea tiene un escenario (lo que lees), el camino esperado, cómo se mide e
 
 - **Éxito:** llega a la lista de Alertas y nombra a quién contactar.
 - **Para el que conduce:** Alertas también muestra una línea de "sin registro" por los grupos que no han marcado esta semana. No es un error; observa si el participante la confunde con las alertas de personas.
+- **Variante con Rosa Medina o Diego Castro:** Valentina Rojas fue contactada antes de volver a faltar; la línea dice «Contactado el …, pero volvió a faltar. Llamar de nuevo.» Observa si lo entiende sin explicación.
 - **Observa:** **es la prueba clave de la hipótesis principal.** ¿Lo ve desde Hoy? ¿Usa el atajo "Personas a quienes escribir" (que despliega la lista en la misma pantalla), la barra inferior "Alertas" o el enlace "Ver todas →" del panel desplegado? ¿Se desorienta porque el atajo no cambia de pantalla? ¿Entiende el motivo de cada persona?
 
 ### T4 — Dejar constancia de una llamada (F2)
@@ -124,6 +126,20 @@ Cada tarea tiene un escenario (lo que lees), el camino esperado, cómo se mide e
 - **Éxito:** localiza el cumplimiento por grupo.
 - **Observa:** si encuentra el atajo "Cómo va el grupo" (ya no hay métricas colapsadas en Hoy); si encuentra la semana correcta y el camino de vuelta ("← Volver al inicio").
 
+### T10 — ¿Cómo va mi equipo? (supervisión) — con Laura Mendoza
+> "Eres responsable de varios líderes. Quieres saber cuál de ellos podría necesitar tu apoyo esta semana."
+
+- **Éxito:** nombra a Rosa Medina y/o Diego Castro y dice por qué (tienen a alguien por contactar y no han registrado acciones en dos semanas), sin que se lo señalen.
+- **Observa:** si lo ve desde Hoy en la tarjeta «Tu equipo» o va a Gente › Líderes; si entiende «Sin movimiento» frente a «Sin pendientes» (¿lo lee como reproche, como alerta o como información?); si distingue a un líder inactivo de uno sin nada que hacer; qué haría después (¿llamarlo?). **Anota textual** la palabra que use para describir a un líder en «Sin movimiento».
+- **Para quien conduce:** la tarjeta carga unos instantes después de abrir Hoy (muestra un esqueleto). Si el participante dice «no veo nada», espera esa carga antes de intervenir.
+
+### T11 — Personas esperando tu respuesta (F11) — con Laura Mendoza
+> "Algunos líderes sugirieron sumar gente a sus grupos y esperan que alguien lo apruebe. Atiéndelo."
+
+- **Éxito:** aprueba a una persona y rechaza a otra (o dice por qué no rechazaría) desde Hoy, sin entrar a cada grupo.
+- **Observa:** si encuentra «Por aprobar» solo; si entiende cuánto lleva esperando cada una; si busca un motivo de rechazo que no existe (hoy el rechazo no pide motivo ni avisa a quien sugirió: anótalo si lo echa de menos).
+- **Reinicia los datos** (`mix usability.reset`) antes de repetirla: cada respuesta quita la fila.
+
 ## 4. Preguntas finales (5 minutos)
 
 1. ¿Qué fue lo más fácil? ¿Y lo más confuso?
@@ -161,6 +177,8 @@ Cada tarea tiene un escenario (lo que lees), el camino esperado, cómo se mide e
 | T7 | | | | | |
 | T8 | | | | | |
 | T9 | | | | | |
+| T10 | | | | | |
+| T11 | | | | | |
 
 **Escala de facilidad (1–5):** ____ **Observaciones generales:** ______________________
 
@@ -181,3 +199,6 @@ Cada tarea tiene un escenario (lo que lees), el camino esperado, cómo se mide e
 | El vocabulario nuevo se entiende | T8 |
 | Registrar un contacto no se siente como trabajo extra | T4, T5 |
 | La letra pequeña es un problema | Sesión con persona mayor, observar al leer |
+| El supervisor distingue a un líder inactivo de uno sin carga, sin sentirlo como vigilancia | T10 |
+| Una sugerencia pendiente se responde sin entrar a cada grupo | T11 |
+| «Volvió a faltar» tras un contacto se entiende y mueve a llamar de nuevo | T3 con Rosa o Diego (Valentina Rojas) |

@@ -474,6 +474,29 @@ Activity
 )
 |> Ash.create!()
 
+# Valentina (grupo de Rosa y Diego): contactada hace 16 días, ANTES de sus tres
+# últimas faltas -> la alerta sigue ahí y dice «volvió a faltar. Llamar de
+# nuevo.». Como el contacto de Rosa cae fuera de los últimos 14 días, la
+# supervisora (Laura) ve a Rosa y a Diego «Sin movimiento».
+valentina = profile_by_name.("Valentina Rojas")
+rosa_medina_user = user_by_email.("rosa.medina@example.com")
+mark_history.(valentina, [:present, :absent, :absent, :absent])
+
+Activity
+|> Ash.Changeset.for_create(
+  :log,
+  %{
+    kind: :call,
+    outcome: :reached,
+    body: "Dijo que ya volvía.",
+    occurred_on: Date.add(SgAdmin.LocalDate.today(), -16),
+    profile_id: valentina.id
+  },
+  actor: rosa_medina_user,
+  authorize?: false
+)
+|> Ash.create!()
+
 # Ana: dos ausencias con motivo -> carril "En seguimiento" (no "alerta"
 # activa: el líder ya está registrando el motivo cada semana).
 mark_history.(ana_torres, [:present, :present, {:justified, :illness}, {:justified, :illness}])
@@ -730,6 +753,9 @@ Seeded:
       guardar, deshacer.
     Miguel Ortiz — mismo patrón, YA contactado (Activity kind: :call por
       Pedro Sánchez). Verifica el chip y que no ofrezca "Registrar contacto".
+    Valentina Rojas (grupo de Rosa Medina y Diego Castro) — 3 faltas DESPUÉS de
+      un contacto de hace 16 días: la alerta dice «volvió a faltar». Laura Mendoza
+      ve a Rosa y a Diego «Sin movimiento» en «Tu equipo».
     Ana Torres — 2 ausencias con motivo ("Enfermedad"): carril "En
       seguimiento", no alerta activa. Ya tiene una nota previa en su timeline
       (/profiles/#{ana_torres.id}) para ver contenido migrado + nuevo mezclado.

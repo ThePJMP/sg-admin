@@ -86,6 +86,11 @@ zona_taller =
   )
   |> Ash.create!()
 
+# --- Supervisor del taller: lidera «Zona Taller» y ve a los 10 líderes ----------
+supervisor_user = Ash.Seed.seed!(User, %{email: "supervisor.taller@example.com"})
+supervisor = create_profile.("Sara Supervisora", supervisor_user.id)
+add_membership.(zona_taller, supervisor, :leader, :member)
+
 # --- Grupos, líderes y gente -----------------------------------------------------
 cast =
   leaders
@@ -223,6 +228,21 @@ for %{leader: leader, target: target} <- cast do
   )
 end
 
+# Dos sugerencias pendientes (Ash.Seed se salta member_creation_mode) para que la
+# supervisora las apruebe desde Hoy > «Por aprobar»; los líderes de grupo no pueden.
+for {%{group: group}, name, days_ago} <- [
+      {Enum.at(cast, 0), "Pilar Sugerida", 5},
+      {Enum.at(cast, 1), "Quique Sugerido", 2}
+    ] do
+  Ash.Seed.seed!(Membership, %{
+    profile_id: create_profile.(name, nil).id,
+    group_id: group.id,
+    role: :member,
+    approval_status: :pending,
+    inserted_at: DateTime.add(DateTime.utc_now(), -days_ago * 86_400, :second)
+  })
+end
+
 rows =
   Enum.map_join(cast, "\n", fn c ->
     "  #{String.pad_leading(Integer.to_string(c.n), 2)} | #{String.pad_trailing(c.email, 34)} | " <>
@@ -239,4 +259,8 @@ Taller listo: #{length(cast)} líderes, un grupo cada uno en «Zona Taller» (Re
 
 Cada grupo: 1 persona con 3 faltas sin contactar, 1 con 2 faltas justificadas, 1 invitado,
 2 personas sin incidencias y 2 tareas (una vencida). La reunión de esta semana está sin marcar.
+
+Supervisora: supervisor.taller@example.com lidera «Zona Taller». En Hoy ve «Tu equipo» (los 10 líderes con
+una tarea vencida y sin acciones: «Sin movimiento») y «Por aprobar» (Pilar Sugerida en el grupo 1,
+Quique Sugerido en el grupo 2).
 """)
