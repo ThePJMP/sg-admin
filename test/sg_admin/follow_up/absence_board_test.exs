@@ -34,6 +34,27 @@ defmodule SgAdmin.FollowUp.AbsenceBoardTest do
     assert Enum.find(rows, &(&1.profile.id == "b")).owner == %{id: "o"}
   end
 
+  test "a contact stops silencing the alert once the person misses again after it" do
+    engine = %{
+      alerts: [
+        Map.put(row("a"), :last_absence_on, ~D[2026-11-02]),
+        Map.put(row("b"), :last_absence_on, ~D[2026-11-02])
+      ],
+      followups: [],
+      no_data: []
+    }
+
+    contacted = %{"a" => %{occurred_on: ~D[2026-11-03]}, "b" => %{occurred_on: ~D[2026-10-28]}}
+
+    states =
+      engine
+      |> AbsenceBoard.classify(%{}, contacted, %{})
+      |> Map.fetch!(:rows)
+      |> Map.new(&{&1.profile.id, &1.state})
+
+    assert states == %{"a" => :contacted, "b" => :needs_contact}
+  end
+
   test "from_engine marks people with an open absence case as :in_case" do
     admin = admin_actor()
     group = create_group!(admin, "Los Olivos")

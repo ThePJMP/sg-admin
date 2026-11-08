@@ -17,7 +17,7 @@ defmodule SgAdmin.Groups.AttendanceAlertSettings do
   - `notify_network_leader_on_silence?` — when true, `AttendanceAlerts`
     surfaces the groups in the leader's subtree that haven't recorded any
     attendance for `window_weeks`+ weeks, so a network leader notices a
-    silent group before it drifts. Off by default (PLAN.md Etapa 7).
+    silent group before it drifts. On by default (a stored value still wins).
 
   - `watch_newcomers?` — when true, someone who joined within the last two
     months and has already missed twice shows up in a separate `:newcomers`
@@ -42,7 +42,7 @@ defmodule SgAdmin.Groups.AttendanceAlertSettings do
     end
 
     attribute :notify_network_leader_on_silence?, :boolean do
-      default false
+      default true
       public? true
     end
 

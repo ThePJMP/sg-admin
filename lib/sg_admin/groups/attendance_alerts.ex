@@ -247,8 +247,11 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
           event: event,
           base?: :present in statuses,
           streak: trailing_absence_streak(entries),
-          latest_unmarked?: List.last(statuses) in [:unmarked, :skipped],
+          latest_unmarked?:
+            List.last(statuses) in [:unmarked, :skipped] and not too_early?(entries, anchor),
           away_run: trailing_away_run(entries),
+          last_absence_on:
+            entries |> trailing_away_run() |> List.last() |> then(&(&1 && &1.week_date)),
           absences: Enum.count(statuses, &(&1 in [:absent, :justified]))
         }
       end)
@@ -273,6 +276,12 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
       level: level,
       events: Enum.map(fallen, &%{event: &1.event, weeks: &1.streak}),
       active_events: Enum.map(still_active, & &1.event),
+      # Newest missed week; lets `AbsenceBoard` re-open an alert if they miss again after a contact.
+      last_absence_on:
+        per_event
+        |> Enum.map(& &1.last_absence_on)
+        |> Enum.reject(&is_nil/1)
+        |> Enum.max(Date, fn -> nil end),
       action: level && @actions[level],
       no_data_events: per_event |> Enum.filter(& &1.latest_unmarked?) |> Enum.map(& &1.event),
       followup_events: followup_events(per_event, level),
@@ -320,22 +329,42 @@ defmodule SgAdmin.Groups.AttendanceAlerts do
     end)
   end
 
+  # Mon–Tue the pre-generated current-week meeting is simply not captured yet;
+  # that is the leader's normal rhythm, not missing data.
+  defp too_early?(entries, anchor) do
+    List.last(entries).week_date == Date.beginning_of_week(anchor) and
+      Date.day_of_week(anchor) < 3
+  end
+
   defp profile_entries(profile_id, meetings) do
     Enum.map(meetings, fn meeting ->
       case Enum.find(meeting.attendances, &(&1.profile_id == profile_id)) do
         %{source_meeting_attendance_group: %{skipped?: true}} ->
-          %{status: :skipped, reason: nil, breaks_streak?: nil, marked_by: nil}
+          %{
+            status: :skipped,
+            reason: nil,
+            breaks_streak?: nil,
+            marked_by: nil,
+            week_date: meeting.week_date
+          }
 
         %{status: status} = attendance ->
           %{
             status: status,
             reason: reason_name(attendance),
             breaks_streak?: reason_breaks_streak?(attendance),
-            marked_by: marker_name(attendance)
+            marked_by: marker_name(attendance),
+            week_date: meeting.week_date
           }
 
         nil ->
-          %{status: :unmarked, reason: nil, breaks_streak?: nil, marked_by: nil}
+          %{
+            status: :unmarked,
+            reason: nil,
+            breaks_streak?: nil,
+            marked_by: nil,
+            week_date: meeting.week_date
+          }
       end
     end)
   end

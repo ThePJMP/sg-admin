@@ -216,7 +216,8 @@ defmodule SgAdmin.Groups.AttendanceAlertsTest do
     _service = event!(actor, group, type, "Culto")
     _member = member!(actor, group, "Ana")
 
-    assert run(group).silent_groups == []
+    off = run(group, settings: %AttendanceAlertSettings{notify_network_leader_on_silence?: false})
+    assert off.silent_groups == []
 
     silent =
       run(group, settings: %AttendanceAlertSettings{notify_network_leader_on_silence?: true})

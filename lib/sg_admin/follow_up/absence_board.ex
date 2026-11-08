@@ -84,8 +84,17 @@ defmodule SgAdmin.FollowUp.AbsenceBoard do
   defp alert_state(row, cases, contacted) do
     cond do
       Map.has_key?(cases, row.profile.id) -> :in_case
-      Map.has_key?(contacted, row.profile.id) -> :contacted
+      contact_still_valid?(row, contacted) -> :contacted
       true -> :needs_contact
+    end
+  end
+
+  # A contact only silences the alert until the person misses again after it.
+  defp contact_still_valid?(row, contacted) do
+    case {Map.get(contacted, row.profile.id), Map.get(row, :last_absence_on)} do
+      {nil, _} -> false
+      {_contact, nil} -> true
+      {contact, last_absence} -> Date.compare(contact.occurred_on, last_absence) != :lt
     end
   end
 

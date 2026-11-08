@@ -16,7 +16,7 @@ defmodule SgAdmin.Groups.SystemHealth do
   require Ash.Query
 
   alias SgAdmin.Accounts.{Profile, User}
-  alias SgAdmin.Groups.{Event, Group, GroupType, Meeting, Membership}
+  alias SgAdmin.Groups.{Attendance, Event, Group, GroupType, Membership}
 
   @doc "Everything the landing needs: `%{stats: [...], issues: [...], badges: %{}}`."
   def report(actor) do
@@ -85,12 +85,18 @@ defmodule SgAdmin.Groups.SystemHealth do
   defp week_note(1), do: "1 grupo sin marcar"
   defp week_note(n), do: "#{n} grupos sin marcar"
 
+  # Groups with at least one marked attendance this week. Reads the attendance
+  # roster (not `meetings.group_id`, which is nil for shared-event meetings).
   defp meetings_this_week_group_ids do
     monday = Date.beginning_of_week(SgAdmin.LocalDate.today())
 
-    Meeting
-    |> Ash.Query.filter(week_date == ^monday and not is_nil(group_id))
+    Attendance
+    |> Ash.Query.filter(
+      meeting.week_date == ^monday and status in [:present, :absent, :justified]
+    )
+    |> Ash.Query.load(:source_meeting_attendance_group)
     |> Ash.read!(authorize?: false)
+    |> Enum.flat_map(&List.wrap(&1.source_meeting_attendance_group))
     |> MapSet.new(& &1.group_id)
   end
 

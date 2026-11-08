@@ -82,7 +82,8 @@ defmodule SgAdminWeb.AdminAlertsConfigLiveTest do
 
     settings = configured_settings(admin)
     assert settings.watch_newcomers?
-    assert settings.notify_network_leader_on_silence?
+    # on by default, so the toggle turns it off
+    refute settings.notify_network_leader_on_silence?
   end
 
   test "picking the absence track flags it and clears the previous one", %{conn: conn} do
