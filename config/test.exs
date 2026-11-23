@@ -11,6 +11,7 @@ config :sg_admin, SgAdmin.AI,
   model: "test-model",
   rate_limit: {20, :timer.hours(1)},
   req_options: [plug: {Req.Test, SgAdmin.AI.Anthropic}]
+
 config :bcrypt_elixir, log_rounds: 1
 config :ash, policies: [show_policy_breakdowns?: true], disable_async?: true
 

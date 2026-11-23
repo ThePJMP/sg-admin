@@ -15,6 +15,9 @@ defmodule SgAdmin.Groups.Changes.SeedAbsenceReasons do
 
   @standard ["Enfermedad", "Viaje", "Trabajo o estudio", "Familia", "Otro"]
 
+  @doc "Los motivos estándar que toda organización recibe al crearse."
+  def standard_names, do: @standard
+
   @impl true
   def change(changeset, _opts, _context) do
     Ash.Changeset.after_action(changeset, fn _changeset, organization ->

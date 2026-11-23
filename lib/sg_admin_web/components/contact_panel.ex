@@ -28,11 +28,16 @@ defmodule SgAdminWeb.Components.ContactPanel do
   use SgAdminWeb, :live_component
 
   alias SgAdmin.FollowUp
+  alias SgAdmin.FollowUp.MessageDraft
   alias SgAdmin.LocalDate
+  alias SgAdmin.RateLimiter
   alias SgAdminWeb.ContactLinks
   alias SgAdminWeb.Helpers.EsDate
 
   @kinds ~w(note call visit message task)
+  @draft_failed "No pude sugerir un mensaje ahora. Usa la plantilla."
+  @draft_limit "Llegaste al límite de sugerencias por ahora. Usa la plantilla."
+  @draft_tag "WhatsApp (sugerido con IA) · "
   @kind_chips [
     note: "Nota",
     call: "Llamada",
@@ -74,7 +79,9 @@ defmodule SgAdminWeb.Components.ContactPanel do
        due: :tomorrow,
        extras: %{},
        results: [],
-       searching?: false
+       searching?: false,
+       draft: nil,
+       draft_variant: 1
      )}
   end
 
@@ -88,8 +95,13 @@ defmodule SgAdminWeb.Components.ContactPanel do
      |> assign_new(:assignable_leaders, fn -> [] end)
      |> assign_new(:template, fn -> :follow_up end)
      |> assign_new(:group_name, fn -> nil end)
-     |> assign_new(:follow_up_case, fn -> nil end)}
+     |> assign_new(:follow_up_case, fn -> nil end)
+     |> assign_ai()}
   end
+
+  # «Sugerir mensaje» solo en la pantalla del caso y con llave de API.
+  defp assign_ai(socket),
+    do: assign(socket, :ai?, SgAdmin.AI.enabled?() and socket.assigns.follow_up_case != nil)
 
   @impl true
   def handle_event("open", %{"kind" => kind}, socket) when kind in @kinds do
@@ -107,6 +119,19 @@ defmodule SgAdminWeb.Components.ContactPanel do
   end
 
   def handle_event("cancel", _params, socket), do: {:noreply, assign(socket, open?: false)}
+
+  # --- Mensaje sugerido con IA (docs/PLAN_MENSAJE_SUGERIDO_IA.md) -------------
+
+  def handle_event("suggest", _params, %{assigns: %{ai?: true}} = socket),
+    do: {:noreply, request_draft(assign(socket, draft_variant: 1))}
+
+  def handle_event("suggest-again", _params, %{assigns: %{ai?: true}} = socket),
+    do: {:noreply, request_draft(update(socket, :draft_variant, &(&1 + 1)))}
+
+  def handle_event("draft-change", %{"draft" => text}, socket),
+    do: {:noreply, assign(socket, draft: {:ok, text})}
+
+  def handle_event("draft-cancel", _params, socket), do: {:noreply, assign(socket, draft: nil)}
 
   def handle_event("change", params, socket) do
     {:noreply,
@@ -227,6 +252,13 @@ defmodule SgAdminWeb.Components.ContactPanel do
     end
   end
 
+  @impl true
+  def handle_async(:draft, {:ok, {:ok, text}}, socket),
+    do: {:noreply, assign(socket, draft: {:ok, text})}
+
+  def handle_async(:draft, _result, socket),
+    do: {:noreply, assign(socket, draft: {:error, @draft_failed})}
+
   defp log(socket, attrs) do
     case FollowUp.log_activity(attrs, actor: socket.assigns.actor) do
       {:ok, activity} -> done(socket, activity)
@@ -236,7 +268,24 @@ defmodule SgAdminWeb.Components.ContactPanel do
 
   defp done(socket, activity) do
     send(self(), {:contact_panel, {:logged, activity}})
-    assign(socket, open?: false)
+    assign(socket, open?: false, draft: nil)
+  end
+
+  # El contexto se arma aquí (proceso del LiveView, con BD); a `start_async`
+  # solo va la llamada HTTP.
+  defp request_draft(socket) do
+    %{actor: actor, follow_up_case: follow_up, draft_variant: variant} = socket.assigns
+    {limit, window} = SgAdmin.AI.rate_limit()
+
+    with true <- RateLimiter.check({:ai_draft, actor.id}, limit, window),
+         {:ok, draft} <- MessageDraft.prepare(follow_up, actor) do
+      socket
+      |> assign(draft: :loading)
+      |> start_async(:draft, fn -> MessageDraft.generate(draft, variant: variant) end)
+    else
+      false -> assign(socket, draft: {:error, @draft_limit})
+      _error -> assign(socket, draft: {:error, @draft_failed})
+    end
   end
 
   defp failed(socket, text) do
@@ -371,6 +420,7 @@ defmodule SgAdminWeb.Components.ContactPanel do
   defp entry_view(assigns) do
     ~H"""
     <.quick_row :if={@phone?} {assigns} />
+    <.draft_view :if={@phone? && @ai?} {assigns} />
     <p :if={!@phone?} class="text-xs text-base-content/70">Sin teléfono registrado.</p>
     <button
       :if={!@phone?}
@@ -443,6 +493,95 @@ defmodule SgAdminWeb.Components.ContactPanel do
         Llamar
       </a>
     </div>
+    """
+  end
+
+  defp draft_view(%{draft: {:ok, text}} = assigns) do
+    assigns = assign(assigns, text: text, draft_tag: @draft_tag)
+
+    ~H"""
+    <form
+      id={"#{@id}-draft"}
+      phx-change="draft-change"
+      phx-submit="draft-change"
+      phx-target={@myself}
+      class="flex flex-col gap-2 rounded-[9px] border border-base-300 bg-base-200/50 p-3"
+    >
+      <label for={"#{@id}-draft-text"} class="text-[11px] font-semibold text-base-content/70">
+        ✨ Sugerido con IA. Revísalo antes de enviarlo.
+      </label>
+      <textarea
+        id={"#{@id}-draft-text"}
+        name="draft"
+        rows="4"
+        maxlength="1000"
+        phx-debounce="300"
+        class="textarea w-full rounded-[7px] text-[14px] leading-snug"
+      >{@text}</textarea>
+      <div class="flex flex-wrap items-center gap-2">
+        <a
+          id={"#{@id}-draft-wa"}
+          href={ContactLinks.whatsapp_text(@profile.phone, @text)}
+          target="_blank"
+          rel="noopener noreferrer"
+          phx-click="quick"
+          phx-value-kind="message"
+          phx-value-body={@draft_tag <> @text}
+          phx-target={@myself}
+          class="btn btn-primary min-h-11 flex-1 rounded-[9px]"
+        >
+          Abrir en WhatsApp
+        </a>
+        <button
+          id={"#{@id}-draft-again"}
+          type="button"
+          phx-click="suggest-again"
+          phx-target={@myself}
+          class="btn min-h-11 rounded-[9px]"
+        >
+          Otra versión
+        </button>
+        <button
+          id={"#{@id}-draft-cancel"}
+          type="button"
+          phx-click="draft-cancel"
+          phx-target={@myself}
+          class={link_class()}
+        >
+          Cancelar
+        </button>
+      </div>
+    </form>
+    """
+  end
+
+  defp draft_view(%{draft: :loading} = assigns) do
+    ~H"""
+    <p id={"#{@id}-draft-loading"} class="text-xs text-base-content/70" aria-live="polite">
+      ✨ Redactando una sugerencia…
+    </p>
+    """
+  end
+
+  defp draft_view(assigns) do
+    ~H"""
+    <p
+      :if={match?({:error, _}, @draft)}
+      id={"#{@id}-draft-error"}
+      class="text-xs text-error"
+      role="status"
+    >
+      {elem(@draft, 1)}
+    </p>
+    <button
+      id={"#{@id}-suggest"}
+      type="button"
+      phx-click="suggest"
+      phx-target={@myself}
+      class="btn btn-ghost min-h-11 rounded-[9px] border border-base-300"
+    >
+      ✨ Sugerir mensaje
+    </button>
     """
   end
 

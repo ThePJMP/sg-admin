@@ -42,7 +42,10 @@ defmodule SgAdmin.AI.AnthropicTest do
   test "joins several text blocks of the answer" do
     Req.Test.stub(Anthropic, fn conn ->
       Req.Test.json(conn, %{
-        "content" => [%{"type" => "text", "text" => "Hola "}, %{"type" => "text", "text" => "Ana"}]
+        "content" => [
+          %{"type" => "text", "text" => "Hola "},
+          %{"type" => "text", "text" => "Ana"}
+        ]
       })
     end)
 

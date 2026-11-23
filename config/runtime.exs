@@ -23,6 +23,17 @@ end
 config :sg_admin, SgAdminWeb.Endpoint,
   http: [port: String.to_integer(System.get_env("PORT", "4000"))]
 
+# Mensaje sugerido con IA (docs/PLAN_MENSAJE_SUGERIDO_IA.md). Sin
+# ANTHROPIC_API_KEY el botón «Sugerir mensaje» no aparece. En test la
+# config vive en config/test.exs (sin llave y sin red).
+if config_env() != :test do
+  config :sg_admin, SgAdmin.AI,
+    api_key: System.get_env("ANTHROPIC_API_KEY"),
+    model: System.get_env("ANTHROPIC_MODEL", "claude-sonnet-5-5"),
+    rate_limit:
+      {String.to_integer(System.get_env("AI_SUGGESTIONS_PER_HOUR", "20")), :timer.hours(1)}
+end
+
 if config_env() == :dev do
   # Reload browser tabs when matching files change.
   config :sg_admin, SgAdminWeb.Endpoint,

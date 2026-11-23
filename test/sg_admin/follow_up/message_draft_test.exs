@@ -196,9 +196,7 @@ defmodule SgAdmin.FollowUp.MessageDraftTest do
       {_user, team_profile} = team_user!(ctx.admin, ctx.track, :coordinator, "Equipo Rut")
 
       follow_up =
-        FollowUp.assign_case_owner!(ctx.follow_up, %{owner_id: team_profile.id},
-          actor: ctx.admin
-        )
+        FollowUp.assign_case_owner!(ctx.follow_up, %{owner_id: team_profile.id}, actor: ctx.admin)
 
       {:ok, %MessageDraft{context: context}} = MessageDraft.prepare(follow_up, ctx.admin)
       assert context.sender.own_leader? == false
@@ -232,7 +230,11 @@ defmodule SgAdmin.FollowUp.MessageDraftTest do
       weekly_event!(ctx)
       %MessageDraft{context: context} = prepare!(ctx)
 
-      assert context.next_meeting == %{title: "Reunión de célula", weekday: "jueves", time: "19:00"}
+      assert context.next_meeting == %{
+               title: "Reunión de célula",
+               weekday: "jueves",
+               time: "19:00"
+             }
     end
 
     test "without an event there is no next meeting", ctx do
@@ -330,6 +332,7 @@ defmodule SgAdmin.FollowUp.MessageDraftTest do
     test "nothing outside the whitelist reaches the HTTP body", ctx do
       ctx |> with_history() |> failed_call!()
       weekly_event!(ctx)
+
       FollowUp.log_activity!(%{kind: :note, body: @canaries.note, profile_id: ctx.person.id},
         actor: ctx.leader
       )

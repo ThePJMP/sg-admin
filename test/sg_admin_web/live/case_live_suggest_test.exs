@@ -171,7 +171,9 @@ defmodule SgAdminWeb.CaseLiveSuggestTest do
     Application.put_env(
       :sg_admin,
       SgAdmin.AI,
-      ctx.original |> Keyword.put(:api_key, "sk-test") |> Keyword.put(:rate_limit, {1, :timer.hours(1)})
+      ctx.original
+      |> Keyword.put(:api_key, "sk-test")
+      |> Keyword.put(:rate_limit, {1, :timer.hours(1)})
     )
 
     stub_answer(@draft)

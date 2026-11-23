@@ -29,6 +29,13 @@ defmodule SgAdminWeb.ContactLinks do
     "https://wa.me/#{digits(phone)}?text=#{text}"
   end
 
+  @doc """
+  `https://wa.me/<dígitos>?text=<texto libre>` — para un mensaje que el líder
+  ya escribió o editó (p. ej. el sugerido con IA), sin plantilla.
+  """
+  def whatsapp_text(phone, text) when is_binary(text),
+    do: "https://wa.me/#{digits(phone)}?text=#{URI.encode_www_form(text)}"
+
   @doc "The fixed template body for `template_key`, before interpolation — for logging (e.g. the Activity body)."
   def template(template_key), do: Map.fetch!(@templates, template_key)
 

@@ -8,7 +8,13 @@ defmodule SgAdmin.AI.ScrubTest do
   alias SgAdmin.AI.Scrub
 
   test "removes phone numbers in common formats" do
-    for phone <- ["9981234567", "998 123 4567", "998-123-4567", "+52 998 123 4567", "(998) 123-4567"] do
+    for phone <- [
+          "9981234567",
+          "998 123 4567",
+          "998-123-4567",
+          "+52 998 123 4567",
+          "(998) 123-4567"
+        ] do
       assert Scrub.text("Célula #{phone} centro") == "Célula [omitido] centro",
              "no quitó #{inspect(phone)}"
     end

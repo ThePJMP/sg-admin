@@ -106,8 +106,10 @@ protege nada.
 
 ### 2.4 Autorización
 - El botón vive dentro de `CaseLive`, que ya verifica que el actor puede ver el caso.
-- `build_context` lee con el actor (no `authorize?: false`), para no filtrar datos
-  que ese líder no podría ver.
+- `MessageDraft.prepare/2` primero lee el caso **con el actor**
+  (`FollowUp.get_follow_up_case/2`): si no puede verlo, no hay sugerencia. Las
+  lecturas siguientes son internas (`authorize?: false`) pero acotadas a esa
+  persona, su grupo y ese caso, y pasan por la lista blanca.
 
 ---
 
