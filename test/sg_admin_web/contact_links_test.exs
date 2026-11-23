@@ -34,4 +34,20 @@ defmodule SgAdminWeb.ContactLinksTest do
   test "template/1 returns the raw, uninterpolated body" do
     assert ContactLinks.template(:invite) =~ "{name}"
   end
+
+  describe "whatsapp_text/2 (mensaje libre, p. ej. sugerido con IA)" do
+    test "encodes accents, line breaks and reserved characters" do
+      link = ContactLinks.whatsapp_text("+529981234567", "Hola Ána\n¿Vienes? Pan & café")
+
+      assert "https://wa.me/529981234567?text=" <> encoded = link
+      assert URI.decode_www_form(encoded) == "Hola Ána\n¿Vienes? Pan & café"
+      refute encoded =~ "&"
+      refute encoded =~ "\n"
+    end
+
+    test "keeps only the phone digits" do
+      link = ContactLinks.whatsapp_text("+52 (998) 123-4567", "Hola")
+      assert String.starts_with?(link, "https://wa.me/529981234567?text=")
+    end
+  end
 end

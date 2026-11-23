@@ -4,6 +4,13 @@ config :sg_admin, Oban, testing: :manual
 # gone; `AlertCountBadgeTest` turns it back on.
 config :sg_admin, load_nav_alert_count?: false
 config :sg_admin, token_signing_secret: "3Xl/MZiBqLH5uo6GlvyUjp32IgTTnOmO"
+# Mensaje sugerido con IA: apagado por defecto (sin llave) y sin red — los
+# tests que lo prenden ponen `api_key` y responden con `Req.Test`.
+config :sg_admin, SgAdmin.AI,
+  api_key: nil,
+  model: "test-model",
+  rate_limit: {20, :timer.hours(1)},
+  req_options: [plug: {Req.Test, SgAdmin.AI.Anthropic}]
 config :bcrypt_elixir, log_rounds: 1
 config :ash, policies: [show_policy_breakdowns?: true], disable_async?: true
 
